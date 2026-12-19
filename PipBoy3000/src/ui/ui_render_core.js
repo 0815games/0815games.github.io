@@ -504,6 +504,7 @@ Object.assign(UI, {
         if (typeof window !== 'undefined' && window.World3D) {
             if (typeof window.World3D.unmount === 'function') window.World3D.unmount();
             if (name !== 'worldmap' && typeof window.World3D.unmountWorldMap === 'function') window.World3D.unmountWorldMap();
+            if (name !== 'combat' && typeof window.World3D.unmountVats === 'function') window.World3D.unmountVats();
         }
 
         if(name === 'hacking') { this.renderHacking(); Game.state.view = name; return; }
