@@ -46,6 +46,7 @@ Object.assign(UI, {
                 <div id="map-zoom-hud" class="no-joystick absolute bottom-3 right-3 z-20 flex flex-col items-end gap-1 pointer-events-none">
                     <div id="map-tile-tooltip" class="hidden px-2 py-0.5 bg-black/90 border border-green-700 text-[#39ff14] font-mono text-xs rounded shadow-[0_0_8px_rgba(57,255,20,0.3)] whitespace-nowrap"></div>
                     <div class="flex items-center gap-1 pointer-events-auto bg-black/85 border border-green-700/80 rounded px-1 py-0.5 shadow-[0_0_10px_rgba(0,0,0,0.6)]">
+                        <button type="button" id="btn-toggle-3d" onclick="window.World3D && window.World3D.toggleMode()" class="map-zoom-btn px-1.5 py-0.5 text-xs font-mono font-bold border border-green-700 text-[#39ff14] hover:bg-green-900/60 rounded" title="Optionale 3D-Diorama-Ansicht einschalten" aria-label="Zwischen 2D und 3D wechseln" aria-pressed="false">3D</button>
                         <button type="button" onclick="UI.zoomSectorMap(-0.15)" class="map-zoom-btn px-1.5 py-0.5 text-sm font-bold text-[#39ff14] hover:bg-green-900/60 rounded" title="Herauszoomen (-)" aria-label="Karte herauszoomen">−</button>
                         <button type="button" id="btn-map-zoom-reset" onclick="UI.resetSectorMapZoom()" class="map-zoom-btn px-1 py-0.5 text-xs font-mono font-bold text-green-300 hover:bg-green-900/60 rounded" title="Zoom zurücksetzen (0)" aria-label="Zoom zurücksetzen">1.0×</button>
                         <button type="button" onclick="UI.zoomSectorMap(0.15)" class="map-zoom-btn px-1.5 py-0.5 text-sm font-bold text-[#39ff14] hover:bg-green-900/60 rounded" title="Hineinzoomen (+)" aria-label="Karte hineinzoomen">+</button>
@@ -487,6 +488,9 @@ Object.assign(UI, {
             // zaehlte die Zeit der Charakterwahl als Stille mit.
             if (typeof UI !== 'undefined' && UI.starteAfkSchutz) UI.starteAfkSchutz();
             Game.initCanvas();
+            if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.ensureReadyForMapView === 'function') {
+                window.World3D.ensureReadyForMapView();
+            }
             if (typeof this.bindSectorMapControls === 'function') this.bindSectorMapControls();
             if (typeof this.syncSectorMapZoomLabel === 'function') this.syncSectorMapZoomLabel();
             this.restoreOverlay();
@@ -496,6 +500,10 @@ Object.assign(UI, {
             if (typeof this.refreshSocialNoticeNow === 'function') this.refreshSocialNoticeNow();
             if (typeof this.flushPendingLevelUp === 'function') this.flushPendingLevelUp();
             return;
+        }
+        if (typeof window !== 'undefined' && window.World3D) {
+            if (typeof window.World3D.unmount === 'function') window.World3D.unmount();
+            if (name !== 'worldmap' && typeof window.World3D.unmountWorldMap === 'function') window.World3D.unmountWorldMap();
         }
 
         if(name === 'hacking') { this.renderHacking(); Game.state.view = name; return; }

@@ -98,11 +98,11 @@
          externes CDN-Skript, kein CORS-"Script error.", und offline laeuft das
          Spiel trotzdem ueber window.pruefeNetzwerk / startOffline weiter.
          VT323 wird lokal über shell/fonts/ + style.css ausgeliefert. -->
-    <meta name="pipboy-build" content="15.18">
+    <meta name="pipboy-build" content="15.19">
     
     <link rel="preload" href="fonts/vt323-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="app.css?v=15.18">
-    <link rel="stylesheet" href="style.css?v=15.18">
+    <link rel="stylesheet" href="app.css?v=15.19">
+    <link rel="stylesheet" href="style.css?v=15.19">
     
     <style>
         @keyframes spin-reverse { from { transform: rotate(360deg); } to { transform: rotate(0deg); } }
@@ -449,7 +449,14 @@ ${window.logBuffer.slice(-10).join('\n') || '(leer - Fehler trat vor dem ersten 
                     </div>
                 </div>
                 <div id="char-slots-list" class="flex-1 w-full overflow-y-auto custom-scroll flex flex-col pr-1 min-h-0"></div>
-                <div class="char-select-footer flex-shrink-0 pt-2 mt-2 border-t border-green-900 w-full">
+                <div class="char-select-footer flex-shrink-0 pt-2 mt-2 border-t border-green-900 w-full flex flex-col gap-1.5">
+                    <div class="flex items-center justify-between gap-2 text-[11px] font-mono">
+                        <span class="text-green-500 uppercase tracking-wider shrink-0">Karten-Ansicht:</span>
+                        <div class="flex gap-1.5 flex-1 max-w-[260px]">
+                            <button type="button" data-render-mode-choice="2d" class="action-button flex-1 py-0.5 px-2 text-[11px] border-[#39ff14] text-[#39ff14] bg-green-950/60 font-bold" aria-pressed="true">2D PIP-BOY</button>
+                            <button type="button" data-render-mode-choice="3d" class="action-button flex-1 py-0.5 px-2 text-[11px] border-green-900 text-green-600" aria-pressed="false">3D DIORAMA</button>
+                        </div>
+                    </div>
                     <div class="flex gap-2 w-full">
                         <button id="btn-char-back" class="action-button flex-1 border-green-700 text-green-400">ZURÜCK</button>
                     </div>
@@ -958,6 +965,6 @@ ${window.logBuffer.slice(-10).join('\n') || '(leer - Fehler trat vor dem ersten 
     };
 </script>
 
-    <script src="app.js?v=15.18"></script>
+    <script src="app.js?v=15.19"></script>
 </body>
 </html>

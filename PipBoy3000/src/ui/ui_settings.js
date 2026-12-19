@@ -20,7 +20,8 @@
         fontSize: 'normal',
         highContrast: false,
         animations: true,
-        dayNightLighting: true
+        dayNightLighting: true,
+        renderMode: '2d'
     };
 
     function sanitize(raw) {
@@ -31,6 +32,9 @@
         }
         if (['green', 'amber', 'cyan'].includes(raw.pipTheme)) {
             out.pipTheme = raw.pipTheme;
+        }
+        if (['2d', '3d'].includes(raw.renderMode)) {
+            out.renderMode = raw.renderMode;
         }
         if (['normal', 'large', 'xlarge'].includes(raw.fontSize)) {
             out.fontSize = raw.fontSize;
@@ -655,6 +659,14 @@ Object.assign(UI, {
                         <div class="text-yellow-400 font-bold text-xs tracking-[0.2em] mb-2 uppercase">Grafik & Effekte</div>
                         <div class="space-y-2">
                             <div class="pip-card flex flex-col gap-2 p-3">
+                                <div class="text-green-300 font-bold text-base tracking-wide">KARTEN-ANSICHT (2D / 3D DIORAMA)</div>
+                                <div class="text-green-600 font-mono text-xs">Klassisches 2D-Pip-Boy-Raster bleibt Standard; optional als interaktives Low-Poly-3D-Diorama.</div>
+                                <div class="grid grid-cols-2 gap-2">
+                                    <button type="button" data-setting-rendermode="2d" class="action-button text-xs py-1 ${s.renderMode !== '3d' ? 'border-green-400 text-[#39ff14] bg-green-950/60 font-bold' : 'border-green-800 text-green-500'}">2D PIP-BOY (KLASSIK)</button>
+                                    <button type="button" data-setting-rendermode="3d" class="action-button text-xs py-1 ${s.renderMode === '3d' ? 'border-cyan-400 text-cyan-300 bg-cyan-950/50 font-bold' : 'border-cyan-800 text-cyan-500'}">3D DIORAMA (BETA)</button>
+                                </div>
+                            </div>
+                            <div class="pip-card flex flex-col gap-2 p-3">
                                 <div class="text-green-300 font-bold text-base tracking-wide">PHOSPHOR-FARBSCHEMA</div>
                                 <div class="text-green-600 font-mono text-xs">Wähle die klassische Röhrenfarbe deines Pip-Boy.</div>
                                 <div class="grid grid-cols-3 gap-2">
@@ -711,6 +723,19 @@ Object.assign(UI, {
                     window.PipSettings.set(key, next);
                     if (window.PipAudio && next) window.PipAudio.play('click');
                     renderBody();
+                };
+            });
+
+            box.querySelectorAll('[data-setting-rendermode]').forEach(btn => {
+                btn.onclick = () => {
+                    const mode = btn.getAttribute('data-setting-rendermode');
+                    if (window.PipAudio) window.PipAudio.play('click');
+                    if (window.World3D && typeof window.World3D.setMode === 'function') {
+                        window.World3D.setMode(mode).then(() => renderBody());
+                    } else {
+                        window.PipSettings.set('renderMode', mode);
+                        renderBody();
+                    }
                 };
             });
 

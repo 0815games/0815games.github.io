@@ -22,7 +22,7 @@ import {mkdir, readFile, readdir, rm, stat, writeFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {dirname, join, relative} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {ADMIN_ORDER, BUNDLES, LAZY_ORDER, ORDER, files, unapprovedOverrides, unusedOverrides} from './entries.mjs';
+import {ADMIN_ORDER, BUNDLES, LAZY_ORDER, ORDER, WORLD3D_ORDER, files, unapprovedOverrides, unusedOverrides} from './entries.mjs';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const CHECK = process.argv.includes('--check');
@@ -43,7 +43,7 @@ const APP_FONTS = FONT_NAMEN.map(n => `shell/fonts/${n}`);
 // templates/ ist Quelle und darf hier nicht stehen - es wird mit ausgeliefert,
 // aber nicht erzeugt.
 const ARTIFACTS = [
-  'style.css','index.html', 'admin.html', 'app.js', 'admin.js', 'patch_notes_archive.js', 'app.css', 'build.json', 'Version', 'sw.js', 'fonts',
+  'style.css','index.html', 'admin.html', 'app.js', 'admin.js', 'patch_notes_archive.js', 'world3d.js', 'app.css', 'build.json', 'Version', 'sw.js', 'fonts',
   // Die Kopien im Wurzelverzeichnis, NICHT shell/ - dort liegen die Quellen.
   ...ICON_NAMEN];
 
@@ -73,6 +73,7 @@ async function preflight() {
   await checkEntryOrder('entry.js', ORDER);
   await checkEntryOrder('entry-admin.js', ADMIN_ORDER);
   await checkEntryOrder('entry-patch-archive.js', LAZY_ORDER);
+  await checkEntryOrder('entry-world3d.js', WORLD3D_ORDER);
 
   const problems = [];
 
@@ -94,7 +95,7 @@ async function preflight() {
     problems.push(`KNOWN_OVERRIDES nennt nicht mehr vorhandene Überschreibungen: ${stale.join(', ')}`);
   }
 
-  const known = new Set([...ORDER, ...ADMIN_ORDER, ...LAZY_ORDER]);
+  const known = new Set([...ORDER, ...ADMIN_ORDER, ...LAZY_ORDER, ...WORLD3D_ORDER]);
   const orphaned = (await collectSources()).filter(f => !known.has(f));
   if (orphaned.length > 0) {
     problems.push(
@@ -104,7 +105,7 @@ async function preflight() {
 
   // Quelle des App-Icons. Fehlt eine, zeigt der Startbildschirm ein leeres
   // Feld - und das faellt im Browser niemandem als Fehler auf.
-  for (const file of [...ORDER, ...ADMIN_ORDER, ...LAZY_ORDER, 'shell/index.html', 'shell/admin.html', 'shell/style.css', 'shell/pip-dialog.js',
+  for (const file of [...ORDER, ...ADMIN_ORDER, ...LAZY_ORDER, ...WORLD3D_ORDER, 'shell/index.html', 'shell/admin.html', 'shell/style.css', 'shell/pip-dialog.js',
                       'shell/sw.js', 'shell/Version', ...APP_ICONS, ...APP_FONTS]) {
     try {
       await stat(join(ROOT, file));
@@ -180,6 +181,7 @@ export async function run({check = CHECK} = {}) {
   const js = await bundle('entry.js', 'app.js');
   const adminJs = await bundle('entry-admin.js', 'admin.js');
   const patchArchiveJs = await bundle('entry-patch-archive.js', 'patch_notes_archive.js');
+  const world3dJs = await bundle('entry-world3d.js', 'world3d.js');
   const css = await buildCss();
   const styleCss = await readFile(join(ROOT, 'shell', 'style.css'));
   const swJs = (await readFile(join(ROOT, 'shell', 'sw.js'), 'utf8')).replace(/__PIPBOY_VERSION__/g, version);
@@ -192,6 +194,7 @@ export async function run({check = CHECK} = {}) {
       js: Buffer.byteLength(js),
       admin: Buffer.byteLength(adminJs),
       patchArchive: Buffer.byteLength(patchArchiveJs),
+      world3d: Buffer.byteLength(world3dJs),
       css: Buffer.byteLength(css),
       styleCss: styleCss.length,
       html: Buffer.byteLength(indexHtml)
@@ -199,6 +202,7 @@ export async function run({check = CHECK} = {}) {
     sha256: {
       js: createHash('sha256').update(js).digest('hex').slice(0, 16),
       patchArchive: createHash('sha256').update(patchArchiveJs).digest('hex').slice(0, 16),
+      world3d: createHash('sha256').update(world3dJs).digest('hex').slice(0, 16),
       css: createHash('sha256').update(css).digest('hex').slice(0, 16),
       styleCss: createHash('sha256').update(styleCss).digest('hex').slice(0, 16)
     }
@@ -213,6 +217,7 @@ export async function run({check = CHECK} = {}) {
     await writeFile(join(ROOT, 'app.js'), js);
     await writeFile(join(ROOT, 'admin.js'), adminJs);
     await writeFile(join(ROOT, 'patch_notes_archive.js'), patchArchiveJs);
+    await writeFile(join(ROOT, 'world3d.js'), world3dJs);
     await writeFile(join(ROOT, 'app.css'), css);
     // shell/style.css bleibt die Quelle, wird aber mit ausgeliefert: die
     // Hüllseite verlinkt style.css, und Pages liefert nur diesen Ordner.

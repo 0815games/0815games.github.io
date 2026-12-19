@@ -30,8 +30,8 @@ test('keine Sicherungskopien im Baum', () => {
 });
 
 test('jede .js-Datei in src/ wird von einer Ladereihenfolge erreicht', async () => {
-  const {ORDER, ADMIN_ORDER, LAZY_ORDER = []} = await import('../entries.mjs');
-  const reached = new Set([...ORDER, ...ADMIN_ORDER, ...LAZY_ORDER]);
+  const {ORDER, ADMIN_ORDER, LAZY_ORDER = [], WORLD3D_ORDER = []} = await import('../entries.mjs');
+  const reached = new Set([...ORDER, ...ADMIN_ORDER, ...LAZY_ORDER, ...WORLD3D_ORDER]);
   const present = [];
   for (const dir of ['coop', 'data', 'game', 'ui']) {
     for (const name of readdirSync(join(ROOT, 'src', dir))) {
@@ -64,7 +64,7 @@ test('das gebaute Bündel liegt im Spielordner', () => {
   // GitHub Pages liefert dieses Repository aus der Wurzel; ein dist/ daneben
   // würde nie ausgeliefert.
   for (const file of [
-    'index.html', 'app.js', 'patch_notes_archive.js', 'app.css', 'style.css', 'admin.html', 'admin.js', 'Version', 'build.json', 'sw.js'
+    'index.html', 'app.js', 'patch_notes_archive.js', 'world3d.js', 'app.css', 'style.css', 'admin.html', 'admin.js', 'Version', 'build.json', 'sw.js'
   ]) {
     assert.ok(existsSync(join(ROOT, file)), `${file} fehlt - Build nicht gelaufen?`);
   }

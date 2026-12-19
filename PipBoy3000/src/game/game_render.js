@@ -2155,6 +2155,13 @@ Object.assign(Game, {
         this.camera.y += (clampedCamY - this.camera.y) * lerp;
         if (Math.abs(clampedCamX - this.camera.x) < 0.2) this.camera.x = clampedCamX;
         if (Math.abs(clampedCamY - this.camera.y) < 0.2) this.camera.y = clampedCamY;
+
+        if (typeof window !== 'undefined' && window.World3D && window.World3D.isActive()) {
+            const wStatus3d = (typeof window.WorldWeather !== 'undefined') ? window.WorldWeather.getStatus(this.state, time) : null;
+            const cycle3d = 10 * 60 * 1000;
+            const phase3d = wStatus3d ? wStatus3d.phase : (((time + 60000) % cycle3d) / cycle3d);
+            if (window.World3D.sync(this, visualPos, phase3d, wStatus3d)) return;
+        }
         
         ctx.fillStyle = "#000"; ctx.fillRect(0, 0, viewW, viewH); 
         ctx.save();

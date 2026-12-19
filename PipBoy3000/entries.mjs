@@ -38,6 +38,7 @@ export const ORDER = [
   'src/game/game_map.js',
   'src/game/world_air.js',
   'src/game/game_render.js',
+  'src/game/world3d_bridge.js',
   'src/game/game_radar.js',
   'src/game/game_world_gen.js',
   'src/game/game_inv_logic.js',
@@ -102,9 +103,13 @@ export const LAZY_ORDER = [
   'src/ui/ui_patch_notes_archive.js'
 ];
 
+export const WORLD3D_ORDER = [
+  'src/game/world3d_engine.js'
+];
+
 // Alle Einstiegspunkte als benannte Bündel. Jedes wird für sich geprüft:
 // network.js steckt in game & admin, ist aber pro Bündel genau einmal geladen.
-export const BUNDLES = {game: ORDER, admin: ADMIN_ORDER, patchArchive: LAZY_ORDER};
+export const BUNDLES = {game: ORDER, admin: ADMIN_ORDER, patchArchive: LAZY_ORDER, world3d: WORLD3D_ORDER};
 
 export function files(order = ORDER) {
   return order.map(rel => ({rel, code: readFileSync(join(DIR, rel), 'utf8')}));

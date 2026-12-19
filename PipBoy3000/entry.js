@@ -26,6 +26,7 @@ import './src/game/game_terrain.js';
 import './src/game/game_map.js';
 import './src/game/world_air.js';
 import './src/game/game_render.js';
+import './src/game/world3d_bridge.js';
 import './src/game/game_radar.js';
 import './src/game/game_world_gen.js';
 import './src/game/game_inv_logic.js';

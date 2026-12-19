@@ -143,7 +143,9 @@ window.Game = {
                 const animationsEnabled = !(typeof window !== 'undefined' && window.PipSettings && !window.PipSettings.get('animations'));
 
                 let minInterval = inCoop ? 24 : 16;
-                if (!hasDynamic && !inCoop) {
+                if (typeof window !== 'undefined' && window.World3D && window.World3D.isActive()) {
+                    minInterval = hasDynamic ? 16 : 32;
+                } else if (!hasDynamic && !inCoop) {
                     if (this.state.inDialog) minInterval = 280;
                     else if (idleMs > 1800) {
                         minInterval = (!particlesEnabled && !animationsEnabled) ? 350 : 160;
