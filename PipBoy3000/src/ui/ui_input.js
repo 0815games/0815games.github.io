@@ -615,6 +615,9 @@ Object.assign(UI, {
         if (typeof window !== 'undefined') window.__pipMapZoom = next;
         try { if (typeof localStorage !== 'undefined') localStorage.setItem('pipboy_map_zoom', String(next)); } catch (_) {}
         this.syncSectorMapZoomLabel();
+        if (typeof window !== 'undefined' && window.World3D && window.World3D.isActive()) {
+            window.World3D.zoom(delta);
+        }
         if (typeof Game !== 'undefined' && Game.state && Game.state.view === 'map' && typeof Game.draw === 'function') {
             Game.draw();
         }
@@ -625,6 +628,9 @@ Object.assign(UI, {
         if (typeof window !== 'undefined') window.__pipMapZoom = 1.0;
         try { if (typeof localStorage !== 'undefined') localStorage.setItem('pipboy_map_zoom', '1'); } catch (_) {}
         this.syncSectorMapZoomLabel();
+        if (typeof window !== 'undefined' && window.World3D && window.World3D.isActive()) {
+            window.World3D.resetZoom();
+        }
         if (typeof Game !== 'undefined' && Game.state && Game.state.view === 'map' && typeof Game.draw === 'function') {
             Game.draw();
         }
@@ -945,6 +951,7 @@ Object.assign(UI, {
     // --- TOUCH JOYSTICK ---
     handleTouchStart: function(e) {
         if (window.CoopInputGuard && window.CoopInputGuard.isLocked()) return;
+        if (e.target && e.target.id === 'world3d-canvas') return;
         if(e.target.tagName === 'BUTTON' || e.target.closest('button') || e.target.closest('.no-joystick') || e.target.closest('#val-sector-display') || e.target.closest('[data-coop-interactive]') || e.target.closest('.coop-sector-lab')) return;
         if(!Game.state || Game.state.view !== 'map' || Game.state.inDialog || this.touchState.active) return;
         if (typeof this.istBlockierendesOverlayOffen === 'function' && this.istBlockierendesOverlayOffen()) return;

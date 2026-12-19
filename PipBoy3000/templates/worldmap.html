@@ -11,6 +11,7 @@
         </div>
 
         <div class="worldmap-hud-tr absolute top-2 right-2 z-20 flex items-center gap-1 pointer-events-none">
+            <button id="worldmap-holo-btn" type="button" onclick="window.World3D && window.World3D.toggleWorldMapHolo()" class="action-button worldmap-hud-btn pointer-events-auto border-cyan-600/80 text-cyan-300" title="Drehbares 3D-Hologramm-Relief umschalten" aria-pressed="false">3D HOLO</button>
             <button id="worldmap-zoom-in" type="button" onclick="UI.zoomWorldMap(1.25)" class="action-button worldmap-hud-btn pointer-events-auto" title="Hineinzoomen" aria-label="Hineinzoomen">+</button>
             <button id="worldmap-zoom-out" type="button" onclick="UI.zoomWorldMap(0.8)" class="action-button worldmap-hud-btn pointer-events-auto" title="Herauszoomen" aria-label="Herauszoomen">−</button>
             <button type="button" onclick="if(typeof UI.showTutorial === 'function') UI.showTutorial('map')" class="action-button worldmap-hud-btn pointer-events-auto" aria-label="Karten-Hilfe">?</button>

@@ -779,6 +779,10 @@ Object.assign(UI, {
     },
 
     centerWorldMapOnPlayer: function() {
+        if (typeof window !== 'undefined' && window.World3D && window.World3D.isWorldMapHoloActive()) {
+            window.World3D.centerWorldMapOnPlayer();
+            return;
+        }
         const cvs = document.getElementById('world-map-canvas');
         if (!cvs) return;
         const rect = cvs.getBoundingClientRect();
@@ -787,6 +791,10 @@ Object.assign(UI, {
     },
 
     zoomWorldMap: function(factor) {
+        if (typeof window !== 'undefined' && window.World3D && window.World3D.isWorldMapHoloActive()) {
+            window.World3D.zoomWorldMap(factor);
+            return;
+        }
         const cvs = document.getElementById('world-map-canvas');
         const karte = this.mapState;
         if (!cvs || !karte) return;
@@ -808,6 +816,16 @@ Object.assign(UI, {
         if(!cvs) return;
         const ctx = cvs.getContext('2d');
         if (typeof this.updateActiveWorldTargetBanner === 'function') this.updateActiveWorldTargetBanner();
+        if (typeof window !== 'undefined' && window.World3D) {
+            if (typeof window.World3D.ensureReadyForWorldMap === 'function') {
+                window.World3D.ensureReadyForWorldMap();
+            }
+            if (typeof window.World3D.isWorldMapHoloActive === 'function' && window.World3D.isWorldMapHoloActive()) {
+                window.World3D.syncWorldMap(this, Game);
+                this.updateLocationText();
+                return;
+            }
+        }
 
         const dpr = window.devicePixelRatio || 1;
         const rect = cvs.parentElement.getBoundingClientRect();
