@@ -220,6 +220,18 @@ Object.assign(Game, {
             ctx.fillRect(rx + this.state.camp.x * sx - 1.5, ry + this.state.camp.y * sy - 1.5, 3.5, 3.5);
         }
 
+        if (typeof window !== 'undefined' && window.TerrainSystem && !(this.state.dungeonLevel > 0)) {
+            const terrainEvents = window.TerrainSystem.getSectorEvents(this.state);
+            for (let i = 0; i < terrainEvents.length; i++) {
+                const ev = terrainEvents[i];
+                if (!ev || ev.triggered) continue;
+                const isKnown = (expGrid && expGrid[ev.y * mw + ev.x] && expGrid[ev.y * mw + ev.x] !== ' ') || exp[secPre + ev.x + ',' + ev.y] || exp[ev.x + ',' + ev.y];
+                if (!isKnown) continue;
+                ctx.fillStyle = ev.type === 'radio_tower' ? '#22d3ee' : '#facc15';
+                ctx.fillRect(rx + ev.x * sx - 1.2, ry + ev.y * sy - 1.2, 2.8, 2.8);
+            }
+        }
+
         const pPulse = 2.2 + Math.sin((time || 0) / 220) * 0.6;
         ctx.fillStyle = '#39ff14';
         ctx.beginPath();

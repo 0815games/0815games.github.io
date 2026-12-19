@@ -32,6 +32,16 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.18',
+    datum: '2026-11-24',
+    title: '2.5D-Hügel-Plateaus, Bergkämme, Höhen-Taktik & Sektor-Terrain-Ereignisse',
+    punkte: [
+      '2.5D-Hügel-Plateaus & verbundene Bergkämme (`src/game/game_render.js`, `src/ui/ui_view_world.js`): Zusammenhängende `h`-Plateaus mit NW-Sonnenkante und 2.5D-Südböschung, verbundene `^`/`Y`-Gebirgsgrate, `-4px`-Höhenversatz mit Bodenschatten auf Anhöhen und kräftigeres Weltkarten-Hillshading.',
+      'Höhen-Taktik & Strahlungsschutz (`src/game/game_terrain.js`, `src/game/game_map.js`, `src/game/game_combat.js`, `src/game/world_air.js`): Auf Anhöhen (`h`) gibt es **+2 Felder Sichtradius**, **+10 % Fernkampf-V.A.T.S.-Trefferchance** (+5 % Nahkampf), **-30 % RAD-Dosis** in bodennahen Strahlungswolken sowie `▲ ANHÖHE`-Badge im HUD und im V.A.T.S.',
+      'Atmosphäre, Wasser & Terrain-Ereignisse (`src/ui/ui_view_combat.js`, `src/game/game_terrain.js`, `src/game/game_radar.js`): Biom-/höhenpassender V.A.T.S.-Horizont, animierte Fluss-Glanzwellen (`~`), biomspezifische Straßendetails, **Funkmasten auf Hügeln** (`14`-Felder-Radarscan) und **verschüttete Bergfuß-Verstecke**.'
+    ]
+  },
+  {
     version: '15.17',
     datum: '2026-11-24',
     title: 'RobCo-Computer-Terminal-Boot',
@@ -86,7 +96,7 @@ window.GameData.RELEASED_PATCHES = [
     punkte: [
       'Kein Schwarzbild mehr nach Kampf-Reload (`src/game/game_core.js`, `src/ui/ui_render_core.js`, `src/game/game_combat.js`): Lädt ein Spielstand mit aktivem Kampf (`view === \'combat\'` und lebendem Gegner), stellt `Game.init()` den Kampf direkt im `#view-container` wieder her statt in `UI.isCombatLocked(\'map\')` hängen zu bleiben; defekte Kampfstände ohne Gegner oder bei gescheitertem Template-Load fallen sauber auf die Karte zurück.',
       'Leer-Container-Schutz in `UI.switchView` & Abbruch-Cleanup in `Combat.start`: Blockiert ein laufender Kampf den Wechsel zu einer anderen Ansicht bei leerem `#view-container`, wird automatisch die Kampf-Ansicht nachgeladen; schlägt der Kampf-Template-Aufruf fehl, wird der Kampf-Lock wieder zurückgesetzt.',
-      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.17`, `app.css?v=15.17`, `app.js?v=15.17` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
+      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.18`, `app.css?v=15.18`, `app.js?v=15.18` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
     ]
   },
   {

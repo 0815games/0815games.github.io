@@ -34,6 +34,7 @@ export const ORDER = [
   'src/ui/ui_coop_sector.js',
   'src/ui/ui_item_symbol.js',
   'src/game/game_core.js',
+  'src/game/game_terrain.js',
   'src/game/game_map.js',
   'src/game/world_air.js',
   'src/game/game_render.js',

@@ -33,6 +33,7 @@ Object.assign(UI, {
                         <canvas width="26" height="26" class="block"></canvas>
                         <span data-nav-text class="text-[11px] font-bold text-[#39ff14] tracking-wider leading-none whitespace-nowrap"></span>
                     </button>
+                    <div id="hud-elevation-badge" class="hidden shrink-0 bg-black/90 border border-yellow-500/80 rounded px-1.5 py-0.5 text-[10px] sm:text-[11px] font-mono font-bold text-yellow-300 tracking-wider leading-none shadow-[0_0_8px_rgba(250,204,21,0.3)] whitespace-nowrap pointer-events-none" title="Erhöhte Position: +2 Felder Sichtradius, +10% Fernkampf-V.A.T.S. und -30% bodennahe RAD-Wolken">▲ ANHÖHE</div>
                 </div>
                 <div class="sector-hud-stack absolute inset-3 flex flex-col justify-between items-start gap-2 z-20 pointer-events-none">
                     <button id="btn-camp-overlay" type="button" class="hidden pointer-events-auto bg-black/90 border-2 border-green-500 text-green-500 px-2.5 py-1.5 hover:bg-green-900 transition-all shadow-[0_0_15px_rgba(57,255,20,0.4)] cursor-pointer flex flex-col items-center">
@@ -251,6 +252,18 @@ Object.assign(UI, {
             }
         }
         if (typeof this.updateQuestTracker === 'function') this.updateQuestTracker();
+
+        const elevBadge = document.getElementById('hud-elevation-badge');
+        if (elevBadge) {
+            const onHighGround = Boolean(
+                Game.state.view === 'map' &&
+                !(Game.state.dungeonLevel > 0) &&
+                typeof window !== 'undefined' &&
+                window.TerrainSystem &&
+                window.TerrainSystem.getTacticalElevation(Game.state).isHighGround
+            );
+            elevBadge.classList.toggle('hidden', !onHighGround);
+        }
         
         let hasAlert = false;
         if(this.els.btnChar) {

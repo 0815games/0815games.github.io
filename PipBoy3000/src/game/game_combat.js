@@ -592,6 +592,9 @@ window.Combat = {
 
         this.enemy = Game.state.enemy;
         this.bodyParts = window.VatsSystem.getBodyParts(this.enemy);
+        this.playerElevation = (typeof window !== 'undefined' && window.TerrainSystem)
+            ? window.TerrainSystem.getTacticalElevation(Game.state)
+            : { isHighGround: false, vatsRangedHitBonus: 0, vatsMeleeHitBonus: 0 };
         const prevView = Game.state.view || 'map';
         Game.state.view = 'combat';
         
@@ -601,6 +604,9 @@ window.Combat = {
         this.selectedPart = Math.min(1, Math.max(0, this.bodyParts.length - 1)); 
         
         this.log(`Kampf gestartet gegen: ${this.enemy.name}`, 'text-yellow-400 blink-red');
+        if (this.playerElevation && this.playerElevation.isHighGround) {
+            this.log(`▲ ANHÖHE: +${this.playerElevation.vatsRangedHitBonus}% Fernkampf-V.A.T.S. (+${this.playerElevation.vatsMeleeHitBonus}% Nahkampf)`, 'text-yellow-300 text-xs');
+        }
         const mastery = window.BestiaryMastery ? window.BestiaryMastery.getBonus(this.enemy, Game.state) : null;
         if (mastery && mastery.tier) {
             this.log(`🏆 ${mastery.tier}: +${mastery.dmgPct}% DMG${mastery.critPct ? `, +${mastery.critPct}% KRIT` : ''}`, 'text-cyan-300 text-xs');
@@ -855,6 +861,12 @@ window.Combat = {
             if (wxFx && Number.isFinite(wxFx.hitMod) && wxFx.hitMod !== 0) {
                 chance += wxFx.hitMod;
             }
+        }
+        const elev = this.playerElevation || ((typeof window !== 'undefined' && window.TerrainSystem && typeof Game !== 'undefined' && Game.state)
+            ? window.TerrainSystem.getTacticalElevation(Game.state)
+            : null);
+        if (elev && elev.isHighGround && typeof Game !== 'undefined' && Game.state && !(Game.state.dungeonLevel > 0)) {
+            chance += wCls.isRanged ? (elev.vatsRangedHitBonus || 10) : (elev.vatsMeleeHitBonus || 5);
         }
 
         return Math.max(10, Math.min(95, Math.floor(chance)));
