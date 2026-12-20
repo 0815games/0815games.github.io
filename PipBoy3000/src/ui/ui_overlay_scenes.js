@@ -251,6 +251,9 @@ Object.assign(UI, {
     _cancelVaultCinematic: function() {
         if (this._vaultTimer) clearTimeout(this._vaultTimer);
         this._vaultTimer = null;
+        if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.unmountVault === 'function') {
+            window.World3D.unmountVault();
+        }
         const layer = document.getElementById('vault-anim-layer');
         if (layer) layer.remove();
     },
@@ -278,6 +281,9 @@ Object.assign(UI, {
             <div class="vault-cinematic-caption" aria-hidden="true"><span>VAULT 101</span><small>ZUGANG WIRD FREIGEGEBEN</small></div>
             <button type="button" class="vault-cinematic-skip">ÜBERSPRINGEN</button>`;
         document.body.appendChild(animLayer);
+        if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.ensureReadyForVault === 'function') {
+            window.World3D.ensureReadyForVault(animLayer);
+        }
         const abschliessen = () => {
             if (document.getElementById('vault-anim-layer') !== animLayer) return;
             this._cancelVaultCinematic();

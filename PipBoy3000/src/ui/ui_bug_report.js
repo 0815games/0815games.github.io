@@ -483,7 +483,7 @@
         }
 
         let drawY = 58;
-        const visible3DCanvas = Array.from(target.querySelectorAll('#worldmap-holo-canvas, #world3d-canvas, #vats-3d-canvas'))
+        const visible3DCanvas = Array.from(target.querySelectorAll('#worldmap-holo-canvas, #world3d-canvas, #vats-3d-canvas, #scene-3d-canvas, #vault-3d-canvas'))
             .find(c => {
                 const st = typeof window.getComputedStyle === 'function' ? window.getComputedStyle(c) : null;
                 return (!st || (st.display !== 'none' && st.visibility !== 'hidden')) && c.width > 0 && c.height > 0;
@@ -639,6 +639,12 @@
                     }
                     if (typeof eng.isVatsMounted === 'function' && eng.isVatsMounted() && typeof eng.renderVatsFrame === 'function') {
                         eng.renderVatsFrame();
+                    }
+                    if (typeof eng.isSceneMounted === 'function' && eng.isSceneMounted() && typeof eng.renderSceneFrame === 'function') {
+                        eng.renderSceneFrame();
+                    }
+                    if (typeof eng.isVaultMounted === 'function' && eng.isVaultMounted() && typeof eng.renderVaultFrame === 'function') {
+                        eng.renderVaultFrame();
                     }
                 }
             } catch (_) {}

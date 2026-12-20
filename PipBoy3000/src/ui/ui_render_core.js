@@ -504,6 +504,8 @@ Object.assign(UI, {
             if (typeof window.World3D.unmount === 'function') window.World3D.unmount();
             if (name !== 'worldmap' && typeof window.World3D.unmountWorldMap === 'function') window.World3D.unmountWorldMap();
             if (name !== 'combat' && typeof window.World3D.unmountVats === 'function') window.World3D.unmountVats();
+            const sceneViews = new Set(['camp', 'city', 'shop', 'clinic', 'crafting', 'ghost_city', 'town_square', 'caravan_travel', 'citadel_arena', 'companions', 'bounties']);
+            if (!sceneViews.has(name) && typeof window.World3D.unmountScene === 'function') window.World3D.unmountScene();
         }
 
         if(name === 'hacking') { this.renderHacking(); Game.state.view = name; return; }

@@ -1,0 +1,154 @@
+// Pip-Boy 3003 — Gemeinsame Paletten, Farb-/Stil-Helfer & Basis-Geometrien für alle 3D-Bühnen
+import * as THREE from 'three';
+
+export const BIOME_PALETTES = {
+    wasteland: { floor: 0x3b4832, floorAlt: 0x45533a, hill: 0x566444, rock: 0x5a574f, tree: 0x365b33, plinth: 0x3b2f26, skyDay: 0x203229, skyDusk: 0x2e231e, skyNight: 0x07100c },
+    desert:    { floor: 0x8f7448, floorAlt: 0x9c8052, hill: 0xaa8d58, rock: 0x7c6244, tree: 0x4c7c3d, plinth: 0x573f28, skyDay: 0x4a3b28, skyDusk: 0x47281e, skyNight: 0x0b0b12 },
+    forest:    { floor: 0x2f532c, floorAlt: 0x396234, hill: 0x4b743f, rock: 0x5a6359, tree: 0x2d7a39, plinth: 0x352b21, skyDay: 0x1b372c, skyDusk: 0x25282c, skyNight: 0x05100c },
+    jungle:    { floor: 0x224b2e, floorAlt: 0x2a5a38, hill: 0x3a6c44, rock: 0x4b574e, tree: 0x1f824b, plinth: 0x28211b, skyDay: 0x15352d, skyDusk: 0x1e252e, skyNight: 0x040d0c },
+    swamp:     { floor: 0x2c4234, floorAlt: 0x334d3c, hill: 0x435b46, rock: 0x4b534d, tree: 0x325e3c, plinth: 0x242823, skyDay: 0x1c2b26, skyDusk: 0x202227, skyNight: 0x050b0a },
+    mountain:  { floor: 0x48504a, floorAlt: 0x525a54, hill: 0x626b62, rock: 0x6f777a, tree: 0x2d683b, plinth: 0x363b3e, skyDay: 0x25323c, skyDusk: 0x2e2733, skyNight: 0x070b12 },
+    city:      { floor: 0x3c4140, floorAlt: 0x474c4b, hill: 0x565c58, rock: 0x5d6166, tree: 0x455838, plinth: 0x2d3033, skyDay: 0x242c2a, skyDusk: 0x2c2224, skyNight: 0x070a0b }
+};
+
+export function pseudoRand(x, y) {
+    const n = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
+    return n - Math.floor(n);
+}
+
+export function hashMapStrings(map) {
+    if (!Array.isArray(map)) return '0';
+    let h = 2166136261;
+    for (let y = 0; y < map.length; y++) {
+        const row = map[y];
+        if (!row) continue;
+        if (typeof row === 'string') {
+            for (let x = 0; x < row.length; x++) {
+                h ^= row.charCodeAt(x);
+                h = Math.imul(h, 16777619);
+            }
+        } else {
+            for (let x = 0; x < row.length; x++) {
+                const ch = String(row[x] || '');
+                h ^= (ch.charCodeAt(0) || 0);
+                h = Math.imul(h, 16777619);
+            }
+        }
+    }
+    return (h >>> 0).toString(36);
+}
+
+export function getBiomePalette(biome) {
+    return BIOME_PALETTES[biome] || BIOME_PALETTES.wasteland;
+}
+
+export function isTileKnown(state, x, y, mw, mh, expGrid) {
+    if (!state || !state.explored) return false;
+    if (expGrid && expGrid[y * mw + x] && expGrid[y * mw + x] !== ' ') return true;
+    const secPre = (state.sector && !(state.dungeonLevel > 0))
+        ? `${state.sector.x},${state.sector.y}:`
+        : '';
+    return Boolean(state.explored[secPre + x + ',' + y] || state.explored[x + ',' + y]);
+}
+
+export function getArmorColors(state) {
+    const armorId = String(state?.equip?.armor?.id || '');
+    if (armorId.includes('power')) return { torso: 0x94a3b8, accent: 0x38bdf8, trim: 0x475569, isPower: true };
+    if (armorId.includes('combat')) return { torso: 0x3f6212, accent: 0x39ff14, trim: 0x1a2e05, isPower: false };
+    if (armorId.includes('leather')) return { torso: 0x78350f, accent: 0xd97706, trim: 0x451a03, isPower: false };
+    return { torso: 0x2563eb, accent: 0xfacc15, trim: 0x1e3a8a, isPower: false };
+}
+
+export function getWeaponStyle(state) {
+    const w = state?.equip?.weapon;
+    if (!w) return { kind: 'melee', col: 0x94a3b8, glow: 0x000000 };
+    const id = String(w.id || '');
+    if (id.includes('plasma') || id.includes('alien')) return { kind: 'energy', col: 0x334155, glow: 0x39ff14 };
+    if (id.includes('laser') || id.includes('gauss')) return { kind: 'energy', col: 0x475569, glow: 0x38bdf8 };
+    if (w.ammoType) {
+        if (id.includes('rifle') || id.includes('sniper') || id.includes('shotgun') || id.includes('minigun')) {
+            return { kind: 'rifle', col: 0x3f3f46, glow: 0x000000 };
+        }
+        return { kind: 'pistol', col: 0x52525b, glow: 0x000000 };
+    }
+    return { kind: 'melee', col: 0x9ca3af, glow: 0x000000 };
+}
+
+export function getWeatherParticleColor(kind) {
+    if (kind === 'radstorm') return 0x84cc16;
+    if (kind === 'rain') return 0x67e8f9;
+    if (kind === 'sandstorm') return 0xfbbf24;
+    return 0xa7f3d0;
+}
+
+export function resolveEnemyArchId(enemy) {
+    if (!enemy) return 'raider';
+    if (enemy.id) return String(enemy.id);
+    const n = String(enemy.name || '').toLowerCase();
+    if (n.includes('kakerlake') || n.includes('roach')) return 'radRoach';
+    if (n.includes('blähfliege') || n.includes('bloatfly')) return 'bloatfly';
+    if (n.includes('cazador')) return 'cazador';
+    if (n.includes('skorpion') || n.includes('scorp')) return 'radScorpion';
+    if (n.includes('mirelurk')) return 'mirelurk';
+    if (n.includes('todeskralle') || n.includes('deathclaw')) return 'deathclaw';
+    if (n.includes('wachbot') || n.includes('sentry')) return 'sentryBot';
+    if (n.includes('protectron')) return 'protectron';
+    if (n.includes('supermutant')) return 'superMutant';
+    if (n.includes('ghul') || n.includes('ghoul')) return 'ghoul';
+    if (n.includes('yao guai')) return 'yaoGuai';
+    if (n.includes('gecko')) return 'gecko';
+    if (n.includes('nachtpirscher') || n.includes('nightstalker')) return 'nightstalker';
+    if (n.includes('schlinger') || n.includes('gulper')) return 'gulper';
+    if (n.includes('zentaur') || n.includes('centaur')) return 'centaur';
+    if (n.includes('hund') || n.includes('dog')) return 'wildDog';
+    if (n.includes('maulwurf') || n.includes('mole')) return 'moleRat';
+    if (n.includes('söldner') || n.includes('gunner')) return 'gunner';
+    return 'raider';
+}
+
+export function createSharedAssets() {
+    return {
+        geo: {
+            box1: new THREE.BoxGeometry(0.98, 1, 0.98),
+            hillTop: new THREE.BoxGeometry(0.99, 0.62, 0.99),
+            roadFlat: new THREE.BoxGeometry(0.94, 0.08, 0.94),
+            waterTile: new THREE.BoxGeometry(1.0, 0.24, 1.0),
+            bridgeDeck: new THREE.BoxGeometry(0.88, 0.16, 0.96),
+            wallBlock: new THREE.BoxGeometry(0.92, 1.35, 0.92),
+            rockPass: new THREE.CylinderGeometry(0.45, 0.56, 1.04, 6),
+            rockPeak: new THREE.CylinderGeometry(0.38, 0.54, 1.54, 6),
+            coneLow: new THREE.ConeGeometry(0.54, 1.45, 6),
+            coneTall: new THREE.ConeGeometry(0.42, 2.05, 6),
+            trunk: new THREE.CylinderGeometry(0.08, 0.11, 0.48, 5),
+            pineLow: new THREE.ConeGeometry(0.38, 0.72, 6),
+            pineHigh: new THREE.ConeGeometry(0.28, 0.62, 6),
+            canopyRound: new THREE.IcosahedronGeometry(0.42, 1),
+            palmLeaf: new THREE.ConeGeometry(0.14, 0.56, 4),
+            pebble: new THREE.DodecahedronGeometry(0.11, 0),
+            bush: new THREE.IcosahedronGeometry(0.16, 0),
+            orb: new THREE.IcosahedronGeometry(0.5, 1),
+            beacon: new THREE.OctahedronGeometry(0.22, 0),
+            crate: new THREE.BoxGeometry(0.46, 0.36, 0.46),
+            ring: new THREE.RingGeometry(0.38, 0.48, 24)
+        },
+        mat: {
+            water: new THREE.MeshStandardMaterial({
+                color: 0x0e7490,
+                emissive: 0x083344,
+                emissiveIntensity: 0.45,
+                roughness: 0.25,
+                metalness: 0.15,
+                transparent: true,
+                opacity: 0.88
+            }),
+            road: new THREE.MeshStandardMaterial({ color: 0x3b3f44, roughness: 0.95, flatShading: true }),
+            bridge: new THREE.MeshStandardMaterial({ color: 0x784c35, roughness: 0.85, flatShading: true }),
+            wall: new THREE.MeshStandardMaterial({ color: 0x5c636a, roughness: 0.9, flatShading: true }),
+            trunk: new THREE.MeshStandardMaterial({ color: 0x5c3e28, roughness: 0.92, flatShading: true }),
+            snowCap: new THREE.MeshStandardMaterial({ color: 0xdbeafe, roughness: 0.65, flatShading: true }),
+            fogTile: new THREE.MeshStandardMaterial({ color: 0x07120a, roughness: 1, flatShading: true }),
+            pebble: new THREE.MeshStandardMaterial({ color: 0x6b7280, roughness: 0.9, flatShading: true }),
+            hover: new THREE.MeshBasicMaterial({ color: 0x39ff14, side: THREE.DoubleSide, transparent: true, opacity: 0.9 })
+        }
+    };
+}

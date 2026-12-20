@@ -64,12 +64,27 @@ Object.assign(UI, {
         this.showInfoDialog("LAGER INFO", content);
     },
 
+    syncCamp3dStage: function(subView = null, cookingActive = false, cookMethodOverride = null) {
+        if (typeof document === 'undefined') return;
+        const stageEl = document.getElementById('camp-3d-stage');
+        if (!stageEl || typeof window === 'undefined' || !window.World3D || typeof window.World3D.ensureReadyForScene !== 'function') return;
+        const method = cookMethodOverride || (this.cookingMethodFilter === 'all' ? 'grill' : this.cookingMethodFilter);
+        window.World3D.ensureReadyForScene(stageEl, 'camp', {
+            subView: subView || this.campMode || 'main',
+            campLevel: Number(Game?.state?.camp?.level || 1),
+            cookMethod: method,
+            cookingActive: Boolean(cookingActive),
+            biome: Game?.state?.currentBiome || 'wasteland'
+        });
+    },
+
     // Vorschau ist rein lesend; Strahlungsreste werden erst beim Schlafen verbraucht.
     schlafBestaetigen: async function() {
         const state = Game.state;
         const camp = state && state.camp;
         const vorher = Game.campSchlafVorschau();
         if (!vorher || !window.PipDialog) return;
+        this.syncCamp3dStage('sleep', false);
         const warnung = vorher.toedlich
             ? ' WARNUNG: Diese Strahlung ist tödlich!'
             : (vorher.maxDanach <= state.maxHp * 0.25 ? ' WARNUNG: Deine Strahlung ist gefährlich hoch.' : '');
@@ -84,6 +99,7 @@ Object.assign(UI, {
             });
         } finally {
             if (Game.state === state) state.inDialog = dialogVorher;
+            if (Game.state === state && state.view === 'camp') this.syncCamp3dStage(this.campMode || 'main', false);
         }
         if (!bestaetigt || Game.state !== state || state.camp !== camp || state.view !== 'camp') return;
         const aktuell = Game.campSchlafVorschau();
@@ -139,6 +155,8 @@ Object.assign(UI, {
             if(typeof UI.switchView === 'function') UI.switchView('map'); 
             return; 
         }
+
+        this.syncCamp3dStage(this.campMode || 'main', this._cookRitualActive);
 
         const lvl = camp.level || 1;
 
@@ -219,6 +237,7 @@ Object.assign(UI, {
         if(mainActions) mainActions.classList.add('hidden');
         if(statusBox) statusBox.classList.add('hidden');
         if(upgradeCont) upgradeCont.classList.add('hidden');
+        this.syncCamp3dStage('storage', false);
 
         const liste = document.getElementById('camp-storage-list');
         const kopf = document.getElementById('camp-storage-head');
@@ -316,6 +335,7 @@ Object.assign(UI, {
             if(statusBox) statusBox.classList.add('hidden');
             if(upgradeCont) upgradeCont.classList.add('hidden');
         }
+        this.syncCamp3dStage('cooking', this._cookRitualActive);
 
         const list = document.getElementById('cooking-list');
         if(!list) return;
@@ -514,6 +534,7 @@ Object.assign(UI, {
 
         this._clearCookRitualTimer();
         this._cookRitualActive = true;
+        this.syncCamp3dStage('cooking', true, methodKey);
 
         stage.classList.remove('hidden');
         if (card) card.classList.remove('is-burnt');
@@ -557,6 +578,7 @@ Object.assign(UI, {
         if (!this._cookRitualActive) return;
         this._clearCookRitualTimer();
         this._cookRitualActive = false;
+        this.syncCamp3dStage('cooking', false);
 
         const res = Game.cookRecipe(recipeId, { ...opts, deferRender: true });
         this.renderCampCooking(false);

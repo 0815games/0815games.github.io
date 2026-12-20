@@ -6,6 +6,23 @@ Object.assign(UI, {
     shopQty: 1,
     shopMode: 'buy',
 
+    mountTown3dStage: function(wrapper, subView = 'city', cityId = null) {
+        if (!wrapper || typeof document === 'undefined') return null;
+        if (typeof window === 'undefined' || !window.World3D || typeof window.World3D.ensureReadyForScene !== 'function' || !window.World3D.isEnabled()) {
+            return null;
+        }
+        const cid = cityId || (Game?.state && Game.state.currentCityId) || 'rusty_springs';
+        const stageEl = document.createElement('div');
+        stageEl.id = 'town-3d-stage';
+        stageEl.className = 'hidden w-full h-32 sm:h-40 border border-green-700/80 bg-[#020a02] rounded overflow-hidden shrink-0 mb-2';
+        const header = wrapper.querySelector('.pip-header');
+        if (header && header.nextSibling) wrapper.insertBefore(stageEl, header.nextSibling);
+        else wrapper.appendChild(stageEl);
+        const kind = subView === 'ghost_city' ? 'ghost_city' : 'town';
+        window.World3D.ensureReadyForScene(stageEl, kind, { cityId: cid, subView });
+        return stageEl;
+    },
+
     // ==========================================
     // === KLINIK (Dr. Zimmermann) ===
     // ==========================================
@@ -81,6 +98,7 @@ Object.assign(UI, {
             </div>
         `;
         view.appendChild(wrapper);
+        this.mountTown3dStage(wrapper, 'clinic', cid);
 
         const openBtn = wrapper.querySelector('#btn-clinic-respec-open');
         const confirmBox = wrapper.querySelector('#clinic-respec-confirm');
@@ -179,6 +197,7 @@ Object.assign(UI, {
         wrapper.appendChild(listContent);
 
         view.appendChild(wrapper);
+        this.mountTown3dStage(wrapper, 'crafting');
 
         // Werkbank- & Modding-Bestand für Live-Tutorial erfassen
         const armorSlotsAll = ['body', 'head', 'arms', 'legs', 'feet', 'back'];
@@ -1103,6 +1122,7 @@ Object.assign(UI, {
         wrapper.appendChild(grid);
 
         view.appendChild(wrapper);
+        this.mountTown3dStage(wrapper, 'city', cid);
     },
 
     renderGhostCity: function() {
@@ -1226,6 +1246,7 @@ Object.assign(UI, {
         wrapper.appendChild(footerBtn);
 
         view.appendChild(wrapper);
+        this.mountTown3dStage(wrapper, 'ghost_city', 'ghost_city');
     },
 
     renderTownSquare: function(cityId) {
@@ -1447,6 +1468,7 @@ Object.assign(UI, {
         backBtn.onclick = () => UI.renderCity(cid);
         wrapper.appendChild(backBtn);
         view.appendChild(wrapper);
+        this.mountTown3dStage(wrapper, 'town_square', cid);
     },
 
     renderCaravanTravel: function(cityId) {
@@ -1536,6 +1558,7 @@ Object.assign(UI, {
         backBtn.onclick = () => UI.renderCity(cid);
         wrapper.appendChild(backBtn);
         view.appendChild(wrapper);
+        this.mountTown3dStage(wrapper, 'caravan_travel', cid);
     },
 
     renderCitadelArena: function(round = 1, playerScore = 0, foeScore = 0, lastNote = 'Wähle deine Kampfhaltung für Runde 1!') {
@@ -1630,6 +1653,7 @@ Object.assign(UI, {
 
         wrapper.querySelector('#btn-arena-back').onclick = () => UI.renderCity('steel_citadel');
         view.appendChild(wrapper);
+        this.mountTown3dStage(wrapper, 'citadel_arena', 'steel_citadel');
     },
 
     // ==========================================
@@ -1799,6 +1823,7 @@ Object.assign(UI, {
         wrapper.appendChild(footerBtn);
 
         view.appendChild(wrapper);
+        this.mountTown3dStage(wrapper, 'companions');
     },
 
     // ==========================================
@@ -2009,6 +2034,7 @@ Object.assign(UI, {
         wrapper.appendChild(footer);
 
         view.appendChild(wrapper);
+        this.mountTown3dStage(wrapper, 'bounties', cid);
     },
 
     // ==========================================
@@ -2116,6 +2142,7 @@ Object.assign(UI, {
         wrapper.appendChild(listContent);
 
         view.appendChild(wrapper);
+        this.mountTown3dStage(wrapper, 'shop');
 
         if(mode === 'buy') this.renderShopBuy(listContent);
         else this.renderShopSell(listContent);

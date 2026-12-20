@@ -547,6 +547,77 @@
             if (typeof window !== 'undefined' && window.World3DEngine && typeof window.World3DEngine.unmountVats === 'function') {
                 window.World3DEngine.unmountVats();
             }
+        },
+
+        isSceneActive: function() {
+            return Boolean(
+                this.isEnabled() &&
+                typeof window !== 'undefined' &&
+                window.World3DEngine &&
+                typeof window.World3DEngine.isSceneMounted === 'function' &&
+                window.World3DEngine.isSceneMounted()
+            );
+        },
+
+        ensureReadyForScene: function(hostEl, kind, opts = {}) {
+            if (!hostEl) return;
+            if (!this.isEnabled() || !detectWebGL()) {
+                hostEl.classList.add('hidden');
+                this.unmountScene();
+                return;
+            }
+            const applyMount = (engine) => {
+                if (!engine || typeof engine.mountScene !== 'function') return false;
+                if (!hostEl.isConnected || !this.isEnabled()) return false;
+                const ok = engine.mountScene(hostEl, kind, opts);
+                hostEl.classList.toggle('hidden', !ok);
+                return ok;
+            };
+            if (typeof window !== 'undefined' && window.World3DEngine) {
+                applyMount(window.World3DEngine);
+                return;
+            }
+            loadEngineScript()
+                .then((engine) => applyMount(engine))
+                .catch(() => {
+                    hostEl.classList.add('hidden');
+                    this.unmountScene();
+                });
+        },
+
+        syncScene: function(kind, opts = {}) {
+            if (!this.isSceneActive()) return false;
+            return Boolean(window.World3DEngine.syncScene(kind, opts));
+        },
+
+        unmountScene: function() {
+            if (typeof window !== 'undefined' && window.World3DEngine && typeof window.World3DEngine.unmountScene === 'function') {
+                window.World3DEngine.unmountScene();
+            }
+        },
+
+        ensureReadyForVault: function(hostEl) {
+            if (!hostEl || !this.isEnabled() || !detectWebGL()) return;
+            const applyMount = (engine) => {
+                if (!engine || typeof engine.mountVault !== 'function') return;
+                if (!hostEl.isConnected || !this.isEnabled()) return;
+                if (engine.mountVault(hostEl)) {
+                    hostEl.classList.add('has-vault-3d');
+                }
+            };
+            if (typeof window !== 'undefined' && window.World3DEngine) {
+                applyMount(window.World3DEngine);
+                return;
+            }
+            loadEngineScript()
+                .then((engine) => applyMount(engine))
+                .catch(() => {});
+        },
+
+        unmountVault: function() {
+            if (typeof window !== 'undefined' && window.World3DEngine && typeof window.World3DEngine.unmountVault === 'function') {
+                window.World3DEngine.unmountVault();
+            }
         }
     };
 })();

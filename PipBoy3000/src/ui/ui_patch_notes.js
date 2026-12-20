@@ -32,6 +32,16 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.24',
+    datum: '2026-11-24',
+    title: '3D-Bühnen für Lager, Städte, Geisterstadt & Vault-101-Tor (Phase 0 + 1A)',
+    punkte: [
+      'Modularisierte 3D-Engine (`src/game/world3d/palette.js`, `characters.js`, `scenes_diorama.js`, `world3d_engine.js`): Gemeinsame Low-Poly-Paletten, Spieler-/Begleiter-/NPC-Modelle und Szenen-Dioramen sind sauber in das Lazy-Bundle `world3d.js` entflochten.',
+      'Lager-3D-Diorama (`templates/camp.html`, `src/ui/ui_view_camp.js`): Das Zelt wächst optisch mit der Lagerstufe (inkl. Solar & Fahne), Lagerfeuer mit Glut-Partikeln und Grill/Topf/Kessel lodert live, die Lagertruhe öffnet beim Hineinsehen den Deckel und die Kamera schwenkt passend auf Feuer, Truhe oder Zelt.',
+      'Stadt-, Sperrzonen- & Vault-101-3D-Bühnen (`src/ui/ui_view_town.js`, `src/ui/ui_overlay_scenes.js`, `src/ui/ui_bug_report.js`): Rusty Springs (Wasserturm & Markt), Oase Neu-Arroyo (Hydroponik-Kuppel & Quelle), Stahl-Zitadelle (Radarturm & Arena-Ring) und die Geisterstadt (Ruinen & Rad-Sporen) erhalten eigene 3D-Kulissen mit Subview-Kamera-Fokus; `enterVault()` rollt ein echtes gezahntes 3D-Vault-101-Stahltor vor dem Tunnel zur Seite.'
+    ]
+  },
+  {
     version: '15.23',
     datum: '2026-11-24',
     title: 'Kamera-relative 3D-Steuerung, V.A.T.S.-Flügel-Fix & ruhige Körperteil-Anzeige',
@@ -147,7 +157,7 @@ window.GameData.RELEASED_PATCHES = [
     punkte: [
       'Kein Schwarzbild mehr nach Kampf-Reload (`src/game/game_core.js`, `src/ui/ui_render_core.js`, `src/game/game_combat.js`): Lädt ein Spielstand mit aktivem Kampf (`view === \'combat\'` und lebendem Gegner), stellt `Game.init()` den Kampf direkt im `#view-container` wieder her statt in `UI.isCombatLocked(\'map\')` hängen zu bleiben; defekte Kampfstände ohne Gegner oder bei gescheitertem Template-Load fallen sauber auf die Karte zurück.',
       'Leer-Container-Schutz in `UI.switchView` & Abbruch-Cleanup in `Combat.start`: Blockiert ein laufender Kampf den Wechsel zu einer anderen Ansicht bei leerem `#view-container`, wird automatisch die Kampf-Ansicht nachgeladen; schlägt der Kampf-Template-Aufruf fehl, wird der Kampf-Lock wieder zurückgesetzt.',
-      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.23`, `app.css?v=15.23`, `app.js?v=15.23` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
+      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.24`, `app.css?v=15.24`, `app.js?v=15.24` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
     ]
   },
   {

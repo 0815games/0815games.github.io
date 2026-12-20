@@ -375,6 +375,9 @@
 .z-\[2100\] {
     z-index: 2100
 }
+.z-\[2\] {
+    z-index: 2
+}
 .z-\[3000\] {
     z-index: 3000
 }
@@ -657,6 +660,9 @@
 }
 .h-32 {
     height: 8rem
+}
+.h-36 {
+    height: 9rem
 }
 .h-4 {
     height: 1rem
@@ -4013,6 +4019,12 @@
     }
     .sm\:h-28 {
         height: 7rem
+    }
+    .sm\:h-40 {
+        height: 10rem
+    }
+    .sm\:h-44 {
+        height: 11rem
     }
     .sm\:h-\[76px\] {
         height: 76px

@@ -20,6 +20,11 @@
 
 # CHANGELOG
 
+## v15.24 (3D-Bühnen für Lager, Städte, Geisterstadt & Vault-101-Tor, 2026-11-24)
+- **3D-Engine modularisiert (`src/game/world3d/palette.js`, `characters.js`, `scenes_diorama.js`, `world3d_engine.js`)**: Paletten, geteilte Geometrien, Spielfiguren und die neuen Szenen-Dioramen sind sauber aus `world3d_engine.js` ausgelagert und werden über `entries.mjs` gemeinsam in `world3d.js` gebündelt.
+- **Lager-3D-Bühne (`templates/camp.html`, `src/ui/ui_view_camp.js`)**: Stufenabhängiges Zelt (inkl. Solarpanel & Fahne), animiertes Lagerfeuer mit Glut-Partikeln und Grill/Topf/Kessel, öffnende Lagertruhe sowie automatische Kamera-Schwenks zwischen Übersicht, Kochen, Truhe und Schlafen.
+- **Stadt-, Sperrzonen- & Vault-101-3D-Szenen (`src/ui/ui_view_town.js`, `src/ui/ui_overlay_scenes.js`, `src/game/world3d_bridge.js`, `src/ui/ui_bug_report.js`)**: Eigene 3D-Kulissen für Rusty Springs, Oase Neu-Arroyo, Stahl-Zitadelle (inkl. Stählernem Ring & Radar) und Geisterstadt (Ruinen, Funkbake & Sporen) mit passendem Kameraziel je Unteransicht; das Vault-101-Intro rollt ein gezahntes 3D-Stahltor in den Korridor auf.
+
 ## v15.23 (Kamera-relative 3D-Steuerung, V.A.T.S.-Flügel-Fix & ruhige Körperteil-Anzeige, 2026-11-24)
 - **Kamera-relative 3D-Steuerung (`src/ui/ui_input.js`, `src/game/world3d_bridge.js`)**: `World3D.getOrbitYaw()` und `UI.resolveMapMoveDirection()` drehen `WASD`, Pfeiltasten und Touch-Joystick-Eingaben auf der Sektor-Karte passend zur aktuellen 3D-Kamerarotation (`orbit.yaw`).
 - **V.A.T.S.-Flügelmodell & 2D/3D-Anker (`src/game/world3d_engine.js`, `src/game/world3d_bridge.js`, `src/ui/ui_view_combat.js`)**: `bloatfly` und `cazador` nutzen am Thorax angebrachte Flügel-Pivots mit symmetrischem Flügelschlag um `baseRotZ`; `_resolveVatsPartFocusPoint()` fokussiert bei paarigen Gliedmaßen/Flügeln den kamera-nächsten Flügel statt dem leeren Schwerpunkt bei `x = 0`, `getVatsProjectedAnchors()` führt SVG-Führungslinien im 3D-V.A.T.S. live nach und die 2D-Anker von Blähfliege/Cazador treffen die echten Körperteile.
@@ -76,7 +81,7 @@
 ## v15.12 (Kampf-Reload-Rettung, Cache-Busting & CRT-Monitor-Politur, 2026-11-24)
 - **Kampf-Reload-Schwarzbild behoben (`src/game/game_core.js`, `src/ui/ui_render_core.js`, `src/game/game_combat.js`)**: `Game.init()` prüft beim Laden gespeicherte aktive Kämpfe (`view === 'combat'` mit lebendem Gegner) und stellt die Kampfansicht samt V.A.T.S.-Zustand wieder her, statt `UI.switchView('map')` in `UI.isCombatLocked('map')` mit leerem/schwarzem `#view-container` zu blockieren; verwaiste oder fehlgeschlagene Kampf-Saves setzen sauber auf `'map'` zurück.
 - **`UI.switchView` & `Combat.start` abgesichert**: Bei leerem `#view-container` während aktiver Kampfsperre lenkt `UI.switchView` auf `'combat'` um und liefert explizite `true`/`false`-Rückgaben; `Combat.start` räumt bei fehlgeschlagenem View-Wechsel `Game.state.view`/`enemy` sowie `Combat.enemy` wieder auf.
-- **Cache-Busting (`15.12`) & Firebase-Rules-Test-Pfad**: Version `15.12` erzwingt frische `style.css?v=15.23`/`sw.js`-Caches (Behebung von gestylten CRT-Header-Restcaches auf iOS Safari) und `firebase/rules-test/guest-save-integration.test.mjs` verweist korrigiert auf `../../src/coop/coop_guards.js`.
+- **Cache-Busting (`15.12`) & Firebase-Rules-Test-Pfad**: Version `15.12` erzwingt frische `style.css?v=15.24`/`sw.js`-Caches (Behebung von gestylten CRT-Header-Restcaches auf iOS Safari) und `firebase/rules-test/guest-save-integration.test.mjs` verweist korrigiert auf `../../src/coop/coop_guards.js`.
 
 ## v15.11 (Aufgeräumtes Karten-HUD, Radar-Weltkarte, 60-FPS-Schleife, Mobil-V.A.T.S., Weltkarten-Buttons & Perk-Scrollschutz, 2026-11-24)
 - **Sektor-HUD rechts am Radar & Radar-Tap (`src/ui/ui_render_core.js`, `src/game/game_render.js`, `src/ui/ui_input.js`, `shell/style.css`)**: `.sector-hud-top` (`#val-sector-display` + `#nav-pfeil`) sitzt kompakt unter dem Sektor-Radar oben rechts und gibt die obere Bildschirmmitte frei; ein Klick/Tap aufs Radar (`UI._isClientInRadar`) öffnet direkt die Weltkarte (`UI.switchView('worldmap')`).
