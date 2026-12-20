@@ -8,11 +8,16 @@ window.TerrainSystem = {
     ELEV_TILE_MAP: {
         h: 1,
         '^': 2,
-        Y: 3
+        Y: 3,
+        '~': -1
     },
 
     isHighTile: function(t) {
         return t === 'h' || t === '^' || t === 'Y';
+    },
+
+    isDepthTile: function(t) {
+        return t === '~';
     },
 
     getElevationAtTile: function(state, tx, ty) {
@@ -30,15 +35,30 @@ window.TerrainSystem = {
         const py = ty !== undefined ? ty : state?.player?.y;
         const level = this.getElevationAtTile(state, px, py);
         const isHighGround = level >= 1;
+        const isDepth = level < 0;
         const row = (state && Array.isArray(state.currentMap) && Number.isFinite(Math.floor(Number(py))))
             ? state.currentMap[Math.floor(Number(py))]
             : null;
         const tile = (row && Number.isFinite(Math.floor(Number(px)))) ? (row[Math.floor(Number(px))] || '.') : '.';
+        if (isDepth) {
+            return {
+                tile,
+                level,
+                isHighGround: false,
+                isDepth: true,
+                label: 'FURT / SENKE',
+                losBonus: 0,
+                vatsRangedHitBonus: 0,
+                vatsMeleeHitBonus: 0,
+                radCloudDampen: 1
+            };
+        }
         if (!isHighGround) {
             return {
                 tile,
                 level: 0,
                 isHighGround: false,
+                isDepth: false,
                 label: (state && (state.dungeonLevel || 0) > 0) ? 'UNTERTAGE' : 'EBENE',
                 losBonus: 0,
                 vatsRangedHitBonus: 0,
@@ -46,10 +66,37 @@ window.TerrainSystem = {
                 radCloudDampen: 1
             };
         }
+        if (level >= 3) {
+            return {
+                tile,
+                level,
+                isHighGround: true,
+                isDepth: false,
+                label: 'GIPFEL',
+                losBonus: 4,
+                vatsRangedHitBonus: 18,
+                vatsMeleeHitBonus: 8,
+                radCloudDampen: 0.4
+            };
+        }
+        if (level === 2) {
+            return {
+                tile,
+                level,
+                isHighGround: true,
+                isDepth: false,
+                label: 'BERGPASS',
+                losBonus: 3,
+                vatsRangedHitBonus: 14,
+                vatsMeleeHitBonus: 6,
+                radCloudDampen: 0.55
+            };
+        }
         return {
             tile,
             level,
             isHighGround: true,
+            isDepth: false,
             label: 'ANHÖHE',
             losBonus: 2,
             vatsRangedHitBonus: 10,

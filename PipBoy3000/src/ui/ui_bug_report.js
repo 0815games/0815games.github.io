@@ -152,8 +152,16 @@
                 : { left: targetRect.left || 0, top: targetRect.top || 0, width: srcCanvas.width, height: srcCanvas.height };
             if (!cRect || cRect.width < 2 || cRect.height < 2) continue;
 
-            const isSceneCanvas = srcCanvas.id === 'game-canvas' || srcCanvas.id === 'world-map-canvas' || srcCanvas.id === 'char-silhouette-canvas' ||
-                (cRect.width >= (targetRect.width || 320) * 0.4 && cRect.height >= (targetRect.height || 240) * 0.3);
+            const isOverlayRadar = srcCanvas.id === 'world3d-radar-canvas';
+            const isSceneCanvas = !isOverlayRadar && (
+                srcCanvas.id === 'game-canvas' ||
+                srcCanvas.id === 'world-map-canvas' ||
+                srcCanvas.id === 'char-silhouette-canvas' ||
+                srcCanvas.id === 'world3d-canvas' ||
+                srcCanvas.id === 'worldmap-holo-canvas' ||
+                srcCanvas.id === 'vats-3d-canvas' ||
+                (cRect.width >= (targetRect.width || 320) * 0.4 && cRect.height >= (targetRect.height || 240) * 0.3)
+            );
 
             let clipRect = null;
             const vc = srcCanvas.closest ? srcCanvas.closest('#view-container') : null;
@@ -282,6 +290,10 @@
                 '#main-panel',
                 '#view-container',
                 '#map-view',
+                '#world3d-stage',
+                '#worldmap-holo-stage',
+                '#vats-3d-stage',
+                '.vats-monster-frame',
                 '.pip-window',
                 '.pip-window--map',
                 '.worldmap-stage',
@@ -471,7 +483,12 @@
         }
 
         let drawY = 58;
-        const liveCanvas = target.querySelector('#world-map-canvas, #game-canvas, canvas');
+        const visible3DCanvas = Array.from(target.querySelectorAll('#worldmap-holo-canvas, #world3d-canvas, #vats-3d-canvas'))
+            .find(c => {
+                const st = typeof window.getComputedStyle === 'function' ? window.getComputedStyle(c) : null;
+                return (!st || (st.display !== 'none' && st.visibility !== 'hidden')) && c.width > 0 && c.height > 0;
+            });
+        const liveCanvas = visible3DCanvas || target.querySelector('#world-map-canvas, #game-canvas, canvas');
         const enemyImg = !liveCanvas ? target.querySelector('#enemy-img') : null;
         if (liveCanvas && liveCanvas.width > 0 && liveCanvas.height > 0 && typeof ctx.drawImage === 'function') {
             try {
@@ -609,6 +626,22 @@
             const rect = typeof target.getBoundingClientRect === 'function'
                 ? target.getBoundingClientRect()
                 : {width: 480, height: 720};
+
+            // Vor der Screenshot-Erfassung aktiven WebGL-3D-Puffer frisch rendern
+            try {
+                const eng = typeof window !== 'undefined' ? window.World3DEngine : null;
+                if (eng) {
+                    if (typeof eng.isMounted === 'function' && eng.isMounted() && typeof Game !== 'undefined' && typeof eng.sync === 'function') {
+                        eng.sync(Game, Game.state?.player, undefined, undefined);
+                    }
+                    if (typeof eng.isWorldMapMounted === 'function' && eng.isWorldMapMounted() && typeof eng.renderWorldMapFrame === 'function') {
+                        eng.renderWorldMapFrame();
+                    }
+                    if (typeof eng.isVatsMounted === 'function' && eng.isVatsMounted() && typeof eng.renderVatsFrame === 'function') {
+                        eng.renderVatsFrame();
+                    }
+                }
+            } catch (_) {}
 
             try {
                 const domShot = await rasterizeForeignObject(target, rect, excludeSelector);

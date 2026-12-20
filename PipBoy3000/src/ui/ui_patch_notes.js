@@ -32,6 +32,27 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.22',
+    datum: '2026-11-24',
+    title: '3D-Minimap-Rotation, 3D-Navigationspfeil, begehbare Höhen/Tiefen, 3D-V.A.T.S.-Detailmodelle & Live-Bild-Fix',
+    punkte: [
+      'Mitdrehende 3D-Minimap & Navigationspfeil (`src/game/game_radar.js`, `src/ui/ui_navigation.js`, `src/game/world3d_engine.js`): Die Sektor-Minimap im 3D-Modus rotiert nun inklusive wanderndem Kompass-`N` live mit `orbit.yaw`, zeigt die Navigationsrichtung auf Minimap, schwebendem 3D-Pfeil, 3D-Weltkarten-Hologramm und dem mitdrehenden HUD-Kompass `#nav-pfeil`.',
+      'Begehbare Höhen (`h`, `^`, `Y`) und Tiefen (`~`) in 2D & 3D + Sektor-Ausbruchsschutz (`src/game/game_map.js`, `src/game/game_terrain.js`, `src/game/game_render.js`, `src/ui/ui_input.js`, `src/game/world3d_engine.js`): Oberwelt-Berge (`^`/`Y`) und Flussfurten/Senken (`~`) sind nun in 2D und 3D inkl. Klick-to-Move und gestufter 3D-Terrassenhöhe begehbar; `ensureWalkableSpawn()` öffnet per BFS zusätzlich jeden eingeschlossenen Alt-Sektor zum Rand.',
+      'Hochdetaillierte 3D-V.A.T.S.-Gegnermodelle & Arena (`src/game/world3d_engine.js`): Alle 19 Gegner-Archetypen erhielten gegliederte organische/mechanische 3D-Modelle (Schattenwurf, Augen, Hörner, Scheren, Waffen, Skorpionschwanz, Protectron-Glasdom, Sentry-Minigun), biomspezifische Arena-Requisiten, ein 3D-Ziel-Bracket und direktes Körperteil-Raycasting per Tap/Klick.',
+      'Bug-Report-Live-Vorschau im 3D-Modus & Three.js-Fix (`src/game/world3d_engine.js`, `src/ui/ui_bug_report.js`): Alle drei WebGL-Renderer nutzen `preserveDrawingBuffer: true` sowie `THREE.PCFShadowMap` (ohne Deprecation-Warnung), und die Screenshot-Erfassung priorisiert `#world3d-canvas`, `#worldmap-holo-canvas` und `#vats-3d-canvas` sauber.'
+    ]
+  },
+  {
+    version: '15.21',
+    datum: '2026-12-19',
+    title: '2D/3D-Abfrage nach Charakter-Start & geschützter Einstellungs-Wechsel',
+    punkte: [
+      '2D/3D-Auswahl nach START (`shell/index.html`, `src/ui/ui_core.js`, `src/ui/ui_input.js`): Die übersehene Modus-Leiste unten im Charakter-Menü ist entfernt; direkt nach `START` (oder Charakter-Erstellung) erscheint nun eine eigene Frage zwischen **Standard 2D** und **Experimentelles 3D**.',
+      'Ingame-Wechsel nur in der Spielwelt mit Speichern & Neustart (`src/ui/ui_settings.js`, `src/game/world3d_bridge.js`): Der Moduswechsel erfolgt im Spiel ausschließlich über die Einstellungen, ist nur in der Spielwelt (`view === "map"`, außerhalb von Kampf, Minispielen und Koop-Gastsperre) freigeschaltet, sichert den Spielstand vorab und lädt das Spiel sauber neu.',
+      'Einheitliche Ansicht ohne Kampf-/HUD-Umschalter (`src/ui/ui_render_core.js`, `templates/worldmap.html`, `src/ui/ui_view_combat.js`): Direkte Live-Umschalter auf Sektor-Karte, Weltkarte und im V.A.T.S.-Kampf wurden entfernt — Sektor, Weltkarten-Hologramm und V.A.T.S. folgen einheitlich der gewählten Ansicht.'
+    ]
+  },
+  {
     version: '15.20',
     datum: '2026-12-19',
     title: '3D-V.A.T.S.-Kampfbühne, mehr 3D-Details, Ödland-Bugs & 3D-Bugfixes',
@@ -116,7 +137,7 @@ window.GameData.RELEASED_PATCHES = [
     punkte: [
       'Kein Schwarzbild mehr nach Kampf-Reload (`src/game/game_core.js`, `src/ui/ui_render_core.js`, `src/game/game_combat.js`): Lädt ein Spielstand mit aktivem Kampf (`view === \'combat\'` und lebendem Gegner), stellt `Game.init()` den Kampf direkt im `#view-container` wieder her statt in `UI.isCombatLocked(\'map\')` hängen zu bleiben; defekte Kampfstände ohne Gegner oder bei gescheitertem Template-Load fallen sauber auf die Karte zurück.',
       'Leer-Container-Schutz in `UI.switchView` & Abbruch-Cleanup in `Combat.start`: Blockiert ein laufender Kampf den Wechsel zu einer anderen Ansicht bei leerem `#view-container`, wird automatisch die Kampf-Ansicht nachgeladen; schlägt der Kampf-Template-Aufruf fehl, wird der Kampf-Lock wieder zurückgesetzt.',
-      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.20`, `app.css?v=15.20`, `app.js?v=15.20` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
+      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.22`, `app.css?v=15.22`, `app.js?v=15.22` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
     ]
   },
   {

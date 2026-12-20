@@ -326,7 +326,11 @@ window.Navigation = {
             ctx.fill();
             ctx.restore();
         } else {
-            ctx.rotate(info.grad * Math.PI / 180);
+            const camYaw = (typeof window !== 'undefined' && window.World3D && typeof window.World3D.isActive === 'function' && window.World3D.isActive() && window.World3DEngine && window.World3DEngine.orbit)
+                ? (Number(window.World3DEngine.orbit.yaw) || 0)
+                : 0;
+            const needleDeg = info.grad + (camYaw * 180 / Math.PI);
+            ctx.rotate(needleDeg * Math.PI / 180);
             const r = Math.min(w, h) / 2 - 4;
             // Nadel: gefuellte Spitze nach oben (Norden), Schwanz als Linie.
             // Die Spitze ist oben, weil rotate(0) nach Norden zeigt.

@@ -9,14 +9,8 @@
     let _loadFailed = false;
     let _webglSupported = null;
     let _loading = false;
-    let _holoEnabled = false;
+    let _holoOverride = null;
     let _vats3dOverride = null;
-
-    try {
-        if (typeof localStorage !== 'undefined') {
-            _holoEnabled = localStorage.getItem('pipboy_worldmap_holo') === '1';
-        }
-    } catch (_) {}
 
     function getVersion() {
         try {
@@ -110,24 +104,14 @@
         const mapBtn = document.getElementById('btn-toggle-3d');
         if (mapBtn) {
             mapBtn.textContent = is3d ? (_loading ? '3D…' : '2D') : '3D';
-            mapBtn.title = is3d
-                ? 'Zurück zur klassischen 2D-Pip-Boy-Karte'
-                : 'Optionale 3D-Diorama-Ansicht einschalten';
             mapBtn.setAttribute('aria-pressed', is3d ? 'true' : 'false');
-            mapBtn.classList.toggle('border-cyan-400', is3d);
-            mapBtn.classList.toggle('text-cyan-300', is3d);
-            mapBtn.classList.toggle('bg-cyan-950/60', is3d);
-            mapBtn.classList.toggle('border-green-700', !is3d);
-            mapBtn.classList.toggle('text-[#39ff14]', !is3d);
         }
 
         const holoBtn = document.getElementById('worldmap-holo-btn');
         if (holoBtn) {
-            holoBtn.textContent = _holoEnabled ? '2D KARTE' : '3D HOLO';
-            holoBtn.setAttribute('aria-pressed', _holoEnabled ? 'true' : 'false');
-            holoBtn.classList.toggle('border-cyan-400', _holoEnabled);
-            holoBtn.classList.toggle('text-cyan-300', _holoEnabled);
-            holoBtn.classList.toggle('bg-cyan-950/60', _holoEnabled);
+            const hOn = window.World3D.isWorldMapHoloEnabled();
+            holoBtn.textContent = hOn ? '2D KARTE' : '3D HOLO';
+            holoBtn.setAttribute('aria-pressed', hOn ? 'true' : 'false');
         }
 
         const vatsBtn = document.getElementById('btn-vats-3d-toggle');
@@ -135,25 +119,7 @@
             const vOn = window.World3D.isVats3dEnabled();
             vatsBtn.textContent = vOn ? '2D' : '3D';
             vatsBtn.setAttribute('aria-pressed', vOn ? 'true' : 'false');
-            vatsBtn.classList.toggle('border-cyan-400', vOn);
-            vatsBtn.classList.toggle('text-cyan-300', vOn);
-            vatsBtn.classList.toggle('bg-cyan-950/75', vOn);
         }
-
-        document.querySelectorAll('[data-render-mode-choice]').forEach((btn) => {
-            const val = btn.getAttribute('data-render-mode-choice');
-            const active = val === mode;
-            btn.setAttribute('aria-pressed', active ? 'true' : 'false');
-            btn.classList.toggle('border-[#39ff14]', active && val === '2d');
-            btn.classList.toggle('text-[#39ff14]', active && val === '2d');
-            btn.classList.toggle('bg-green-950/60', active && val === '2d');
-            btn.classList.toggle('border-cyan-400', active && val === '3d');
-            btn.classList.toggle('text-cyan-300', active && val === '3d');
-            btn.classList.toggle('bg-cyan-950/60', active && val === '3d');
-            btn.classList.toggle('font-bold', active);
-            btn.classList.toggle('border-green-900', !active);
-            btn.classList.toggle('text-green-600', !active);
-        });
     }
 
     window.World3D = {
@@ -230,6 +196,50 @@
             }
         },
 
+        canSwitchInGame: function() {
+            if (typeof Game === 'undefined' || !Game.state || Game.state.isGameOver) return false;
+            if (Game.state.view !== 'map') return false;
+            if (typeof UI !== 'undefined' && typeof UI.isCombatActive === 'function' && UI.isCombatActive()) return false;
+            if (typeof MiniGames !== 'undefined' && MiniGames.active) return false;
+            if (typeof window !== 'undefined' && window.CoopSaveGuard && typeof window.CoopSaveGuard.isLocked === 'function' && window.CoopSaveGuard.isLocked()) return false;
+            if (typeof window !== 'undefined' && window.CoopReloadBarrier && typeof window.CoopReloadBarrier.isBlocked === 'function' && window.CoopReloadBarrier.isBlocked()) return false;
+            return true;
+        },
+
+        switchModeWithSaveAndReload: async function(mode) {
+            const target = mode === '3d' ? '3d' : '2d';
+            if (!this.canSwitchInGame()) {
+                return { ok: false, reason: 'not_in_world' };
+            }
+            if (target === '3d' && !detectWebGL()) {
+                writeConfiguredMode('2d');
+                this.unmount();
+                updateUiIndicators();
+                return { ok: false, reason: 'no_webgl' };
+            }
+            writeConfiguredMode(target);
+            updateUiIndicators();
+            if (typeof Game !== 'undefined' && Game.state && typeof Game.saveGame === 'function') {
+                try {
+                    const saveRes = Game.saveGame(true);
+                    const pending = [Promise.resolve(saveRes)];
+                    if (typeof Network !== 'undefined' && Network.pendingSaves && typeof Network.pendingSaves[Symbol.iterator] === 'function') {
+                        for (const p of Network.pendingSaves) pending.push(Promise.resolve(p));
+                    }
+                    await Promise.race([
+                        Promise.allSettled(pending),
+                        new Promise((resolve) => setTimeout(resolve, 4000))
+                    ]);
+                } catch (_) { /* Lokal in localStorage bereits gesichert */ }
+            }
+            if (typeof window !== 'undefined' && window.PipSettings && typeof window.PipSettings.reloadGame === 'function') {
+                window.PipSettings.reloadGame();
+            } else if (typeof window !== 'undefined' && window.location && typeof window.location.reload === 'function') {
+                window.location.reload();
+            }
+            return { ok: true, mode: target };
+        },
+
         toggleMode: function() {
             const next = this.isEnabled() ? '2d' : '3d';
             return this.setMode(next);
@@ -304,12 +314,13 @@
         },
 
         isWorldMapHoloEnabled: function() {
-            return Boolean(_holoEnabled);
+            if (typeof _holoOverride === 'boolean') return _holoOverride;
+            return this.isEnabled();
         },
 
         isWorldMapHoloActive: function() {
             return Boolean(
-                _holoEnabled &&
+                this.isWorldMapHoloEnabled() &&
                 typeof window !== 'undefined' &&
                 window.World3DEngine &&
                 typeof window.World3DEngine.isWorldMapMounted === 'function' &&
@@ -323,8 +334,7 @@
         setWorldMapHolo: async function(enabled, opts = {}) {
             const want = Boolean(enabled);
             if (!want) {
-                _holoEnabled = false;
-                try { if (typeof localStorage !== 'undefined') localStorage.setItem('pipboy_worldmap_holo', '0'); } catch (_) {}
+                _holoOverride = false;
                 this.unmountWorldMap();
                 updateUiIndicators();
                 if (typeof UI !== 'undefined' && typeof UI.renderWorldMap === 'function' && typeof Game !== 'undefined' && Game.state && Game.state.view === 'worldmap') {
@@ -334,27 +344,25 @@
                 return false;
             }
             if (!detectWebGL()) {
-                _holoEnabled = false;
-                try { if (typeof localStorage !== 'undefined') localStorage.setItem('pipboy_worldmap_holo', '0'); } catch (_) {}
+                _holoOverride = false;
                 updateUiIndicators();
                 if (!opts.silent && typeof UI !== 'undefined' && typeof UI.log === 'function') {
                     UI.log('ℹ️ 3D-Weltkarten-Hologramm benötigt WebGL — bleibe bei 2D-Weltkarte.', 'text-yellow-400');
                 }
                 return false;
             }
-            _holoEnabled = true;
-            try { if (typeof localStorage !== 'undefined') localStorage.setItem('pipboy_worldmap_holo', '1'); } catch (_) {}
+            _holoOverride = true;
             updateUiIndicators();
             try {
                 const engine = await loadEngineScript();
                 updateUiIndicators();
-                if (_holoEnabled && typeof Game !== 'undefined' && Game.state && Game.state.view === 'worldmap') {
+                if (this.isWorldMapHoloEnabled() && typeof Game !== 'undefined' && Game.state && Game.state.view === 'worldmap') {
                     if (engine && typeof engine.mountWorldMap === 'function') engine.mountWorldMap();
                     if (typeof UI !== 'undefined' && typeof UI.renderWorldMap === 'function') UI.renderWorldMap();
                 }
                 return true;
             } catch (_) {
-                _holoEnabled = false;
+                _holoOverride = false;
                 this.unmountWorldMap();
                 updateUiIndicators();
                 return false;
@@ -362,17 +370,17 @@
         },
 
         toggleWorldMapHolo: function() {
-            return this.setWorldMapHolo(!_holoEnabled);
+            return this.setWorldMapHolo(!this.isWorldMapHoloEnabled());
         },
 
         ensureReadyForWorldMap: function() {
             updateUiIndicators();
-            if (!_holoEnabled) {
+            if (!this.isWorldMapHoloEnabled()) {
                 this.unmountWorldMap();
                 return;
             }
             if (!detectWebGL()) {
-                _holoEnabled = false;
+                _holoOverride = false;
                 this.unmountWorldMap();
                 updateUiIndicators();
                 return;
@@ -384,20 +392,20 @@
             loadEngineScript()
                 .then((engine) => {
                     updateUiIndicators();
-                    if (_holoEnabled && typeof Game !== 'undefined' && Game.state && Game.state.view === 'worldmap') {
+                    if (this.isWorldMapHoloEnabled() && typeof Game !== 'undefined' && Game.state && Game.state.view === 'worldmap') {
                         if (engine && typeof engine.mountWorldMap === 'function') engine.mountWorldMap();
                         if (typeof UI !== 'undefined' && typeof UI.renderWorldMap === 'function') UI.renderWorldMap();
                     }
                 })
                 .catch(() => {
-                    _holoEnabled = false;
+                    _holoOverride = false;
                     this.unmountWorldMap();
                     updateUiIndicators();
                 });
         },
 
         syncWorldMap: function(ui, game) {
-            if (!_holoEnabled) return false;
+            if (!this.isWorldMapHoloEnabled()) return false;
             if (typeof window === 'undefined' || !window.World3DEngine) return false;
             try {
                 if (!window.World3DEngine.isWorldMapMounted()) {
@@ -405,7 +413,7 @@
                 }
                 return window.World3DEngine.syncWorldMap(ui, game);
             } catch (_) {
-                _holoEnabled = false;
+                _holoOverride = false;
                 this.unmountWorldMap();
                 updateUiIndicators();
                 return false;

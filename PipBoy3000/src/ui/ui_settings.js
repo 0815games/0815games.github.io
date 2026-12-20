@@ -87,6 +87,11 @@
             this.apply();
             return { ...current };
         },
+        reloadGame: function() {
+            if (typeof window !== 'undefined' && window.location && typeof window.location.reload === 'function') {
+                window.location.reload();
+            }
+        },
         apply: function() {
             if (typeof document === 'undefined' || !document.body) return;
             document.body.classList.toggle('no-crt', !current.crtEffects);
@@ -617,6 +622,13 @@ Object.assign(UI, {
                     </button>
                 </div>`;
 
+            const canSwitchRenderMode = (typeof window !== 'undefined' && window.World3D && typeof window.World3D.canSwitchInGame === 'function')
+                ? window.World3D.canSwitchInGame()
+                : Boolean(typeof Game !== 'undefined' && Game.state && !Game.state.isGameOver && Game.state.view === 'map');
+            const renderModeDesc = canSwitchRenderMode
+                ? 'Wechsel zwischen Standard 2D und Experimentellem 3D. Beim Umschalten wird dein Spielstand gespeichert und das Spiel neu geladen.'
+                : '<span class="text-yellow-400">🔒 Wechsel nur in der Spielwelt (Karten-Ansicht, außerhalb von Kampf &amp; Minispielen) möglich.</span>';
+
             box.innerHTML = `
                 <div class="pip-header mb-3">
                     <h2 class="pip-title">SYSTEM-EINSTELLUNGEN</h2>
@@ -659,11 +671,11 @@ Object.assign(UI, {
                         <div class="text-yellow-400 font-bold text-xs tracking-[0.2em] mb-2 uppercase">Grafik & Effekte</div>
                         <div class="space-y-2">
                             <div class="pip-card flex flex-col gap-2 p-3">
-                                <div class="text-green-300 font-bold text-base tracking-wide">KARTEN-ANSICHT (2D / 3D DIORAMA)</div>
-                                <div class="text-green-600 font-mono text-xs">Klassisches 2D-Pip-Boy-Raster bleibt Standard; optional als interaktives Low-Poly-3D-Diorama.</div>
+                                <div class="text-green-300 font-bold text-base tracking-wide">KARTEN-ANSICHT (2D / 3D)</div>
+                                <div id="settings-rendermode-desc" class="text-green-600 font-mono text-xs">${renderModeDesc}</div>
                                 <div class="grid grid-cols-2 gap-2">
-                                    <button type="button" data-setting-rendermode="2d" class="action-button text-xs py-1 ${s.renderMode !== '3d' ? 'border-green-400 text-[#39ff14] bg-green-950/60 font-bold' : 'border-green-800 text-green-500'}">2D PIP-BOY (KLASSIK)</button>
-                                    <button type="button" data-setting-rendermode="3d" class="action-button text-xs py-1 ${s.renderMode === '3d' ? 'border-cyan-400 text-cyan-300 bg-cyan-950/50 font-bold' : 'border-cyan-800 text-cyan-500'}">3D DIORAMA (BETA)</button>
+                                    <button type="button" data-setting-rendermode="2d" ${canSwitchRenderMode ? '' : 'disabled'} class="action-button text-xs py-1 ${s.renderMode !== '3d' ? 'border-green-400 text-[#39ff14] bg-green-950/60 font-bold' : 'border-green-800 text-green-500'} ${canSwitchRenderMode ? '' : 'opacity-50 cursor-not-allowed'}">STANDARD 2D</button>
+                                    <button type="button" data-setting-rendermode="3d" ${canSwitchRenderMode ? '' : 'disabled'} class="action-button text-xs py-1 ${s.renderMode === '3d' ? 'border-cyan-400 text-cyan-300 bg-cyan-950/50 font-bold' : 'border-cyan-800 text-cyan-500'} ${canSwitchRenderMode ? '' : 'opacity-50 cursor-not-allowed'}">EXPERIMENTELLES 3D (BETA)</button>
                                 </div>
                             </div>
                             <div class="pip-card flex flex-col gap-2 p-3">
@@ -727,14 +739,53 @@ Object.assign(UI, {
             });
 
             box.querySelectorAll('[data-setting-rendermode]').forEach(btn => {
-                btn.onclick = () => {
-                    const mode = btn.getAttribute('data-setting-rendermode');
+                btn.onclick = async () => {
+                    const mode = btn.getAttribute('data-setting-rendermode') === '3d' ? '3d' : '2d';
+                    const allowed = (typeof window !== 'undefined' && window.World3D && typeof window.World3D.canSwitchInGame === 'function')
+                        ? window.World3D.canSwitchInGame()
+                        : Boolean(typeof Game !== 'undefined' && Game.state && !Game.state.isGameOver && Game.state.view === 'map');
+                    if (!allowed) {
+                        if (typeof UI !== 'undefined' && typeof UI.log === 'function') {
+                            UI.log('🔒 Grafik-Modus kann nur in der Spielwelt gewechselt werden.', 'text-yellow-400');
+                        }
+                        return;
+                    }
+                    const currentMode = window.PipSettings.get('renderMode') === '3d' ? '3d' : '2d';
+                    if (mode === currentMode) {
+                        if (window.PipAudio) window.PipAudio.play('click');
+                        return;
+                    }
+                    if (mode === '3d' && window.World3D && typeof window.World3D.supportsWebGL === 'function' && !window.World3D.supportsWebGL()) {
+                        if (typeof window !== 'undefined' && window.PipDialog && typeof window.PipDialog.info === 'function') {
+                            await window.PipDialog.info({
+                                titel: '3D NICHT VERFÜGBAR',
+                                text: 'Dieses Gerät oder dieser Browser unterstützt kein WebGL. Standard 2D bleibt aktiv.'
+                            });
+                        } else if (typeof UI !== 'undefined' && typeof UI.log === 'function') {
+                            UI.log('ℹ️ 3D-Ansicht benötigt WebGL — bleibe bei Standard 2D.', 'text-yellow-400');
+                        }
+                        return;
+                    }
                     if (window.PipAudio) window.PipAudio.play('click');
-                    if (window.World3D && typeof window.World3D.setMode === 'function') {
-                        window.World3D.setMode(mode).then(() => renderBody());
+                    const confirmed = (typeof window !== 'undefined' && window.PipDialog && typeof window.PipDialog.confirm === 'function')
+                        ? await window.PipDialog.confirm({
+                            titel: 'ANSICHT WECHSELN?',
+                            text: `Zu ${mode === '3d' ? 'Experimentellem 3D' : 'Standard 2D'} wechseln? Dein aktueller Spielstand wird vorher gespeichert und das Spiel wird neu geladen.`,
+                            bestaetigen: 'SPEICHERN & NEU LADEN',
+                            abbrechen: 'ABBRECHEN'
+                        })
+                        : true;
+                    if (!confirmed) return;
+                    if (window.World3D && typeof window.World3D.switchModeWithSaveAndReload === 'function') {
+                        await window.World3D.switchModeWithSaveAndReload(mode);
                     } else {
                         window.PipSettings.set('renderMode', mode);
-                        renderBody();
+                        if (typeof Game !== 'undefined' && Game.state && typeof Game.saveGame === 'function') {
+                            await Promise.resolve(Game.saveGame(true));
+                        }
+                        if (typeof window.PipSettings.reloadGame === 'function') {
+                            window.PipSettings.reloadGame();
+                        }
                     }
                 };
             });
@@ -820,7 +871,11 @@ Object.assign(UI, {
             const resetBtn = box.querySelector('#btn-settings-reset');
             if (resetBtn) {
                 resetBtn.onclick = () => {
+                    const activeRenderMode = window.PipSettings.get('renderMode');
                     window.PipSettings.reset();
+                    if (typeof Game !== 'undefined' && Game.state && activeRenderMode === '3d') {
+                        window.PipSettings.set('renderMode', activeRenderMode);
+                    }
                     if (window.PipAudio) window.PipAudio.play('click');
                     renderBody();
                 };

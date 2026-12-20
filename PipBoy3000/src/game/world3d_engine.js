@@ -121,6 +121,8 @@ class World3DController {
         this.staticGroup = null;
         this.floorMesh = null;
         this.hillMesh = null;
+        this.rockLowMesh = null;
+        this.rockHighMesh = null;
         this.waterMesh = null;
         this.dynamicGroup = null;
         this.fxGroup = null;
@@ -130,9 +132,12 @@ class World3DController {
         this.flashTarget = null;
         this.campLight = null;
         this.hoverRing = null;
+        this.navArrowGroup = null;
+        this.wadeRing = null;
         this.playerGroup = null;
         this.radarCanvas = null;
         this.radarCtx = null;
+        this._lastNavYaw = null;
 
         this.orbit = {
             yaw: 0.55,
@@ -210,16 +215,27 @@ class World3DController {
             enemyGroup: null,
             beamGroup: null,
             ringMesh: null,
+            targetBracket: null,
             partMap: new Map(),
             focusedPart: 'torso',
             enemySig: '',
             hitShake: 0,
             hitFlash: 0,
             orbit: { yaw: 0.35, pitch: 0.25, distance: 3.3 },
-            pointer: { down: false, lastX: 0, lastY: 0 },
+            pointer: { down: false, dragging: false, startX: 0, startY: 0, lastX: 0, lastY: 0 },
             rafId: null,
             boundResize: () => this.resizeVats()
         };
+    }
+
+    _getTileElevationY(ch, isDungeon = false) {
+        if (isDungeon) return 0;
+        if (ch === 'Y') return 1.54;
+        if (ch === '^') return 1.04;
+        if (ch === 'h') return 0.58;
+        if (ch === '~') return -0.14;
+        if (ch === '+') return 0.10;
+        return 0;
     }
 
     isMounted() {
@@ -243,6 +259,8 @@ class World3DController {
             waterTile: new THREE.BoxGeometry(1.0, 0.24, 1.0),
             bridgeDeck: new THREE.BoxGeometry(0.88, 0.16, 0.96),
             wallBlock: new THREE.BoxGeometry(0.92, 1.35, 0.92),
+            rockPass: new THREE.CylinderGeometry(0.45, 0.56, 1.04, 6),
+            rockPeak: new THREE.CylinderGeometry(0.38, 0.54, 1.54, 6),
             coneLow: new THREE.ConeGeometry(0.54, 1.45, 6),
             coneTall: new THREE.ConeGeometry(0.42, 2.05, 6),
             trunk: new THREE.CylinderGeometry(0.08, 0.11, 0.48, 5),
@@ -297,14 +315,14 @@ class World3DController {
 
         let renderer;
         try {
-            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', alpha: false });
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', alpha: false, preserveDrawingBuffer: true });
         } catch (err) {
             throw new Error('WebGLRenderer init failed: ' + (err && err.message));
         }
 
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
         renderer.shadowMap.enabled = true;
-        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.shadowMap.type = THREE.PCFShadowMap;
         renderer.outputColorSpace = THREE.SRGBColorSpace;
         renderer.domElement.id = 'world3d-canvas';
         renderer.domElement.className = 'w-full h-full block cursor-grab active:cursor-grabbing touch-none';
@@ -317,8 +335,8 @@ class World3DController {
         radarWrap.title = 'Weltkarte öffnen';
         const radarCvs = document.createElement('canvas');
         radarCvs.id = 'world3d-radar-canvas';
-        radarCvs.width = 76;
-        radarCvs.height = 76;
+        radarCvs.width = 152;
+        radarCvs.height = 152;
         radarCvs.className = 'block w-[64px] h-[64px] sm:w-[76px] sm:h-[76px]';
         radarWrap.appendChild(radarCvs);
         radarWrap.onclick = () => {
@@ -379,6 +397,32 @@ class World3DController {
         hoverRing.visible = false;
         scene.add(hoverRing);
 
+        // 3D-Navigationsrichtungspfeil um die Spielerfigur + Watt-Wellenring
+        const navArrowGroup = new THREE.Group();
+        const navMat = new THREE.MeshStandardMaterial({
+            color: 0x39ff14,
+            emissive: 0x39ff14,
+            emissiveIntensity: 1.5,
+            roughness: 0.25
+        });
+        const navCone = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.34, 6), navMat);
+        navCone.rotation.x = -Math.PI / 2;
+        navCone.position.z = -0.18;
+        navArrowGroup.add(navCone);
+        const navStem = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 0.26), navMat);
+        navStem.position.z = 0.05;
+        navArrowGroup.add(navStem);
+        navArrowGroup.visible = false;
+        scene.add(navArrowGroup);
+
+        const wadeRing = new THREE.Mesh(
+            new THREE.RingGeometry(0.28, 0.42, 20),
+            new THREE.MeshBasicMaterial({ color: 0xbae6fd, side: THREE.DoubleSide, transparent: true, opacity: 0.72 })
+        );
+        wadeRing.rotation.x = -Math.PI / 2;
+        wadeRing.visible = false;
+        scene.add(wadeRing);
+
         this.container = stage;
         this.renderer = renderer;
         this.scene = scene;
@@ -392,11 +436,14 @@ class World3DController {
         this.dynamicGroup = dynamicGroup;
         this.fxGroup = fxGroup;
         this.hoverRing = hoverRing;
+        this.navArrowGroup = navArrowGroup;
+        this.wadeRing = wadeRing;
         this.radarCanvas = radarCvs;
         this.radarCtx = radarCvs.getContext('2d');
         this.lastStaticSig = '';
         this.lastDynamicSig = '';
         this.lastPlayerPos = { x: null, y: null };
+        this._lastNavYaw = null;
         this.mounted = true;
 
         this._bindCanvasInput(renderer.domElement);
@@ -428,10 +475,14 @@ class World3DController {
         this.staticGroup = null;
         this.floorMesh = null;
         this.hillMesh = null;
+        this.rockLowMesh = null;
+        this.rockHighMesh = null;
         this.dynamicGroup = null;
         this.fxGroup = null;
         this.playerGroup = null;
         this.waterMesh = null;
+        this.navArrowGroup = null;
+        this.wadeRing = null;
         this.campLight = null;
         this.entityCache.weatherPts = null;
         this.entityCache.weatherKind = '';
@@ -483,7 +534,10 @@ class World3DController {
         const mw = Game.MAP_W || 50;
         const mh = Game.MAP_H || 50;
         const terrainTargets = [];
+        if (this.rockHighMesh) terrainTargets.push(this.rockHighMesh);
+        if (this.rockLowMesh) terrainTargets.push(this.rockLowMesh);
         if (this.hillMesh) terrainTargets.push(this.hillMesh);
+        if (this.waterMesh) terrainTargets.push(this.waterMesh);
         if (this.floorMesh) terrainTargets.push(this.floorMesh);
         if (terrainTargets.length > 0 && typeof this.raycaster.intersectObjects === 'function') {
             const hits = this.raycaster.intersectObjects(terrainTargets, false);
@@ -568,8 +622,10 @@ class World3DController {
             const mh = Game.MAP_H || 50;
             const row = Game.state?.currentMap?.[tile.y];
             const ch = row && row[tile.x];
+            const isDungeon = (Game.state?.dungeonLevel || 0) > 0;
             if (this.hoverRing) {
-                this.hoverRing.position.set(tile.x - mw / 2 + 0.5, ch === 'h' ? 0.64 : 0.06, tile.y - mh / 2 + 0.5);
+                const hoverY = this._getTileElevationY(ch, isDungeon) + 0.06;
+                this.hoverRing.position.set(tile.x - mw / 2 + 0.5, hoverY, tile.y - mh / 2 + 0.5);
                 this.hoverRing.visible = true;
             }
             if (typeof UI !== 'undefined' && typeof UI._describeMapTile === 'function') {
@@ -641,6 +697,8 @@ class World3DController {
         this.entityCache.ambientBugs = [];
         this.floorMesh = null;
         this.hillMesh = null;
+        this.rockLowMesh = null;
+        this.rockHighMesh = null;
         this.waterMesh = null;
 
         const st = game.state;
@@ -889,27 +947,25 @@ class World3DController {
             d.rotation.set(0, 0, 0);
         }, true, true);
 
-        // 7. Berge (^ und Y)
+        // 7. Begehbare Bergpässe (^) & Gipfel (Y) als gestufte Fels-Terrassen (Plateau oben für den Spieler)
         const rockMat = new THREE.MeshStandardMaterial({ color: pal.rock, roughness: 0.9, flatShading: true });
-        buildInstances(rockLowPos, this._sharedGeo.coneLow, rockMat, (it, d) => {
-            const s = 0.9 + pseudoRand(it.tx, it.ty) * 0.4;
-            d.position.set(it.x, 0.7 * s, it.z);
-            d.scale.set(s, s, s);
+        this.rockLowMesh = buildInstances(rockLowPos, this._sharedGeo.rockPass, rockMat, (it, d) => {
+            d.position.set(it.x, 0.52, it.z);
+            d.scale.set(1, 1, 1);
             d.rotation.set(0, pseudoRand(it.ty, it.tx) * Math.PI, 0);
         }, true, true);
 
-        buildInstances(rockHighPos, this._sharedGeo.coneTall, rockMat, (it, d) => {
-            const s = 1.05 + pseudoRand(it.tx, it.ty) * 0.35;
-            d.position.set(it.x, 1.0 * s, it.z);
-            d.scale.set(s, s, s);
+        this.rockHighMesh = buildInstances(rockHighPos, this._sharedGeo.rockPeak, rockMat, (it, d) => {
+            d.position.set(it.x, 0.77, it.z);
+            d.scale.set(1, 1, 1);
             d.rotation.set(0, pseudoRand(it.ty, it.tx) * Math.PI, 0);
         }, true, true);
 
         if (rockHighPos.length) {
+            // Schneekappen-Kragen am Gipfelrand, damit das Plateau oben begehbar & sichtbar bleibt
             buildInstances(rockHighPos, this._sharedGeo.pineHigh, this._sharedMat.snowCap, (it, d) => {
-                const s = 1.05 + pseudoRand(it.tx, it.ty) * 0.35;
-                d.position.set(it.x, 1.85 * s, it.z);
-                d.scale.set(0.65 * s, 0.65 * s, 0.65 * s);
+                d.position.set(it.x - 0.16, 1.62, it.z - 0.14);
+                d.scale.set(0.55, 0.48, 0.55);
                 d.rotation.set(0, pseudoRand(it.ty, it.tx) * Math.PI, 0);
             }, false, true);
         }
@@ -1505,14 +1561,14 @@ class World3DController {
             );
             body.position.y = 0.34;
             pg.add(body);
-            const hLift = (map[coopPartner.y] && map[coopPartner.y][coopPartner.x] === 'h' && !isDungeon) ? 0.58 : 0;
+            const hLift = this._getTileElevationY(map[coopPartner.y] && map[coopPartner.y][coopPartner.x], isDungeon);
             pg.position.set(coopPartner.x - mw / 2 + 0.5, hLift, coopPartner.y - mh / 2 + 0.5);
             this.dynamicGroup.add(pg);
         }
 
         for (const m of monsters) {
             const mg = this._buildMonsterGroup(m.x, m.y);
-            const hLift = (map[m.y] && map[m.y][m.x] === 'h' && !isDungeon) ? 0.58 : 0;
+            const hLift = this._getTileElevationY(map[m.y] && map[m.y][m.x], isDungeon);
             mg.position.set(m.x - mw / 2 + 0.5, hLift, m.y - mh / 2 + 0.5);
             this.dynamicGroup.add(mg);
             this.entityCache.monsters.push({ group: mg, baseY: hLift, x: m.x - mw / 2 + 0.5, z: m.y - mh / 2 + 0.5, phase: m.x * 1.3 + m.y });
@@ -1520,7 +1576,7 @@ class World3DController {
 
         for (const w of wanderers) {
             const wg = this._buildWandererGroup();
-            const hLift = (map[w.y] && map[w.y][w.x] === 'h' && !isDungeon) ? 0.58 : 0;
+            const hLift = this._getTileElevationY(map[w.y] && map[w.y][w.x], isDungeon);
             wg.position.set(w.x - mw / 2 + 0.5, hLift, w.y - mh / 2 + 0.5);
             this.dynamicGroup.add(wg);
         }
@@ -1544,7 +1600,7 @@ class World3DController {
             cg.add(flame);
             this.entityCache.campFlames.push(flame);
 
-            const hLift = (map[st.camp.y] && map[st.camp.y][st.camp.x] === 'h') ? 0.58 : 0;
+            const hLift = this._getTileElevationY(map[st.camp.y] && map[st.camp.y][st.camp.x], isDungeon);
             const cx = st.camp.x - mw / 2 + 0.5;
             const cz = st.camp.y - mh / 2 + 0.5;
             cg.position.set(cx, hLift, cz);
@@ -1699,11 +1755,13 @@ class World3DController {
         const r = this.radarCtx;
         r.clearRect(0, 0, this.radarCanvas.width, this.radarCanvas.height);
         const fakeViewW = 700;
+        const dprScale = (this.radarCanvas.width || 76) / 76;
         const prevRect = game._lastRadarRect;
         r.save();
+        if (dprScale !== 1 && typeof r.scale === 'function') r.scale(dprScale, dprScale);
         r.translate(-(fakeViewW - 76 - 14), -36);
         try {
-            game.drawSectorRadar(r, fakeViewW, 400, timeMs);
+            game.drawSectorRadar(r, fakeViewW, 400, timeMs, { cameraYaw: this.orbit.yaw });
         } catch (_) {}
         r.restore();
         game._lastRadarRect = prevRect;
@@ -1735,12 +1793,50 @@ class World3DController {
         const wz = vy - mh / 2 + 0.5;
         const pxInt = Math.max(0, Math.min(mw - 1, Math.round(vx)));
         const pyInt = Math.max(0, Math.min(mh - 1, Math.round(vy)));
-        const playerLift = (map[pyInt] && map[pyInt][pxInt] === 'h' && !isDungeon) ? 0.58 : 0;
+        const curTile = map[pyInt] ? map[pyInt][pxInt] : '.';
+        const playerLift = this._getTileElevationY(curTile, isDungeon);
         const isMoving = Math.abs(vx - st.player.x) > 0.02 || Math.abs(vy - st.player.y) > 0.02
             || (this.lastPlayerPos.x !== null && (Math.abs(this.lastPlayerPos.x - vx) > 0.03 || Math.abs(this.lastPlayerPos.y - vy) > 0.03));
         this.lastPlayerPos.x = vx;
         this.lastPlayerPos.y = vy;
         this._updateStepDust(wx, playerLift, wz, isMoving);
+
+        if (this.wadeRing) {
+            if (curTile === '~' && !isDungeon) {
+                this.wadeRing.visible = true;
+                this.wadeRing.position.set(wx, -0.05, wz);
+                const s = 1 + Math.sin(timeMs * 0.008) * 0.16;
+                this.wadeRing.scale.set(s, s, 1);
+            } else {
+                this.wadeRing.visible = false;
+            }
+        }
+
+        if (this.navArrowGroup) {
+            const navInfo = (typeof Navigation !== 'undefined' && typeof Navigation.richtung === 'function') ? Navigation.richtung() : null;
+            const navArrived = (typeof Navigation !== 'undefined' && typeof Navigation.angekommen === 'function') ? Navigation.angekommen() : false;
+            if (navInfo && !navArrived) {
+                const radWorld = navInfo.grad * Math.PI / 180;
+                const dirX = Math.sin(radWorld);
+                const dirZ = -Math.cos(radWorld);
+                this.navArrowGroup.visible = true;
+                this.navArrowGroup.position.set(
+                    wx + dirX * 0.95,
+                    playerLift + 0.30 + Math.sin(timeMs * 0.006) * 0.04,
+                    wz + dirZ * 0.95
+                );
+                this.navArrowGroup.rotation.y = -radWorld;
+            } else {
+                this.navArrowGroup.visible = false;
+            }
+        }
+
+        if (this._lastNavYaw === null || Math.abs(this._lastNavYaw - this.orbit.yaw) > 0.025) {
+            this._lastNavYaw = this.orbit.yaw;
+            if (typeof Navigation !== 'undefined' && typeof Navigation.aktualisiere === 'function') {
+                Navigation.aktualisiere();
+            }
+        }
 
         const bob = isMoving ? Math.abs(Math.sin(timeMs * 0.015)) * 0.07 : Math.sin(timeMs * 0.003) * 0.015;
 
@@ -1859,7 +1955,7 @@ class World3DController {
 
         let renderer;
         try {
-            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', alpha: false });
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', alpha: false, preserveDrawingBuffer: true });
         } catch (err) {
             throw new Error('WorldMap WebGL init failed: ' + (err && err.message));
         }
@@ -2328,6 +2424,17 @@ class World3DController {
             b.y += 0.45;
             const navGeo = new THREE.BufferGeometry().setFromPoints([a, b]);
             h.markerGroup.add(new THREE.Line(navGeo, new THREE.LineBasicMaterial({ color: 0x22d3ee })));
+            const dirVec = new THREE.Vector3().subVectors(b, a);
+            if (dirVec.length() > 0.25) {
+                const arrowTip = new THREE.Mesh(
+                    new THREE.ConeGeometry(0.28, 0.72, 6),
+                    new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x22d3ee, emissiveIntensity: 1.4 })
+                );
+                const mid = new THREE.Vector3().lerpVectors(a, b, 0.78);
+                arrowTip.position.copy(mid);
+                arrowTip.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dirVec.normalize());
+                h.markerGroup.add(arrowTip);
+            }
             const targetRing = new THREE.Mesh(
                 new THREE.RingGeometry(0.65, 0.9, 16),
                 new THREE.MeshBasicMaterial({ color: 0x22d3ee, side: THREE.DoubleSide })
@@ -2423,11 +2530,13 @@ class World3DController {
 
         let renderer;
         try {
-            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', alpha: true });
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', alpha: true, preserveDrawingBuffer: true });
         } catch (err) {
             throw new Error('VATS WebGL init failed: ' + (err && err.message));
         }
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFShadowMap;
         renderer.outputColorSpace = THREE.SRGBColorSpace;
         renderer.domElement.id = 'vats-3d-canvas';
         renderer.domElement.className = 'w-full h-full block cursor-grab active:cursor-grabbing touch-none';
@@ -2438,32 +2547,98 @@ class World3DController {
         const img = document.getElementById('enemy-img');
         if (img) img.classList.add('opacity-0');
 
+        const biome = (typeof Game !== 'undefined' && Game.state && Game.state.currentBiome) ? Game.state.currentBiome : 'wasteland';
+        const pal = getBiomePalette(biome);
+
         const scene = new THREE.Scene();
         const camera = new THREE.PerspectiveCamera(40, 1, 0.2, 40);
 
-        const hemi = new THREE.HemisphereLight(0xbbf7d0, 0x052e16, 1.3);
+        const hemi = new THREE.HemisphereLight(0xdcfce7, 0x052e16, 1.25);
         scene.add(hemi);
-        const dir = new THREE.DirectionalLight(0xfef9c3, 1.4);
-        dir.position.set(-2.5, 4.5, 3.0);
+        const dir = new THREE.DirectionalLight(0xfffbeb, 1.55);
+        dir.position.set(-2.6, 4.8, 3.2);
+        dir.castShadow = true;
+        dir.shadow.mapSize.width = 512;
+        dir.shadow.mapSize.height = 512;
+        dir.shadow.camera.near = 0.5;
+        dir.shadow.camera.far = 15;
+        dir.shadow.bias = -0.001;
         scene.add(dir);
-        const rim = new THREE.DirectionalLight(0x39ff14, 0.9);
-        rim.position.set(2.5, 2.0, -2.5);
+        const rim = new THREE.DirectionalLight(0x39ff14, 1.05);
+        rim.position.set(2.8, 2.2, -2.6);
         scene.add(rim);
+        const underFill = new THREE.PointLight(0x22d3ee, 0.65, 5);
+        underFill.position.set(0, -0.5, 1.6);
+        scene.add(underFill);
 
         const stageGroup = new THREE.Group();
+
+        // Taktische 3D-V.A.T.S.-Arena mit biomspezifischem Boden, Scan-Ringen & Eck-Pylonen
+        const arenaFloor = new THREE.Mesh(
+            new THREE.CylinderGeometry(1.75, 1.95, 0.14, 24),
+            new THREE.MeshStandardMaterial({ color: pal.plinth, roughness: 0.9, flatShading: true })
+        );
+        arenaFloor.position.y = -0.98;
+        arenaFloor.receiveShadow = true;
+        stageGroup.add(arenaFloor);
+
+        const ped = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.84, 0.98, 0.16, 16),
+            new THREE.MeshStandardMaterial({ color: 0x064e3b, emissive: 0x052e16, emissiveIntensity: 0.55, roughness: 0.45, metalness: 0.25, flatShading: true })
+        );
+        ped.position.y = -0.84;
+        ped.receiveShadow = true;
+        stageGroup.add(ped);
+
         const ringMesh = new THREE.Mesh(
-            new THREE.RingGeometry(0.75, 0.96, 24),
-            new THREE.MeshBasicMaterial({ color: 0x39ff14, side: THREE.DoubleSide, transparent: true, opacity: 0.45 })
+            new THREE.RingGeometry(0.88, 1.04, 32),
+            new THREE.MeshBasicMaterial({ color: 0x39ff14, side: THREE.DoubleSide, transparent: true, opacity: 0.52 })
         );
         ringMesh.rotation.x = -Math.PI / 2;
-        ringMesh.position.y = -0.78;
+        ringMesh.position.y = -0.75;
         stageGroup.add(ringMesh);
-        const ped = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.72, 0.85, 0.14, 12),
-            new THREE.MeshStandardMaterial({ color: 0x064e3b, emissive: 0x052e16, emissiveIntensity: 0.5, roughness: 0.5 })
+
+        const outerRing = new THREE.Mesh(
+            new THREE.RingGeometry(1.36, 1.42, 32),
+            new THREE.MeshBasicMaterial({ color: 0x22d3ee, side: THREE.DoubleSide, transparent: true, opacity: 0.30 })
         );
-        ped.position.y = -0.85;
-        stageGroup.add(ped);
+        outerRing.rotation.x = -Math.PI / 2;
+        outerRing.position.y = -0.89;
+        stageGroup.add(outerRing);
+
+        // 4 taktische Eck-Pylone + biomspezifische Arena-Felsen/Ruinenstücke
+        const pylonGeo = new THREE.CylinderGeometry(0.03, 0.05, 0.24, 6);
+        const pylonMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.4, roughness: 0.5 });
+        const tipMat = new THREE.MeshStandardMaterial({ color: 0x39ff14, emissive: 0x39ff14, emissiveIntensity: 1.4 });
+        for (let i = 0; i < 4; i++) {
+            const ang = (i * Math.PI) / 2 + Math.PI / 4;
+            const px = Math.cos(ang) * 1.48;
+            const pz = Math.sin(ang) * 1.48;
+            const pyMesh = new THREE.Mesh(pylonGeo, pylonMat);
+            pyMesh.position.set(px, -0.79, pz);
+            stageGroup.add(pyMesh);
+            const tip = new THREE.Mesh(new THREE.OctahedronGeometry(0.04, 0), tipMat);
+            tip.position.set(px, -0.64, pz);
+            stageGroup.add(tip);
+        }
+        const propRockMat = new THREE.MeshStandardMaterial({ color: pal.rock, roughness: 0.88, flatShading: true });
+        for (const [rx, rz, rs] of [[-1.35, -0.85, 0.24], [1.28, -0.95, 0.28], [0.95, -1.32, 0.19], [-1.05, -1.25, 0.20]]) {
+            const rk = new THREE.Mesh(new THREE.DodecahedronGeometry(rs, 0), propRockMat);
+            rk.position.set(rx, -0.86 + rs * 0.45, rz);
+            rk.rotation.set(rx, rz, 0.4);
+            rk.receiveShadow = true;
+            rk.castShadow = true;
+            stageGroup.add(rk);
+        }
+
+        // 3D-Ziel-Bracket um das anvisierte Körperteil
+        const targetBracket = new THREE.Mesh(
+            new THREE.TorusGeometry(0.24, 0.016, 6, 20),
+            new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.9 })
+        );
+        targetBracket.visible = false;
+        stageGroup.add(targetBracket);
+
         scene.add(stageGroup);
 
         const beamGroup = new THREE.Group();
@@ -2475,6 +2650,7 @@ class World3DController {
         this.vats.camera = camera;
         this.vats.stageGroup = stageGroup;
         this.vats.ringMesh = ringMesh;
+        this.vats.targetBracket = targetBracket;
         this.vats.beamGroup = beamGroup;
         this.vats.enemySig = '';
         this.vats.mounted = true;
@@ -2515,6 +2691,7 @@ class World3DController {
         this.vats.camera = null;
         this.vats.stageGroup = null;
         this.vats.enemyGroup = null;
+        this.vats.targetBracket = null;
         this.vats.beamGroup = null;
         this.vats.partMap.clear();
         this.vats.enemySig = '';
@@ -2536,6 +2713,9 @@ class World3DController {
         dom.addEventListener('pointerdown', (e) => {
             if (!this.isVatsMounted() || e.button === 2) return;
             v.pointer.down = true;
+            v.pointer.dragging = false;
+            v.pointer.startX = e.clientX;
+            v.pointer.startY = e.clientY;
             v.pointer.lastX = e.clientX;
             v.pointer.lastY = e.clientY;
         });
@@ -2543,15 +2723,47 @@ class World3DController {
             if (!this.isVatsMounted() || !v.pointer.down) return;
             const dx = e.clientX - v.pointer.lastX;
             const dy = e.clientY - v.pointer.lastY;
+            if (Math.hypot(e.clientX - v.pointer.startX, e.clientY - v.pointer.startY) > 5) {
+                v.pointer.dragging = true;
+            }
             v.orbit.yaw += dx * 0.012;
             v.orbit.pitch = Math.max(-0.2, Math.min(0.85, v.orbit.pitch + dy * 0.008));
             v.pointer.lastX = e.clientX;
             v.pointer.lastY = e.clientY;
         });
-        const stop = () => { v.pointer.down = false; };
+        const stop = (e) => {
+            if (!v.pointer.down) return;
+            const wasDrag = v.pointer.dragging;
+            v.pointer.down = false;
+            v.pointer.dragging = false;
+            if (!wasDrag && e && e.type === 'pointerup' && v.enemyGroup && v.camera && typeof this.raycaster.intersectObjects === 'function') {
+                const rect = dom.getBoundingClientRect();
+                if (rect && rect.width > 0 && rect.height > 0) {
+                    const ndc = new THREE.Vector2(
+                        ((e.clientX - rect.left) / rect.width) * 2 - 1,
+                        -((e.clientY - rect.top) / rect.height) * 2 + 1
+                    );
+                    this.raycaster.setFromCamera(ndc, v.camera);
+                    const hits = this.raycaster.intersectObjects(v.enemyGroup.children, true);
+                    if (hits && hits.length > 0) {
+                        const hitKey = hits[0].object?.userData?.vatsPartKey;
+                        if (hitKey && typeof Combat !== 'undefined' && Array.isArray(Combat.bodyParts)) {
+                            const idx = Combat.bodyParts.findIndex(p => p.key === hitKey);
+                            if (idx >= 0 && typeof UI !== 'undefined') {
+                                if (Combat.selectedPart === idx && typeof UI.triggerVatsAttack === 'function' && typeof Combat.calculateHitChance === 'function') {
+                                    UI.triggerVatsAttack(idx, Combat.calculateHitChance(idx));
+                                } else if (typeof UI.focusVatsPart === 'function') {
+                                    UI.focusVatsPart(idx);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        };
         dom.addEventListener('pointerup', stop);
         dom.addEventListener('pointercancel', stop);
-        dom.addEventListener('pointerleave', stop);
+        dom.addEventListener('pointerleave', () => { v.pointer.down = false; v.pointer.dragging = false; });
         dom.addEventListener('wheel', (e) => {
             if (!this.isVatsMounted()) return;
             e.preventDefault();
@@ -2564,6 +2776,9 @@ class World3DController {
         const g = new THREE.Group();
         const partMap = new Map();
         const reg = (key, mesh) => {
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            mesh.userData.vatsPartKey = key;
             if (!partMap.has(key)) partMap.set(key, []);
             partMap.get(key).push(mesh);
             if (mesh.material && mesh.material.emissive) {
@@ -2572,94 +2787,365 @@ class World3DController {
             }
             return mesh;
         };
-        const mkMat = (col, em = 0x052e16, ei = 0.25) => new THREE.MeshStandardMaterial({
+        const mkMat = (col, em = 0x052e16, ei = 0.22, extra = null) => new THREE.MeshStandardMaterial({
             color: col,
             emissive: em,
             emissiveIntensity: ei,
-            roughness: 0.55,
-            flatShading: true
+            roughness: extra?.roughness ?? 0.55,
+            metalness: extra?.metalness ?? 0.08,
+            transparent: Boolean(extra?.transparent),
+            opacity: extra?.opacity ?? 1,
+            flatShading: extra?.flatShading ?? true
         });
-
-        const addBox = (key, w, h, d, x, y, z, col, em) => {
-            const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mkMat(col, em));
+        const place = (key, geo, x, y, z, col, em = 0x052e16, ei = 0.22, opts = null) => {
+            const m = new THREE.Mesh(geo, mkMat(col, em, ei, opts));
             m.position.set(x, y, z);
+            if (opts?.rot) m.rotation.set(opts.rot[0] || 0, opts.rot[1] || 0, opts.rot[2] || 0);
+            if (opts?.scale) m.scale.set(opts.scale[0] || 1, opts.scale[1] || 1, opts.scale[2] || 1);
             g.add(m);
             return reg(key, m);
+        };
+        const addEyes = (key, xOff, y, z, col = 0xef4444, r = 0.042) => {
+            const eyeGeo = new THREE.SphereGeometry(r, 8, 6);
+            place(key, eyeGeo, -xOff, y, z, col, col, 1.5);
+            place(key, eyeGeo, xOff, y, z, col, col, 1.5);
         };
 
         if (arch === 'radRoach' || arch === 'radScorpion' || arch === 'mirelurk') {
             const isScorp = arch === 'radScorpion';
             const isMire = arch === 'mirelurk';
-            const colMain = isScorp ? 0x991b1b : (isMire ? 0x0f766e : 0x713f12);
-            const colShell = isScorp ? 0x450a0a : (isMire ? 0x115e59 : 0x422006);
-            addBox('shell', isMire ? 0.95 : 0.72, 0.34, 1.05, 0, -0.25, 0, colShell);
-            addBox('belly', 0.62, 0.22, 0.85, 0, -0.44, 0.05, colMain);
-            addBox('head', 0.42, 0.26, 0.38, 0, -0.24, 0.62, colMain);
-            addBox('weak', 0.22, 0.14, 0.16, 0, -0.22, 0.78, 0xfacc15, 0x713f12);
-            for (const sz of [-0.3, 0, 0.3]) {
-                addBox('legs', 0.36, 0.08, 0.08, -0.52, -0.52, sz, colMain);
-                addBox('legs', 0.36, 0.08, 0.08, 0.52, -0.52, sz, colMain);
+            const colMain = isScorp ? 0x991b1b : (isMire ? 0x0f766e : 0x78350f);
+            const colShell = isScorp ? 0x450a0a : (isMire ? 0x134e4a : 0x451a03);
+            const colHigh = isScorp ? 0xdc2626 : (isMire ? 0x2dd4bf : 0xa16207);
+
+            // Gewölbter segmentierter Rückenpanzer + Rippen
+            place('shell', new THREE.SphereGeometry(isMire ? 0.56 : 0.44, 12, 8), 0, -0.24, -0.02, colShell, 0x041208, 0.2, {
+                scale: [isMire ? 1.05 : 0.85, 0.52, isMire ? 1.15 : 1.32]
+            });
+            for (const rz of [-0.28, -0.04, 0.20]) {
+                place('shell', new THREE.TorusGeometry(isMire ? 0.44 : 0.32, 0.045, 6, 12, Math.PI), 0, -0.22, rz, colHigh, 0x052e16, 0.22, {
+                    rot: [0, 0, 0]
+                });
             }
+            // Bauch-Panzerplatten
+            place('belly', new THREE.CylinderGeometry(0.28, 0.34, 0.85, 10), 0, -0.42, 0.02, colMain, 0x052e16, 0.2, {
+                rot: [Math.PI / 2, 0, 0],
+                scale: [1.05, 1, 0.55]
+            });
+            // Kopf + Facettenaugen + Mandibeln + Schwachstelle
+            place('head', new THREE.IcosahedronGeometry(0.22, 1), 0, -0.26, 0.54, colMain, 0x052e16, 0.2, { scale: [1.1, 0.78, 1.0] });
+            addEyes('head', 0.11, -0.20, 0.68, isMire ? 0xfacc15 : 0xef4444, 0.045);
+            place('weak', new THREE.SphereGeometry(0.11, 8, 6), 0, -0.28, 0.72, 0xfacc15, 0xca8a04, 0.9, { scale: [1.1, 0.7, 0.9] });
+            for (const sx of [-1, 1]) {
+                place('head', new THREE.ConeGeometry(0.035, 0.18, 5), sx * 0.12, -0.34, 0.74, 0xfef3c7, 0x713f12, 0.2, { rot: [Math.PI / 2.2, 0, sx * -0.25] });
+            }
+
+            // 6–8 gewinkelte Gliederbeine (Oberschenkel + Unterschenkel)
+            const legZs = isScorp ? [-0.34, -0.12, 0.10, 0.30] : [-0.28, 0, 0.26];
+            for (const sz of legZs) {
+                for (const sx of [-1, 1]) {
+                    place('legs', new THREE.CylinderGeometry(0.032, 0.025, 0.34, 6), sx * 0.44, -0.34, sz, colMain, 0x052e16, 0.2, { rot: [0, 0, sx * 0.9] });
+                    place('legs', new THREE.ConeGeometry(0.028, 0.28, 5), sx * 0.60, -0.52, sz, colShell, 0x052e16, 0.2, { rot: [Math.PI, 0, sx * 0.2] });
+                }
+            }
+            // Rad-Kakerlaken-Fühler
+            if (!isScorp && !isMire) {
+                for (const sx of [-1, 1]) {
+                    place('head', new THREE.CylinderGeometry(0.012, 0.02, 0.56, 5), sx * 0.18, -0.10, 0.84, 0x39ff14, 0x39ff14, 0.6, { rot: [0.9, 0, sx * 0.35] });
+                }
+            }
+            // Große zweigliedrige Scheren (Skorpion & Mirelurk)
             if (isScorp || isMire) {
-                addBox('claws', 0.22, 0.18, 0.48, -0.48, -0.22, 0.68, colMain);
-                addBox('claws', 0.22, 0.18, 0.48, 0.48, -0.22, 0.68, colMain);
+                for (const sx of [-1, 1]) {
+                    const bigScale = (isMire && sx === 1) ? 1.25 : 1.0;
+                    place('claws', new THREE.CylinderGeometry(0.055, 0.048, 0.36, 7), sx * 0.38, -0.24, 0.52, colMain, 0x052e16, 0.2, { rot: [1.1, sx * -0.4, 0] });
+                    place('claws', new THREE.SphereGeometry(0.14 * bigScale, 8, 6), sx * 0.48, -0.18, 0.74, colHigh, 0x052e16, 0.25, { scale: [0.95, 0.75, 1.45] });
+                    place('claws', new THREE.ConeGeometry(0.055 * bigScale, 0.26, 6), sx * 0.43, -0.16, 0.94, 0xfef3c7, 0x713f12, 0.2, { rot: [Math.PI / 2, 0, sx * 0.25] });
+                    place('claws', new THREE.ConeGeometry(0.045 * bigScale, 0.22, 6), sx * 0.54, -0.20, 0.92, 0xfef3c7, 0x713f12, 0.2, { rot: [Math.PI / 2, 0, sx * -0.2] });
+                }
             }
+            // Segmentierter, gekrümmter Skorpionschwanz + leuchtende Giftblase + Stachel
             if (isScorp) {
-                const stinger = addBox('stinger', 0.14, 0.58, 0.16, 0, 0.28, -0.35, 0xfacc15, 0xca8a04);
-                stinger.rotation.x = 0.5;
+                const tailPts = [[0, -0.12, -0.52], [0, 0.08, -0.62], [0, 0.32, -0.52], [0, 0.50, -0.30]];
+                for (const [tx, ty, tz] of tailPts) {
+                    place('stinger', new THREE.SphereGeometry(0.095, 8, 6), tx, ty, tz, colMain, 0x052e16, 0.25);
+                }
+                place('stinger', new THREE.SphereGeometry(0.13, 10, 8), 0, 0.58, -0.06, 0xfacc15, 0xca8a04, 0.95);
+                place('stinger', new THREE.ConeGeometry(0.055, 0.30, 6), 0, 0.56, 0.16, 0xfef08a, 0xca8a04, 0.85, { rot: [Math.PI / 1.85, 0, 0] });
             }
         } else if (arch === 'bloatfly' || arch === 'cazador') {
             const isCaz = arch === 'cazador';
-            const bodyCol = isCaz ? 0x991b1b : 0x4d7c0f;
-            addBox('torso', 0.46, 0.42, 0.76, 0, 0.05, 0, bodyCol);
-            addBox('belly', 0.52, 0.48, 0.54, 0, -0.04, -0.38, isCaz ? 0xf97316 : 0x84cc16, 0x365314);
-            addBox('sensor', 0.34, 0.30, 0.32, 0, 0.12, 0.52, bodyCol);
-            addBox('head', 0.34, 0.30, 0.32, 0, 0.12, 0.52, isCaz ? 0xfacc15 : 0xef4444, 0x713f12);
-            const wL = addBox('wings', 0.85, 0.04, 0.34, -0.56, 0.30, 0.05, isCaz ? 0xfb923c : 0xd9f99d, 0x1a2e05);
-            const wR = addBox('wings', 0.85, 0.04, 0.34, 0.56, 0.30, 0.05, isCaz ? 0xfb923c : 0xd9f99d, 0x1a2e05);
+            const bodyCol = isCaz ? 0x7f1d1d : 0x3f6212;
+            const accentCol = isCaz ? 0xf97316 : 0xa3e635;
+
+            // Behaarter / gepanzerter Thorax
+            place('torso', new THREE.SphereGeometry(0.28, 10, 8), 0, 0.08, 0.06, bodyCol, 0x052e16, 0.25, { scale: [0.92, 0.85, 1.3] });
+            // Segmentiertes / aufgeblähtes Abdomen
+            if (isCaz) {
+                for (let i = 0; i < 4; i++) {
+                    place('belly', new THREE.SphereGeometry(0.24 - i * 0.03, 10, 8), 0, 0.02 - i * 0.06, -0.32 - i * 0.18, i % 2 === 0 ? 0xf97316 : 0x1c1917, i % 2 === 0 ? 0x7c2d12 : 0x000000, 0.4);
+                }
+            } else {
+                place('belly', new THREE.SphereGeometry(0.36, 12, 10), 0, -0.04, -0.40, 0x84cc16, 0x39ff14, 0.55, { scale: [0.98, 0.92, 1.2] });
+            }
+            // Kopf + große Facettenaugen + Stechrüssel
+            place('head', new THREE.SphereGeometry(0.19, 10, 8), 0, 0.14, 0.48, bodyCol, 0x052e16, 0.25);
+            addEyes('sensor', 0.12, 0.18, 0.56, isCaz ? 0xfacc15 : 0xef4444, 0.085);
+            place('head', new THREE.ConeGeometry(0.03, 0.28, 5), 0, 0.02, 0.68, 0x1c1917, 0x000000, 0.1, { rot: [Math.PI / 1.7, 0, 0] });
+            // 4 schimmernde Insektenflügel
+            const wingGeo = new THREE.CylinderGeometry(0.16, 0.08, 0.86, 6);
+            const wL = place('wings', wingGeo, -0.52, 0.34, 0.02, isCaz ? 0xfb923c : 0xd9f99d, isCaz ? 0x9a3412 : 0x365314, 0.45, {
+                rot: [0.15, 0, Math.PI / 2.2],
+                scale: [0.18, 1, 1.3],
+                transparent: true,
+                opacity: 0.78
+            });
+            const wR = place('wings', wingGeo, 0.52, 0.34, 0.02, isCaz ? 0xfb923c : 0xd9f99d, isCaz ? 0x9a3412 : 0x365314, 0.45, {
+                rot: [0.15, 0, -Math.PI / 2.2],
+                scale: [0.18, 1, 1.3],
+                transparent: true,
+                opacity: 0.78
+            });
             g.userData.wingL = wL;
             g.userData.wingR = wR;
-            addBox('stinger', 0.12, 0.12, 0.46, 0, -0.14, -0.76, 0xfacc15, 0x854d0e);
+            // Angezogene Fangbeine & Stachel
+            for (const sx of [-1, 1]) {
+                place('legs', new THREE.CylinderGeometry(0.02, 0.015, 0.36, 5), sx * 0.22, -0.22, 0.22, bodyCol, 0x052e16, 0.2, { rot: [0.6, 0, sx * 0.25] });
+                place('legs', new THREE.CylinderGeometry(0.02, 0.015, 0.36, 5), sx * 0.24, -0.25, -0.05, bodyCol, 0x052e16, 0.2, { rot: [0.7, 0, sx * 0.3] });
+            }
+            place('stinger', new THREE.ConeGeometry(0.055, 0.42, 6), 0, -0.18, -0.96, accentCol, 0x854d0e, 0.75, { rot: [-Math.PI / 2.1, 0, 0] });
         } else if (arch === 'protectron' || arch === 'sentryBot') {
             const isSentry = arch === 'sentryBot';
             const metal = isSentry ? 0x475569 : 0x94a3b8;
-            addBox('shell', isSentry ? 0.92 : 0.66, 0.72, 0.62, 0, 0.06, 0, metal);
-            addBox('torso', 0.58, 0.62, 0.52, 0, 0.05, 0, metal);
-            addBox('sensor', 0.38, 0.34, 0.36, 0, 0.58, 0.08, 0x38bdf8, 0x0284c7);
-            addBox('arms', 0.22, 0.52, 0.24, -0.54, 0.04, 0.18, 0x64748b);
-            addBox('arms', 0.22, 0.52, 0.24, 0.54, 0.04, 0.18, 0x64748b);
-            addBox('core', 0.28, 0.28, 0.22, 0, 0.18, -0.34, 0x39ff14, 0x39ff14);
-            addBox('legs', 0.24, 0.46, 0.26, -0.22, -0.52, 0, 0x334155);
-            addBox('legs', 0.24, 0.46, 0.26, 0.22, -0.52, 0, 0x334155);
-        } else if (arch === 'wildDog' || arch === 'moleRat' || arch === 'gecko' || arch === 'nightstalker') {
-            const fur = arch === 'gecko' ? 0x65a30d : (arch === 'nightstalker' ? 0x4c1d95 : 0x92400e);
-            addBox('torso', 0.48, 0.42, 0.92, 0, -0.14, 0, fur);
-            addBox('head', 0.36, 0.34, 0.44, 0, 0.06, 0.62, fur);
-            addBox('arms', 0.16, 0.46, 0.16, -0.22, -0.52, 0.30, fur);
-            addBox('arms', 0.16, 0.46, 0.16, 0.22, -0.52, 0.30, fur);
-            addBox('legs', 0.16, 0.46, 0.16, -0.22, -0.52, -0.32, fur);
-            addBox('legs', 0.16, 0.46, 0.16, 0.22, -0.52, -0.32, fur);
-            addBox('stinger', 0.12, 0.14, 0.52, 0, -0.05, -0.68, fur);
-        } else {
-            // Humanoide & Riesen (Deathclaw, Supermutant, Yao Guai, Raider, Ghul, Gunner, Gulper, Centaur)
-            const isDeath = arch === 'deathclaw';
-            const isMutant = arch === 'superMutant' || arch === 'yaoGuai';
-            const bodyCol = isDeath ? 0x7f1d1d : (arch === 'superMutant' ? 0x3f6212 : (arch === 'ghoul' ? 0x78350f : 0x475569));
-            const s = isDeath ? 1.2 : (isMutant ? 1.12 : 1.0);
-            addBox('torso', 0.56 * s, 0.66 * s, 0.36 * s, 0, 0.06, 0, bodyCol);
-            addBox('belly', 0.46 * s, 0.32 * s, 0.38 * s, 0, -0.14, 0.04, bodyCol);
-            addBox('head', 0.34 * s, 0.34 * s, 0.34 * s, 0, 0.58 * s, 0.04, isDeath ? 0x991b1b : 0xd6d3d1);
-            if (isDeath) {
-                addBox('head', 0.08, 0.32, 0.08, -0.20, 0.85, -0.02, 0xfef3c7);
-                addBox('head', 0.08, 0.32, 0.08, 0.20, 0.85, -0.02, 0xfef3c7);
-                addBox('shell', 0.44, 0.56, 0.24, 0, 0.18, -0.26, 0x450a0a);
+            const darkMetal = 0x1e293b;
+            const mOpts = { metalness: 0.65, roughness: 0.35 };
+
+            if (isSentry) {
+                // Schwerer Kampf-Sentry-Bot mit Dreifach-Fahrwerk, Turm-Panzerung, Minigun & Raketenwerfer
+                place('shell', new THREE.CylinderGeometry(0.46, 0.56, 0.62, 8), 0, 0.14, 0, metal, 0x052e16, 0.15, mOpts);
+                place('torso', new THREE.CylinderGeometry(0.38, 0.42, 0.52, 8), 0, 0.12, 0.05, darkMetal, 0x052e16, 0.2, mOpts);
+                // Schulterpanzer
+                for (const sx of [-1, 1]) {
+                    place('shell', new THREE.SphereGeometry(0.24, 8, 6), sx * 0.54, 0.34, 0, metal, 0x052e16, 0.15, mOpts);
+                }
+                // Drehbarer Kopf + rotes Zyklopen-Visier
+                place('head', new THREE.CylinderGeometry(0.24, 0.28, 0.26, 8), 0, 0.54, 0.08, darkMetal, 0x052e16, 0.2, mOpts);
+                place('sensor', new THREE.BoxGeometry(0.28, 0.09, 0.12), 0, 0.55, 0.28, 0xef4444, 0xef4444, 1.5);
+                // Rechter Arm: 3-läufige Minigun
+                place('arms', new THREE.CylinderGeometry(0.11, 0.11, 0.42, 8), 0.62, 0.12, 0.16, darkMetal, 0x052e16, 0.2, { ...mOpts, rot: [Math.PI / 2, 0, 0] });
+                for (const [bx, by] of [[0, 0.05], [-0.045, -0.03], [0.045, -0.03]]) {
+                    place('arms', new THREE.CylinderGeometry(0.024, 0.024, 0.56, 6), 0.62 + bx, 0.12 + by, 0.48, 0x94a3b8, 0x000000, 0.1, { ...mOpts, rot: [Math.PI / 2, 0, 0] });
+                }
+                // Linker Arm: Raketenwerfer-Pod
+                place('arms', new THREE.BoxGeometry(0.26, 0.26, 0.48), -0.62, 0.16, 0.22, 0x3f6212, 0x052e16, 0.2, mOpts);
+                place('arms', new THREE.CylinderGeometry(0.045, 0.045, 0.06, 6), -0.56, 0.20, 0.46, 0xef4444, 0x7f1d1d, 0.6, { rot: [Math.PI / 2, 0, 0] });
+                place('arms', new THREE.CylinderGeometry(0.045, 0.045, 0.06, 6), -0.68, 0.12, 0.46, 0xef4444, 0x7f1d1d, 0.6, { rot: [Math.PI / 2, 0, 0] });
+                // Glühender Fusionskern hinten
+                place('core', new THREE.CylinderGeometry(0.18, 0.18, 0.28, 10), 0, 0.22, -0.44, 0x39ff14, 0x39ff14, 1.5, { rot: [Math.PI / 2, 0, 0] });
+                // 3 gepanzerte Rad-Beine
+                for (const [lx, lz] of [[-0.36, 0.24], [0.36, 0.24], [0, -0.34]]) {
+                    place('legs', new THREE.CylinderGeometry(0.08, 0.10, 0.48, 6), lx, -0.42, lz, metal, 0x052e16, 0.2, mOpts);
+                    place('legs', new THREE.CylinderGeometry(0.15, 0.15, 0.14, 10), lx, -0.66, lz, 0x111827, 0x000000, 0.1, { rot: [0, 0, Math.PI / 2] });
+                }
+            } else {
+                // Retro-Protectron mit Glasdom, sichtbarem Sensor-Auge, gerippter Brust & Greifklauen
+                place('torso', new THREE.CylinderGeometry(0.32, 0.28, 0.64, 12), 0, 0.06, 0, metal, 0x052e16, 0.2, mOpts);
+                place('shell', new THREE.TorusGeometry(0.31, 0.045, 6, 14), 0, 0.22, 0, 0xeab308, 0x713f12, 0.35, { rot: [Math.PI / 2, 0, 0] });
+                place('shell', new THREE.BoxGeometry(0.36, 0.22, 0.12), 0, 0.06, 0.28, darkMetal, 0x052e16, 0.25, mOpts);
+                // Transparenter Glasdom + leuchtendes Auge innen
+                place('sensor', new THREE.SphereGeometry(0.24, 12, 10), 0, 0.56, 0.02, 0xbae6fd, 0x0ea5e9, 0.5, { transparent: true, opacity: 0.48, metalness: 0.2, roughness: 0.1 });
+                place('sensor', new THREE.SphereGeometry(0.10, 8, 8), 0, 0.54, 0.08, 0x38bdf8, 0x38bdf8, 1.7);
+                place('head', new THREE.CylinderGeometry(0.25, 0.26, 0.12, 10), 0, 0.42, 0.02, darkMetal, 0x052e16, 0.2, mOpts);
+                // Arme mit Greifzangen & Laseremitter
+                for (const sx of [-1, 1]) {
+                    place('arms', new THREE.SphereGeometry(0.11, 8, 6), sx * 0.40, 0.26, 0, darkMetal, 0x052e16, 0.2, mOpts);
+                    place('arms', new THREE.CylinderGeometry(0.08, 0.07, 0.38, 8), sx * 0.44, 0.06, 0.12, metal, 0x052e16, 0.2, { ...mOpts, rot: [-0.55, 0, 0] });
+                    place('arms', new THREE.ConeGeometry(0.045, 0.16, 5), sx * 0.42, -0.10, 0.32, 0xef4444, 0x991b1b, 0.6, { rot: [Math.PI / 2, 0, 0] });
+                }
+                place('core', new THREE.CylinderGeometry(0.13, 0.13, 0.24, 8), 0, 0.14, -0.32, 0x39ff14, 0x39ff14, 1.4, { rot: [Math.PI / 2, 0, 0] });
+                for (const sx of [-1, 1]) {
+                    place('legs', new THREE.CylinderGeometry(0.11, 0.12, 0.48, 8), sx * 0.19, -0.48, 0, darkMetal, 0x052e16, 0.2, mOpts);
+                    place('legs', new THREE.BoxGeometry(0.22, 0.10, 0.32), sx * 0.19, -0.72, 0.06, metal, 0x052e16, 0.2, mOpts);
+                }
             }
-            addBox('arms', 0.20 * s, 0.56 * s, 0.20 * s, -0.44 * s, 0.08, 0.10, bodyCol);
-            addBox('arms', 0.20 * s, 0.56 * s, 0.20 * s, 0.44 * s, 0.08, 0.10, bodyCol);
-            addBox('claws', 0.22 * s, 0.24 * s, 0.28 * s, -0.46 * s, -0.20, 0.22, isDeath ? 0xfef3c7 : bodyCol);
-            addBox('claws', 0.22 * s, 0.24 * s, 0.28 * s, 0.46 * s, -0.20, 0.22, isDeath ? 0xfef3c7 : bodyCol);
-            addBox('legs', 0.22 * s, 0.56 * s, 0.24 * s, -0.18 * s, -0.52, 0, 0x334155);
-            addBox('legs', 0.22 * s, 0.56 * s, 0.24 * s, 0.18 * s, -0.52, 0, 0x334155);
+        } else if (arch === 'wildDog' || arch === 'moleRat' || arch === 'gecko' || arch === 'nightstalker') {
+            const isGecko = arch === 'gecko';
+            const isNight = arch === 'nightstalker';
+            const isMole = arch === 'moleRat';
+            const coat = isGecko ? 0x65a30d : (isNight ? 0x4c1d95 : (isMole ? 0xb45309 : 0x78350f));
+            const under = isGecko ? 0xd9f99d : (isNight ? 0x7c3aed : (isMole ? 0xd6d3d1 : 0x451a03));
+
+            // Organischer Vierbeiner-Torso + Schulter/Hüfte
+            place('torso', new THREE.CylinderGeometry(0.20, 0.24, 0.78, 10), 0, -0.14, 0, coat, 0x052e16, 0.2, { rot: [Math.PI / 2, 0, 0], scale: [1.0, 1.0, 0.85] });
+            place('belly', new THREE.SphereGeometry(0.21, 8, 6), 0, -0.22, 0.02, under, 0x052e16, 0.15, { scale: [0.9, 0.65, 1.65] });
+            // Kopf & Schnauze
+            place('head', new THREE.SphereGeometry(0.19, 10, 8), 0, 0.08, 0.48, coat, 0x052e16, 0.22);
+            place('head', new THREE.CylinderGeometry(0.08, 0.14, 0.28, 8), 0, 0.02, 0.68, coat, 0x052e16, 0.22, { rot: [Math.PI / 2, 0, 0] });
+            addEyes('head', 0.09, 0.14, 0.60, isNight ? 0x39ff14 : (isGecko ? 0xfacc15 : 0xef4444), 0.038);
+
+            if (isMole) {
+                // Große vorstehende Nagezähne & kleine Ohren
+                for (const sx of [-1, 1]) {
+                    place('head', new THREE.BoxGeometry(0.04, 0.12, 0.03), sx * 0.04, -0.08, 0.80, 0xfef3c7, 0x713f12, 0.2);
+                }
+            } else if (isGecko) {
+                // Gespreizter Kragenechsen-Kragen & Rückenkamm
+                place('head', new THREE.CylinderGeometry(0.32, 0.20, 0.04, 10), 0, 0.06, 0.36, 0xf97316, 0x7c2d12, 0.45, { rot: [Math.PI / 2.3, 0, 0] });
+                for (const rz of [-0.25, -0.05, 0.15]) {
+                    place('torso', new THREE.ConeGeometry(0.05, 0.18, 4), 0, 0.12, rz, 0xfacc15, 0x713f12, 0.35);
+                }
+            } else if (isNight) {
+                // Schlangen-Giftzähne & Klapperschlange-Kragen
+                for (const sx of [-1, 1]) {
+                    place('head', new THREE.ConeGeometry(0.025, 0.14, 5), sx * 0.06, -0.08, 0.78, 0xfef3c7, 0x000000, 0.1, { rot: [Math.PI, 0, 0] });
+                    place('head', new THREE.ConeGeometry(0.05, 0.18, 4), sx * 0.14, 0.24, 0.42, 0x39ff14, 0x166534, 0.5, { rot: [-0.3, 0, sx * -0.4] });
+                }
+            } else {
+                // Spitzohren & Nietenhalsband beim Ödlandhund
+                place('torso', new THREE.TorusGeometry(0.18, 0.035, 6, 12), 0, 0.00, 0.34, 0xdc2626, 0x450a0a, 0.35, { rot: [0.4, 0, 0] });
+                for (const sx of [-1, 1]) {
+                    place('head', new THREE.ConeGeometry(0.055, 0.16, 4), sx * 0.11, 0.26, 0.44, coat, 0x052e16, 0.2);
+                }
+            }
+            // Gegliederte 4 Beine + Pfoten
+            for (const [lx, lz, key] of [[-0.19, 0.28, 'arms'], [0.19, 0.28, 'arms'], [-0.19, -0.28, 'legs'], [0.19, -0.28, 'legs']]) {
+                place(key, new THREE.CylinderGeometry(0.065, 0.05, 0.44, 7), lx, -0.44, lz, coat, 0x052e16, 0.2);
+                place(key, new THREE.SphereGeometry(0.075, 6, 5), lx, -0.68, lz + 0.04, under, 0x052e16, 0.2, { scale: [1, 0.6, 1.3] });
+            }
+            // Schwanz (beim Nachtpirscher mit Klapperringen!)
+            place('stinger', new THREE.CylinderGeometry(0.04, 0.065, 0.52, 6), 0, -0.06, -0.60, coat, 0x052e16, 0.2, { rot: [Math.PI / 2.6, 0, 0] });
+            if (isNight) {
+                for (let k = 0; k < 3; k++) {
+                    place('stinger', new THREE.SphereGeometry(0.065 - k * 0.01, 7, 5), 0, 0.06 + k * 0.04, -0.84 - k * 0.08, 0xfacc15, 0x854d0e, 0.7);
+                }
+            }
+        } else {
+            // Detaillierte Humanoide & Mutanten-Riesen:
+            // Deathclaw, Supermutant, Yao Guai, Gulper, Zentaur, Ghul, Raider, Gunner
+            const isDeath = arch === 'deathclaw';
+            const isMutant = arch === 'superMutant';
+            const isYao = arch === 'yaoGuai';
+            const isGulper = arch === 'gulper';
+            const isCentaur = arch === 'centaur';
+            const isGhoul = arch === 'ghoul';
+            const isGunner = arch === 'gunner';
+
+            const skinCol = isDeath ? 0x7f1d1d
+                : (isMutant ? 0x4d7c0f
+                : (isYao ? 0x78350f
+                : (isGulper ? 0x15803d
+                : (isCentaur ? 0x9f1239
+                : (isGhoul ? 0x92400e : (isGunner ? 0x365314 : 0x57534e))))));
+            const armorCol = isDeath ? 0x450a0a
+                : (isMutant ? 0x3f3f46
+                : (isGunner ? 0x334155 : 0x713f12));
+            const s = isDeath ? 1.18 : ((isMutant || isYao) ? 1.12 : 1.0);
+
+            // Muskeltorso / Rüstungspanzer
+            place('torso', new THREE.CylinderGeometry(0.29 * s, 0.23 * s, 0.62 * s, 9), 0, 0.08, 0, skinCol, 0x052e16, 0.2, { scale: [1.08, 1, 0.72] });
+            place('belly', new THREE.SphereGeometry(0.24 * s, 8, 6), 0, -0.14, 0.06, isGulper ? 0xa3e635 : skinCol, 0x052e16, 0.2, { scale: [1.0, 0.85, 0.8] });
+
+            if (isDeath || isYao || isGulper) {
+                // Rückenkamm / Rückendornen / Buckel
+                for (let i = 0; i < 4; i++) {
+                    place('shell', new THREE.ConeGeometry(0.06 * s, 0.26 * s, 5), 0, 0.36 - i * 0.16, -0.24 - i * 0.02, isDeath ? 0xfef3c7 : armorCol, 0x450a0a, 0.35, { rot: [-0.85, 0, 0] });
+                }
+            } else if (!isGhoul && !isCentaur) {
+                // Schulterpanzer & Brustplatte (Raider / Gunner / Supermutant)
+                place('shell', new THREE.BoxGeometry(0.56 * s, 0.34 * s, 0.38 * s), 0, 0.16, 0, armorCol, 0x052e16, 0.18, { metalness: 0.35, roughness: 0.55 });
+                place('shell', new THREE.SphereGeometry(0.16 * s, 8, 6), -0.34 * s, 0.28, 0, armorCol, 0x052e16, 0.2, { metalness: 0.4 });
+                place('shell', new THREE.SphereGeometry(0.16 * s, 8, 6), 0.34 * s, 0.28, 0, armorCol, 0x052e16, 0.2, { metalness: 0.4 });
+                if (arch === 'raider') {
+                    // Raider-Schulterstacheln
+                    place('shell', new THREE.ConeGeometry(0.035, 0.20, 5), -0.40, 0.44, 0, 0xd4d4d8, 0x000000, 0.1, { rot: [0, 0, 0.35] });
+                    place('shell', new THREE.ConeGeometry(0.035, 0.20, 5), 0.40, 0.44, 0, 0xd4d4d8, 0x000000, 0.1, { rot: [0, 0, -0.35] });
+                }
+            }
+
+            // Kopf, Kiefer, Augen & Kopfschmuck
+            const headY = 0.56 * s;
+            if (isDeath) {
+                place('head', new THREE.IcosahedronGeometry(0.21, 1), 0, headY, 0.10, skinCol, 0x450a0a, 0.3, { scale: [0.95, 0.9, 1.3] });
+                place('head', new THREE.BoxGeometry(0.18, 0.08, 0.22), 0, headY - 0.10, 0.24, armorCol, 0x000000, 0.1);
+                addEyes('head', 0.09, headY + 0.04, 0.26, 0xef4444, 0.042);
+                // Geschwungene Deathclaw-Hörner + Fangzähne
+                for (const sx of [-1, 1]) {
+                    place('head', new THREE.ConeGeometry(0.055, 0.44, 6), sx * 0.22, headY + 0.22, -0.06, 0xfef3c7, 0x713f12, 0.25, { rot: [0.55, 0, sx * -0.45] });
+                    place('head', new THREE.ConeGeometry(0.025, 0.10, 4), sx * 0.06, headY - 0.06, 0.34, 0xffffff, 0x000000, 0.1, { rot: [Math.PI, 0, 0] });
+                }
+            } else if (isYao) {
+                place('head', new THREE.SphereGeometry(0.22, 10, 8), 0, headY - 0.04, 0.14, skinCol, 0x052e16, 0.2);
+                place('head', new THREE.CylinderGeometry(0.10, 0.14, 0.22, 8), 0, headY - 0.10, 0.32, 0x451a03, 0x000000, 0.1, { rot: [Math.PI / 2, 0, 0] });
+                addEyes('head', 0.09, headY, 0.28, 0xef4444, 0.04);
+                for (const sx of [-1, 1]) {
+                    place('head', new THREE.SphereGeometry(0.06, 6, 5), sx * 0.17, headY + 0.14, 0.10, skinCol, 0x052e16, 0.2);
+                }
+            } else if (isGulper) {
+                place('head', new THREE.SphereGeometry(0.25, 10, 8), 0, headY - 0.04, 0.14, skinCol, 0x14532d, 0.35, { scale: [1.35, 0.72, 1.15] });
+                addEyes('head', 0.18, headY + 0.04, 0.24, 0xfacc15, 0.052);
+                for (const sx of [-1, 1]) {
+                    place('head', new THREE.ConeGeometry(0.05, 0.18, 4), sx * 0.34, headY - 0.04, 0.04, 0xa3e635, 0x39ff14, 0.6, { rot: [0, 0, sx * -1.2] });
+                }
+            } else if (isCentaur) {
+                place('head', new THREE.IcosahedronGeometry(0.22, 1), 0, headY - 0.06, 0.12, 0xbe123c, 0x4c0519, 0.35, { scale: [1.2, 0.9, 1.0] });
+                addEyes('head', 0.10, headY, 0.26, 0xfacc15, 0.045);
+                for (const tx of [-0.08, 0, 0.08]) {
+                    place('head', new THREE.CylinderGeometry(0.025, 0.015, 0.36, 5), tx, headY - 0.24, 0.28, 0xf43f5e, 0x881337, 0.4, { rot: [0.8, 0, tx * 2] });
+                }
+            } else {
+                const headCol = isMutant ? 0x65a30d : (isGhoul ? 0xa16207 : 0xd6d3d1);
+                place('head', new THREE.SphereGeometry(0.18 * s, 10, 8), 0, headY, 0.04, headCol, 0x052e16, 0.2);
+                if (isGunner || arch === 'raider') {
+                    // Helm / Gasmaske + Visier
+                    place('head', new THREE.SphereGeometry(0.20, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), 0, headY + 0.02, 0.04, isGunner ? 0x1e293b : 0x57534e, 0x052e16, 0.2);
+                    place('head', new THREE.BoxGeometry(0.22, 0.08, 0.12), 0, headY + 0.01, 0.18, isGunner ? 0x38bdf8 : 0xef4444, isGunner ? 0x0284c7 : 0x991b1b, 1.1);
+                } else {
+                    addEyes('head', 0.075 * s, headY + 0.02, 0.19 * s, isGhoul ? 0x39ff14 : 0xfef08a, 0.036);
+                }
+            }
+
+            // Gegliederte Arme + Hände/Klauen + Waffe für Bewaffnete
+            for (const sx of [-1, 1]) {
+                place('arms', new THREE.CylinderGeometry(0.095 * s, 0.08 * s, 0.46 * s, 8), sx * 0.40 * s, 0.08, 0.06, skinCol, 0x052e16, 0.2, { rot: [-0.25, 0, sx * 0.12] });
+                if (isDeath || isYao) {
+                    place('claws', new THREE.SphereGeometry(0.11 * s, 7, 5), sx * 0.43 * s, -0.18, 0.16, skinCol, 0x052e16, 0.2);
+                    for (const cx of [-0.06, 0, 0.06]) {
+                        place('claws', new THREE.ConeGeometry(0.026 * s, 0.28 * s, 5), sx * 0.43 * s + cx, -0.26, 0.28, 0xfef3c7, 0x713f12, 0.3, { rot: [Math.PI / 2.2, 0, 0] });
+                    }
+                } else {
+                    place('claws', new THREE.SphereGeometry(0.09 * s, 7, 5), sx * 0.42 * s, -0.16, 0.16, skinCol, 0x052e16, 0.2);
+                }
+            }
+            if (arch === 'raider' || isGunner || isMutant) {
+                // Sichtbares Ödland-Gewehr / Kampfkarabiner in rechter Hand
+                const gunLen = isMutant ? 0.72 : 0.54;
+                place('arms', new THREE.BoxGeometry(0.09, 0.12, gunLen), 0.42 * s, -0.10, 0.38, 0x27272a, 0x000000, 0.1, { metalness: 0.6, roughness: 0.4 });
+                if (isGunner) {
+                    place('arms', new THREE.BoxGeometry(0.05, 0.05, 0.16), 0.42 * s, -0.06, 0.60, 0x38bdf8, 0x38bdf8, 1.4);
+                }
+            }
+            if (isCentaur) {
+                // Zusätzlicher kleiner Mutations-Arm
+                place('arms', new THREE.CylinderGeometry(0.05, 0.04, 0.38, 6), 0.18, 0.24, 0.26, 0xbe123c, 0x4c0519, 0.3, { rot: [0.9, 0, -0.4] });
+            }
+
+            // Kräftige Beine + Stiefel/Füße
+            for (const sx of [-1, 1]) {
+                place('legs', new THREE.CylinderGeometry(0.11 * s, 0.09 * s, 0.52 * s, 8), sx * 0.17 * s, -0.46, 0, 0x334155, 0x052e16, 0.2);
+                place('legs', new THREE.BoxGeometry(0.18 * s, 0.11, 0.28 * s), sx * 0.17 * s, -0.72, 0.05, 0x1e293b, 0x000000, 0.15);
+            }
+        }
+
+        // Boss- / Legendär-Krone bzw. Signatur-Aura
+        if (enemy && (enemy.isBoss || enemy.isLegendary)) {
+            const auraCol = enemy.isBoss ? 0xef4444 : 0xfacc15;
+            const halo = new THREE.Mesh(
+                new THREE.TorusGeometry(0.46, 0.025, 6, 24),
+                new THREE.MeshBasicMaterial({ color: auraCol, transparent: true, opacity: 0.85 })
+            );
+            halo.rotation.x = Math.PI / 2;
+            halo.position.y = 0.92;
+            g.add(halo);
         }
 
         return { group: g, partMap };
@@ -2667,7 +3153,7 @@ class World3DController {
 
     syncVatsEnemy(enemy) {
         if (!this.isVatsMounted() || !this.vats.stageGroup || !enemy) return false;
-        const sig = `${enemy.id || ''}|${enemy.name || ''}|${enemy.isBoss ? 1 : 0}`;
+        const sig = `${enemy.id || ''}|${enemy.name || ''}|${enemy.isBoss ? 1 : 0}|${enemy.isLegendary ? 1 : 0}`;
         if (sig !== this.vats.enemySig) {
             this.vats.enemySig = sig;
             if (this.vats.enemyGroup) {
@@ -2686,17 +3172,32 @@ class World3DController {
         const v = this.vats;
         v.focusedPart = partKey || 'torso';
         if (!v.partMap) return;
+        let sumX = 0, sumY = 0, sumZ = 0, cnt = 0;
         for (const [k, meshes] of v.partMap.entries()) {
             const on = k === v.focusedPart;
             for (const m of meshes) {
+                if (on) {
+                    sumX += m.position.x;
+                    sumY += m.position.y;
+                    sumZ += m.position.z;
+                    cnt++;
+                }
                 if (!m.material || !m.material.emissive) continue;
                 if (on) {
                     m.material.emissive.setHex(0xfacc15);
                     m.material.emissiveIntensity = 1.25;
                 } else {
                     m.material.emissive.setHex(m.userData.baseEmissive ?? 0x052e16);
-                    m.material.emissiveIntensity = m.userData.baseEmissiveIntensity ?? 0.25;
+                    m.material.emissiveIntensity = m.userData.baseEmissiveIntensity ?? 0.22;
                 }
+            }
+        }
+        if (v.targetBracket) {
+            if (cnt > 0) {
+                v.targetBracket.position.set(sumX / cnt, sumY / cnt, sumZ / cnt + 0.14);
+                v.targetBracket.visible = true;
+            } else {
+                v.targetBracket.visible = false;
             }
         }
     }
@@ -2714,15 +3215,23 @@ class World3DController {
             const targetMeshes = v.partMap.get(partKey || v.focusedPart) || [];
             const targetPt = targetMeshes[0] ? targetMeshes[0].position.clone() : new THREE.Vector3(0, 0.1, 0);
             const beam = new THREE.Mesh(
-                new THREE.CylinderGeometry(0.03, 0.03, 2.2, 6),
+                new THREE.CylinderGeometry(kind === 'plasma' ? 0.045 : 0.025, 0.035, 2.3, 6),
                 new THREE.MeshBasicMaterial({ color: col })
             );
-            beam.position.set(targetPt.x, targetPt.y, targetPt.z + 1.0);
+            beam.position.set(targetPt.x, targetPt.y, targetPt.z + 1.05);
             beam.rotation.x = Math.PI / 2;
             v.beamGroup.add(beam);
+            if (outcome !== 'miss') {
+                const spark = new THREE.Mesh(
+                    new THREE.OctahedronGeometry(outcome === 'crit' ? 0.24 : 0.15, 0),
+                    new THREE.MeshBasicMaterial({ color: outcome === 'crit' ? 0xfacc15 : col, transparent: true, opacity: 0.92 })
+                );
+                spark.position.copy(targetPt);
+                v.beamGroup.add(spark);
+            }
             setTimeout(() => {
                 if (v.beamGroup) this._clearGroup(v.beamGroup);
-            }, 180);
+            }, 200);
         }
         return true;
     }
@@ -2777,6 +3286,13 @@ class World3DController {
             Math.cos(v.orbit.yaw) * horiz
         );
         v.camera.lookAt(0, 0, 0);
+        if (v.targetBracket && v.targetBracket.visible) {
+            const pulse = 0.92 + Math.sin(timeMs * 0.008) * 0.12;
+            v.targetBracket.scale.setScalar(pulse);
+            if (typeof v.targetBracket.lookAt === 'function') {
+                v.targetBracket.lookAt(v.camera.position);
+            }
+        }
         v.renderer.render(v.scene, v.camera);
         return true;
     }

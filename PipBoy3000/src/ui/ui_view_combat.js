@@ -404,7 +404,6 @@ Object.assign(UI, {
                     <div id="vats-status-overlay" class="absolute inset-0 z-20 pointer-events-none"></div>
                     <div id="vats-reticle-overlay" class="absolute inset-0 z-30 pointer-events-none"></div>
                     <div id="vats-vfx-layer" class="absolute inset-0 z-40 pointer-events-none overflow-hidden"></div>
-                    <button id="btn-vats-3d-toggle" type="button" onclick="window.World3D && window.World3D.toggleVats3d()" title="Zwischen 2D-Artwork und 3D-V.A.T.S.-Hologramm wechseln" aria-pressed="false" class="absolute bottom-1.5 left-1.5 z-[45] px-1.5 py-0.5 text-[10px] font-mono font-bold border border-green-700 bg-black/85 text-[#39ff14] rounded hover:border-cyan-400">3D</button>
                 `;
                 appendScanner(frame);
                 if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.ensureReadyForVats === 'function') {
