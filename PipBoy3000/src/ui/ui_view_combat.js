@@ -147,16 +147,16 @@ Object.assign(UI, {
                 legs: { ax: 50, ay: 76, bx: 48, by: 86 }
             },
             bloatfly: {
-                sensor: { ax: 36, ay: 40, bx: 23, by: 20 },
-                belly: { ax: 52, ay: 54, bx: 24, by: 62 },
-                wings: { ax: 64, ay: 28, bx: 78, by: 18 },
-                stinger: { ax: 68, ay: 64, bx: 78, by: 76 }
+                sensor: { ax: 62, ay: 44, bx: 78, by: 20 },
+                belly: { ax: 38, ay: 58, bx: 24, by: 62 },
+                wings: { ax: 31, ay: 36, bx: 23, by: 20 },
+                stinger: { ax: 35, ay: 68, bx: 76, by: 76 }
             },
             cazador: {
-                head: { ax: 36, ay: 34, bx: 23, by: 17 },
-                wings: { ax: 64, ay: 26, bx: 79, by: 18 },
-                torso: { ax: 50, ay: 48, bx: 22, by: 58 },
-                stinger: { ax: 70, ay: 66, bx: 78, by: 78 }
+                head: { ax: 42, ay: 44, bx: 23, by: 20 },
+                wings: { ax: 68, ay: 36, bx: 79, by: 20 },
+                torso: { ax: 50, ay: 50, bx: 22, by: 60 },
+                stinger: { ax: 45, ay: 68, bx: 78, by: 76 }
             },
             radScorpion: {
                 head: { ax: 42, ay: 54, bx: 22, by: 36 },
@@ -649,6 +649,8 @@ Object.assign(UI, {
         if (typeof Combat === 'undefined' || !Combat.bodyParts || !Combat.bodyParts.length) return;
         const idx = Math.max(0, Math.min(Combat.bodyParts.length - 1, Number(index) || 0));
         Combat.selectedPart = idx;
+        if (typeof UI !== 'undefined') UI._combatFocusEl = null;
+        document.querySelectorAll('.key-focus').forEach(el => el.classList.remove('key-focus'));
         document.querySelectorAll('#vats-reticle-overlay [data-vats-node]').forEach(n => {
             const on = Number(n.getAttribute('data-vats-node')) === idx;
             n.classList.toggle('vats-node-selected', on);
@@ -675,6 +677,25 @@ Object.assign(UI, {
         const focusedPart = Combat.bodyParts[idx];
         if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.setVatsPartFocus === 'function') {
             window.World3D.setVatsPartFocus(focusedPart ? focusedPart.key : 'torso');
+        }
+    },
+
+    updateVats3dAnchors: function(anchors) {
+        if (typeof document === 'undefined' || !document || !Array.isArray(anchors)) return;
+        const reticle = document.getElementById('vats-reticle-overlay');
+        if (!reticle) return;
+        for (const a of anchors) {
+            if (!a || !Number.isFinite(a.ax) || !Number.isFinite(a.ay)) continue;
+            const line = reticle.querySelector(`[data-vats-line="${a.idx}"]`);
+            if (line) {
+                line.setAttribute('x1', String(a.ax));
+                line.setAttribute('y1', String(a.ay));
+            }
+            const dot = reticle.querySelector(`[data-vats-anchor="${a.idx}"]`);
+            if (dot) {
+                dot.setAttribute('cx', String(a.ax));
+                dot.setAttribute('cy', String(a.ay));
+            }
         }
     },
 
@@ -776,15 +797,15 @@ Object.assign(UI, {
             <div class="w-full h-1.5 sm:h-2 bg-green-950/90 border border-green-700/80 rounded-sm overflow-hidden my-1 sm:my-1.5">
                 <div class="h-full ${barColor} transition-all duration-200" style="width: ${chance}%"></div>
             </div>
-            <div class="flex flex-wrap items-center gap-x-2.5 sm:gap-x-3 gap-y-0.5 text-xs sm:text-base font-mono text-green-200">
-                <span class="text-yellow-300 font-bold">${pMod.effectiveDmgMult}× (${dmgEstTxt})</span>
-                ${critEstTxt ? `<span class="text-cyan-300 font-bold">${critEstTxt}</span>` : ''}
+            <div class="flex flex-wrap items-center gap-x-2.5 sm:gap-x-3 gap-y-0.5 text-xs sm:text-base font-mono text-green-200 min-h-[1.6rem]">
+                <span class="text-yellow-300 font-bold whitespace-nowrap">${pMod.effectiveDmgMult}× (${dmgEstTxt})</span>
+                ${critEstTxt ? `<span class="text-cyan-300 font-bold whitespace-nowrap">${critEstTxt}</span>` : ''}
                 ${armorNote}
-                ${isCounterPart ? '<span class="border border-cyan-400 bg-cyan-950/80 text-cyan-200 px-1.5 py-0.5 text-xs sm:text-sm font-bold animate-pulse">🛡️ KONTER! +15% DMG</span>' : ''}
-                ${isCrippled ? '<span class="border border-yellow-400 bg-yellow-950/60 text-yellow-200 px-1.5 py-0.5 text-xs sm:text-sm font-bold">GETROFFEN</span>' : ''}
+                ${isCounterPart ? '<span class="border border-cyan-400 bg-cyan-950/80 text-cyan-200 px-1.5 py-0.5 text-xs sm:text-sm font-bold animate-pulse whitespace-nowrap">🛡️ KONTER! +15% DMG</span>' : ''}
+                ${isCrippled ? '<span class="border border-yellow-400 bg-yellow-950/60 text-yellow-200 px-1.5 py-0.5 text-xs sm:text-sm font-bold whitespace-nowrap">GETROFFEN</span>' : ''}
             </div>
-            ${part.tag ? `<div class="text-xs sm:text-sm font-mono text-green-300 mt-0.5 sm:mt-1">${part.tag}</div>` : ''}
-            <button type="button" ${turnLocked ? 'disabled' : ''} onclick="UI.triggerVatsAttack(${selIdx}, ${chance})" class="vats-fire-btn mt-1.5 sm:mt-2 w-full py-1.5 px-3 border-2 ${turnLocked ? 'border-green-900 text-green-700 opacity-55 cursor-not-allowed' : 'border-[#39ff14] bg-green-950/65 text-[#39ff14] hover:bg-[#39ff14] hover:text-black'} font-bold text-base sm:text-lg tracking-wider uppercase transition-colors rounded-sm">
+            <div class="text-xs sm:text-sm font-mono text-green-300 mt-0.5 sm:mt-1 min-h-[1.25rem] truncate">${part.tag ? part.tag : '\u00a0'}</div>
+            <button type="button" ${turnLocked ? 'disabled' : ''} onclick="UI.triggerVatsAttack(${selIdx}, ${chance})" class="vats-fire-btn mt-1.5 sm:mt-2 w-full py-1.5 px-3 border-2 ${turnLocked ? 'border-green-900 text-green-700 opacity-55 cursor-not-allowed' : 'border-[#39ff14] bg-green-950/65 text-[#39ff14] hover:bg-[#39ff14] hover:text-black'} font-bold text-base sm:text-lg tracking-wider uppercase transition-colors rounded-sm whitespace-nowrap truncate">
                 🎯 FEUERN: ${this._shortPartLabel(part)} (${chance}%)
             </button>
         `;
@@ -806,16 +827,22 @@ Object.assign(UI, {
 
         if (hasStageHotspots) {
             const layout = this.resolveVatsNodeLayout(enemy, Combat.bodyParts);
+            const projected3d = (typeof window !== 'undefined' && window.World3D && typeof window.World3D.getVatsProjectedAnchors === 'function')
+                ? window.World3D.getVatsProjectedAnchors(Combat.bodyParts)
+                : null;
             const selectedIdx = Number.isInteger(Combat.selectedPart)
                 ? Math.max(0, Math.min(Combat.bodyParts.length - 1, Combat.selectedPart))
                 : 0;
 
             const svgLines = layout.map((pos, idx) => {
                 const isSelected = idx === selectedIdx;
+                const p3d = projected3d && projected3d[idx];
+                const ax = (p3d && Number.isFinite(p3d.ax)) ? p3d.ax : pos.ax;
+                const ay = (p3d && Number.isFinite(p3d.ay)) ? p3d.ay : pos.ay;
                 const lineX = pos.bx <= 32 ? 12 : (pos.bx >= 68 ? 88 : pos.bx);
                 return `
-                    <line x1="${pos.ax}" y1="${pos.ay}" x2="${lineX}" y2="${pos.by}" stroke="${isSelected ? '#facc15' : '#39ff14'}" stroke-opacity="${isSelected ? '0.92' : '0.55'}" stroke-width="${isSelected ? '1.1' : '0.7'}" stroke-dasharray="${isSelected ? '0' : '2 1.5'}"/>
-                    <circle data-vats-anchor="${idx}" cx="${pos.ax}" cy="${pos.ay}" r="${isSelected ? '2.4' : '1.7'}" fill="${isSelected ? '#facc15' : '#39ff14'}" stroke="#020802" stroke-width="0.6" class="${isSelected ? 'vats-anchor-selected' : ''}"/>
+                    <line data-vats-line="${idx}" x1="${ax}" y1="${ay}" x2="${lineX}" y2="${pos.by}" stroke="${isSelected ? '#facc15' : '#39ff14'}" stroke-opacity="${isSelected ? '0.92' : '0.55'}" stroke-width="${isSelected ? '1.1' : '0.7'}" stroke-dasharray="${isSelected ? '0' : '2 1.5'}"/>
+                    <circle data-vats-anchor="${idx}" cx="${ax}" cy="${ay}" r="${isSelected ? '2.4' : '1.7'}" fill="${isSelected ? '#facc15' : '#39ff14'}" stroke="#020802" stroke-width="0.6" class="${isSelected ? 'vats-anchor-selected' : ''}"/>
                 `;
             }).join('');
 
@@ -864,7 +891,7 @@ Object.assign(UI, {
                 };
                 btn.onmouseenter = () => this.focusVatsPart(index);
                 btn.onfocus = () => this.focusVatsPart(index);
-                btn.className = `vats-target-btn vats-node-callout pointer-events-auto absolute px-2 py-0.5 font-mono font-bold border-2 rounded-sm bg-black/90 transition-all shadow-[0_2px_10px_rgba(0,0,0,0.85)] ${baseBorder} ${isSelected ? 'vats-node-selected border-yellow-400 text-yellow-300' : 'text-green-200'} ${turnLocked ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer hover:border-yellow-400 hover:scale-105'}`;
+                btn.className = `vats-target-btn vats-node-callout pointer-events-auto absolute px-2 py-0.5 font-mono font-bold border-2 rounded-sm bg-black/90 transition-colors shadow-[0_2px_10px_rgba(0,0,0,0.85)] ${baseBorder} ${isSelected ? 'vats-node-selected border-yellow-400 text-yellow-300' : 'text-green-200'} ${turnLocked ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer hover:border-yellow-400'}`;
 
                 const badgeTag = isCounterPart
                     ? '<span aria-hidden="true">🛡️</span>'

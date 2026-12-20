@@ -677,13 +677,13 @@ window.Combat = {
                 const btn = document.getElementById(`btn-vats-${i}`);
                 if(btn) {
                     const isCallout = btn.classList.contains('vats-node-callout');
-                    btn.classList.remove('key-focus', 'vats-node-selected');
+                    btn.classList.remove('key-focus');
                     if (!isCallout) {
-                        btn.classList.remove('border-yellow-400', 'text-yellow-400', 'bg-yellow-900/40');
+                        btn.classList.remove('vats-node-selected', 'border-yellow-400', 'text-yellow-400', 'bg-yellow-900/40');
                     }
                     if(i === this.selectedPart) {
                         if (isCallout) {
-                            btn.classList.add('vats-node-selected');
+                            btn.classList.add('vats-node-selected', 'border-yellow-400', 'text-yellow-300');
                         } else {
                             btn.classList.add('border-yellow-400', 'text-yellow-400', 'bg-yellow-900/40');
                         }
@@ -699,6 +699,10 @@ window.Combat = {
         }
         if (typeof UI !== 'undefined' && typeof UI.updateVatsTargetInspector === 'function') {
             UI.updateVatsTargetInspector(this.enemy);
+        }
+        const focusedPart = (this.bodyParts && this.bodyParts[this.selectedPart]) || null;
+        if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.setVatsPartFocus === 'function') {
+            window.World3D.setVatsPartFocus(focusedPart ? focusedPart.key : 'torso');
         }
     },
     

@@ -592,10 +592,27 @@ Object.assign(UI, {
         if (Game.state.view === 'map') {
             const coopWalking = window.CoopSession && typeof window.CoopSession.isWalking === 'function' && window.CoopSession.isWalking();
             const moveFn = coopWalking ? (dx, dy) => window.CoopSession.move(dx, dy) : (dx, dy) => Game.move(dx, dy);
-            if(['w', 'ArrowUp'].includes(e.key)) { this.cancelSectorAutoWalk(); moveFn(0, -1); return; }
-            else if(['s', 'ArrowDown'].includes(e.key)) { this.cancelSectorAutoWalk(); moveFn(0, 1); return; }
-            else if(['a', 'ArrowLeft'].includes(e.key)) { this.cancelSectorAutoWalk(); moveFn(-1, 0); return; }
-            else if(['d', 'ArrowRight'].includes(e.key)) { this.cancelSectorAutoWalk(); moveFn(1, 0); return; }
+            if (['w', 'W', 'ArrowUp'].includes(e.key)) {
+                this.cancelSectorAutoWalk();
+                const step = this.resolveMapMoveDirection(0, -1);
+                moveFn(step.dx, step.dy);
+                return;
+            } else if (['s', 'S', 'ArrowDown'].includes(e.key)) {
+                this.cancelSectorAutoWalk();
+                const step = this.resolveMapMoveDirection(0, 1);
+                moveFn(step.dx, step.dy);
+                return;
+            } else if (['a', 'A', 'ArrowLeft'].includes(e.key)) {
+                this.cancelSectorAutoWalk();
+                const step = this.resolveMapMoveDirection(-1, 0);
+                moveFn(step.dx, step.dy);
+                return;
+            } else if (['d', 'D', 'ArrowRight'].includes(e.key)) {
+                this.cancelSectorAutoWalk();
+                const step = this.resolveMapMoveDirection(1, 0);
+                moveFn(step.dx, step.dy);
+                return;
+            }
             else if (e.key === '+' || e.key === '=') { this.zoomSectorMap(0.15); return; }
             else if (e.key === '-') { this.zoomSectorMap(-0.15); return; }
             else if (e.key === '0') { this.resetSectorMapZoom(); return; }
@@ -609,7 +626,38 @@ Object.assign(UI, {
         }
     },
 
-    // --- SEKTORKARTEN-ZOOM, HOVER & KLICK-/TAP-TO-MOVE ---
+    // --- SEKTORKARTEN-ZOOM, KAMERA-RELATIVE STEUERUNG, HOVER & KLICK-/TAP-TO-MOVE ---
+    resolveMapMoveDirection: function(screenDx, screenDy) {
+        const ix = Number(screenDx) || 0;
+        const iy = Number(screenDy) || 0;
+        if (ix === 0 && iy === 0) return { dx: 0, dy: 0 };
+
+        let yaw = 0;
+        if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.isActive === 'function' && window.World3D.isActive()) {
+            if (typeof window.World3D.getOrbitYaw === 'function') {
+                yaw = window.World3D.getOrbitYaw();
+            } else if (window.World3DEngine && window.World3DEngine.orbit) {
+                yaw = Number(window.World3DEngine.orbit.yaw) || 0;
+            }
+        }
+        if (!Number.isFinite(yaw) || Math.abs(yaw) < 1e-4) {
+            if (Math.abs(ix) >= Math.abs(iy)) return { dx: ix > 0 ? 1 : -1, dy: 0 };
+            return { dx: 0, dy: iy > 0 ? 1 : -1 };
+        }
+
+        // Kamera bei (targetX + sin(yaw)*h, y, targetZ + cos(yaw)*h) schaut auf Target:
+        // Bildschirm-Hoch (ix=0, iy=-1) -> (-sin(yaw), -cos(yaw)); Rechts (ix=1, iy=0) -> (cos(yaw), -sin(yaw))
+        const cosY = Math.cos(yaw);
+        const sinY = Math.sin(yaw);
+        const worldDx = ix * cosY + iy * sinY;
+        const worldDy = -ix * sinY + iy * cosY;
+
+        if (Math.abs(worldDx) >= Math.abs(worldDy)) {
+            return { dx: worldDx >= 0 ? 1 : -1, dy: 0 };
+        }
+        return { dx: 0, dy: worldDy >= 0 ? 1 : -1 };
+    },
+
     zoomSectorMap: function(delta) {
         const cur = (typeof window !== 'undefined' && typeof window.__pipMapZoom === 'number') ? window.__pipMapZoom : 1.0;
         const next = Math.round(Math.max(0.75, Math.min(1.65, cur + (Number(delta) || 0))) * 100) / 100;
@@ -1079,10 +1127,11 @@ Object.assign(UI, {
         if(d.x !== 0 || d.y !== 0) {
             this.touchState.movedStep = true;
             this.cancelSectorAutoWalk();
+            const step = this.resolveMapMoveDirection(d.x, d.y);
             if (window.CoopSession && typeof window.CoopSession.isWalking === 'function' && window.CoopSession.isWalking()) {
-                window.CoopSession.move(d.x, d.y);
+                window.CoopSession.move(step.dx, step.dy);
             } else {
-                Game.move(d.x, d.y);
+                Game.move(step.dx, step.dy);
             }
         }
     },

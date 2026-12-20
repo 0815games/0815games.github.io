@@ -3316,6 +3316,10 @@ body[data-pip-theme="cyan"] .text-shadow-glow { text-shadow: 0 0 4px rgba(56, 18
     position: relative;
     z-index: 25;
 }
+[data-vats-root="1"] .vats-node-callout.key-focus {
+    position: absolute !important;
+    z-index: 35;
+}
 button.key-focus,
 .action-button.key-focus {
     border-color: #facc15 !important;
@@ -3803,6 +3807,10 @@ body.reduced-fx .pip-cook-ember {
 }
 [data-vats-root="1"] .vats-inspector-card {
     text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+    min-height: 9.75rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
 }
 
 [data-vats-root="1"] .vats-chip-badge {
@@ -3894,6 +3902,7 @@ body.reduced-fx .pip-cook-ember {
     }
     [data-vats-root="1"] .vats-inspector-card {
         padding: 0.38rem 0.5rem;
+        min-height: 8.5rem;
     }
     [data-vats-root="1"] .vats-fire-btn {
         min-height: 2.35rem;

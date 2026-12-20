@@ -32,6 +32,16 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.23',
+    datum: '2026-11-24',
+    title: 'Kamera-relative 3D-Steuerung, V.A.T.S.-Flügel-Fix & ruhige Körperteil-Anzeige',
+    punkte: [
+      'Kamera-relative Laufsteuerung im 3D-Modus (`src/ui/ui_input.js`, `src/game/world3d_bridge.js`): `W`/`A`/`S`/`D`, Pfeiltasten und Touch-Joystick orientieren sich nun über `UI.resolveMapMoveDirection()` an `World3D.getOrbitYaw()`, sodass „Vorwärts“ immer in die gedrehte Kamerablickrichtung läuft.',
+      'V.A.T.S.-Flügelmodell, 3D-Projektion & 2D-Hotspots (`src/game/world3d_engine.js`, `src/ui/ui_view_combat.js`): Blähfliege und Cazador erhalten echte, am Thorax verankerte Flügel-Pivots (`baseRotZ`), das 3D-Ziel-Bracket fokussiert den sichtbaren Flügel statt der Mitte über dem Rücken, und die Callout-Linien folgen den projizierten 3D-Körperteilen sowie korrigierten 2D-Ankern.',
+      'Ruhiger Körperteil-Wechsel ohne Springen (`shell/style.css`, `templates/combat.html`, `src/ui/ui_view_combat.js`, `src/game/game_combat.js`): `.vats-node-callout.key-focus` bleibt `position: absolute`, `.vats-inspector-card` hat eine feste Mindesthöhe mit reservierter Tag-Zeile, `.vats-main-grid` verankert oben (`md:items-start`) und `Combat.moveSelection()` synchronisiert die 3D-Fokusmarkierung.'
+    ]
+  },
+  {
     version: '15.22',
     datum: '2026-11-24',
     title: '3D-Minimap-Rotation, 3D-Navigationspfeil, begehbare Höhen/Tiefen, 3D-V.A.T.S.-Detailmodelle & Live-Bild-Fix',
@@ -137,7 +147,7 @@ window.GameData.RELEASED_PATCHES = [
     punkte: [
       'Kein Schwarzbild mehr nach Kampf-Reload (`src/game/game_core.js`, `src/ui/ui_render_core.js`, `src/game/game_combat.js`): Lädt ein Spielstand mit aktivem Kampf (`view === \'combat\'` und lebendem Gegner), stellt `Game.init()` den Kampf direkt im `#view-container` wieder her statt in `UI.isCombatLocked(\'map\')` hängen zu bleiben; defekte Kampfstände ohne Gegner oder bei gescheitertem Template-Load fallen sauber auf die Karte zurück.',
       'Leer-Container-Schutz in `UI.switchView` & Abbruch-Cleanup in `Combat.start`: Blockiert ein laufender Kampf den Wechsel zu einer anderen Ansicht bei leerem `#view-container`, wird automatisch die Kampf-Ansicht nachgeladen; schlägt der Kampf-Template-Aufruf fehl, wird der Kampf-Lock wieder zurückgesetzt.',
-      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.22`, `app.css?v=15.22`, `app.js?v=15.22` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
+      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.23`, `app.css?v=15.23`, `app.js?v=15.23` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
     ]
   },
   {
