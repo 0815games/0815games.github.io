@@ -101,7 +101,9 @@ const TOWN_CAMERA_TARGETS = {
     },
     ghost_city: {
         ghost_city:     { look: [0, 0.95, -0.2],  offset: [0.3, 4.3, 7.4] },
-        city:           { look: [0, 0.95, -0.2],  offset: [0.3, 4.3, 7.4] }
+        city:           { look: [0, 0.95, -0.2],  offset: [0.3, 4.3, 7.4] },
+        ghost_boss:     { look: [0, 0.85, -1.6],  offset: [0.2, 2.5, 2.2] },
+        ghost_scavenge: { look: [-2.1, 0.75, 0.8], offset: [-1.8, 2.4, 4.3] }
     }
 };
 
@@ -715,6 +717,96 @@ export function buildTownSceneContent(root, opts = {}, state = null) {
             squareLight.position.set(0, 1.85, 0.6);
             room.add(squareLight);
             anim.lights.push(squareLight);
+        }
+
+        root.add(room);
+        return anim;
+    }
+
+    // Geisterstadt-Innenbühnen für Boss-Altar & Plünder-Schacht
+    if (isGhost && (subView === 'ghost_boss' || subView === 'ghost_scavenge')) {
+        const preset = resolveSceneCameraPreset('ghost_city', { cityId: 'ghost_city', subView });
+        const room = new THREE.Group();
+        room.userData.cityProp = `${subView}_stage`;
+        room.position.set(preset.look[0], 0, preset.look[2]);
+        const floor = new THREE.Mesh(
+            new THREE.BoxGeometry(3.8, 0.22, 2.8),
+            new THREE.MeshStandardMaterial({ color: 0x160f21, roughness: 0.9, flatShading: true })
+        );
+        floor.position.y = -0.11;
+        room.add(floor);
+
+        if (subView === 'ghost_boss') {
+            const altar = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.95, 1.15, 0.42, 8),
+                new THREE.MeshStandardMaterial({ color: 0x3b0764, roughness: 0.75, flatShading: true })
+            );
+            altar.position.set(0, 0.21, -0.2);
+            room.add(altar);
+
+            const core = new THREE.Mesh(
+                new THREE.OctahedronGeometry(0.32, 0),
+                new THREE.MeshStandardMaterial({ color: 0xe879f9, emissive: 0xa855f7, emissiveIntensity: 2.0, flatShading: true })
+            );
+            core.position.set(0, 1.05, -0.2);
+            room.add(core);
+            anim.beacons.push(core);
+
+            for (const sx of [-1.25, 1.25]) {
+                const col = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.34, 1.5, 0.34),
+                    new THREE.MeshStandardMaterial({ color: 0x2e1065, roughness: 0.85, flatShading: true })
+                );
+                col.position.set(sx, 0.75, -0.85);
+                col.rotation.z = sx > 0 ? -0.1 : 0.1;
+                room.add(col);
+            }
+            const bossFig = buildWandererGroup(0x7e22ce, 0x1e1b4b);
+            bossFig.scale.setScalar(1.18);
+            bossFig.position.set(0, 0.42, -0.2);
+            room.add(bossFig);
+
+            const bossLight = new THREE.PointLight(0xd946ef, 3.2, 7);
+            bossLight.position.set(0, 1.85, 0.45);
+            room.add(bossLight);
+            anim.lights.push(bossLight);
+        } else {
+            const hatch = new THREE.Mesh(
+                new THREE.BoxGeometry(1.5, 0.32, 1.3),
+                new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.55, roughness: 0.45, flatShading: true })
+            );
+            hatch.position.set(-0.35, 0.16, -0.25);
+            hatch.rotation.z = 0.08;
+            room.add(hatch);
+
+            for (const [bx, bz] of [[0.85, -0.5], [1.1, 0.15]]) {
+                const barrel = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.18, 0.18, 0.58, 8),
+                    new THREE.MeshStandardMaterial({ color: 0x14532d, emissive: 0x166534, emissiveIntensity: 0.4, flatShading: true })
+                );
+                barrel.position.set(bx, 0.29, bz);
+                room.add(barrel);
+            }
+
+            const crate = new THREE.Mesh(
+                new THREE.BoxGeometry(0.75, 0.44, 0.52),
+                new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.82, flatShading: true })
+            );
+            crate.position.set(0.25, 0.22, 0.35);
+            room.add(crate);
+
+            const lootOrb = new THREE.Mesh(
+                new THREE.OctahedronGeometry(0.14, 0),
+                new THREE.MeshStandardMaterial({ color: 0x39ff14, emissive: 0x39ff14, emissiveIntensity: 1.8 })
+            );
+            lootOrb.position.set(0.25, 0.72, 0.35);
+            room.add(lootOrb);
+            anim.beacons.push(lootOrb);
+
+            const scavLight = new THREE.PointLight(0x39ff14, 2.5, 6);
+            scavLight.position.set(0, 1.5, 0.4);
+            room.add(scavLight);
+            anim.lights.push(scavLight);
         }
 
         root.add(room);

@@ -512,6 +512,9 @@ Object.assign(UI, {
         }
         if (typeof this.stopFriendsRefresh === 'function') this.stopFriendsRefresh();
         if (typeof this.cancelSectorAutoWalk === 'function') this.cancelSectorAutoWalk();
+        if (name !== 'shop' && name !== 'inventory' && typeof window !== 'undefined' && window.World3D && typeof window.World3D.unmountPreview === 'function') {
+            window.World3D.unmountPreview();
+        }
         this.stopJoystick();
         this.focusIndex = -1;
 

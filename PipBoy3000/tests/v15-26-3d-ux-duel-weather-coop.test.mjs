@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { loadBundle } from './helpers/load-bundle.mjs';
 import { getWeatherParticleColor } from '../src/game/world3d/palette.js';
 import { buildTownSceneContent, resolveSceneCameraPreset } from '../src/game/world3d/scenes_diorama.js';
+import { buildWorldPoiPreviewContent } from '../src/game/world3d/preview_models.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const APP_PATH = join(ROOT, 'app.js');
@@ -287,4 +288,169 @@ test('v15.26 Block 4: Koop erlaubt gleichzeitigen 2D- und 3D-Mix (Koop-Kampf 2D+
   Engine.lastDynamicSig = '';
   Engine._syncDynamicEntities(Game);
   assert.equal(Engine.entityCache.coopPings.length, 2, '3D-Sektorwelt zeigt sowohl Partner- als auch Eigen-Taktik-Ping als 3D-Baken');
+});
+
+test('Block 5 (Mehr 3D): Geisterstadt-Innenräume, Welt-POI-Vorschauen, Oberwelt-/Weltkarten-Details & Shop/Inventar/Char-Select-3D', () => {
+  const { window } = loadBundle(APP_PATH);
+  const Engine = installMockSceneEngine(window);
+  const { World3D, UI, Game, document } = window;
+
+  // 1) Geisterstadt-Innen-Dioramen (ghost_boss & ghost_scavenge)
+  const bossRoot = new THREE.Group();
+  buildTownSceneContent(bossRoot, { cityId: 'ghost_city', subView: 'ghost_boss' }, {});
+  assert.ok(bossRoot.children.some(c => c?.userData?.cityProp === 'ghost_boss_stage'), 'ghost_city subView=ghost_boss baut eigenes 3D-Altar-Diorama');
+
+  const scavRoot = new THREE.Group();
+  buildTownSceneContent(scavRoot, { cityId: 'ghost_city', subView: 'ghost_scavenge' }, {});
+  assert.ok(scavRoot.children.some(c => c?.userData?.cityProp === 'ghost_scavenge_stage'), 'ghost_city subView=ghost_scavenge baut eigenes 3D-Bunker-Plünder-Diorama');
+
+  // 2) __worldPoi-Vorschaumodelle (chest, terminal, water, camp, wanderer)
+  for (const poiKind of ['chest', 'terminal', 'water', 'camp', 'wanderer']) {
+    const poiRoot = new THREE.Group();
+    const res = buildWorldPoiPreviewContent(poiRoot, poiKind);
+    assert.ok(res && res.itemMesh && poiRoot.children.length > 0, `buildWorldPoiPreviewContent("${poiKind}") liefert 3D-Modell`);
+  }
+
+  // 3) Dungeon-Portal 'D' + Monster-threatRing + Nachthimmel-starField + biom-spezifische VATS-Arena-Props
+  const dProp = Engine._createPoiProp('D', 1, 2);
+  assert.ok(dProp && dProp.children.length >= 3, 'Dungeon-Eingang "D" erzeugt 3D-Portal-Prop');
+
+  Game.state = {
+    view: 'map',
+    inDialog: false,
+    playerName: 'TESTER',
+    caps: 500,
+    xp: 100,
+    lvl: 3,
+    hp: 100,
+    maxHp: 100,
+    rad: 0,
+    hunger: 0,
+    thirst: 0,
+    time: { hour: 23, day: 2 },
+    player: { x: 5, y: 5 },
+    sector: { x: 2, y: 2 },
+    biome: 'forest',
+    equip: { weapon: { id: '10mm_pistol' } },
+    inventory: [{ id: 'stimpack', count: 2 }, { id: 'leather_armor', count: 1 }],
+    shop: {
+      merchantCaps: 500,
+      stock: { '10mm_pistol': 1, stimpack: 3, leather_armor: 1 }
+    },
+    currentMap: (() => {
+      const m = Array.from({ length: 12 }, () => Array.from({ length: 12 }, () => '.'));
+      m[5][6] = 'M';
+      return m;
+    })(),
+    explored: { '2,2:6,5': true, '2,2:5,5': true },
+    monsters: [{ id: 'deathclaw', name: 'Todeskralle', x: 6, y: 5, hp: 100, maxHp: 100, isBoss: true }],
+    wanderers: [],
+    worldCaravans: [{ id: 'car1', name: 'Karawane', x: 2, y: 2, targetX: 4, targetY: 3, progress: 0.4, status: 'traveling' }],
+    quests: [{ id: 'q1', title: 'Signal', status: 'active', targetSector: { x: 3, y: 2 } }]
+  };
+
+  Engine.dynamicGroup = new THREE.Group();
+  Engine.lastDynamicSig = '';
+  Engine._syncDynamicEntities(Game);
+  const monEntry = Engine.entityCache.monsters.find(m => m?.threatRing);
+  assert.ok(monEntry?.threatRing && monEntry?.group?.children?.includes(monEntry.threatRing), 'Monster erhalten 3D-Gefahrenring (threatRing)');
+
+  // 4) Weltkarten-Hologramm rendert Karawanen, Quest-Säulen & Koop-Bake
+  Game.state.activeQuests = [{ id: 'q1', title: 'Signal', status: 'active', targetSector: { x: 3, y: 2 } }];
+  UI.mapState = { caravans: [{ id: 'car1', name: 'Karawane', x: 2.3, y: 2.4 }] };
+  window.CoopSession = { getState: () => ({ phase: 'active' }), getPartnerPosition: () => ({ x: 4, y: 4 }) };
+  Engine.holo.terrainGroup = new THREE.Group();
+  Engine.holo.markerGroup = new THREE.Group();
+  Engine.holo.poiMeshes = [];
+  Engine.holo.radCloudMeshes = [];
+  Engine.holo.weatherBands = [];
+  Engine._buildWorldMapRelief(UI, Game);
+  const hasCaravan = Engine.holo.markerGroup.children.some(c => c?.userData?.wmKind === 'caravan');
+  const hasQuest = Engine.holo.markerGroup.children.some(c => c?.userData?.wmKind === 'quest');
+  const hasCoop = Engine.holo.markerGroup.children.some(c => c?.userData?.wmKind === 'coop');
+  assert.ok(hasCaravan, '3D-Weltkarte zeigt fahrende 3D-Karawane');
+  assert.ok(hasQuest, '3D-Weltkarte zeigt 3D-Quest-Ziel-Säule');
+  assert.ok(hasCoop, '3D-Weltkarte zeigt Koop-Partner-Bake');
+
+  // 5) VATS-Arena erzeugt biom-spezifische Props (Wald -> Bäume/Stämme, Stadt/Dungeon -> Ruinensäulen)
+  const forestStage = new THREE.Group();
+  Engine._populateVatsBiomeProps(forestStage, 'forest', { rock: 0x64748b, tree: 0x166534 }, false);
+  assert.ok(forestStage.children.some(ch => ch?.userData?.arenaProp === 'forest'), '3D-V.A.T.S.-Arena enthält Wald-Props');
+
+  const cityStage = new THREE.Group();
+  Engine._populateVatsBiomeProps(cityStage, 'city', { rock: 0x64748b, tree: 0x166534 }, true);
+  assert.ok(cityStage.children.some(ch => ch?.userData?.arenaProp === 'city'), '3D-V.A.T.S.-Arena enthält Stadt-/Dungeon-Ruinensäulen');
+
+  // 6) UI-3D-Bühnen (Shop-Drehteller, Inventar-Scanner, POI-Modals, Char-Select, View-Cleanup)
+  const previewCalls = [];
+  let previewUnmounts = 0;
+  World3D.isEnabled = () => true;
+  World3D.ensureReadyForPreview = (el, itemDef) => {
+    previewCalls.push({ elId: el?.id, itemId: itemDef?.id, poiKind: itemDef?.poiKind || null });
+    return true;
+  };
+  World3D.unmountPreview = () => { previewUnmounts += 1; };
+
+  UI.els = UI.els || {};
+  UI.els.view = document.getElementById('view-container');
+  if (!UI.els.view) {
+    UI.els.view = document.createElement('div');
+    UI.els.view.id = 'view-container';
+    document.body.appendChild(UI.els.view);
+  }
+
+  UI.renderShop('buy');
+  assert.ok(document.getElementById('shop-3d-item-stage'), 'renderShop erzeugt #shop-3d-item-stage im 3D-Modus');
+  assert.ok(previewCalls.some(c => c.elId === 'shop-3d-item-stage'), 'renderShop synchronisiert erste Ware auf den 3D-Drehteller');
+
+  const invWrap = document.createElement('div');
+  const invList = document.createElement('div');
+  invList.id = 'inventory-list';
+  invWrap.appendChild(invList);
+  UI.els.view.innerHTML = '';
+  UI.els.view.appendChild(invWrap);
+  UI.renderInventory();
+  assert.ok(document.getElementById('inv-3d-preview-stage'), 'renderInventory erzeugt #inv-3d-preview-stage im 3D-Modus');
+  assert.ok(previewCalls.some(c => c.elId === 'inv-3d-preview-stage'), 'renderInventory synchronisiert erstes Inventar-Item in 3D');
+
+  UI.switchView('status');
+  assert.ok(previewUnmounts >= 1, 'switchView("status") ruft unmountPreview() auf');
+
+  Game.state.view = 'map';
+  Game.state.inDialog = false;
+  UI.showWaterSource(5, 5, 'b');
+  assert.ok(document.getElementById('poi-water-3d-stage'), 'showWaterSource zeigt #poi-water-3d-stage');
+  assert.ok(previewCalls.some(c => c.poiKind === 'water'), 'showWaterSource lädt 3D-Wasserquellen-Modell');
+  UI.leaveDialog();
+
+  Game.state.inDialog = false;
+  UI.showWastelandEvent({ id: 'old_terminal', title: 'Altes Terminal', text: 'Signal gefunden.', choices: [] });
+  assert.ok(document.getElementById('poi-event-3d-stage'), 'showWastelandEvent zeigt #poi-event-3d-stage');
+  assert.ok(previewCalls.some(c => c.elId === 'poi-event-3d-stage' && c.poiKind === 'terminal'), 'showWastelandEvent erkennt Terminal-POI für 3D-Vorschau');
+  UI.leaveDialog();
+
+  Game.state.inDialog = false;
+  UI.showWandererEncounter(5, 5);
+  assert.ok(document.getElementById('poi-wanderer-3d-stage'), 'showWandererEncounter zeigt #poi-wanderer-3d-stage');
+  assert.ok(previewCalls.some(c => c.elId === 'poi-wanderer-3d-stage' && c.poiKind === 'wanderer'), 'showWandererEncounter lädt 3D-Wanderer-Modell');
+
+  assert.ok(readFileSync(join(ROOT, 'index.html'), 'utf8').includes('id="char-select-3d-stage"'), 'index.html enthält #char-select-3d-stage');
+  assert.ok(readFileSync(join(ROOT, 'shell', 'index.html'), 'utf8').includes('id="char-select-3d-stage"'), 'shell/index.html enthält #char-select-3d-stage');
+
+  let csScreen = document.getElementById('char-select-screen');
+  if (!csScreen) {
+    csScreen = document.createElement('div');
+    csScreen.id = 'char-select-screen';
+    const csStage = document.createElement('div');
+    csStage.id = 'char-select-3d-stage';
+    csStage.className = 'hidden';
+    csScreen.appendChild(csStage);
+    document.body.appendChild(csScreen);
+  }
+  csScreen.style.display = 'flex';
+  UI.currentSaves = [{ playerName: 'VAULTIE', equip: { body: { id: 'vault_suit' } }, perkLevels: {} }];
+  const sceneCalls = [];
+  World3D.ensureReadyForScene = (el, kind, opts) => { sceneCalls.push({ elId: el?.id, kind, subView: opts?.subView }); return true; };
+  UI.syncCharSelect3dPreview(0);
+  assert.ok(sceneCalls.some(c => c.elId === 'char-select-3d-stage' && c.kind === 'char' && c.subView === 'select'), 'syncCharSelect3dPreview lädt gespeicherten Bewohner in #char-select-3d-stage');
 });

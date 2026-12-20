@@ -838,6 +838,9 @@
 .w-24 {
     width: 6rem
 }
+.w-28 {
+    width: 7rem
+}
 .w-3 {
     width: 0.75rem
 }
@@ -1931,9 +1934,17 @@
     --tw-bg-opacity: 1;
     background-color: rgb(2 10 2 / var(--tw-bg-opacity, 1))
 }
+.bg-\[\#020a03\] {
+    --tw-bg-opacity: 1;
+    background-color: rgb(2 10 3 / var(--tw-bg-opacity, 1))
+}
 .bg-\[\#020a04\] {
     --tw-bg-opacity: 1;
     background-color: rgb(2 10 4 / var(--tw-bg-opacity, 1))
+}
+.bg-\[\#020a0d\] {
+    --tw-bg-opacity: 1;
+    background-color: rgb(2 10 13 / var(--tw-bg-opacity, 1))
 }
 .bg-\[\#020b03\] {
     --tw-bg-opacity: 1;
