@@ -50,7 +50,7 @@ function _getRadarExploredGrid(game) {
 }
 
 Object.assign(Game, {
-    drawSectorRadar: function(ctx, viewW, viewH, time) {
+    drawSectorRadar: function(ctx, viewW, viewH, time, opts = null) {
         const mapGrid = this.state && this.state.currentMap;
         if (!mapGrid || !mapGrid.length || !this.state || !this.state.player || viewW < 300) return;
         if (this.state.inDialog || this.state.showRadar === false) {
@@ -68,6 +68,7 @@ Object.assign(Game, {
         const mh = this.MAP_H || mapGrid.length || 50;
         const sx = size / mw;
         const sy = size / mh;
+        const camYaw = (opts && Number.isFinite(Number(opts.cameraYaw))) ? Number(opts.cameraYaw) : 0;
 
         const danger = (this.state && this.state.sectorDanger)
             || ((typeof WorldGen !== 'undefined' && typeof WorldGen.getSectorDanger === 'function' && this.state.sector)
@@ -142,11 +143,14 @@ Object.assign(Game, {
                             if (t === '#' || t === 'H') {
                                 rctx.fillStyle = 'rgba(57, 255, 20, 0.25)';
                                 rctx.fillRect(x * sx, y * sy, Math.max(1.2, sx), Math.max(1.2, sy));
+                            } else if (t === '~') {
+                                rctx.fillStyle = 'rgba(14, 165, 233, 0.34)';
+                                rctx.fillRect(x * sx, y * sy, Math.max(1.2, sx), Math.max(1.2, sy));
                             } else if (t === 'h') {
                                 rctx.fillStyle = 'rgba(57, 255, 20, 0.16)';
                                 rctx.fillRect(x * sx, y * sy, Math.max(1, sx), Math.max(1, sy));
                             } else if (t === '^' || t === 'Y') {
-                                rctx.fillStyle = 'rgba(148, 163, 184, 0.30)';
+                                rctx.fillStyle = 'rgba(148, 163, 184, 0.32)';
                                 rctx.fillRect(x * sx, y * sy, Math.max(1.2, sx), Math.max(1.2, sy));
                             } else {
                                 rctx.fillStyle = 'rgba(57, 255, 20, 0.08)';
@@ -171,11 +175,24 @@ Object.assign(Game, {
                     this._radarMapRef = mapGrid;
                     this._radarBuiltAt = nowMs;
                 }
-                ctx.drawImage(this._radarCanvas, rx, ry);
                 drewCachedRadar = true;
             }
         }
-        if (!drewCachedRadar) {
+
+        // Rotierbarer Karten-Layer (bei 3D dreht sich die gesamte Minimap mit der Kamera!)
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(rx + 1, ry + 1, size - 2, size - 2);
+        ctx.clip();
+        if (camYaw !== 0) {
+            ctx.translate(rcx, rcy);
+            ctx.rotate(camYaw);
+            ctx.translate(-rcx, -rcy);
+        }
+
+        if (drewCachedRadar) {
+            ctx.drawImage(this._radarCanvas, rx, ry);
+        } else {
             for (let y = 0; y < mh; y++) {
                 const row = mapGrid[y];
                 if (!row) continue;
@@ -186,11 +203,14 @@ Object.assign(Game, {
                     if (t === '#' || t === 'H') {
                         ctx.fillStyle = 'rgba(57, 255, 20, 0.25)';
                         ctx.fillRect(rx + x * sx, ry + y * sy, Math.max(1.2, sx), Math.max(1.2, sy));
+                    } else if (t === '~') {
+                        ctx.fillStyle = 'rgba(14, 165, 233, 0.34)';
+                        ctx.fillRect(rx + x * sx, ry + y * sy, Math.max(1.2, sx), Math.max(1.2, sy));
                     } else if (t === 'h') {
                         ctx.fillStyle = 'rgba(57, 255, 20, 0.16)';
                         ctx.fillRect(rx + x * sx, ry + y * sy, Math.max(1, sx), Math.max(1, sy));
                     } else if (t === '^' || t === 'Y') {
-                        ctx.fillStyle = 'rgba(148, 163, 184, 0.30)';
+                        ctx.fillStyle = 'rgba(148, 163, 184, 0.32)';
                         ctx.fillRect(rx + x * sx, ry + y * sy, Math.max(1.2, sx), Math.max(1.2, sy));
                     } else {
                         ctx.fillStyle = 'rgba(57, 255, 20, 0.08)';
@@ -232,20 +252,58 @@ Object.assign(Game, {
             }
         }
 
+        const pRx = rx + this.state.player.x * sx;
+        const pRy = ry + this.state.player.y * sy;
         const pPulse = 2.2 + Math.sin((time || 0) / 220) * 0.6;
         ctx.fillStyle = '#39ff14';
         ctx.beginPath();
-        ctx.arc(rx + this.state.player.x * sx, ry + this.state.player.y * sy, pPulse, 0, Math.PI * 2);
+        ctx.arc(pRx, pRy, pPulse, 0, Math.PI * 2);
         ctx.fill();
 
-        // N-Anzeige oben, MAP-Hinweis oben links & Danger-Tag unten
+        // Navigations-Richtungspfeil im rotierten Radar-Layer
+        if (typeof Navigation !== 'undefined' && typeof Navigation.richtung === 'function') {
+            const navInfo = Navigation.richtung();
+            if (navInfo && !(typeof Navigation.angekommen === 'function' && Navigation.angekommen())) {
+                const ang = (navInfo.grad - 90) * Math.PI / 180;
+                const nx = Math.cos(ang);
+                const ny = Math.sin(ang);
+                const pxTip = pRx + nx * 9;
+                const pyTip = pRy + ny * 9;
+                ctx.save();
+                ctx.strokeStyle = '#22d3ee';
+                ctx.fillStyle = '#22d3ee';
+                ctx.lineWidth = 1.6;
+                ctx.beginPath();
+                ctx.moveTo(pRx + nx * 3.5, pRy + ny * 3.5);
+                ctx.lineTo(pxTip, pyTip);
+                ctx.stroke();
+                ctx.translate(pxTip, pyTip);
+                ctx.rotate(navInfo.grad * Math.PI / 180);
+                ctx.beginPath();
+                ctx.moveTo(0, -3.5);
+                ctx.lineTo(2.4, 1.8);
+                ctx.lineTo(-2.4, 1.8);
+                ctx.closePath();
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+        ctx.restore();
+
+        // N-Anzeige (wandert bei 3D-Kameradrehung auf dem Kompasskreis mit), MAP-Hinweis & Danger-Tag
         ctx.fillStyle = 'rgba(57, 255, 20, 0.72)';
         ctx.font = 'bold 9px VT323, monospace';
         ctx.textAlign = 'left';
         ctx.fillText('MAP', rx + 3, ry + 8);
-        ctx.fillStyle = 'rgba(57, 255, 20, 0.65)';
+        ctx.fillStyle = 'rgba(57, 255, 20, 0.85)';
         ctx.textAlign = 'center';
-        ctx.fillText('N', rcx, ry + 8);
+        if (camYaw !== 0) {
+            const nPosX = Math.max(rx + 6, Math.min(rx + size - 6, rcx + Math.sin(camYaw) * (size * 0.39)));
+            const nPosY = Math.max(ry + 9, Math.min(ry + size - 14, rcy - Math.cos(camYaw) * (size * 0.39) + 3));
+            ctx.fillText('N', nPosX, nPosY);
+        } else {
+            ctx.fillText('N', rcx, ry + 8);
+        }
 
         ctx.fillStyle = 'rgba(0,0,0,0.65)';
         ctx.fillRect(rx + 1, ry + size - 11, size - 2, 10);

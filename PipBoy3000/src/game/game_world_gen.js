@@ -992,7 +992,7 @@ const WorldGen = window.WorldGen = {
         if(zufall(1) >= 0.22) return;
         const type = zufall(2) < 0.5 ? 'b' : 'p';
         // Erreichbar vom Startbereich: nicht in eine abgeschlossene Ruine.
-        const frei = t => ['.', ',', '_', ';', '"', 'h', '=', '+'].includes(t);
+        const frei = t => ['.', ',', '_', ';', '"', 'h', '^', 'Y', '~', '=', '+'].includes(t);
         const startX = Math.min(w - 1, 25), startY = Math.min(h - 1, 25);
         const queue = [[startX, startY]], erreichbar = new Set([`${startX},${startY}`]);
         for(let j = 0; j < queue.length; j++) {

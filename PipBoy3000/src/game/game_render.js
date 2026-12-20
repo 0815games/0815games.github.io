@@ -130,7 +130,12 @@ function _getHillLiftPx(game, tx, ty) {
     const y = Math.round(Number(ty));
     const row = game.state.currentMap[y];
     if (!row) return 0;
-    return row[x] === 'h' ? -4 : 0;
+    const ch = row[x];
+    if (ch === 'Y') return -12;
+    if (ch === '^') return -8;
+    if (ch === 'h') return -4;
+    if (ch === '~') return 3;
+    return 0;
 }
 
 function _drawHillPlateauEdges(ctx, x, y, map, ts, mw, mh, biomeCtx, game) {
@@ -722,7 +727,7 @@ Object.assign(Game, {
                 vy: (Math.random()-0.5)*4,
                 life: 1.0, 
                 type: type,
-                color: type==='blood'?'#d32f2f':(type==='dust'?'#a1887f':'#fff'),
+                color: type==='blood'?'#d32f2f':(type==='water'?'#38bdf8':(type==='dust'?'#a1887f':'#fff')),
                 size: Math.random()*3+1, 
                 decay: 0.05
             });
@@ -2007,6 +2012,10 @@ Object.assign(Game, {
     },
 
     checkLineOfSight: function(x0, y0, x1, y1) {
+        const startRow = this.state && this.state.currentMap && this.state.currentMap[y0];
+        const startTile = startRow ? startRow[x0] : '.';
+        const inDungeon = (this.state && this.state.dungeonLevel > 0);
+        const startElev = inDungeon ? 0 : (startTile === 'Y' ? 3 : (startTile === '^' ? 2 : (startTile === 'h' ? 1 : 0)));
         let dx = Math.abs(x1-x0); let dy = Math.abs(y1-y0);
         let sx = (x0<x1) ? 1 : -1; let sy = (y0<y1) ? 1 : -1;
         let err = dx-dy; let dist = 0;
@@ -2015,7 +2024,11 @@ Object.assign(Game, {
             if(dist > 0) { 
                 if(x0>=0 && x0<this.MAP_W && y0>=0 && y0<this.MAP_H) {
                     const t = this.state.currentMap[y0][x0];
-                    if(['#', '^', 'Y', 't'].includes(t)) return false; 
+                    if (inDungeon || startElev < 2) {
+                        if(['#', '^', 'Y', 't'].includes(t)) return false;
+                    } else {
+                        if (t === '#' || (t === 'Y' && startElev < 3)) return false;
+                    }
                 }
             }
             let e2 = 2*err; if(e2>-dy) { err-=dy; x0+=sx; } if(e2<dx) { err+=dx; y0+=sy; } dist++;
@@ -2427,12 +2440,26 @@ Object.assign(Game, {
         yDrawables.push({
             sortY: visualPos.y + 0.50,
             fn: () => {
+                const playerTile = this.state.currentMap[pyInt]?.[pxInt];
+                const wading = playerTile === '~' && !(this.state.dungeonLevel > 0);
+                if (wading) {
+                    const ripple = 8 + Math.sin(time * 0.008) * 2.2;
+                    ctx.save();
+                    ctx.strokeStyle = 'rgba(186, 230, 253, 0.72)';
+                    ctx.lineWidth = 1.4;
+                    ctx.beginPath();
+                    ctx.ellipse(visualPos.x * this.TILE + this.TILE / 2, visualPos.y * this.TILE + this.TILE * 0.76, ripple, ripple * 0.45, 0, 0, Math.PI * 2);
+                    ctx.stroke();
+                    ctx.restore();
+                }
                 if (playerLiftPx) {
                     ctx.save();
-                    ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
-                    ctx.beginPath();
-                    ctx.ellipse(visualPos.x * this.TILE + this.TILE / 2, visualPos.y * this.TILE + this.TILE * 0.72, 9, 4, 0, 0, Math.PI * 2);
-                    ctx.fill();
+                    if (playerLiftPx < 0) {
+                        ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
+                        ctx.beginPath();
+                        ctx.ellipse(visualPos.x * this.TILE + this.TILE / 2, visualPos.y * this.TILE + this.TILE * 0.72, 9, 4, 0, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
                     ctx.translate(0, playerLiftPx);
                     this.drawPlayer(ctx, visualPos);
                     this.drawCompanionOnMap(ctx, time, visualPos);

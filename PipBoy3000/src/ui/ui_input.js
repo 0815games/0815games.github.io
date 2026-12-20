@@ -752,20 +752,26 @@ Object.assign(UI, {
             p: '💧 Pfütze'
         };
         if (labels[t]) return { label: labels[t], interactive: true };
-        if (t === 'h' && !(Game.state.dungeonLevel > 0)) {
-            return { label: '▲ Anhöhe (+2 Sicht · +10% V.A.T.S.)', interactive: false };
+        if (!(Game.state.dungeonLevel > 0)) {
+            if (t === 'h') return { label: '▲ Anhöhe (+2 Sicht · +10% V.A.T.S.)', interactive: false };
+            if (t === '^') return { label: '⛰️ Bergpass (+3 Sicht · +14% V.A.T.S.)', interactive: false };
+            if (t === 'Y') return { label: '🏔️ Gipfel (+4 Sicht · +18% V.A.T.S.)', interactive: false };
+            if (t === '~') return { label: '〰️ Furt / Senke (begehbar)', interactive: false };
         }
         return { label: null, interactive: false };
     },
 
-    _findSectorPath: function(sx, sy, tx, ty, maxSteps = 38) {
+    _findSectorPath: function(sx, sy, tx, ty, maxSteps = 56) {
         if (typeof Game === 'undefined' || !Game.state || !Game.state.currentMap) return null;
         const map = Game.state.currentMap;
         const mw = Game.MAP_W || 50;
         const mh = Game.MAP_H || 50;
         if (tx < 0 || tx >= mw || ty < 0 || ty >= mh) return null;
         if (sx === tx && sy === ty) return null;
-        const blocked = new Set(['#', '^', 'Y', 't', '~']);
+        const inDungeon = (Game.state.dungeonLevel || 0) > 0;
+        const blocked = inDungeon
+            ? new Set(['#', '^', 'Y', 't', '~'])
+            : new Set(['#', 't']);
         const stopOnTile = new Set(['X', 'M', 'W', 'V', 'C', 'O', 'Z', 'G', 'S', 'H', 'A', 'R', 'K', 'N', 'v', 'E', 'b', 'p', '!']);
         const targetTile = map[ty] && map[ty][tx];
         if (blocked.has(targetTile)) return null;

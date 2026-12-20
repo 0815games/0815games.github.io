@@ -376,14 +376,18 @@ Object.assign(Game, {
             return;
         }
 
-        if(['#', 'U', 't', 'o', 'Y', '|', 'F', 'T', 'R', '^', '~'].includes(t) && t !== 'R' && t !== '+') { 
+        const inDungeon = (this.state.dungeonLevel || 0) > 0;
+        const blockedTiles = inDungeon
+            ? ['#', 'U', 't', 'o', 'Y', '|', 'F', 'T', '^', '~']
+            : ['#', 'U', 't', 'o', '|', 'F', 'T'];
+        if (blockedTiles.includes(t)) {
             if(this.state.hiddenItems && this.state.hiddenItems[pk]) { this.addToInventory(this.state.hiddenItems[pk], 1); delete this.state.hiddenItems[pk]; return; }
             if(typeof UI !== 'undefined' && UI.shakeView) UI.shakeView();
             if(['#', '^', '|'].includes(t) && this.spawnParticle) this.spawnParticle(nx, ny, 'rubble', 4);
-            return; 
+            return;
         }
         
-        if(this.spawnParticle) this.spawnParticle(this.state.player.x, this.state.player.y, 'dust', 3);
+        if(this.spawnParticle) this.spawnParticle(this.state.player.x, this.state.player.y, t === '~' ? 'water' : 'dust', 3);
 
         this.state.player.x = nx; this.state.player.y = ny;
         
@@ -518,22 +522,103 @@ Object.assign(Game, {
     ensureWalkableSpawn: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
         if(!this.state||!this.state.currentMap) return;
         
-        if(this.state.player.x < 0 || this.state.player.x >= this.MAP_W || 
-           this.state.player.y < 0 || this.state.player.y >= this.MAP_H) {
-            this.state.player.x = 25;
-            this.state.player.y = 25;
+        const mw = this.MAP_W || 50;
+        const mh = this.MAP_H || 50;
+        if(this.state.player.x < 0 || this.state.player.x >= mw || 
+           this.state.player.y < 0 || this.state.player.y >= mh) {
+            this.state.player.x = Math.floor(mw / 2);
+            this.state.player.y = Math.floor(mh / 2);
         }
 
-        const px=this.state.player.x; const py=this.state.player.y;
+        const inDungeon = (this.state.dungeonLevel || 0) > 0;
+        const clearTiles = inDungeon ? ['^', 'Y', 't', '~', '#'] : ['#', 't', 'U', 'o', '|', 'F', 'T'];
+        const px = this.state.player.x;
+        const py = this.state.player.y;
         for(let dy=-1; dy<=1; dy++) for(let dx=-1; dx<=1; dx++) {
             const tx=px+dx, ty=py+dy;
-            if(tx>=0&&tx<this.MAP_W&&ty>=0&&ty<this.MAP_H) {
-                const t=this.state.currentMap[ty][tx];
-                if(['^', 'Y', 't', '~', '#'].includes(t)) this.state.currentMap[ty][tx] = '.';
+            if(tx>=0&&tx<mw&&ty>=0&&ty<mh) {
+                const t=this.state.currentMap[ty] && this.state.currentMap[ty][tx];
+                if(clearTiles.includes(t)) this.state.currentMap[ty][tx] = '.';
             }
         }
-        const ct = this.state.currentMap[py][px];
-        if(ct === '~') this.state.currentMap[py][px] = '+';
+
+        // In der Oberwelt garantieren, dass vom Spieler aus mindestens ein Sektor-Rand erreichbar ist
+        // (verhindert endgültig jedes Feststecken in alten/neuen Ruinenringen oder Sektor-Taschen).
+        if (!inDungeon && Array.isArray(this.state.currentMap)) {
+            const map = this.state.currentMap;
+            const isHardWall = (t) => ['#', 'U', 't', 'o', '|', 'F', 'T'].includes(t);
+            const size = mw * mh;
+            const idx = (x, y) => y * mw + x;
+            const seen = new Uint8Array(size);
+            const q = [idx(px, py)];
+            seen[idx(px, py)] = 1;
+            let reachesEdge = false;
+            const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+            for (let head = 0; head < q.length; head++) {
+                const cur = q[head];
+                const cx = cur % mw;
+                const cy = (cur - cx) / mw;
+                if (cx === 0 || cx === mw - 1 || cy === 0 || cy === mh - 1) {
+                    reachesEdge = true;
+                    break;
+                }
+                for (let d = 0; d < 4; d++) {
+                    const nx = cx + dirs[d][0];
+                    const ny = cy + dirs[d][1];
+                    if (nx < 0 || nx >= mw || ny < 0 || ny >= mh) continue;
+                    const nk = idx(nx, ny);
+                    if (seen[nk]) continue;
+                    const nt = map[ny] && map[ny][nx];
+                    if (isHardWall(nt)) continue;
+                    seen[nk] = 1;
+                    q.push(nk);
+                }
+            }
+            if (!reachesEdge) {
+                const dist = new Int32Array(size).fill(1e9);
+                const parent = new Int32Array(size).fill(-1);
+                const pq = [idx(px, py)];
+                dist[idx(px, py)] = 0;
+                let edgeK = -1;
+                while (pq.length > 0) {
+                    let best = 0;
+                    for (let i = 1; i < pq.length; i++) {
+                        if (dist[pq[i]] < dist[pq[best]]) best = i;
+                    }
+                    const cur = pq[best];
+                    pq[best] = pq[pq.length - 1];
+                    pq.pop();
+                    const cx = cur % mw;
+                    const cy = (cur - cx) / mw;
+                    if (cx === 0 || cx === mw - 1 || cy === 0 || cy === mh - 1) {
+                        edgeK = cur;
+                        break;
+                    }
+                    for (let d = 0; d < 4; d++) {
+                        const nx = cx + dirs[d][0];
+                        const ny = cy + dirs[d][1];
+                        if (nx < 0 || nx >= mw || ny < 0 || ny >= mh) continue;
+                        const nk = idx(nx, ny);
+                        const nt = map[ny] && map[ny][nx];
+                        const stepCost = isHardWall(nt) ? 10 : 1;
+                        const nd = dist[cur] + stepCost;
+                        if (nd < dist[nk]) {
+                            dist[nk] = nd;
+                            parent[nk] = cur;
+                            pq.push(nk);
+                        }
+                    }
+                }
+                let cur = edgeK;
+                while (cur !== -1) {
+                    const cx = cur % mw;
+                    const cy = (cur - cx) / mw;
+                    const nt = map[cy] && map[cy][cx];
+                    if (isHardWall(nt)) map[cy][cx] = '.';
+                    cur = parent[cur];
+                }
+            }
+        }
     },
 
     loadSector: function(sx_in, sy_in) { if (window.CoopWalkActionGuard?.isBlocked()) return;
