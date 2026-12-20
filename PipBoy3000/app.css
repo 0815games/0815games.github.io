@@ -393,6 +393,9 @@
 .z-\[4500\] {
     z-index: 4500
 }
+.z-\[45\] {
+    z-index: 45
+}
 .z-\[4600\] {
     z-index: 4600
 }
@@ -834,6 +837,9 @@
 }
 .w-24 {
     width: 6rem
+}
+.w-28 {
+    width: 7rem
 }
 .w-3 {
     width: 0.75rem
@@ -1928,9 +1934,17 @@
     --tw-bg-opacity: 1;
     background-color: rgb(2 10 2 / var(--tw-bg-opacity, 1))
 }
+.bg-\[\#020a03\] {
+    --tw-bg-opacity: 1;
+    background-color: rgb(2 10 3 / var(--tw-bg-opacity, 1))
+}
 .bg-\[\#020a04\] {
     --tw-bg-opacity: 1;
     background-color: rgb(2 10 4 / var(--tw-bg-opacity, 1))
+}
+.bg-\[\#020a0d\] {
+    --tw-bg-opacity: 1;
+    background-color: rgb(2 10 13 / var(--tw-bg-opacity, 1))
 }
 .bg-\[\#020b03\] {
     --tw-bg-opacity: 1;
@@ -3474,6 +3488,11 @@
 }
 .shadow-\[0_0_8px_rgba\(250\2c 204\2c 21\2c 0\.35\)\] {
     --tw-shadow: 0 0 8px rgba(250,204,21,0.35);
+    --tw-shadow-colored: 0 0 8px var(--tw-shadow-color);
+    box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)
+}
+.shadow-\[0_0_8px_rgba\(34\2c 211\2c 238\2c 0\.3\)\] {
+    --tw-shadow: 0 0 8px rgba(34,211,238,0.3);
     --tw-shadow-colored: 0 0 8px var(--tw-shadow-color);
     box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)
 }

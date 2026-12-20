@@ -1018,9 +1018,15 @@ Object.assign(UI, {
         box.className = 'bg-black border-2 border-green-500 p-5 max-w-sm text-center pointer-events-auto';
         box.onclick = e => e.stopPropagation();
         box.innerHTML = `<h2 class="text-3xl text-green-400 font-bold">${name}</h2>
+            <div id="poi-water-3d-stage" class="hidden w-full h-28 border border-cyan-700/80 bg-[#020a0d] rounded overflow-hidden my-2"></div>
             <p class="text-green-200 my-3">Trinken heilt bis zu 20 TP. Das Wasser ist verstrahlt: +${dosis} RAD pro Schluck (Schutz kann die Dosis senken).</p>
             <div class="flex gap-3 justify-center"><button type="button" data-drink class="action-button">TRINKEN</button><button type="button" data-cancel class="action-button">ABBRECHEN</button></div>`;
         overlay.appendChild(box);
+        const wStage = box.querySelector('#poi-water-3d-stage');
+        if (wStage && typeof window !== 'undefined' && window.World3D && typeof window.World3D.isEnabled === 'function' && window.World3D.isEnabled() && typeof window.World3D.ensureReadyForPreview === 'function') {
+            wStage.classList.remove('hidden');
+            window.World3D.ensureReadyForPreview(wStage, { __worldPoi: true, id: 'poi_water', poiKind: 'water' }, null);
+        }
         box.querySelector('[data-cancel]').onclick = () => this.leaveDialog();
         box.querySelector('[data-drink]').onclick = () => {
             // Ein alter Dialog darf nie auf einen anderen Spielstand/Sektor wirken.
@@ -1442,9 +1448,20 @@ Object.assign(UI, {
                     <div class="text-[11px] text-yellow-400 font-mono tracking-widest uppercase">${ev.subtitle || 'ÖDLAND-BEGEGNUNG'}</div>
                     <h2 class="text-2xl font-bold text-[#39ff14] font-vt323 leading-tight">${ev.title}</h2>
                 </div>
+                <div id="poi-event-3d-stage" class="hidden w-full h-28 border border-green-700/80 bg-[#020a03] rounded overflow-hidden mb-3 shrink-0"></div>
                 <p class="text-sm text-green-200 leading-relaxed border-l-2 border-green-700 pl-3 mb-4">${ev.text}</p>
                 <div class="space-y-2">${choicesHtml}</div>
             `;
+            const evStage = box.querySelector('#poi-event-3d-stage');
+            if (evStage && typeof window !== 'undefined' && window.World3D && typeof window.World3D.isEnabled === 'function' && window.World3D.isEnabled() && typeof window.World3D.ensureReadyForPreview === 'function') {
+                const rawEv = `${ev.id || ''} ${ev.title || ''}`.toLowerCase();
+                const poiKind = rawEv.includes('terminal') || rawEv.includes('funk') || rawEv.includes('rob') ? 'terminal'
+                    : (rawEv.includes('wasser') || rawEv.includes('quelle') || rawEv.includes('oase') ? 'water'
+                    : (rawEv.includes('lager') || rawEv.includes('feuer') || rawEv.includes('camp') ? 'camp'
+                    : (rawEv.includes('wander') || rawEv.includes('siedler') || rawEv.includes('händler') ? 'wanderer' : 'chest')));
+                evStage.classList.remove('hidden');
+                window.World3D.ensureReadyForPreview(evStage, { __worldPoi: true, id: `poi_${poiKind}`, poiKind }, null);
+            }
 
             box.querySelectorAll('[data-event-choice]').forEach(btn => {
                 btn.onclick = () => {

@@ -21,7 +21,8 @@
         highContrast: false,
         animations: true,
         dayNightLighting: true,
-        renderMode: '2d'
+        renderMode: '2d',
+        quality3d: 'medium'
     };
 
     function sanitize(raw) {
@@ -35,6 +36,9 @@
         }
         if (['2d', '3d'].includes(raw.renderMode)) {
             out.renderMode = raw.renderMode;
+        }
+        if (['low', 'medium', 'high'].includes(raw.quality3d)) {
+            out.quality3d = raw.quality3d;
         }
         if (['normal', 'large', 'xlarge'].includes(raw.fontSize)) {
             out.fontSize = raw.fontSize;
@@ -119,6 +123,9 @@
             if (typeof UI !== 'undefined' && typeof UI.syncCombatLogVisibility === 'function') {
                 UI._combatLogOpen = Boolean(current.combatLog);
                 UI.syncCombatLogVisibility();
+            }
+            if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.applyQuality === 'function') {
+                window.World3D.applyQuality(current.quality3d || 'medium');
             }
         }
     };
@@ -679,6 +686,15 @@ Object.assign(UI, {
                                 </div>
                             </div>
                             <div class="pip-card flex flex-col gap-2 p-3">
+                                <div class="text-green-300 font-bold text-base tracking-wide">3D-GRAFIKQUALITÄT</div>
+                                <div class="text-green-600 font-mono text-xs">Steuert Schatten, Auflösung und Partikeldichte (sofort aktiv, ohne Neustart).</div>
+                                <div class="grid grid-cols-3 gap-2">
+                                    <button type="button" data-setting-quality3d="low" class="action-button text-xs py-1 ${s.quality3d === 'low' ? 'border-green-400 text-[#39ff14] bg-green-950/60 font-bold' : 'border-green-800 text-green-500'}">LEISTUNG</button>
+                                    <button type="button" data-setting-quality3d="medium" class="action-button text-xs py-1 ${(s.quality3d || 'medium') === 'medium' ? 'border-cyan-400 text-cyan-300 bg-cyan-950/50 font-bold' : 'border-cyan-800 text-cyan-500'}">AUSGEWOGEN</button>
+                                    <button type="button" data-setting-quality3d="high" class="action-button text-xs py-1 ${s.quality3d === 'high' ? 'border-yellow-400 text-yellow-300 bg-yellow-950/50 font-bold' : 'border-yellow-800 text-yellow-500'}">ULTRA</button>
+                                </div>
+                            </div>
+                            <div class="pip-card flex flex-col gap-2 p-3">
                                 <div class="text-green-300 font-bold text-base tracking-wide">PHOSPHOR-FARBSCHEMA</div>
                                 <div class="text-green-600 font-mono text-xs">Wähle die klassische Röhrenfarbe deines Pip-Boy.</div>
                                 <div class="grid grid-cols-3 gap-2">
@@ -787,6 +803,19 @@ Object.assign(UI, {
                             window.PipSettings.reloadGame();
                         }
                     }
+                };
+            });
+
+            box.querySelectorAll('[data-setting-quality3d]').forEach(btn => {
+                btn.onclick = () => {
+                    const q = btn.getAttribute('data-setting-quality3d');
+                    const next = ['low', 'medium', 'high'].includes(q) ? q : 'medium';
+                    window.PipSettings.set('quality3d', next);
+                    if (window.World3D && typeof window.World3D.applyQuality === 'function') {
+                        window.World3D.applyQuality(next);
+                    }
+                    if (window.PipAudio) window.PipAudio.play('click');
+                    renderBody();
                 };
             });
 

@@ -20,6 +20,33 @@ Object.assign(UI, {
         this._newCharSpecialDraft = { ...chosen };
         this._newCharSpecialPreset = preset;
         this.renderNewCharSpecial();
+        if (typeof this.syncNewChar3dPreview === 'function') this.syncNewChar3dPreview();
+    },
+
+    syncNewChar3dPreview: function() {
+        if (typeof document === 'undefined' || typeof window === 'undefined') return false;
+        const overlay = document.getElementById('new-char-overlay');
+        const stageEl = document.getElementById('new-char-3d-stage');
+        if (!stageEl || !overlay || overlay.classList.contains('hidden')) return false;
+        if (!window.World3D || typeof window.World3D.ensureReadyForScene !== 'function' || !window.World3D.isEnabled()) {
+            stageEl.classList.add('hidden');
+            return false;
+        }
+        const preset = String(this._newCharSpecialPreset || 'balanced');
+        const loadouts = {
+            sniper:  { body: { id: 'leather_armor' }, head: { id: 'wasteland_hat' }, weapon: { id: 'hunting_rifle', ammoType: 'ammo_308' } },
+            brawler: { body: { id: 'combat_armor' }, head: { id: 'combat_helmet' }, weapon: { id: 'power_fist' } },
+            crafter: { body: { id: 'vault_suit' }, head: { id: 'gas_mask' }, weapon: { id: 'laser_pistol', ammoType: 'ammo_ec' } },
+            trader:  { body: { id: 'leather_armor' }, head: { id: 'wasteland_hat' }, weapon: { id: '10mm_pistol', ammoType: 'ammo_10mm' } },
+            balanced:{ body: { id: 'vault_suit' }, head: null, weapon: { id: '10mm_pistol', ammoType: 'ammo_10mm' } }
+        };
+        const equip = loadouts[preset] || loadouts.balanced;
+        window.World3D.ensureReadyForScene(stageEl, 'char', {
+            subView: 'create',
+            preset,
+            previewState: { equip }
+        });
+        return true;
     },
 
     adjustNewCharSpecial: function(key, delta) {

@@ -1168,6 +1168,9 @@ window.Combat = {
             const val = Math.floor((itemDef.val || 40) * (1 + medicLvl * 0.2));
             Game.state.hp = Math.min(effectiveMax, Game.state.hp + val);
             this.log(`💉 ${itemDef.name}: +${val} TP im Gefecht!`, 'text-[#39ff14] font-bold');
+            if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.triggerPlayerHeal === 'function') {
+                window.World3D.triggerPlayerHeal();
+            }
         } else if (itemId === 'radaway') {
             if ((Game.state.rads || 0) <= 0) {
                 this.log('Keine Strahlung vorhanden.', 'text-yellow-300');
@@ -1267,6 +1270,9 @@ window.Combat = {
                     }
                 }
                 Game.state.hp -= dmgTaken;
+                if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.triggerEnemyCounterHit === 'function') {
+                    window.World3D.triggerEnemyCounterHit();
+                }
                 if (activeTelegraph) {
                     this.log(`${activeTelegraph.icon} BOSS-SPEZIALANGRIFF (${activeTelegraph.title}): -${dmgTaken} HP!`, 'text-red-400 font-bold');
                 } else {

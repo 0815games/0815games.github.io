@@ -3,7 +3,7 @@
 Erzeugt von `node tools/balance.mjs --write`. Nicht von Hand ändern —
 die Zahlen kommen aus dem gebauten Bündel und dem Quelltext.
 
-Stand: Version 15.25
+Stand: Version 15.26
 
 ## 1. Waffen
 
@@ -157,13 +157,13 @@ Alle 17 Perks werden im Code gelesen.
 
 | Wert | gelesen an | Anzahl | Boni aus Rüstung |
 |---|---|---:|---:|
-| STR | `src/game/game_combat.js:938`<br>`src/ui/ui_desktop_dock.js:281`<br>`src/ui/ui_render_views.js:400`<br>`src/ui/ui_view_combat.js:714`<br>`src/ui/ui_view_town.js:1670` | 5 | 19 |
+| STR | `src/game/game_combat.js:938`<br>`src/ui/ui_desktop_dock.js:281`<br>`src/ui/ui_render_views.js:400`<br>`src/ui/ui_view_combat.js:724`<br>`src/ui/ui_view_town.js:1762` | 5 | 19 |
 | PER | `src/data/data_minigames.js:222`<br>`src/data/data_minigames.js:423`<br>`src/data/data_minigames.js:883`<br>`src/game/game_combat.js:837`<br>`src/game/game_combat.js:1118`<br>`src/ui/ui_view_combat.js:274` | 6 | 16 |
 | END | `src/game/game_core.js:256`<br>`src/game/game_world_logic.js:756`<br>`src/ui/ui_render_views.js:403` | 3 | 76 |
 | CHA | `src/game/game_world_logic.js:847`<br>`src/game/world_air.js:469`<br>`src/ui/ui_render_views.js:404` | 3 | 3 |
 | INT | `src/data/data_minigames.js:106`<br>`src/data/data_minigames.js:528`<br>`src/data/data_minigames.js:703`<br>`src/game/game_core.js:447`<br>`src/game/game_inv_logic.js:1282`<br>`src/ui/ui_render_views.js:401` | 6 | 8 |
-| AGI | `src/data/data_minigames.js:422`<br>`src/game/game_combat.js:1244`<br>`src/game/game_combat.js:1569`<br>`src/ui/ui_render_views.js:402`<br>`src/ui/ui_view_town.js:1671` | 5 | 2 |
-| LUC | `src/data/data_minigames.js:349`<br>`src/data/data_minigames.js:884`<br>`src/game/game_combat.js:1530`<br>`src/game/game_core.js:262`<br>`src/ui/ui_render_minigames.js:370` | 5 | 2 |
+| AGI | `src/data/data_minigames.js:422`<br>`src/game/game_combat.js:1247`<br>`src/game/game_combat.js:1575`<br>`src/ui/ui_render_views.js:402`<br>`src/ui/ui_view_town.js:1763` | 5 | 2 |
+| LUC | `src/data/data_minigames.js:349`<br>`src/data/data_minigames.js:884`<br>`src/game/game_combat.js:1536`<br>`src/game/game_core.js:262`<br>`src/ui/ui_render_minigames.js:370` | 5 | 2 |
 
 ## 5. Verbrauchsgüter
 

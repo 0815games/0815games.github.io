@@ -404,8 +404,18 @@ Object.assign(UI, {
                     <div id="vats-status-overlay" class="absolute inset-0 z-20 pointer-events-none"></div>
                     <div id="vats-reticle-overlay" class="absolute inset-0 z-30 pointer-events-none"></div>
                     <div id="vats-vfx-layer" class="absolute inset-0 z-40 pointer-events-none overflow-hidden"></div>
+                    <button type="button" id="btn-vats-duel-cam" class="${(typeof window !== 'undefined' && window.World3D && typeof window.World3D.isVats3dEnabled === 'function' && window.World3D.isVats3dEnabled()) ? '' : 'hidden '}absolute bottom-2 right-2 z-[45] px-2 py-0.5 text-[10px] font-mono font-bold bg-black/85 border border-cyan-400/80 text-cyan-200 rounded hover:border-yellow-400 hover:text-yellow-300 shadow-[0_0_8px_rgba(34,211,238,0.3)]" title="Kamera zwischen 3D-Duell und V.A.T.S.-Fokus umschalten">🎥 DUELL</button>
                 `;
                 appendScanner(frame);
+                const camBtn = frame.querySelector('#btn-vats-duel-cam');
+                if (camBtn) {
+                    camBtn.onclick = (e) => {
+                        e.stopPropagation();
+                        if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.toggleVatsCameraMode === 'function') {
+                            window.World3D.toggleVatsCameraMode();
+                        }
+                    };
+                }
                 if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.ensureReadyForVats === 'function') {
                     window.World3D.ensureReadyForVats(enemy);
                 }

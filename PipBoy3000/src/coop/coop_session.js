@@ -133,7 +133,11 @@ function createCoopInputController({window, run, stopExistingInput, canRelease, 
                 if (Object.hasOwn(directions, k) && window.Game?.state?.view === 'map') {
                     if (e.cancelable) e.preventDefault();
                     e.stopImmediatePropagation();
-                    step(directions[k]);
+                    const rawDir = directions[k];
+                    const resolved = (typeof window.UI?.resolveMapMoveDirection === 'function')
+                        ? window.UI.resolveMapMoveDirection(rawDir[0], rawDir[1])
+                        : null;
+                    step(resolved ? [resolved.dx, resolved.dy] : rawDir);
                     return;
                 }
             }
@@ -613,6 +617,25 @@ function renderCoopHud(sessionState, actions) {
         helpBtn.title = 'Koop-Tutorial öffnen';
         helpBtn.onclick = () => window.UI.openCoopTutorial();
         row.appendChild(helpBtn);
+    }
+
+    if (['active', 'combat'].includes(sessionState.phase) && window.World3D && typeof window.World3D.toggleMode === 'function') {
+        const is3dNow = typeof window.World3D.isEnabled === 'function' && window.World3D.isEnabled();
+        const modeBtn = document.createElement('button');
+        modeBtn.id = 'coop-toggle-render-btn';
+        modeBtn.type = 'button';
+        modeBtn.dataset.coopInteractive = '1';
+        modeBtn.className = `coop-btn-compact ${is3dNow ? 'border-cyan-400 text-cyan-200' : 'border-green-500 text-green-300'}`;
+        modeBtn.textContent = is3dNow ? '🗺️ 2D' : '🧊 3D';
+        modeBtn.title = 'Nur für dich lokal zwischen 2D und 3D wechseln (unabhängig vom Partner)';
+        modeBtn.onclick = async () => {
+            await window.World3D.toggleMode();
+            const now3d = typeof window.World3D.isEnabled === 'function' && window.World3D.isEnabled();
+            modeBtn.textContent = now3d ? '🗺️ 2D' : '🧊 3D';
+            modeBtn.className = `coop-btn-compact ${now3d ? 'border-cyan-400 text-cyan-200' : 'border-green-500 text-green-300'}`;
+            if (typeof window.Game?.draw === 'function') window.Game.draw();
+        };
+        row.appendChild(modeBtn);
     }
 
     const leaveBtn = document.createElement('button');

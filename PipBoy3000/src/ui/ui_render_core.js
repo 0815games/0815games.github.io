@@ -512,6 +512,9 @@ Object.assign(UI, {
         }
         if (typeof this.stopFriendsRefresh === 'function') this.stopFriendsRefresh();
         if (typeof this.cancelSectorAutoWalk === 'function') this.cancelSectorAutoWalk();
+        if (!['shop', 'inventory', 'crafting', 'camp', 'wiki'].includes(name) && typeof window !== 'undefined' && window.World3D && typeof window.World3D.unmountPreview === 'function') {
+            window.World3D.unmountPreview();
+        }
         this.stopJoystick();
         this.focusIndex = -1;
 
@@ -534,13 +537,13 @@ Object.assign(UI, {
 
         if (name === 'map') {
             this.mountMapView(this.els.view);
-            Game.state.view = name;
-            if(Game.state) Game.state.inDialog = false;
+            if (typeof Game !== 'undefined' && Game.state) {
+                Game.state.view = name;
+                Game.state.inDialog = false;
+                if (typeof UI !== 'undefined' && UI.starteAfkSchutz) UI.starteAfkSchutz();
+                if (typeof Game.initCanvas === 'function') Game.initCanvas();
+            }
             if(document.activeElement) document.activeElement.blur();
-            // Ab hier laeuft das Spiel: AFK-Uhr auf jetzt stellen. Ohne das
-            // zaehlte die Zeit der Charakterwahl als Stille mit.
-            if (typeof UI !== 'undefined' && UI.starteAfkSchutz) UI.starteAfkSchutz();
-            Game.initCanvas();
             if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.ensureReadyForMapView === 'function') {
                 window.World3D.ensureReadyForMapView();
             }

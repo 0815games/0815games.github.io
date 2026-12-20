@@ -26,6 +26,7 @@ import {
 import {
     createSceneWebGLRenderer,
     resolveSceneCameraPreset,
+    resolveQualitySetting,
     buildCampSceneContent,
     buildTownSceneContent,
     buildVaultSceneContent,
@@ -34,7 +35,8 @@ import {
 import {
     buildCharPreviewContent,
     buildItemPreviewContent,
-    buildCaravanPreviewContent
+    buildCaravanPreviewContent,
+    buildWorldPoiPreviewContent
 } from './world3d/preview_models.js';
 import {
     getDungeonTheme,
@@ -70,6 +72,9 @@ class World3DController {
         this.flashTarget = null;
         this.campLight = null;
         this.hoverRing = null;
+        this.targetPulseRing = null;
+        this.targetPulseState = null;
+        this.qualityTier = 'medium';
         this.pathGroup = null;
         this._hoverPathTile = null;
         this._lastPathSig = '';
@@ -121,7 +126,8 @@ class World3DController {
             monsters: [],
             companions: [],
             wanderers: [],
-            coopPartners: []
+            coopPartners: [],
+            coopPings: []
         };
         this.dialogCam = {
             active: false,
@@ -161,25 +167,35 @@ class World3DController {
             boundResize: () => this.resizeWorldMap()
         };
 
-        // Separater Zustand für die optionale 3D-V.A.T.S.-Kampfbühne
+        // Separater Zustand für die optionale 3D-V.A.T.S.- & Duell-Kampfbühne
         this.vats = {
             mounted: false,
             container: null,
             renderer: null,
             scene: null,
             camera: null,
+            sunLight: null,
             stageGroup: null,
             enemyGroup: null,
+            duelPlayerGroup: null,
+            duelCompanionGroup: null,
+            duelPlayerSig: '',
             beamGroup: null,
             ringMesh: null,
+            playerRingMesh: null,
+            healRingMesh: null,
             scanRing: null,
             targetBracket: null,
             partMap: new Map(),
             focusedPart: 'torso',
             enemySig: '',
+            cameraMode: 'duel',
             hitShake: 0,
             hitFlash: 0,
             camKick: 0,
+            playerAction: null,
+            enemyAttackUntil: 0,
+            playerHealUntil: 0,
             orbit: { yaw: 0.35, pitch: 0.25, distance: 3.3 },
             pointer: { down: false, dragging: false, startX: 0, startY: 0, lastX: 0, lastY: 0 },
             rafId: null,
@@ -193,7 +209,9 @@ class World3DController {
             renderer: null,
             scene: null,
             camera: null,
+            sunLight: null,
             rootGroup: null,
+            hoverBadge: null,
             kind: '',
             sig: '',
             anim: null,
@@ -201,7 +219,7 @@ class World3DController {
             desiredLook: new THREE.Vector3(0, 0.7, 0),
             desiredOffset: new THREE.Vector3(0.3, 3.8, 6.6),
             orbitYawOffset: 0,
-            pointer: { down: false, lastX: 0, lastY: 0 },
+            pointer: { down: false, dragging: false, startX: 0, startY: 0, lastX: 0, lastY: 0 },
             rafId: null,
             boundResize: () => this.resizeScene()
         };
@@ -274,6 +292,39 @@ class World3DController {
         this._sharedMat = assets.mat;
     }
 
+    setQuality(tier) {
+        const q = resolveQualitySetting(tier || this.qualityTier);
+        this.qualityTier = q.tier;
+        const dpr = (typeof window !== 'undefined' && window.devicePixelRatio) ? window.devicePixelRatio : 1;
+        const applyR = (r, sun) => {
+            if (!r) return;
+            if (typeof r.setPixelRatio === 'function') r.setPixelRatio(Math.min(dpr, q.pixelRatioCap));
+            if (r.shadowMap) {
+                r.shadowMap.enabled = q.shadowsEnabled;
+                r.shadowMap.needsUpdate = true;
+            }
+            if (sun) {
+                sun.castShadow = q.shadowsEnabled;
+                if (sun.shadow && sun.shadow.mapSize && typeof sun.shadow.mapSize.set === 'function') {
+                    sun.shadow.mapSize.set(q.shadowSize, q.shadowSize);
+                    if (sun.shadow.map && typeof sun.shadow.map.dispose === 'function') {
+                        sun.shadow.map.dispose();
+                        sun.shadow.map = null;
+                    }
+                }
+            }
+        };
+        applyR(this.renderer, this.sunLight);
+        applyR(this.holo?.renderer, null);
+        applyR(this.vats?.renderer, this.vats?.sunLight);
+        applyR(this.sceneStage?.renderer, this.sceneStage?.sunLight);
+        applyR(this.previewStage?.renderer, null);
+        if (this.entityCache && this.entityCache.weatherPts) {
+            this.entityCache.weatherKind = '';
+        }
+        return this.qualityTier;
+    }
+
     mount() {
         if (typeof document === 'undefined') return false;
         const mapView = document.getElementById('map-view');
@@ -287,19 +338,22 @@ class World3DController {
         this._ensureSharedAssets();
         this.unmount(true);
 
+        const q = resolveQualitySetting(this.qualityTier);
+        this.qualityTier = q.tier;
+
         const stage = document.createElement('div');
         stage.id = 'world3d-stage';
         stage.className = 'absolute inset-0 z-[5] overflow-hidden select-none';
 
         let renderer;
         try {
-            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', alpha: false, preserveDrawingBuffer: true });
+            renderer = new THREE.WebGLRenderer({ antialias: q.tier !== 'low', powerPreference: 'high-performance', alpha: false, preserveDrawingBuffer: true });
         } catch (err) {
             throw new Error('WebGLRenderer init failed: ' + (err && err.message));
         }
 
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-        renderer.shadowMap.enabled = true;
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q.pixelRatioCap));
+        renderer.shadowMap.enabled = q.shadowsEnabled;
         renderer.shadowMap.type = THREE.PCFShadowMap;
         renderer.outputColorSpace = THREE.SRGBColorSpace;
         renderer.domElement.id = 'world3d-canvas';
@@ -340,9 +394,9 @@ class World3DController {
 
         const sunLight = new THREE.DirectionalLight(0xfff4d6, 1.35);
         sunLight.position.set(-18, 28, -14);
-        sunLight.castShadow = true;
-        sunLight.shadow.mapSize.width = 1024;
-        sunLight.shadow.mapSize.height = 1024;
+        sunLight.castShadow = q.shadowsEnabled;
+        sunLight.shadow.mapSize.width = q.shadowSize;
+        sunLight.shadow.mapSize.height = q.shadowSize;
         sunLight.shadow.camera.near = 2;
         sunLight.shadow.camera.far = 90;
         const sc = 28;
@@ -375,6 +429,14 @@ class World3DController {
         hoverRing.visible = false;
         scene.add(hoverRing);
 
+        const targetPulseRing = new THREE.Mesh(
+            new THREE.RingGeometry(0.22, 0.44, 24),
+            new THREE.MeshBasicMaterial({ color: 0x22d3ee, side: THREE.DoubleSide, transparent: true, opacity: 0.9 })
+        );
+        targetPulseRing.rotation.x = -Math.PI / 2;
+        targetPulseRing.visible = false;
+        scene.add(targetPulseRing);
+
         const pathGroup = new THREE.Group();
         scene.add(pathGroup);
 
@@ -404,6 +466,39 @@ class World3DController {
         wadeRing.visible = false;
         scene.add(wadeRing);
 
+        // Nachthimmel-Sterne für atmosphärische 3D-Nachtstimmung
+        const starCount = 110;
+        const starPos = new Float32Array(starCount * 3);
+        for (let i = 0; i < starCount; i++) {
+            const ang = pseudoRand(i, 11) * Math.PI * 2;
+            const dist = 28 + pseudoRand(i, 13) * 18;
+            starPos[i * 3] = Math.cos(ang) * dist;
+            starPos[i * 3 + 1] = 10 + pseudoRand(i, 17) * 16;
+            starPos[i * 3 + 2] = Math.sin(ang) * dist;
+        }
+        const starGeo = new THREE.BufferGeometry();
+        if (typeof starGeo.setAttribute === 'function') {
+            starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+        }
+        const starMat = new THREE.PointsMaterial({ color: 0xdcfce7, size: 0.24, transparent: true, opacity: 0.0 });
+        const starField = new THREE.Points(starGeo, starMat);
+        scene.add(starField);
+
+        // 3D-Himmelskörper (Sonne tagsüber, Atom-Vollmond bei Nacht)
+        const celestialGroup = new THREE.Group();
+        const celestialCore = new THREE.Mesh(
+            new THREE.SphereGeometry(1.55, 16, 12),
+            new THREE.MeshBasicMaterial({ color: 0xfef08a })
+        );
+        const celestialHalo = new THREE.Mesh(
+            new THREE.RingGeometry(1.9, 2.55, 24),
+            new THREE.MeshBasicMaterial({ color: 0xfde047, side: THREE.DoubleSide, transparent: true, opacity: 0.32 })
+        );
+        celestialHalo.rotation.x = Math.PI / 5;
+        celestialGroup.add(celestialCore, celestialHalo);
+        celestialGroup.position.set(16, 22, -26);
+        scene.add(celestialGroup);
+
         this.container = stage;
         this.renderer = renderer;
         this.scene = scene;
@@ -417,11 +512,17 @@ class World3DController {
         this.dynamicGroup = dynamicGroup;
         this.fxGroup = fxGroup;
         this.hoverRing = hoverRing;
+        this.targetPulseRing = targetPulseRing;
+        this.targetPulseState = null;
         this.pathGroup = pathGroup;
         this._hoverPathTile = null;
         this._lastPathSig = '';
         this.navArrowGroup = navArrowGroup;
         this.wadeRing = wadeRing;
+        this.starField = starField;
+        this.celestialGroup = celestialGroup;
+        this.celestialCore = celestialCore;
+        this.celestialHalo = celestialHalo;
         this.radarCanvas = radarCvs;
         this.radarCtx = radarCvs.getContext('2d');
         this.lastStaticSig = '';
@@ -463,6 +564,9 @@ class World3DController {
         this.rockHighMesh = null;
         this.dynamicGroup = null;
         this.fxGroup = null;
+        this.hoverRing = null;
+        this.targetPulseRing = null;
+        this.targetPulseState = null;
         this.pathGroup = null;
         this._hoverPathTile = null;
         this._lastPathSig = '';
@@ -470,6 +574,10 @@ class World3DController {
         this.waterMesh = null;
         this.navArrowGroup = null;
         this.wadeRing = null;
+        this.starField = null;
+        this.celestialGroup = null;
+        this.celestialCore = null;
+        this.celestialHalo = null;
         this.campLight = null;
         this.entityCache.weatherPts = null;
         this.entityCache.weatherKind = '';
@@ -648,7 +756,10 @@ class World3DController {
             this.pointer.pinchDist = 0;
             if (!wasDrag && e.type === 'pointerup' && typeof UI !== 'undefined' && typeof UI._startSectorAutoWalk === 'function') {
                 const tile = this._screenToMapTile(e.clientX, e.clientY);
-                if (tile) UI._startSectorAutoWalk(tile.x, tile.y);
+                if (tile) {
+                    this.targetPulseState = { x: tile.x, y: tile.y, until: Date.now() + 2000 };
+                    UI._startSectorAutoWalk(tile.x, tile.y);
+                }
             }
         };
         dom.addEventListener('pointerup', endPointer);
@@ -1175,6 +1286,29 @@ class World3DController {
 
     _createPoiProp(ch) {
         const g = new THREE.Group();
+        if (ch === 'D') {
+            // 3D-Dungeon-Eingang mit Steinportal & orange leuchtendem Portal-Scanner-Ring
+            const frameMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.78, flatShading: true });
+            const archL = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.95, 0.36), frameMat);
+            archL.position.set(-0.34, 0.48, 0);
+            const archR = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.95, 0.36), frameMat);
+            archR.position.set(0.34, 0.48, 0);
+            const lintel = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.24, 0.42), frameMat);
+            lintel.position.set(0, 1.0, 0);
+            const voidCore = new THREE.Mesh(
+                new THREE.BoxGeometry(0.46, 0.78, 0.14),
+                new THREE.MeshStandardMaterial({ color: 0x0f172a, emissive: 0xf97316, emissiveIntensity: 0.75 })
+            );
+            voidCore.position.set(0, 0.42, -0.02);
+            const portalRing = new THREE.Mesh(
+                new THREE.TorusGeometry(0.46, 0.03, 6, 20),
+                new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xf97316, emissiveIntensity: 1.5 })
+            );
+            portalRing.rotation.x = Math.PI / 2;
+            portalRing.position.y = 0.05;
+            g.add(archL, archR, lintel, voidCore, portalRing);
+            return g;
+        }
         if (ch === 'V') {
             const bunker = new THREE.Mesh(
                 new THREE.BoxGeometry(0.95, 0.95, 0.95),
@@ -1335,8 +1469,15 @@ class World3DController {
         const coopPartner = (typeof window !== 'undefined' && window.CoopSession && typeof window.CoopSession.getPartnerPosition === 'function')
             ? window.CoopSession.getPartnerPosition()
             : null;
+        const coopPartnerPing = (typeof window !== 'undefined' && window.CoopSession && typeof window.CoopSession.getPartnerPing === 'function')
+            ? window.CoopSession.getPartnerPing()
+            : null;
+        const coopMyPing = (typeof window !== 'undefined' && window.CoopSession && typeof window.CoopSession.getMyPing === 'function')
+            ? window.CoopSession.getMyPing()
+            : null;
         const partnerKey = coopPartner && Number.isInteger(coopPartner.x) ? `${coopPartner.x},${coopPartner.y}` : '';
-        const dynSig = `${armorId}|${headId}|${weaponId}|${compId}|${partnerKey}|${campHere ? `${st.camp.x},${st.camp.y}` : ''}|M:${monsters.map(m => `${m.x},${m.y}`).join(';')}|W:${wanderers.map(w => `${w.x},${w.y}`).join(';')}|C:${clouds.map(c => `${c.x},${c.y},${c.radius}`).join(';')}`;
+        const pingKey = `${coopPartnerPing ? `${coopPartnerPing.x},${coopPartnerPing.y}` : ''}|${coopMyPing ? `${coopMyPing.x},${coopMyPing.y}` : ''}`;
+        const dynSig = `${armorId}|${headId}|${weaponId}|${compId}|${partnerKey}|${pingKey}|${campHere ? `${st.camp.x},${st.camp.y}` : ''}|M:${monsters.map(m => `${m.x},${m.y}`).join(';')}|W:${wanderers.map(w => `${w.x},${w.y}`).join(';')}|C:${clouds.map(c => `${c.x},${c.y},${c.radius}`).join(';')}`;
 
         if (dynSig === this.lastDynamicSig && this.playerGroup) return;
         this.lastDynamicSig = dynSig;
@@ -1345,6 +1486,7 @@ class World3DController {
         this.entityCache.radOrbs = [];
         this.entityCache.campFlames = [];
         this.entityCache.monsters = [];
+        this.entityCache.coopPings = [];
 
         this.playerGroup = this._buildPlayerGroup(st);
         this.dynamicGroup.add(this.playerGroup);
@@ -1371,12 +1513,46 @@ class World3DController {
             this.dynamicGroup.add(pg);
         }
 
+        const pingSpecs = [
+            coopPartnerPing && Number.isInteger(coopPartnerPing.x) && Number.isInteger(coopPartnerPing.y) ? { ping: coopPartnerPing, col: 0x22d3ee } : null,
+            coopMyPing && Number.isInteger(coopMyPing.x) && Number.isInteger(coopMyPing.y) ? { ping: coopMyPing, col: 0xfde047 } : null
+        ].filter(Boolean);
+        for (const spec of pingSpecs) {
+            const pGrp = new THREE.Group();
+            const hLift = this._getTileElevationY(map[spec.ping.y] && map[spec.ping.y][spec.ping.x], isDungeon);
+            const ring = new THREE.Mesh(
+                new THREE.RingGeometry(0.28, 0.42, 20),
+                new THREE.MeshBasicMaterial({ color: spec.col, side: THREE.DoubleSide, transparent: true, opacity: 0.9 })
+            );
+            ring.rotation.x = -Math.PI / 2;
+            ring.position.y = 0.04;
+            pGrp.add(ring);
+            const beacon = new THREE.Mesh(
+                new THREE.OctahedronGeometry(0.18, 0),
+                new THREE.MeshStandardMaterial({ color: spec.col, emissive: spec.col, emissiveIntensity: 1.4, flatShading: true })
+            );
+            beacon.position.y = 0.95;
+            pGrp.add(beacon);
+            pGrp.position.set(spec.ping.x - mw / 2 + 0.5, hLift, spec.ping.y - mh / 2 + 0.5);
+            this.dynamicGroup.add(pGrp);
+            this.entityCache.coopPings.push({ group: pGrp, ring, beacon });
+        }
+
         for (const m of monsters) {
             const mg = this._buildMonsterGroup(m.x, m.y);
             const hLift = this._getTileElevationY(map[m.y] && map[m.y][m.x], isDungeon);
+            const mInfo = Array.isArray(st.monsters) ? st.monsters.find(e => e && e.x === m.x && e.y === m.y) : null;
+            const ringCol = (m.isBoss || (mInfo && mInfo.isBoss)) ? 0xfacc15 : 0xef4444;
+            const threatRing = new THREE.Mesh(
+                new THREE.RingGeometry(0.30, 0.42, 18),
+                new THREE.MeshBasicMaterial({ color: ringCol, side: THREE.DoubleSide, transparent: true, opacity: 0.65 })
+            );
+            threatRing.rotation.x = -Math.PI / 2;
+            threatRing.position.y = 0.03;
+            mg.add(threatRing);
             mg.position.set(m.x - mw / 2 + 0.5, hLift, m.y - mh / 2 + 0.5);
             this.dynamicGroup.add(mg);
-            this.entityCache.monsters.push({ group: mg, baseY: hLift, x: m.x - mw / 2 + 0.5, z: m.y - mh / 2 + 0.5, phase: m.x * 1.3 + m.y });
+            this.entityCache.monsters.push({ group: mg, threatRing, baseY: hLift, x: m.x - mw / 2 + 0.5, z: m.y - mh / 2 + 0.5, phase: m.x * 1.3 + m.y });
         }
 
         for (const w of wanderers) {
@@ -1439,7 +1615,7 @@ class World3DController {
         }
     }
 
-    _syncWeatherParticles(weatherStatus, timeMs) {
+    _syncWeatherParticles(weatherStatus, timeMs, biome = 'wasteland', isDungeon = false) {
         if (!this.fxGroup) return;
         const particlesOn = !(typeof window !== 'undefined' && window.PipSettings && !window.PipSettings.get('particles'));
         if (!particlesOn) {
@@ -1450,13 +1626,19 @@ class World3DController {
             }
             return;
         }
-        const kind = (weatherStatus && weatherStatus.kind) ? weatherStatus.kind : 'clear';
-        if (!this.entityCache.weatherPts || this.entityCache.weatherKind !== kind) {
+        let kind = isDungeon ? 'spores' : ((weatherStatus && weatherStatus.kind) ? weatherStatus.kind : 'clear');
+        if (kind === 'clear' && !isDungeon) {
+            const b = String(biome || '').toLowerCase();
+            if (b.includes('volcan') || b.includes('ash') || b.includes('glow')) kind = 'ash';
+            else if (b.includes('snow') || b.includes('frost') || b.includes('arctic') || b.includes('ice')) kind = 'snow';
+        }
+        const q = resolveQualitySetting(this.qualityTier);
+        const targetCount = Math.max(40, Math.round(180 * q.particleScale));
+        if (!this.entityCache.weatherPts || this.entityCache.weatherKind !== `${kind}:${targetCount}`) {
             this._clearGroup(this.fxGroup);
             this.entityCache.stepDust = [];
-            const count = 160;
-            const pos = new Float32Array(count * 3);
-            for (let i = 0; i < count; i++) {
+            const pos = new Float32Array(targetCount * 3);
+            for (let i = 0; i < targetCount; i++) {
                 pos[i * 3] = (pseudoRand(i, 1) - 0.5) * 46;
                 pos[i * 3 + 1] = 0.6 + pseudoRand(i, 2) * 8.5;
                 pos[i * 3 + 2] = (pseudoRand(i, 3) - 0.5) * 46;
@@ -1467,28 +1649,30 @@ class World3DController {
             }
             const mat = new THREE.PointsMaterial({
                 color: getWeatherParticleColor(kind),
-                size: kind === 'rain' ? 0.14 : 0.20,
+                size: kind === 'rain' ? 0.14 : (kind === 'snow' ? 0.22 : (kind === 'spores' ? 0.16 : (kind === 'ash' ? 0.17 : 0.20))),
                 transparent: true,
-                opacity: kind === 'clear' ? 0.35 : 0.75
+                opacity: kind === 'clear' ? 0.35 : (kind === 'snow' ? 0.85 : (kind === 'spores' ? 0.58 : 0.78))
             });
             const pts = new THREE.Points(geo, mat);
             this.fxGroup.add(pts);
             this.entityCache.weatherPts = pts;
-            this.entityCache.weatherKind = kind;
+            this.entityCache.weatherKind = `${kind}:${targetCount}`;
         }
         const pts = this.entityCache.weatherPts;
         if (pts && pts.geometry && pts.geometry.attributes && pts.geometry.attributes.position) {
             const arr = pts.geometry.attributes.position.array;
-            const fallSpeed = kind === 'rain' ? 0.16 : (kind === 'radstorm' ? 0.08 : 0.02);
-            const driftX = kind === 'sandstorm' ? 0.12 : 0.015;
+            const fallSpeed = kind === 'rain' ? 0.18 : (kind === 'radstorm' ? 0.08 : (kind === 'snow' ? 0.032 : (kind === 'spores' ? 0.009 : (kind === 'ash' ? 0.018 : 0.02))));
+            const driftX = kind === 'sandstorm' ? 0.14 : (kind === 'radstorm' ? 0.055 : (kind === 'spores' ? 0.005 : 0.015));
             for (let i = 0; i < arr.length; i += 3) {
-                arr[i] += driftX;
+                const sway = (kind === 'snow' || kind === 'ash' || kind === 'spores') ? Math.sin(timeMs * 0.002 + i) * 0.018 : 0;
+                arr[i] += driftX + sway;
                 arr[i + 1] -= fallSpeed;
                 if (arr[i] > 23) arr[i] = -23;
+                if (arr[i] < -23) arr[i] = 23;
                 if (arr[i + 1] < 0.3) arr[i + 1] = 9.0;
             }
             pts.geometry.attributes.position.needsUpdate = true;
-            if (kind === 'clear') {
+            if (kind === 'clear' || kind === 'ash') {
                 pts.rotation.y = timeMs * 0.00008;
             }
         }
@@ -1619,6 +1803,30 @@ class World3DController {
             }
         }
         if (this.flashlight) this.flashlight.intensity = (isDungeon || darkness > 0.12) ? (Math.max(0.55, darkness) * 4.4) : 0;
+        if (this.starField && this.starField.material) {
+            const starAlpha = (!isDungeon && darkness > 0.25) ? Math.min(0.85, (darkness - 0.25) * 1.4) : 0;
+            this.starField.material.opacity = starAlpha;
+            this.starField.visible = starAlpha > 0.02;
+        }
+        if (this.celestialGroup) {
+            if (isDungeon) {
+                this.celestialGroup.visible = false;
+            } else {
+                this.celestialGroup.visible = true;
+                const arcAng = (phase - 0.5) * Math.PI * 1.15;
+                this.celestialGroup.position.set(Math.sin(arcAng) * 26, Math.max(10, Math.cos(arcAng) * 24), -24);
+                const isNight = darkness > 0.42;
+                if (this.celestialCore && this.celestialCore.material && typeof this.celestialCore.material.color?.setHex === 'function') {
+                    this.celestialCore.material.color.setHex(isNight ? 0x86efac : 0xfef08a);
+                }
+                if (this.celestialHalo && this.celestialHalo.material) {
+                    if (typeof this.celestialHalo.material.color?.setHex === 'function') {
+                        this.celestialHalo.material.color.setHex(isNight ? 0x39ff14 : 0xfde047);
+                    }
+                    this.celestialHalo.material.opacity = isNight ? 0.36 : 0.25;
+                }
+            }
+        }
     }
 
     _drawMinimapRadar(game, timeMs) {
@@ -1717,7 +1925,7 @@ class World3DController {
 
         this._syncDynamicEntities(game);
         this._syncPathPreview(game, timeMs);
-        this._syncWeatherParticles(weatherStatus, timeMs);
+        this._syncWeatherParticles(weatherStatus, timeMs, st.currentBiome, (st.dungeonLevel || 0) > 0);
         this._updateAtmosphere(game, timePhase, weatherStatus);
 
         const mw = game.MAP_W || 50;
@@ -1738,6 +1946,26 @@ class World3DController {
         this.lastPlayerPos.y = vy;
         this._updateStepDust(wx, playerLift, wz, isMoving);
         this._updateAmbientSparks(timeMs);
+
+        if (this.targetPulseRing) {
+            const tp = this.targetPulseState;
+            if (tp && timeMs < tp.until && (Math.abs(tp.x - st.player.x) + Math.abs(tp.y - st.player.y) > 0)) {
+                const tpRow = map[tp.y];
+                const tpCh = tpRow && tpRow[tp.x];
+                const tpLift = this._getTileElevationY(tpCh, isDungeon) + 0.08;
+                this.targetPulseRing.position.set(tp.x - mw / 2 + 0.5, tpLift, tp.y - mh / 2 + 0.5);
+                const leftFrac = Math.max(0, (tp.until - timeMs) / 2000);
+                const pulseScale = 0.8 + Math.sin(timeMs * 0.015) * 0.25;
+                this.targetPulseRing.scale.set(pulseScale, pulseScale, 1);
+                if (this.targetPulseRing.material) this.targetPulseRing.material.opacity = 0.35 + leftFrac * 0.55;
+                this.targetPulseRing.visible = true;
+            } else {
+                this.targetPulseRing.visible = false;
+                if (tp && (timeMs >= tp.until || (tp.x === st.player.x && tp.y === st.player.y))) {
+                    this.targetPulseState = null;
+                }
+            }
+        }
 
         if (this.wadeRing) {
             if (curTile === '~' && !isDungeon) {
@@ -1840,6 +2068,11 @@ class World3DController {
             const bobAmp = alert ? 0.065 : 0.035;
             const bobSpeed = alert ? 0.0085 : 0.0038;
             mo.group.position.y = mo.baseY + Math.abs(Math.sin(timeMs * bobSpeed + mo.phase)) * bobAmp;
+            if (mo.threatRing) {
+                const p = 0.92 + Math.sin(timeMs * (alert ? 0.01 : 0.004) + mo.phase) * 0.16;
+                mo.threatRing.scale.set(p, p, 1);
+                if (mo.threatRing.material) mo.threatRing.material.opacity = alert ? 0.85 : 0.45;
+            }
             if (distSq < 64) {
                 mo.group.rotation.y = Math.atan2(-dx, -dz);
             } else {
@@ -1888,6 +2121,17 @@ class World3DController {
             for (const df of this.entityCache.dungeonFlames) {
                 df.mesh.scale.setScalar(0.85 + Math.sin(timeMs * 0.016 + df.phase) * 0.25);
                 df.mesh.rotation.y = timeMs * 0.005;
+            }
+        }
+        if (this.entityCache.coopPings && this.entityCache.coopPings.length) {
+            for (let i = 0; i < this.entityCache.coopPings.length; i++) {
+                const cp = this.entityCache.coopPings[i];
+                const pulse = 1 + Math.sin(timeMs * 0.0055 + i) * 0.18;
+                if (cp.ring) cp.ring.scale.set(pulse, pulse, 1);
+                if (cp.beacon) {
+                    cp.beacon.rotation.y = timeMs * 0.003;
+                    cp.beacon.position.y = 0.95 + Math.sin(timeMs * 0.006 + i) * 0.14;
+                }
             }
         }
 
@@ -2519,6 +2763,66 @@ class World3DController {
                 h.weatherBands.push({ mesh: band, span: size * 0.52, speed: 0.0022 + b * 0.0004, offset: b * 5.2 });
             }
         }
+
+        // Aktive 3D-Karawanen-Wagen auf der Weltkarte
+        const caravans = (ui && ui.mapState && Array.isArray(ui.mapState.caravans)) ? ui.mapState.caravans : [];
+        for (const car of caravans) {
+            if (!car || !Number.isFinite(car.x) || !Number.isFinite(car.y)) continue;
+            const cPos = toHoloPos(Math.floor(car.x), Math.floor(car.y), car.x - Math.floor(car.x), car.y - Math.floor(car.y));
+            const carGrp = new THREE.Group();
+            carGrp.userData.wmKind = 'caravan';
+            const hull = new THREE.Mesh(
+                new THREE.BoxGeometry(0.55, 0.28, 0.36),
+                new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xd97706, emissiveIntensity: 0.85, flatShading: true })
+            );
+            hull.position.y = 0.22;
+            const tarp = new THREE.Mesh(
+                new THREE.BoxGeometry(0.46, 0.22, 0.34),
+                new THREE.MeshStandardMaterial({ color: 0xfef3c7, emissive: 0xfde68a, emissiveIntensity: 0.45, flatShading: true })
+            );
+            tarp.position.y = 0.42;
+            carGrp.add(hull, tarp);
+            carGrp.position.set(cPos.x, cPos.y + 0.25, cPos.z);
+            h.markerGroup.add(carGrp);
+        }
+
+        // 3D-Quest-Ziel-Säulen auf dem Welthologramm
+        if (Array.isArray(st.activeQuests)) {
+            for (const q of st.activeQuests) {
+                const qx = Number.isInteger(q?.targetSector?.x) ? q.targetSector.x : (Number.isInteger(q?.sx) ? q.sx : null);
+                const qy = Number.isInteger(q?.targetSector?.y) ? q.targetSector.y : (Number.isInteger(q?.sy) ? q.sy : null);
+                if (qx === null || qy === null) continue;
+                const qPos = toHoloPos(qx, qy, 0.5, 0.5);
+                const beam = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.08, 0.16, 2.2, 6),
+                    new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xfacc15, emissiveIntensity: 1.5, transparent: true, opacity: 0.72 })
+                );
+                beam.userData.wmKind = 'quest';
+                beam.position.set(qPos.x, qPos.y + 1.2, qPos.z);
+                h.markerGroup.add(beam);
+            }
+        }
+
+        // Koop-Partner-Bake auf dem Welthologramm
+        const coopState = (typeof window !== 'undefined' && window.CoopSession && typeof window.CoopSession.getState === 'function')
+            ? window.CoopSession.getState()
+            : null;
+        if (coopState && ['active', 'combat'].includes(coopState.phase) && st.sector) {
+            const pPos = (typeof window.CoopSession.getPartnerPosition === 'function') ? window.CoopSession.getPartnerPosition() : null;
+            const cPos = toHoloPos(
+                st.sector.x,
+                st.sector.y,
+                (pPos && Number.isInteger(pPos.x) ? pPos.x : st.player.x) / mw,
+                (pPos && Number.isInteger(pPos.y) ? pPos.y : st.player.y) / mh
+            );
+            const pBeacon = new THREE.Mesh(
+                new THREE.OctahedronGeometry(0.36, 0),
+                new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x22d3ee, emissiveIntensity: 1.6 })
+            );
+            pBeacon.userData.wmKind = 'coop';
+            pBeacon.position.set(cPos.x, cPos.y + 1.15, cPos.z);
+            h.markerGroup.add(pBeacon);
+        }
     }
 
     _startWorldMapLoop() {
@@ -2605,6 +2909,40 @@ class World3DController {
     // OPTIONALE 3D-V.A.T.S.-KAMPFBÜHNE (drehbares Gegnermodell + Ziel-Highlight)
     // =========================================================================
 
+    _populateVatsBiomeProps(stageGroup, biome, pal, inDunVats = false) {
+        if (!stageGroup || !pal) return;
+        const propRockMat = new THREE.MeshStandardMaterial({ color: pal.rock, roughness: 0.88, flatShading: true });
+        for (const [rx, rz, rs] of [[-1.35, -0.85, 0.24], [1.28, -0.95, 0.28], [0.95, -1.32, 0.19], [-1.05, -1.25, 0.20]]) {
+            const rk = new THREE.Mesh(new THREE.DodecahedronGeometry(rs, 0), propRockMat);
+            rk.position.set(rx, -0.86 + rs * 0.45, rz);
+            rk.rotation.set(rx, rz, 0.4);
+            rk.receiveShadow = true;
+            rk.castShadow = true;
+            stageGroup.add(rk);
+        }
+        if (inDunVats || biome === 'city') {
+            const pillarMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.78, flatShading: true });
+            for (const [px, pz] of [[-1.55, -0.55], [1.55, -0.55]]) {
+                const col = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.35, 0.24), pillarMat);
+                col.userData.arenaProp = 'city';
+                col.position.set(px, -0.25, pz);
+                stageGroup.add(col);
+            }
+        } else if (biome === 'forest' || biome === 'jungle' || biome === 'swamp') {
+            const trunkMat = new THREE.MeshStandardMaterial({ color: 0x573b26, roughness: 0.9, flatShading: true });
+            const leafMat = new THREE.MeshStandardMaterial({ color: pal.tree, roughness: 0.85, flatShading: true });
+            for (const [tx, tz] of [[-1.52, -0.68], [1.52, -0.68]]) {
+                const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 0.85, 6), trunkMat);
+                trunk.userData.arenaProp = 'forest';
+                trunk.position.set(tx, -0.45, tz);
+                const crown = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.72, 6), leafMat);
+                crown.userData.arenaProp = 'forest';
+                crown.position.set(tx, 0.15, tz);
+                stageGroup.add(trunk, crown);
+            }
+        }
+    }
+
     mountVats(enemy) {
         if (typeof document === 'undefined') return false;
         const frame = document.querySelector('.vats-monster-frame');
@@ -2622,14 +2960,15 @@ class World3DController {
         stage.id = 'vats-3d-stage';
         stage.className = 'absolute inset-0 z-[12] overflow-hidden';
 
+        const q = resolveQualitySetting(this.qualityTier);
         let renderer;
         try {
-            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', alpha: true, preserveDrawingBuffer: true });
+            renderer = new THREE.WebGLRenderer({ antialias: q.tier !== 'low', powerPreference: 'high-performance', alpha: true, preserveDrawingBuffer: true });
         } catch (err) {
             throw new Error('VATS WebGL init failed: ' + (err && err.message));
         }
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-        renderer.shadowMap.enabled = true;
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q.pixelRatioCap));
+        renderer.shadowMap.enabled = q.shadowsEnabled;
         renderer.shadowMap.type = THREE.PCFShadowMap;
         renderer.outputColorSpace = THREE.SRGBColorSpace;
         renderer.domElement.id = 'vats-3d-canvas';
@@ -2651,9 +2990,9 @@ class World3DController {
         scene.add(hemi);
         const dir = new THREE.DirectionalLight(0xfffbeb, 1.55);
         dir.position.set(-2.6, 4.8, 3.2);
-        dir.castShadow = true;
-        dir.shadow.mapSize.width = 512;
-        dir.shadow.mapSize.height = 512;
+        dir.castShadow = q.shadowsEnabled;
+        dir.shadow.mapSize.width = q.shadowSize;
+        dir.shadow.mapSize.height = q.shadowSize;
         dir.shadow.camera.near = 0.5;
         dir.shadow.camera.far = 15;
         dir.shadow.bias = -0.001;
@@ -2715,15 +3054,8 @@ class World3DController {
             tip.position.set(px, -0.64, pz);
             stageGroup.add(tip);
         }
-        const propRockMat = new THREE.MeshStandardMaterial({ color: pal.rock, roughness: 0.88, flatShading: true });
-        for (const [rx, rz, rs] of [[-1.35, -0.85, 0.24], [1.28, -0.95, 0.28], [0.95, -1.32, 0.19], [-1.05, -1.25, 0.20]]) {
-            const rk = new THREE.Mesh(new THREE.DodecahedronGeometry(rs, 0), propRockMat);
-            rk.position.set(rx, -0.86 + rs * 0.45, rz);
-            rk.rotation.set(rx, rz, 0.4);
-            rk.receiveShadow = true;
-            rk.castShadow = true;
-            stageGroup.add(rk);
-        }
+        const inDunVats = Boolean(typeof Game !== 'undefined' && Game.state && (Game.state.dungeonLevel || 0) > 0);
+        this._populateVatsBiomeProps(stageGroup, biome, pal, inDunVats);
 
         // 3D-Ziel-Bracket um das anvisierte Körperteil + Biometrie-Scan-Laser-Ring
         const targetBracket = new THREE.Mesh(
@@ -2741,6 +3073,23 @@ class World3DController {
         scanRing.position.y = -0.35;
         stageGroup.add(scanRing);
 
+        const playerRingMesh = new THREE.Mesh(
+            new THREE.RingGeometry(0.32, 0.44, 24),
+            new THREE.MeshBasicMaterial({ color: 0x22d3ee, side: THREE.DoubleSide, transparent: true, opacity: 0.65 })
+        );
+        playerRingMesh.rotation.x = -Math.PI / 2;
+        playerRingMesh.position.set(-0.92, -0.82, 1.05);
+        stageGroup.add(playerRingMesh);
+
+        const healRingMesh = new THREE.Mesh(
+            new THREE.TorusGeometry(0.42, 0.025, 6, 24),
+            new THREE.MeshBasicMaterial({ color: 0x39ff14, transparent: true, opacity: 0.85 })
+        );
+        healRingMesh.rotation.x = Math.PI / 2;
+        healRingMesh.position.set(-0.92, -0.78, 1.05);
+        healRingMesh.visible = false;
+        stageGroup.add(healRingMesh);
+
         scene.add(stageGroup);
 
         const beamGroup = new THREE.Group();
@@ -2750,13 +3099,20 @@ class World3DController {
         this.vats.renderer = renderer;
         this.vats.scene = scene;
         this.vats.camera = camera;
+        this.vats.sunLight = dir;
         this.vats.stageGroup = stageGroup;
         this.vats.ringMesh = ringMesh;
+        this.vats.playerRingMesh = playerRingMesh;
+        this.vats.healRingMesh = healRingMesh;
         this.vats.scanRing = scanRing;
         this.vats.targetBracket = targetBracket;
         this.vats.beamGroup = beamGroup;
         this.vats.camKick = 0;
         this.vats.enemySig = '';
+        this.vats.duelPlayerSig = '';
+        this.vats.playerAction = null;
+        this.vats.enemyAttackUntil = 0;
+        this.vats.playerHealUntil = 0;
         this.vats.mounted = true;
 
         this._bindVatsInput(renderer.domElement);
@@ -2764,7 +3120,9 @@ class World3DController {
             window.addEventListener('resize', this.vats.boundResize);
         }
         this.resizeVats();
+        this.syncVatsPlayer();
         if (enemy) this.syncVatsEnemy(enemy);
+        this.setVatsCameraMode(this.vats.cameraMode || 'duel');
         this._startVatsLoop();
         return true;
     }
@@ -2793,12 +3151,21 @@ class World3DController {
         this.vats.container = null;
         this.vats.scene = null;
         this.vats.camera = null;
+        this.vats.sunLight = null;
         this.vats.stageGroup = null;
         this.vats.enemyGroup = null;
+        this.vats.duelPlayerGroup = null;
+        this.vats.duelCompanionGroup = null;
+        this.vats.duelPlayerSig = '';
+        this.vats.playerRingMesh = null;
+        this.vats.healRingMesh = null;
         this.vats.scanRing = null;
         this.vats.targetBracket = null;
         this.vats.beamGroup = null;
         this.vats.camKick = 0;
+        this.vats.playerAction = null;
+        this.vats.enemyAttackUntil = 0;
+        this.vats.playerHealUntil = 0;
         this.vats.partMap.clear();
         this.vats.enemySig = '';
     }
@@ -3294,6 +3661,90 @@ class World3DController {
                 || tryAttachOptionalGlb(`enemy:${archKey}`, built.group, { targetHeight: 1.48, baseY: -0.76 });
             this.setVatsPartFocus(this.vats.focusedPart || 'torso');
         }
+        this.syncVatsPlayer();
+        return true;
+    }
+
+    syncVatsPlayer() {
+        const v = this.vats;
+        if (!this.isVatsMounted() || !v.stageGroup) return false;
+        const st = (typeof Game !== 'undefined' && Game.state) ? Game.state : null;
+        const headId = st?.equip?.head?.id || '';
+        const armorId = st?.equip?.body?.id || st?.equip?.armor?.id || '';
+        const weaponId = st?.equip?.weapon?.id || '';
+        const compId = st?.companion?.id || '';
+        const sig = `${headId}|${armorId}|${weaponId}|${compId}`;
+        if (sig !== v.duelPlayerSig || !v.duelPlayerGroup) {
+            v.duelPlayerSig = sig;
+            if (v.duelPlayerGroup) v.stageGroup.remove(v.duelPlayerGroup);
+            if (v.duelCompanionGroup) v.stageGroup.remove(v.duelCompanionGroup);
+            const pg = buildPlayerGroup(st || { equip: {} });
+            pg.scale.setScalar(1.08);
+            pg.position.set(-0.92, -0.82, 1.05);
+            pg.rotation.y = Math.PI - 0.62;
+            v.stageGroup.add(pg);
+            v.duelPlayerGroup = pg;
+            v.duelCompanionGroup = null;
+            if (st && st.companion && st.companion.id) {
+                const cg = buildCompanionGroup(st.companion);
+                cg.position.set(-1.38, -0.82, 0.56);
+                cg.rotation.y = Math.PI - 0.52;
+                v.stageGroup.add(cg);
+                v.duelCompanionGroup = cg;
+            }
+        }
+        const isDuel = v.cameraMode === 'duel';
+        if (v.duelPlayerGroup) v.duelPlayerGroup.visible = isDuel;
+        if (v.duelCompanionGroup) v.duelCompanionGroup.visible = isDuel;
+        if (v.playerRingMesh) v.playerRingMesh.visible = isDuel;
+        return true;
+    }
+
+    getVatsCameraMode() {
+        return this.vats.cameraMode === 'vats' ? 'vats' : 'duel';
+    }
+
+    setVatsCameraMode(mode) {
+        const v = this.vats;
+        const next = mode === 'vats' ? 'vats' : 'duel';
+        v.cameraMode = next;
+        const isDuel = next === 'duel';
+        if (v.duelPlayerGroup) v.duelPlayerGroup.visible = isDuel;
+        if (v.duelCompanionGroup) v.duelCompanionGroup.visible = isDuel;
+        if (v.playerRingMesh) v.playerRingMesh.visible = isDuel;
+        if (!v.pointer.down) {
+            v.orbit.yaw = isDuel ? -0.58 : 0.35;
+            v.orbit.pitch = isDuel ? 0.24 : 0.25;
+        }
+        return next;
+    }
+
+    triggerEnemyCounterHit() {
+        const v = this.vats;
+        if (!this.isVatsMounted()) return false;
+        v.enemyAttackUntil = Date.now() + 340;
+        v.camKick = 0.24;
+        v.hitShake = Math.max(v.hitShake || 0, 0.45);
+        if (v.beamGroup && v.cameraMode === 'duel') {
+            this._clearGroup(v.beamGroup);
+            const slash = new THREE.Mesh(
+                new THREE.TorusGeometry(0.32, 0.03, 6, 16, Math.PI * 0.9),
+                new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.92 })
+            );
+            slash.position.set(-0.88, -0.15, 0.98);
+            slash.rotation.z = -0.35;
+            v.beamGroup.add(slash);
+            setTimeout(() => {
+                if (v.beamGroup) this._clearGroup(v.beamGroup);
+            }, 220);
+        }
+        return true;
+    }
+
+    triggerPlayerHeal() {
+        const v = this.vats;
+        if (!this.isVatsMounted()) return false;
+        v.playerHealUntil = Date.now() + 650;
         return true;
     }
 
@@ -3422,6 +3873,7 @@ class World3DController {
     triggerVatsHit(kind, outcome, partKey) {
         const v = this.vats;
         if (!this.isVatsMounted()) return false;
+        v.playerAction = { kind, outcome, until: Date.now() + 340 };
         if (outcome !== 'miss') {
             v.hitShake = outcome === 'crit' ? 1.0 : 0.6;
             v.hitFlash = 1.0;
@@ -3430,10 +3882,25 @@ class World3DController {
         if (v.beamGroup) {
             this._clearGroup(v.beamGroup);
             const targetPt = this._resolveVatsPartFocusPoint(partKey || v.focusedPart) || new THREE.Vector3(0, 0.1, 0);
+            const isDuel = v.cameraMode === 'duel';
+            const muzzle = isDuel ? new THREE.Vector3(-0.64, -0.18, 0.78) : new THREE.Vector3(targetPt.x, targetPt.y, targetPt.z + 2.1);
+            const spanVec = targetPt.clone().sub(muzzle);
+            const spanLen = Math.max(0.4, spanVec.length());
+            const midPt = muzzle.clone().addScaledVector(spanVec, 0.5);
+            const orientAlongShot = (mesh) => {
+                if (typeof mesh.lookAt === 'function') {
+                    mesh.position.copy(midPt);
+                    mesh.lookAt(targetPt);
+                    mesh.rotateX(Math.PI / 2);
+                } else {
+                    mesh.position.set(targetPt.x, targetPt.y, targetPt.z + 1.05);
+                    mesh.rotation.x = Math.PI / 2;
+                }
+            };
             if (outcome === 'miss') {
                 // Abprallender Querschläger vorbei am anvisierten Körperteil
                 const missBeam = new THREE.Mesh(
-                    new THREE.CylinderGeometry(0.018, 0.025, 2.5, 6),
+                    new THREE.CylinderGeometry(0.018, 0.025, Math.min(2.6, spanLen), 6),
                     new THREE.MeshBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.75 })
                 );
                 missBeam.position.set(targetPt.x + 0.42, targetPt.y + 0.28, targetPt.z + 0.9);
@@ -3444,21 +3911,26 @@ class World3DController {
                 for (let f = 0; f < 3; f++) {
                     const fCol = f === 0 ? 0xfef08a : (f === 1 ? 0xf97316 : 0xdc2626);
                     const cone = new THREE.Mesh(
-                        new THREE.ConeGeometry(0.14 + f * 0.08, 1.5 - f * 0.2, 7),
+                        new THREE.ConeGeometry(0.14 + f * 0.08, Math.max(1.0, spanLen - f * 0.2), 7),
                         new THREE.MeshBasicMaterial({ color: fCol, transparent: true, opacity: 0.85 - f * 0.15 })
                     );
-                    cone.position.set(targetPt.x, targetPt.y, targetPt.z + 0.75 - f * 0.15);
-                    cone.rotation.x = -Math.PI / 2;
+                    if (isDuel && typeof cone.lookAt === 'function') {
+                        cone.position.copy(midPt);
+                        cone.lookAt(targetPt);
+                        cone.rotateX(-Math.PI / 2);
+                    } else {
+                        cone.position.set(targetPt.x, targetPt.y, targetPt.z + 0.75 - f * 0.15);
+                        cone.rotation.x = -Math.PI / 2;
+                    }
                     v.beamGroup.add(cone);
                 }
             } else if (kind === 'emp') {
                 // Elektrischer EMP-Schockring + Blitzstrahl
                 const empBeam = new THREE.Mesh(
-                    new THREE.CylinderGeometry(0.032, 0.032, 2.3, 6),
+                    new THREE.CylinderGeometry(0.032, 0.032, spanLen, 6),
                     new THREE.MeshBasicMaterial({ color: 0x22d3ee })
                 );
-                empBeam.position.set(targetPt.x, targetPt.y, targetPt.z + 1.05);
-                empBeam.rotation.x = Math.PI / 2;
+                orientAlongShot(empBeam);
                 v.beamGroup.add(empBeam);
                 for (const r of [0.26, 0.42]) {
                     const shockRing = new THREE.Mesh(
@@ -3482,11 +3954,10 @@ class World3DController {
                 const col = kind === 'plasma' ? 0x39ff14 : (kind === 'laser' ? 0xef4444 : 0xfacc15);
                 const radius = kind === 'plasma' ? 0.05 : (kind === 'laser' ? 0.022 : 0.028);
                 const beam = new THREE.Mesh(
-                    new THREE.CylinderGeometry(radius, radius * 1.2, 2.3, 6),
+                    new THREE.CylinderGeometry(radius, radius * 1.2, spanLen, 6),
                     new THREE.MeshBasicMaterial({ color: col })
                 );
-                beam.position.set(targetPt.x, targetPt.y, targetPt.z + 1.05);
-                beam.rotation.x = Math.PI / 2;
+                orientAlongShot(beam);
                 v.beamGroup.add(beam);
                 const spark = new THREE.Mesh(
                     new THREE.OctahedronGeometry(outcome === 'crit' ? 0.26 : 0.16, 0),
@@ -3532,8 +4003,13 @@ class World3DController {
         const v = this.vats;
         if (!this.isVatsMounted() || !v.renderer || !v.scene || !v.camera) return false;
         const timeMs = Date.now();
+        const isDuel = v.cameraMode === 'duel';
+        const enemyAtk = v.enemyAttackUntil > timeMs ? Math.sin(((v.enemyAttackUntil - timeMs) / 340) * Math.PI) : 0;
+        const playerAtk = (v.playerAction && v.playerAction.until > timeMs)
+            ? Math.sin(((v.playerAction.until - timeMs) / 340) * Math.PI)
+            : 0;
         if (v.enemyGroup) {
-            if (!v.pointer.down) {
+            if (!v.pointer.down && !isDuel) {
                 v.orbit.yaw += 0.004;
             }
             let shakeX = 0;
@@ -3543,7 +4019,14 @@ class World3DController {
             } else {
                 v.hitShake = 0;
             }
-            v.enemyGroup.position.set(shakeX, Math.sin(timeMs * 0.003) * 0.03, 0);
+            const baseEx = isDuel ? 0.20 : 0;
+            const baseEz = isDuel ? -0.22 : 0;
+            v.enemyGroup.position.set(
+                baseEx + shakeX - enemyAtk * 0.34,
+                Math.sin(timeMs * 0.003) * 0.03 + enemyAtk * 0.06,
+                baseEz + enemyAtk * 0.38
+            );
+            v.enemyGroup.rotation.y = isDuel ? -0.58 : 0;
             if (v.enemyGroup.userData.wingL && v.enemyGroup.userData.wingR) {
                 const flap = Math.sin(timeMs * 0.03) * 0.28;
                 const baseL = v.enemyGroup.userData.wingL.userData?.baseRotZ ?? (Math.PI / 2.6);
@@ -3552,7 +4035,49 @@ class World3DController {
                 v.enemyGroup.userData.wingR.rotation.z = baseR - flap;
             }
         }
+        if (v.duelPlayerGroup) {
+            v.duelPlayerGroup.visible = isDuel;
+            if (isDuel) {
+                const pRush = (v.playerAction?.kind === 'melee') ? playerAtk * 0.42 : playerAtk * 0.12;
+                v.duelPlayerGroup.position.set(
+                    -0.92 + pRush - enemyAtk * 0.06,
+                    -0.82 + Math.sin(timeMs * 0.0035) * 0.018,
+                    1.05 - pRush + enemyAtk * 0.06
+                );
+            }
+        }
+        if (v.duelCompanionGroup) {
+            v.duelCompanionGroup.visible = isDuel;
+            if (isDuel) {
+                const cHover = v.duelCompanionGroup.userData?.isBot ? Math.sin(timeMs * 0.005) * 0.07 : 0;
+                v.duelCompanionGroup.position.y = -0.82 + cHover;
+                if (v.duelCompanionGroup.userData?.tail) {
+                    v.duelCompanionGroup.userData.tail.rotation.y = Math.sin(timeMs * 0.015) * 0.4;
+                }
+            }
+        }
+        if (v.playerRingMesh) {
+            v.playerRingMesh.visible = isDuel;
+            if (isDuel) {
+                v.playerRingMesh.rotation.z = -timeMs * 0.0014;
+                if (v.playerRingMesh.material && v.playerRingMesh.material.color) {
+                    v.playerRingMesh.material.color.setHex(enemyAtk > 0.1 ? 0xef4444 : 0x22d3ee);
+                }
+            }
+        }
+        if (v.healRingMesh) {
+            if (v.playerHealUntil > timeMs && isDuel) {
+                const frac = 1 - (v.playerHealUntil - timeMs) / 650;
+                v.healRingMesh.visible = true;
+                v.healRingMesh.position.set(-0.92, -0.78 + frac * 1.15, 1.05);
+                v.healRingMesh.scale.setScalar(1 + frac * 0.25);
+                if (v.healRingMesh.material) v.healRingMesh.material.opacity = Math.max(0, 0.9 - frac * 0.85);
+            } else {
+                v.healRingMesh.visible = false;
+            }
+        }
         if (v.ringMesh) {
+            v.ringMesh.position.set(isDuel ? 0.20 : 0, -0.75, isDuel ? -0.22 : 0);
             v.ringMesh.rotation.z = timeMs * 0.0012;
             const debuffs = (typeof Combat !== 'undefined' && Combat.enemy && Combat.enemy._vatsDebuffs)
                 ? Combat.enemy._vatsDebuffs
@@ -3580,7 +4105,7 @@ class World3DController {
         }
         if (v.scanRing) {
             const scanT = Math.sin(timeMs * 0.0024) * 0.5 + 0.5;
-            v.scanRing.position.y = -0.62 + scanT * 1.28;
+            v.scanRing.position.set(isDuel ? 0.20 : 0, -0.62 + scanT * 1.28, isDuel ? -0.22 : 0);
             if (v.scanRing.material) {
                 v.scanRing.material.opacity = 0.28 + Math.sin(timeMs * 0.006) * 0.18;
             }
@@ -3593,12 +4118,14 @@ class World3DController {
         const effectiveDist = Math.max(1.85, v.orbit.distance - v.camKick);
         const horiz = Math.cos(v.orbit.pitch) * effectiveDist;
         const vert = Math.sin(v.orbit.pitch) * effectiveDist;
+        const duelSway = isDuel && !v.pointer.down ? Math.sin(timeMs * 0.00055) * 0.05 : 0;
+        const camYaw = v.orbit.yaw + duelSway;
         v.camera.position.set(
-            Math.sin(v.orbit.yaw) * horiz,
+            Math.sin(camYaw) * horiz,
             vert + 0.1,
-            Math.cos(v.orbit.yaw) * horiz
+            Math.cos(camYaw) * horiz
         );
-        v.camera.lookAt(0, 0, 0);
+        v.camera.lookAt(isDuel ? -0.18 : 0, isDuel ? -0.08 : 0, isDuel ? 0.18 : 0);
         if (v.camera && typeof v.camera.updateMatrixWorld === 'function') {
             v.camera.updateMatrixWorld(true);
         }
@@ -3647,9 +4174,10 @@ class World3DController {
         canvas.id = 'scene-3d-canvas';
         canvas.className = 'w-full h-full block cursor-grab active:cursor-grabbing';
 
+        const q = resolveQualitySetting(this.qualityTier);
         let renderer;
         try {
-            renderer = createSceneWebGLRenderer(canvas);
+            renderer = createSceneWebGLRenderer(canvas, q.tier);
         } catch (_) {
             return false;
         }
@@ -3668,15 +4196,20 @@ class World3DController {
         scene.add(hemi);
         const sun = new THREE.DirectionalLight(isGhost ? 0xd8b4fe : 0xfef3c7, 1.35);
         sun.position.set(4.5, 8.5, 5.5);
-        sun.castShadow = true;
-        sun.shadow.mapSize.set(512, 512);
+        sun.castShadow = q.shadowsEnabled;
+        if (sun.shadow && sun.shadow.mapSize) sun.shadow.mapSize.set(q.shadowSize, q.shadowSize);
         scene.add(sun);
 
         const rootGroup = new THREE.Group();
         scene.add(rootGroup);
 
+        const hoverBadge = document.createElement('div');
+        hoverBadge.id = 'scene-3d-hover-label';
+        hoverBadge.className = 'hidden absolute bottom-1.5 left-1/2 -translate-x-1/2 z-20 px-2.5 py-0.5 bg-black/85 border border-[#39ff14]/80 rounded text-[11px] font-mono text-[#39ff14] pointer-events-none whitespace-nowrap shadow-[0_0_8px_rgba(57,255,20,0.3)]';
+
         hostEl.innerHTML = '';
         hostEl.appendChild(canvas);
+        hostEl.appendChild(hoverBadge);
         renderer.setSize(w, h, false);
 
         s.mounted = true;
@@ -3684,7 +4217,9 @@ class World3DController {
         s.renderer = renderer;
         s.scene = scene;
         s.camera = camera;
+        s.sunLight = sun;
         s.rootGroup = rootGroup;
+        s.hoverBadge = hoverBadge;
         s.kind = kind;
         s.sig = '';
         s.orbitYawOffset = 0;
@@ -3697,30 +4232,94 @@ class World3DController {
         return true;
     }
 
+    _findTownInteractiveAt(clientX, clientY) {
+        const s = this.sceneStage;
+        if (!s.mounted || !s.renderer || !s.camera || !s.rootGroup) return null;
+        if (s.kind !== 'town' && s.kind !== 'ghost_city') return null;
+        const rect = s.renderer.domElement.getBoundingClientRect();
+        if (!rect || rect.width <= 0 || rect.height <= 0) return null;
+        const ndc = new THREE.Vector2(
+            ((clientX - rect.left) / rect.width) * 2 - 1,
+            -((clientY - rect.top) / rect.height) * 2 + 1
+        );
+        this.raycaster.setFromCamera(ndc, s.camera);
+        if (typeof this.raycaster.intersectObjects !== 'function') return null;
+        const hits = this.raycaster.intersectObjects(s.rootGroup.children, true);
+        for (const h of hits) {
+            let cur = h.object;
+            while (cur && cur !== s.rootGroup) {
+                if (cur.userData && cur.userData.townAction) {
+                    return { townAction: cur.userData.townAction, townLabel: cur.userData.townLabel || cur.userData.townAction };
+                }
+                cur = cur.parent;
+            }
+        }
+        return null;
+    }
+
     _bindSceneInput(dom) {
         const s = this.sceneStage;
+        const setBadge = (hit) => {
+            if (!s.hoverBadge) return;
+            if (hit && hit.townLabel) {
+                s.hoverBadge.textContent = `🏛️ ${hit.townLabel} · KLICKEN`;
+                s.hoverBadge.classList.remove('hidden');
+                dom.style.cursor = 'pointer';
+            } else {
+                s.hoverBadge.classList.add('hidden');
+                dom.style.cursor = s.pointer.down ? 'grabbing' : 'grab';
+            }
+        };
         const onDown = (x, y) => {
             s.pointer.down = true;
+            s.pointer.dragging = false;
+            s.pointer.startX = x;
+            s.pointer.startY = y;
             s.pointer.lastX = x;
             s.pointer.lastY = y;
         };
         const onMove = (x, y) => {
-            if (!s.pointer.down) return;
+            if (!s.pointer.down) {
+                if (s.kind === 'town' || s.kind === 'ghost_city') {
+                    setBadge(this._findTownInteractiveAt(x, y));
+                }
+                return;
+            }
             const dx = x - s.pointer.lastX;
+            const total = Math.hypot(x - s.pointer.startX, y - s.pointer.startY);
+            if (total > 5) s.pointer.dragging = true;
             s.pointer.lastX = x;
             s.pointer.lastY = y;
-            if (s.kind === 'char') {
-                s.orbitYawOffset -= dx * 0.012;
-            } else {
-                s.orbitYawOffset = Math.max(-1.6, Math.min(1.6, s.orbitYawOffset - dx * 0.009));
+            if (s.pointer.dragging) {
+                if (s.hoverBadge) s.hoverBadge.classList.add('hidden');
+                if (s.kind === 'char') {
+                    s.orbitYawOffset -= dx * 0.012;
+                } else {
+                    s.orbitYawOffset = Math.max(-1.6, Math.min(1.6, s.orbitYawOffset - dx * 0.009));
+                }
             }
         };
-        const onUp = () => { s.pointer.down = false; };
+        const onUp = (e) => {
+            const wasDrag = s.pointer.dragging;
+            const wasDown = s.pointer.down;
+            s.pointer.down = false;
+            s.pointer.dragging = false;
+            if (wasDown && !wasDrag && e && (s.kind === 'town' || s.kind === 'ghost_city')) {
+                const hit = this._findTownInteractiveAt(e.clientX, e.clientY);
+                if (hit && hit.townAction && typeof UI !== 'undefined' && typeof UI.openTownBuildingAction === 'function') {
+                    UI.openTownBuildingAction(hit.townAction);
+                }
+            }
+        };
         dom.addEventListener('pointerdown', (e) => onDown(e.clientX, e.clientY));
         dom.addEventListener('pointermove', (e) => onMove(e.clientX, e.clientY));
         dom.addEventListener('pointerup', onUp);
-        dom.addEventListener('pointercancel', onUp);
-        dom.addEventListener('pointerleave', onUp);
+        dom.addEventListener('pointercancel', () => { s.pointer.down = false; s.pointer.dragging = false; });
+        dom.addEventListener('pointerleave', () => {
+            s.pointer.down = false;
+            s.pointer.dragging = false;
+            if (s.hoverBadge) s.hoverBadge.classList.add('hidden');
+        });
     }
 
     resizeScene() {
@@ -3737,20 +4336,21 @@ class World3DController {
         const s = this.sceneStage;
         if (!s.mounted || !s.rootGroup || !s.scene) return false;
         const gameState = (typeof Game !== 'undefined' && Game.state) ? Game.state : null;
-        const cityId = opts.cityId || gameState?.currentCityId || 'rusty_springs';
+        const effectiveState = (kind === 'char' && opts.previewState) ? opts.previewState : gameState;
+        const cityId = opts.cityId || effectiveState?.currentCityId || 'rusty_springs';
         const subView = opts.subView || (kind === 'camp' ? 'main' : kind);
-        const campLevel = Number(opts.campLevel || gameState?.camp?.level || 1);
+        const campLevel = Number(opts.campLevel || effectiveState?.camp?.level || 1);
         const cookMethod = opts.cookMethod || 'grill';
         const cookingActive = Boolean(opts.cookingActive);
-        const biome = opts.biome || gameState?.currentBiome || 'wasteland';
-        const armorId = gameState?.equip?.body?.id || gameState?.equip?.armor?.id || '';
-        const headId = gameState?.equip?.head?.id || '';
-        const armsId = gameState?.equip?.arms?.id || '';
-        const legsId = gameState?.equip?.legs?.id || '';
-        const feetId = gameState?.equip?.feet?.id || '';
-        const backId = gameState?.equip?.back?.id || '';
-        const weaponId = gameState?.equip?.weapon?.id || '';
-        const compId = gameState?.companion?.id || '';
+        const biome = opts.biome || effectiveState?.currentBiome || 'wasteland';
+        const armorId = effectiveState?.equip?.body?.id || effectiveState?.equip?.armor?.id || '';
+        const headId = effectiveState?.equip?.head?.id || '';
+        const armsId = effectiveState?.equip?.arms?.id || '';
+        const legsId = effectiveState?.equip?.legs?.id || '';
+        const feetId = effectiveState?.equip?.feet?.id || '';
+        const backId = effectiveState?.equip?.back?.id || '';
+        const weaponId = effectiveState?.equip?.weapon?.id || '';
+        const compId = effectiveState?.companion?.id || '';
 
         const isGhost = kind === 'ghost_city' || cityId === 'ghost_city';
         const bgCol = isGhost ? 0x0b0414 : ((kind === 'char' || kind === 'minigame') ? 0x031105 : 0x06100a);
@@ -3762,16 +4362,17 @@ class World3DController {
 
         const mgType = kind === 'minigame' ? String(opts.minigameType || 'hacking') : '';
         const mgDigits = kind === 'minigame' ? Number(opts.mgState?.digits || opts.mgState?.guess?.length || 0) : 0;
+        const presetTag = opts.preset ? String(opts.preset) : '';
         const sig = kind === 'minigame'
             ? `minigame|${mgType}|${mgDigits}`
-            : `${kind}|${cityId}|${subView}|${campLevel}|${cookMethod}|${cookingActive ? 1 : 0}|${biome}|${headId}|${armorId}|${armsId}|${legsId}|${feetId}|${backId}|${weaponId}|${compId}`;
+            : `${kind}|${cityId}|${subView}|${campLevel}|${cookMethod}|${cookingActive ? 1 : 0}|${biome}|${headId}|${armorId}|${armsId}|${legsId}|${feetId}|${backId}|${weaponId}|${compId}|${presetTag}`;
         if (sig !== s.sig) {
             s.sig = sig;
             s.kind = kind;
             if (kind === 'minigame') {
                 s.anim = buildMinigameSceneContent(s.rootGroup, { minigameType: mgType, mgState: opts.mgState });
             } else if (kind === 'char') {
-                s.anim = buildCharPreviewContent(s.rootGroup, opts, gameState);
+                s.anim = buildCharPreviewContent(s.rootGroup, opts, effectiveState);
             } else if (kind === 'camp') {
                 s.anim = buildCampSceneContent(s.rootGroup, { biome, campLevel, subView, cookMethod, cookingActive }, gameState);
             } else {
@@ -3917,9 +4518,13 @@ class World3DController {
         s.renderer = null;
         s.scene = null;
         s.camera = null;
+        s.sunLight = null;
+        s.hoverBadge = null;
         s.rootGroup = null;
         s.anim = null;
         s.sig = '';
+        s.pointer.down = false;
+        s.pointer.dragging = false;
     }
 
     // =====================================================
@@ -4084,6 +4689,8 @@ class World3DController {
             anim = buildDungeonPortalPreviewContent(rootGroup, itemDef.dungeonType);
         } else if (itemDef.__caravanPreview) {
             anim = buildCaravanPreviewContent(rootGroup);
+        } else if (itemDef.__worldPoi) {
+            anim = buildWorldPoiPreviewContent(rootGroup, itemDef.poiKind);
         } else if (itemDef.__monsterPreview) {
             const accentCol = itemDef.isApex ? 0xf59e0b : (itemDef.isBoss ? 0xef4444 : 0x39ff14);
             const turntable = new THREE.Group();

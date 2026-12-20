@@ -160,7 +160,7 @@
             });
 
             content.dataset.wikiCategory = category;
-            if (category !== 'monsters' && typeof window !== 'undefined' && window.World3D && typeof window.World3D.unmountPreview === 'function') {
+            if (category !== 'monsters' && category !== 'items' && typeof window !== 'undefined' && window.World3D && typeof window.World3D.unmountPreview === 'function') {
                 window.World3D.unmountPreview();
             }
 
@@ -548,6 +548,13 @@
                                 `).join('')}
                             </div>
                         </div>
+                        <div id="wiki-item-3d-dock" class="hidden rounded-md border-2 border-[#39ff14]/80 bg-[#020c04] p-3 mb-3">
+                            <div class="flex items-center justify-between gap-2 mb-2">
+                                <div class="text-xs font-mono text-cyan-300 tracking-wider uppercase">🔮 3D-GEGENSTANDS-SCANNER: <span id="wiki-item-3d-title" class="text-yellow-300 font-bold">ITEM</span></div>
+                                <button type="button" id="wiki-item-3d-close" class="px-2 py-0.5 text-[11px] font-mono border border-green-700 text-green-300 hover:border-[#39ff14]">SCHLIESSEN ✕</button>
+                            </div>
+                            <div id="wiki-item-3d-stage" class="w-full h-40 border border-green-800 bg-black rounded overflow-hidden"></div>
+                        </div>
                         <div id="wiki-items-empty" class="hidden text-center text-yellow-400 border border-yellow-700/70 bg-black/70 rounded-md p-4 text-sm font-mono">Keine Items passen zu diesem Filter.</div>`;
 
                     sortedKeys.forEach(type => {
@@ -600,7 +607,10 @@
                                         </div>
                                         <div class="text-xs text-gray-300/90 pl-2 border-l-2 border-green-700/60 mt-1.5 leading-snug">${escHtml(item.desc || 'Keine Daten.')}</div>
                                     </div>
-                                    ${crossLinks.length ? `<div class="flex flex-wrap gap-1 pt-1 border-t border-green-950/80">${crossLinks.join('')}</div>` : ''}
+                                    <div class="flex flex-wrap items-center justify-between gap-1 pt-1 border-t border-green-950/80">
+                                        <div class="flex flex-wrap gap-1">${crossLinks.join('')}</div>
+                                        <button type="button" class="wiki-item-3d-btn hidden text-[10px] font-mono border border-cyan-600/80 text-cyan-300 hover:border-[#39ff14] hover:text-[#39ff14] px-2 py-0.5 shrink-0" data-wiki-item-3d-id="${escAttr(item.id)}">🔮 3D</button>
+                                    </div>
                                 </article>`;
                         });
                         html += '</div></section>';
@@ -985,6 +995,37 @@
                 if (searchEl) {
                     searchEl.addEventListener('input', applyItemFilter);
                     if (options.searchTerm) applyItemFilter();
+                }
+
+                const itemDock3d = content.querySelector('#wiki-item-3d-dock');
+                const itemStage3d = content.querySelector('#wiki-item-3d-stage');
+                const itemTitle3d = content.querySelector('#wiki-item-3d-title');
+                const itemClose3d = content.querySelector('#wiki-item-3d-close');
+                const itemBtns3d = Array.from(content.querySelectorAll('.wiki-item-3d-btn'));
+                const isItem3dOn = Boolean(typeof window !== 'undefined' && window.World3D && typeof window.World3D.isEnabled === 'function' && window.World3D.isEnabled() && typeof window.World3D.ensureReadyForPreview === 'function');
+                if (isItem3dOn) {
+                    itemBtns3d.forEach(b => {
+                        b.classList.remove('hidden');
+                        b.addEventListener('click', () => {
+                            if (!itemDock3d || !itemStage3d) return;
+                            const itemId = b.getAttribute('data-wiki-item-3d-id');
+                            const itemDef = (Game && Game.items && Game.items[itemId]) ? { ...Game.items[itemId], id: itemId } : { id: itemId, name: itemId };
+                            itemDock3d.classList.remove('hidden');
+                            if (itemTitle3d) itemTitle3d.textContent = itemDef.name || itemId;
+                            window.World3D.ensureReadyForPreview(itemStage3d, itemDef, null);
+                            if (typeof itemDock3d.scrollIntoView === 'function') {
+                                try { itemDock3d.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_) {}
+                            }
+                        });
+                    });
+                }
+                if (itemClose3d && itemDock3d) {
+                    itemClose3d.addEventListener('click', () => {
+                        itemDock3d.classList.add('hidden');
+                        if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.unmountPreview === 'function') {
+                            window.World3D.unmountPreview();
+                        }
+                    });
                 }
             } else if (category === 'crafting') {
                 const searchEl = content.querySelector('#wiki-crafting-search');

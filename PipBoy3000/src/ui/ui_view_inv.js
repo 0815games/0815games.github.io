@@ -68,6 +68,20 @@ Object.assign(UI, {
     },
 
     // --- INVENTAR ---
+    previewInvItem3d: function(itemDef, invItem = null) {
+        if (typeof document === 'undefined' || !itemDef) return false;
+        const stage = document.getElementById('inv-3d-preview-stage');
+        if (!stage || typeof window === 'undefined' || !window.World3D || !window.World3D.isEnabled?.() || typeof window.World3D.ensureReadyForPreview !== 'function') {
+            return false;
+        }
+        const titleEl = document.getElementById('inv-3d-preview-title');
+        const metaEl = document.getElementById('inv-3d-preview-meta');
+        if (titleEl) titleEl.textContent = (invItem?.props?.name) || itemDef.name || itemDef.id || 'GEGENSTAND';
+        if (metaEl) metaEl.textContent = `${String(itemDef.type || 'misc').toUpperCase()} · ${invItem?.count > 1 ? `x${invItem.count}` : 'Klick für Details'}`;
+        window.World3D.ensureReadyForPreview(stage, itemDef, invItem);
+        return true;
+    },
+
     renderInventory: function() {
         const list = document.getElementById('inventory-list');
         const countDisplay = document.getElementById('inv-count');
@@ -78,6 +92,26 @@ Object.assign(UI, {
         if (!list) return;
 
         list.innerHTML = '';
+        const inv3dOn = Boolean(typeof window !== 'undefined' && window.World3D && typeof window.World3D.isEnabled === 'function' && window.World3D.isEnabled());
+        let invBar = document.getElementById('inv-3d-preview-bar');
+        if (inv3dOn && list.parentElement) {
+            if (!invBar) {
+                invBar = document.createElement('div');
+                invBar.id = 'inv-3d-preview-bar';
+                invBar.className = 'w-full mb-2 p-2 border border-green-700/80 bg-[#020c03] rounded flex items-center gap-3';
+                invBar.innerHTML = `
+                    <div id="inv-3d-preview-stage" class="w-28 h-24 shrink-0 border border-green-800/80 bg-black rounded overflow-hidden"></div>
+                    <div class="flex-1 min-w-0">
+                        <div class="text-[10px] font-mono text-cyan-400 tracking-widest uppercase">🔮 3D-RUCKSACK-SCANNER</div>
+                        <div id="inv-3d-preview-title" class="text-lg font-vt323 font-bold text-[#39ff14] truncate">GEGENSTAND WÄHLEN</div>
+                        <div id="inv-3d-preview-meta" class="text-xs font-mono text-green-400/85 truncate">Überfahre ein Item für Live-3D</div>
+                    </div>
+                `;
+                list.parentElement.insertBefore(invBar, list);
+            }
+        } else if (invBar) {
+            invBar.remove();
+        }
         if (capsDisplay) capsDisplay.textContent = Game.state.caps;
         if (sortSelect) sortSelect.value = this.invSort || 'category';
 
@@ -108,7 +142,9 @@ Object.assign(UI, {
         const itemBild = (itemDef, entry) => UI.itemSymbol(bildId(itemDef, entry), itemDef && itemDef.type, 'gross');
         const ZELLE_HOEHE = 'h-24';
 
+        let firstInvPreview = null;
         const createBtn = (itemDef, entry, isEquipped, label, onClick) => {
+            if (!firstInvPreview && itemDef) firstInvPreview = { itemDef, entry };
             const btn = document.createElement('div');
             const rarityCol = String(entry?.props?.color || '');
             const borderCol = rarityCol.includes('yellow') || rarityCol.includes('amber')
@@ -183,7 +219,10 @@ Object.assign(UI, {
                 }
             };
 
-            btn.onmouseenter = markAsRead;
+            btn.onmouseenter = () => {
+                markAsRead();
+                if (inv3dOn) UI.previewInvItem3d(itemDef, entry);
+            };
             btn.onclick = (e) => {
                 e.stopPropagation();
                 markAsRead();
@@ -314,6 +353,8 @@ Object.assign(UI, {
 
         if (!hasItems && equippedList.length === 0) {
             list.innerHTML = `<div class="col-span-full text-center text-gray-500 italic mt-10">${activeFilter === 'all' ? 'Leerer Rucksack...' : 'Keine Gegenstände in dieser Kategorie.'}</div>`;
+        } else if (inv3dOn && firstInvPreview) {
+            UI.previewInvItem3d(firstInvPreview.itemDef, firstInvPreview.entry);
         }
     }
 });

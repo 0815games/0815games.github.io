@@ -3,17 +3,37 @@ import * as THREE from 'three';
 import { getBiomePalette } from './palette.js';
 import { buildPlayerGroup, buildCompanionGroup, buildWandererGroup } from './characters.js';
 
-export function createSceneWebGLRenderer(canvas = null) {
+function tagTownInteractive(obj, action, label) {
+    if (!obj) return obj;
+    obj.userData = obj.userData || {};
+    obj.userData.townAction = action;
+    obj.userData.townLabel = label;
+    return obj;
+}
+
+export function resolveQualitySetting(tier) {
+    let q = tier;
+    if (!q && typeof window !== 'undefined') {
+        if (window.World3D && typeof window.World3D.getQuality === 'function') q = window.World3D.getQuality();
+        else if (window.PipSettings && typeof window.PipSettings.get === 'function') q = window.PipSettings.get('quality3d');
+    }
+    if (q === 'low') return { tier: 'low', pixelRatioCap: 1, shadowsEnabled: false, shadowSize: 512, particleScale: 0.45 };
+    if (q === 'high') return { tier: 'high', pixelRatioCap: 2, shadowsEnabled: true, shadowSize: 2048, particleScale: 1.4 };
+    return { tier: 'medium', pixelRatioCap: 1.5, shadowsEnabled: true, shadowSize: 1024, particleScale: 1.0 };
+}
+
+export function createSceneWebGLRenderer(canvas = null, quality = null) {
+    const q = resolveQualitySetting(quality);
     const opts = {
-        antialias: true,
+        antialias: q.tier !== 'low',
         powerPreference: 'high-performance',
         alpha: false,
         preserveDrawingBuffer: true
     };
     if (canvas) opts.canvas = canvas;
     const r = new THREE.WebGLRenderer(opts);
-    r.setPixelRatio(Math.min(typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1, 2));
-    r.shadowMap.enabled = true;
+    r.setPixelRatio(Math.min(typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1, q.pixelRatioCap));
+    r.shadowMap.enabled = q.shadowsEnabled;
     r.shadowMap.type = THREE.PCFShadowMap;
     if ('outputColorSpace' in r && THREE.SRGBColorSpace) {
         r.outputColorSpace = THREE.SRGBColorSpace;
@@ -81,7 +101,9 @@ const TOWN_CAMERA_TARGETS = {
     },
     ghost_city: {
         ghost_city:     { look: [0, 0.95, -0.2],  offset: [0.3, 4.3, 7.4] },
-        city:           { look: [0, 0.95, -0.2],  offset: [0.3, 4.3, 7.4] }
+        city:           { look: [0, 0.95, -0.2],  offset: [0.3, 4.3, 7.4] },
+        ghost_boss:     { look: [0, 0.85, -1.6],  offset: [0.2, 2.5, 2.2] },
+        ghost_scavenge: { look: [-2.1, 0.75, 0.8], offset: [-1.8, 2.4, 4.3] }
     }
 };
 
@@ -378,15 +400,20 @@ export function buildTownSceneContent(root, opts = {}, state = null) {
         sparkCore: null
     };
 
-    // Phase 1E: Dedizierte 3D-Innenraum-Bühnen für Klinik, Werkbank & Handelsposten
-    if (!isGhost && (subView === 'clinic' || subView === 'crafting' || subView === 'shop')) {
+    // Phase 1E + 3: Dedizierte 3D-Innenraum-Bühnen für alle Stadt-Stationen (inkl. Arena, Rathaus/Platz, Kopfgeld & Begleiter)
+    if (!isGhost && ['clinic', 'crafting', 'shop', 'citadel_arena', 'bounties', 'companions', 'town_square'].includes(subView)) {
         const preset = resolveSceneCameraPreset('town', { cityId, subView });
         const cx = preset.look[0];
         const cz = preset.look[2];
         const room = new THREE.Group();
         room.position.set(cx, 0, cz);
 
-        const floorCol = subView === 'clinic' ? 0x0f241c : (subView === 'crafting' ? 0x1e242b : 0x3b2c1e);
+        const floorCol = subView === 'clinic' ? 0x0f241c
+            : (subView === 'crafting' ? 0x1e242b
+            : (subView === 'citadel_arena' ? 0x1f2937
+            : (subView === 'bounties' ? 0x2b1d12
+            : (subView === 'companions' ? 0x1a2618
+            : (subView === 'town_square' ? (isArroyo ? 0x1b4332 : (isCitadel ? 0x28313b : 0x433423)) : 0x3b2c1e)))));
         const roomFloor = new THREE.Mesh(
             new THREE.BoxGeometry(3.8, 0.22, 2.8),
             new THREE.MeshStandardMaterial({ color: floorCol, roughness: 0.85, flatShading: true })
@@ -395,7 +422,12 @@ export function buildTownSceneContent(root, opts = {}, state = null) {
         roomFloor.receiveShadow = true;
         room.add(roomFloor);
 
-        const backWallCol = subView === 'clinic' ? 0xcbd5e1 : (subView === 'crafting' ? 0x334155 : 0x573b26);
+        const backWallCol = subView === 'clinic' ? 0xcbd5e1
+            : (subView === 'crafting' ? 0x334155
+            : (subView === 'citadel_arena' ? 0x475569
+            : (subView === 'bounties' ? 0x5c3a21
+            : (subView === 'companions' ? 0x3f2e1f
+            : (subView === 'town_square' ? (isCitadel ? 0x475569 : (isArroyo ? 0x715239 : 0x6b5344)) : 0x573b26)))));
         const backWall = new THREE.Mesh(
             new THREE.BoxGeometry(3.8, 1.85, 0.16),
             new THREE.MeshStandardMaterial({ color: backWallCol, roughness: 0.82, flatShading: true })
@@ -510,7 +542,7 @@ export function buildTownSceneContent(root, opts = {}, state = null) {
             weldLight.position.set(0, 1.5, 0.5);
             room.add(weldLight);
             anim.lights.push(weldLight);
-        } else {
+        } else if (subView === 'shop') {
             // Handelsposten-Tresen + Kasse + Auslagenregal + Händler-NPC
             const counter = new THREE.Mesh(
                 new THREE.BoxGeometry(2.35, 0.74, 0.68),
@@ -556,6 +588,225 @@ export function buildTownSceneContent(root, opts = {}, state = null) {
             shopLight.position.set(0, 1.85, 0.55);
             room.add(shopLight);
             anim.lights.push(shopLight);
+        } else if (subView === 'citadel_arena') {
+            // Stählerner Ring: Oktagon-Kampfring, Warnbarrieren, Sparring-Puppe & Flutlicht
+            const ringMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0x854d0e, emissiveIntensity: 0.45, metalness: 0.4, roughness: 0.45 });
+            const cageRing = new THREE.Mesh(new THREE.TorusGeometry(1.18, 0.08, 6, 8), ringMat);
+            cageRing.rotation.x = Math.PI / 2;
+            cageRing.position.set(0, 0.08, 0.08);
+            room.add(cageRing);
+
+            for (let p = 0; p < 4; p++) {
+                const ang = (p * Math.PI) / 2 + Math.PI / 4;
+                const post = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.06, 0.07, 1.15, 6),
+                    new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.65, roughness: 0.35 })
+                );
+                post.position.set(Math.cos(ang) * 1.18, 0.58, 0.08 + Math.sin(ang) * 1.18);
+                room.add(post);
+                const lamp = new THREE.Mesh(
+                    new THREE.OctahedronGeometry(0.09, 0),
+                    new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x38bdf8, emissiveIntensity: 1.5 })
+                );
+                lamp.position.set(post.position.x, 1.2, post.position.z);
+                room.add(lamp);
+                anim.beacons.push(lamp);
+            }
+            if (state) {
+                const fighter = buildPlayerGroup(state);
+                fighter.position.set(-0.52, 0, 0.25);
+                fighter.rotation.y = 0.85;
+                room.add(fighter);
+            }
+            const sparringBot = buildWandererGroup(0x991b1b, 0x334155);
+            sparringBot.position.set(0.55, 0, -0.05);
+            sparringBot.rotation.y = -0.9;
+            room.add(sparringBot);
+
+            const arenaLight = new THREE.PointLight(0x38bdf8, 3.0, 8);
+            arenaLight.position.set(0, 2.0, 0.2);
+            room.add(arenaLight);
+            anim.lights.push(arenaLight);
+        } else if (subView === 'bounties') {
+            // Sheriff-Kopfgeld-Wand mit Steckbriefen, Öllampe & Waffentruhe
+            const board = new THREE.Mesh(
+                new THREE.BoxGeometry(2.3, 1.15, 0.14),
+                new THREE.MeshStandardMaterial({ color: 0x713f12, roughness: 0.86, flatShading: true })
+            );
+            board.position.set(0, 0.96, -1.16);
+            room.add(board);
+            for (const [fx, fy, fcol] of [[-0.72, 1.08, 0xfef3c7], [-0.24, 0.98, 0xfde68a], [0.24, 1.12, 0xfecaca], [0.72, 0.96, 0xfef3c7]]) {
+                const poster = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.34, 0.44, 0.04),
+                    new THREE.MeshStandardMaterial({ color: fcol, emissive: 0x78350f, emissiveIntensity: 0.28 })
+                );
+                poster.position.set(fx, fy, -1.07);
+                room.add(poster);
+            }
+            const desk = new THREE.Mesh(
+                new THREE.BoxGeometry(1.65, 0.62, 0.65),
+                new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.85, flatShading: true })
+            );
+            desk.position.set(0, 0.31, 0.18);
+            room.add(desk);
+            const lantern = new THREE.Mesh(
+                new THREE.OctahedronGeometry(0.11, 0),
+                new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xf97316, emissiveIntensity: 1.7 })
+            );
+            lantern.position.set(0.52, 0.76, 0.18);
+            room.add(lantern);
+            anim.beacons.push(lantern);
+            const bountyLight = new THREE.PointLight(0xfef08a, 2.5, 6);
+            bountyLight.position.set(0, 1.65, 0.35);
+            room.add(bountyLight);
+            anim.lights.push(bountyLight);
+        } else if (subView === 'companions') {
+            // Gefährten-Lounge: Zeltplane, Vorräte, Kisten & Begleiter neben Spieler
+            const canopy = new THREE.Mesh(
+                new THREE.BoxGeometry(3.2, 0.12, 2.2),
+                new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.9, flatShading: true })
+            );
+            canopy.position.set(0, 1.68, -0.2);
+            canopy.rotation.x = 0.12;
+            room.add(canopy);
+            const crate = new THREE.Mesh(
+                new THREE.BoxGeometry(0.65, 0.48, 0.55),
+                new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.85, flatShading: true })
+            );
+            crate.position.set(-1.1, 0.24, -0.45);
+            room.add(crate);
+            if (state) {
+                const p = buildPlayerGroup(state);
+                p.position.set(-0.35, 0, 0.25);
+                room.add(p);
+            }
+            const compData = (state && state.companion && state.companion.id) ? state.companion : { id: 'dogmeat', name: 'Streuner' };
+            const compG = buildCompanionGroup(compData);
+            compG.position.set(0.55, 0, 0.25);
+            compG.rotation.y = -0.5;
+            room.add(compG);
+            anim.companions.push(compG);
+            const loungeLight = new THREE.PointLight(0xfb923c, 2.6, 6);
+            loungeLight.position.set(0, 1.4, 0.5);
+            room.add(loungeLight);
+            anim.lights.push(loungeLight);
+        } else if (subView === 'town_square') {
+            // Stadtplatz & Rathaus-Fassade mit lokalem Wahrzeichen + Siedlern
+            const hallFacade = new THREE.Mesh(
+                new THREE.BoxGeometry(2.6, 1.55, 0.45),
+                new THREE.MeshStandardMaterial({ color: isCitadel ? 0x334155 : (isArroyo ? 0x713f12 : 0x6b5344), roughness: 0.85, flatShading: true })
+            );
+            hallFacade.position.set(0, 0.78, -0.95);
+            room.add(hallFacade);
+            const emblem = new THREE.Mesh(
+                new THREE.OctahedronGeometry(0.22, 0),
+                new THREE.MeshStandardMaterial({ color: isArroyo ? 0x38bdf8 : (isCitadel ? 0x39ff14 : 0xfacc15), emissive: isArroyo ? 0x0284c7 : 0xca8a04, emissiveIntensity: 1.3 })
+            );
+            emblem.position.set(0, 0.92, 0.15);
+            room.add(emblem);
+            anim.beacons.push(emblem);
+            const npcL = buildWandererGroup(0xd97706, 0x451a03);
+            npcL.position.set(-0.85, 0, 0.15);
+            npcL.rotation.y = 0.45;
+            room.add(npcL);
+            const npcR = buildWandererGroup(0x0284c7, 0x1e293b);
+            npcR.position.set(0.85, 0, 0.15);
+            npcR.rotation.y = -0.45;
+            room.add(npcR);
+            const squareLight = new THREE.PointLight(0xfef3c7, 2.8, 7);
+            squareLight.position.set(0, 1.85, 0.6);
+            room.add(squareLight);
+            anim.lights.push(squareLight);
+        }
+
+        root.add(room);
+        return anim;
+    }
+
+    // Geisterstadt-Innenbühnen für Boss-Altar & Plünder-Schacht
+    if (isGhost && (subView === 'ghost_boss' || subView === 'ghost_scavenge')) {
+        const preset = resolveSceneCameraPreset('ghost_city', { cityId: 'ghost_city', subView });
+        const room = new THREE.Group();
+        room.userData.cityProp = `${subView}_stage`;
+        room.position.set(preset.look[0], 0, preset.look[2]);
+        const floor = new THREE.Mesh(
+            new THREE.BoxGeometry(3.8, 0.22, 2.8),
+            new THREE.MeshStandardMaterial({ color: 0x160f21, roughness: 0.9, flatShading: true })
+        );
+        floor.position.y = -0.11;
+        room.add(floor);
+
+        if (subView === 'ghost_boss') {
+            const altar = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.95, 1.15, 0.42, 8),
+                new THREE.MeshStandardMaterial({ color: 0x3b0764, roughness: 0.75, flatShading: true })
+            );
+            altar.position.set(0, 0.21, -0.2);
+            room.add(altar);
+
+            const core = new THREE.Mesh(
+                new THREE.OctahedronGeometry(0.32, 0),
+                new THREE.MeshStandardMaterial({ color: 0xe879f9, emissive: 0xa855f7, emissiveIntensity: 2.0, flatShading: true })
+            );
+            core.position.set(0, 1.05, -0.2);
+            room.add(core);
+            anim.beacons.push(core);
+
+            for (const sx of [-1.25, 1.25]) {
+                const col = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.34, 1.5, 0.34),
+                    new THREE.MeshStandardMaterial({ color: 0x2e1065, roughness: 0.85, flatShading: true })
+                );
+                col.position.set(sx, 0.75, -0.85);
+                col.rotation.z = sx > 0 ? -0.1 : 0.1;
+                room.add(col);
+            }
+            const bossFig = buildWandererGroup(0x7e22ce, 0x1e1b4b);
+            bossFig.scale.setScalar(1.18);
+            bossFig.position.set(0, 0.42, -0.2);
+            room.add(bossFig);
+
+            const bossLight = new THREE.PointLight(0xd946ef, 3.2, 7);
+            bossLight.position.set(0, 1.85, 0.45);
+            room.add(bossLight);
+            anim.lights.push(bossLight);
+        } else {
+            const hatch = new THREE.Mesh(
+                new THREE.BoxGeometry(1.5, 0.32, 1.3),
+                new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.55, roughness: 0.45, flatShading: true })
+            );
+            hatch.position.set(-0.35, 0.16, -0.25);
+            hatch.rotation.z = 0.08;
+            room.add(hatch);
+
+            for (const [bx, bz] of [[0.85, -0.5], [1.1, 0.15]]) {
+                const barrel = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.18, 0.18, 0.58, 8),
+                    new THREE.MeshStandardMaterial({ color: 0x14532d, emissive: 0x166534, emissiveIntensity: 0.4, flatShading: true })
+                );
+                barrel.position.set(bx, 0.29, bz);
+                room.add(barrel);
+            }
+
+            const crate = new THREE.Mesh(
+                new THREE.BoxGeometry(0.75, 0.44, 0.52),
+                new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.82, flatShading: true })
+            );
+            crate.position.set(0.25, 0.22, 0.35);
+            room.add(crate);
+
+            const lootOrb = new THREE.Mesh(
+                new THREE.OctahedronGeometry(0.14, 0),
+                new THREE.MeshStandardMaterial({ color: 0x39ff14, emissive: 0x39ff14, emissiveIntensity: 1.8 })
+            );
+            lootOrb.position.set(0.25, 0.72, 0.35);
+            room.add(lootOrb);
+            anim.beacons.push(lootOrb);
+
+            const scavLight = new THREE.PointLight(0x39ff14, 2.5, 6);
+            scavLight.position.set(0, 1.5, 0.4);
+            room.add(scavLight);
+            anim.lights.push(scavLight);
         }
 
         root.add(room);
@@ -612,6 +863,7 @@ export function buildTownSceneContent(root, opts = {}, state = null) {
             b.position.set(rx, rh / 2, rz);
             b.rotation.z = tilt;
             b.castShadow = true;
+            tagTownInteractive(b, 'ghost_scavenge', 'RUINEN PLÜNDERN');
             root.add(b);
             const glowWin = new THREE.Mesh(
                 new THREE.BoxGeometry(rw * 0.45, 0.25, rd + 0.05),
@@ -619,6 +871,7 @@ export function buildTownSceneContent(root, opts = {}, state = null) {
             );
             glowWin.position.set(rx, rh * 0.65, rz);
             glowWin.rotation.z = tilt;
+            tagTownInteractive(glowWin, 'ghost_scavenge', 'RUINEN PLÜNDERN');
             root.add(glowWin);
         }
 
@@ -628,12 +881,14 @@ export function buildTownSceneContent(root, opts = {}, state = null) {
             new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.4, roughness: 0.6 })
         );
         beaconTower.position.set(0, 1.2, -0.6);
+        tagTownInteractive(beaconTower, 'ghost_boss', 'REAKTOR-WÄCHTER');
         root.add(beaconTower);
         const beaconOrb = new THREE.Mesh(
             new THREE.OctahedronGeometry(0.28, 0),
             new THREE.MeshStandardMaterial({ color: 0xc084fc, emissive: 0xa855f7, emissiveIntensity: 1.8 })
         );
         beaconOrb.position.set(0, 2.55, -0.6);
+        tagTownInteractive(beaconOrb, 'ghost_boss', 'REAKTOR-WÄCHTER');
         root.add(beaconOrb);
         anim.beacons.push(beaconOrb);
 
@@ -678,6 +933,7 @@ export function buildTownSceneContent(root, opts = {}, state = null) {
         shopG.add(trader);
         shopG.position.set(-2.45, 0, -0.65);
         shopG.rotation.y = 0.35;
+        tagTownInteractive(shopG, 'shop', 'HANDELSPOSTEN');
         root.add(shopG);
 
         // 2) KLINIK / MEDBAY (rechts, +2.4, -0.7)
@@ -701,6 +957,7 @@ export function buildTownSceneContent(root, opts = {}, state = null) {
         clinicG.add(doc);
         clinicG.position.set(2.45, 0, -0.7);
         clinicG.rotation.y = -0.35;
+        tagTownInteractive(clinicG, 'clinic', isCitadel ? 'ZITADELLEN-MEDBAY' : (isArroyo ? 'KRÄUTER-KLINIK' : 'KLINIK'));
         root.add(clinicG);
 
         // 3) WERKBANK (vorne links, -2.0, +1.9)
@@ -731,6 +988,7 @@ export function buildTownSceneContent(root, opts = {}, state = null) {
         benchG.add(lamp);
         benchG.position.set(-2.05, 0, 1.9);
         benchG.rotation.y = 0.55;
+        tagTownInteractive(benchG, 'crafting', isCitadel ? 'PANZER-WERKBANK' : 'WERKBANK');
         root.add(benchG);
 
         // 4) SCHWARZES BRETT (hinten Mitte, 0, -2.2)
@@ -751,6 +1009,7 @@ export function buildTownSceneContent(root, opts = {}, state = null) {
             boardG.add(flyer);
         }
         boardG.position.set(0, 0, -2.25);
+        tagTownInteractive(boardG, 'bounties', 'SCHWARZES BRETT');
         root.add(boardG);
 
         // 5) KARAWANEN-WAGEN (rechts vorne, +2.9, +1.4)
@@ -771,7 +1030,26 @@ export function buildTownSceneContent(root, opts = {}, state = null) {
         cartG.add(tarp);
         cartG.position.set(2.95, 0, 1.45);
         cartG.rotation.y = -0.65;
+        tagTownInteractive(cartG, 'caravan_travel', 'KARAWANEN-TOR');
         root.add(cartG);
+
+        // 5b) BEGLEITER-TREFF (rechts, +1.8, +1.8)
+        const compCampG = new THREE.Group();
+        const compPost = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.06, 0.08, 1.05, 6),
+            new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.85, flatShading: true })
+        );
+        compPost.position.y = 0.52;
+        compCampG.add(compPost);
+        const compLantern = new THREE.Mesh(
+            new THREE.OctahedronGeometry(0.16, 0),
+            new THREE.MeshStandardMaterial({ color: 0xc084fc, emissive: 0xa855f7, emissiveIntensity: 1.4 })
+        );
+        compLantern.position.y = 1.12;
+        compCampG.add(compLantern);
+        compCampG.position.set(1.75, 0, 1.85);
+        tagTownInteractive(compCampG, 'companions', 'BEGLEITER-TREFF');
+        root.add(compCampG);
 
         // 6) STADT-SPEZIFISCHES ZENTRUM
         if (isArroyo) {
@@ -781,6 +1059,7 @@ export function buildTownSceneContent(root, opts = {}, state = null) {
                 new THREE.MeshStandardMaterial({ color: 0x0ea5e9, emissive: 0x0369a1, emissiveIntensity: 0.55, roughness: 0.2, transparent: true, opacity: 0.9 })
             );
             pool.position.set(0, 0.04, 0.25);
+            tagTownInteractive(pool, 'town_square', 'STADTPLATZ & OASE');
             root.add(pool);
 
             const dome = new THREE.Mesh(
@@ -788,6 +1067,7 @@ export function buildTownSceneContent(root, opts = {}, state = null) {
                 new THREE.MeshStandardMaterial({ color: 0x86efac, emissive: 0x15803d, emissiveIntensity: 0.45, transparent: true, opacity: 0.55, flatShading: true })
             );
             dome.position.set(-1.3, 0, -2.1);
+            tagTownInteractive(dome, 'town_square', 'HYDROPONIK & STADTPLATZ');
             root.add(dome);
         } else if (isCitadel) {
             // Stählerner Arena-Ring im Zentrum + Radar-Schüssel auf Wachturm
@@ -797,6 +1077,7 @@ export function buildTownSceneContent(root, opts = {}, state = null) {
             );
             ring.rotation.x = Math.PI / 2;
             ring.position.set(0, 0.12, 0.4);
+            tagTownInteractive(ring, 'citadel_arena', 'STÄHLERNER RING');
             root.add(ring);
 
             const tower = new THREE.Mesh(
@@ -805,6 +1086,7 @@ export function buildTownSceneContent(root, opts = {}, state = null) {
             );
             tower.position.set(1.65, 1.1, -2.55);
             tower.castShadow = true;
+            tagTownInteractive(tower, 'town_square', 'STADTPLATZ & BEWOHNER');
             root.add(tower);
 
             const dish = new THREE.Mesh(
@@ -813,6 +1095,7 @@ export function buildTownSceneContent(root, opts = {}, state = null) {
             );
             dish.position.set(1.65, 2.35, -2.55);
             dish.rotation.x = 0.7;
+            tagTownInteractive(dish, 'town_square', 'STADTPLATZ & BEWOHNER');
             root.add(dish);
             anim.radarDish = dish;
         } else {
@@ -829,6 +1112,7 @@ export function buildTownSceneContent(root, opts = {}, state = null) {
             );
             tank.position.set(-1.35, 1.92, -2.45);
             tank.castShadow = true;
+            tagTownInteractive(tank, 'town_square', 'STADTPLATZ & BEWOHNER');
             root.add(tank);
 
             const plazaFire = new THREE.Mesh(
@@ -836,6 +1120,7 @@ export function buildTownSceneContent(root, opts = {}, state = null) {
                 new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xf97316, emissiveIntensity: 1.8 })
             );
             plazaFire.position.set(0, 0.24, 0.35);
+            tagTownInteractive(plazaFire, 'town_square', 'STADTPLATZ & BEWOHNER');
             root.add(plazaFire);
             anim.beacons.push(plazaFire);
         }

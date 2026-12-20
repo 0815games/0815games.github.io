@@ -566,3 +566,107 @@ export function buildCaravanPreviewContent(root) {
     root.add(g);
     return { kind: 'caravan', itemMesh: g };
 }
+
+export function buildWorldPoiPreviewContent(root, poiKind = 'chest') {
+    disposeGroup(root);
+    const kind = String(poiKind || 'chest').toLowerCase();
+    const g = new THREE.Group();
+
+    const plinth = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.95, 1.1, 0.16, 14),
+        new THREE.MeshStandardMaterial({ color: 0x16241b, roughness: 0.85, metalness: 0.2, flatShading: true })
+    );
+    plinth.position.y = -0.45;
+    g.add(plinth);
+
+    const ringCol = kind === 'water' ? 0x38bdf8 : (kind === 'terminal' ? 0x39ff14 : (kind === 'camp' ? 0xfb923c : 0xfacc15));
+    const scanRing = new THREE.Mesh(
+        new THREE.TorusGeometry(0.92, 0.028, 8, 24),
+        new THREE.MeshStandardMaterial({ color: ringCol, emissive: ringCol, emissiveIntensity: 1.5 })
+    );
+    scanRing.rotation.x = Math.PI / 2;
+    scanRing.position.y = -0.35;
+    g.add(scanRing);
+
+    if (kind === 'terminal') {
+        const stand = new THREE.Mesh(
+            new THREE.BoxGeometry(0.45, 0.65, 0.42),
+            new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.55, roughness: 0.45, flatShading: true })
+        );
+        stand.position.y = -0.05;
+        const head = new THREE.Mesh(
+            new THREE.BoxGeometry(0.56, 0.42, 0.44),
+            new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.45, roughness: 0.45, flatShading: true })
+        );
+        head.position.set(0, 0.46, 0.02);
+        const crt = new THREE.Mesh(
+            new THREE.BoxGeometry(0.42, 0.28, 0.04),
+            new THREE.MeshStandardMaterial({ color: 0x39ff14, emissive: 0x39ff14, emissiveIntensity: 1.8 })
+        );
+        crt.position.set(0, 0.46, 0.24);
+        g.add(stand, head, crt);
+    } else if (kind === 'water') {
+        const rim = new THREE.Mesh(
+            new THREE.TorusGeometry(0.62, 0.14, 8, 16),
+            new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9, flatShading: true })
+        );
+        rim.rotation.x = Math.PI / 2;
+        rim.position.y = -0.18;
+        const pool = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.56, 0.56, 0.16, 16),
+            new THREE.MeshStandardMaterial({ color: 0x0284c7, emissive: 0x38bdf8, emissiveIntensity: 1.1, transparent: true, opacity: 0.88 })
+        );
+        pool.position.y = -0.22;
+        const drop = new THREE.Mesh(
+            new THREE.OctahedronGeometry(0.16, 0),
+            new THREE.MeshStandardMaterial({ color: 0x7dd3fc, emissive: 0x38bdf8, emissiveIntensity: 1.6 })
+        );
+        drop.position.y = 0.35;
+        g.add(rim, pool, drop);
+    } else if (kind === 'camp') {
+        const tent = new THREE.Mesh(
+            new THREE.ConeGeometry(0.62, 0.72, 4),
+            new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.88, flatShading: true })
+        );
+        tent.rotation.y = Math.PI / 4;
+        tent.position.set(-0.2, -0.02, -0.1);
+        const flame = new THREE.Mesh(
+            new THREE.OctahedronGeometry(0.16, 0),
+            new THREE.MeshStandardMaterial({ color: 0xfb923c, emissive: 0xf97316, emissiveIntensity: 2.0 })
+        );
+        flame.position.set(0.38, -0.14, 0.28);
+        g.add(tent, flame);
+    } else if (kind === 'wanderer') {
+        const fig = buildWandererGroup(0x0284c7, 0x1e293b);
+        fig.position.y = -0.37;
+        fig.scale.setScalar(1.05);
+        g.add(fig);
+    } else {
+        // Schatz-/Schrottkiste mit goldenem Glimmen
+        const box = new THREE.Mesh(
+            new THREE.BoxGeometry(0.92, 0.48, 0.62),
+            new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.78, flatShading: true })
+        );
+        box.position.y = -0.12;
+        const band = new THREE.Mesh(
+            new THREE.BoxGeometry(0.96, 0.08, 0.66),
+            new THREE.MeshStandardMaterial({ color: 0xca8a04, metalness: 0.7, roughness: 0.3 })
+        );
+        band.position.y = 0.05;
+        const lid = new THREE.Mesh(
+            new THREE.BoxGeometry(0.94, 0.14, 0.64),
+            new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.72, flatShading: true })
+        );
+        lid.position.set(0, 0.25, -0.18);
+        lid.rotation.x = -0.45;
+        const glow = new THREE.Mesh(
+            new THREE.OctahedronGeometry(0.14, 0),
+            new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xfacc15, emissiveIntensity: 2.0 })
+        );
+        glow.position.y = 0.35;
+        g.add(box, band, lid, glow);
+    }
+
+    root.add(g);
+    return { kind: `poi_${kind}`, itemMesh: g, scanRing };
+}

@@ -36,7 +36,7 @@
                 ['onAction','onRetry','isCurrent','canClose'].some(k=>typeof options[k]!=='function')||
                 !window.CoopWalkActionGuard?.isBlocked()||typeof window.CoopWalkActionGuard.generation!=='function'||options.isCurrent()!==true||!document.body)
                 throw Error('Gemeinsame Kampfansicht nicht bereit.');
-            let state=snapshot(options.state,options.uid,options.teamId),busy=false,uncertain=false,connected=true,refreshing=false,error='',closed=false;
+            let state=snapshot(options.state,options.uid,options.teamId),busy=false,uncertain=false,connected=true,refreshing=false,error='',closed=false,lastFxRev=-1;
             const mountTarget=document.getElementById('main-content')||document.body;
             const overlay=document.createElement('section');overlay.className=mountTarget.id==='main-content'?'unter-header-fenster z-[4200] overflow-y-auto bg-black text-green-400 p-4':'fixed inset-0 z-[4200] overflow-y-auto bg-black text-green-400 p-4';
             overlay.dataset.coopInteractive='1';
@@ -67,6 +67,8 @@
                 finally{busy=false;if(!closed)render();}
             }
             function render(){
+                const existing3d=overlay.querySelector('#vats-3d-stage');
+                if(existing3d)existing3d.remove();
                 overlay.replaceChildren();
                 const box=node('div','','pip-modal-box max-w-2xl mx-auto');overlay.appendChild(box);
                 const hdr=node('div','','pip-header mb-3');
@@ -97,12 +99,17 @@
                 imgWrap.innerHTML=`<svg viewBox="0 0 160 90" aria-hidden="true" class="absolute inset-0 w-full h-full pointer-events-none z-10 opacity-35"><circle cx="80" cy="45" r="34" fill="none" stroke="#39ff14" stroke-width="0.8" stroke-dasharray="4 3"/><line x1="12" y1="45" x2="148" y2="45" stroke="#39ff14" stroke-width="0.5" stroke-opacity="0.6"/><line x1="80" y1="6" x2="80" y2="84" stroke="#39ff14" stroke-width="0.5" stroke-opacity="0.6"/></svg><div class="vats-scope-scan z-20" aria-hidden="true"></div>`;
                 if(enemyImgSrc){
                     const img=document.createElement('img');
+                    img.id='enemy-img';
                     img.src=enemyImgSrc;
                     img.alt=state.enemy.name;
                     img.className='w-full h-full object-contain artwork-soft relative z-10';
                     imgWrap.appendChild(img);
                 }else{
                     imgWrap.appendChild(node('span','👾','text-6xl relative z-10'));
+                }
+                const use3dVats=Boolean(typeof window!=='undefined'&&window.World3D&&typeof window.World3D.isVats3dEnabled==='function'&&window.World3D.isVats3dEnabled());
+                if(use3dVats&&existing3d){
+                    imgWrap.appendChild(existing3d);
                 }
                 if(state.status==='active'){
                     const zonesOverlay=node('div','','absolute inset-0 z-30 flex flex-col justify-between p-1.5');
@@ -124,7 +131,33 @@
                     });
                     imgWrap.appendChild(zonesOverlay);
                 }
+                if(use3dVats){
+                    const camBtn=document.createElement('button');
+                    camBtn.id='btn-vats-duel-cam';
+                    camBtn.type='button';
+                    camBtn.className='absolute bottom-1 right-1 z-[45] px-1.5 py-0.5 text-[10px] font-mono font-bold bg-black/85 border border-cyan-400/80 text-cyan-200 rounded hover:border-yellow-400';
+                    const isDuel=typeof window.World3D.getVatsCameraMode==='function'?window.World3D.getVatsCameraMode()==='duel':true;
+                    camBtn.textContent=isDuel?'🎥 DUELL':'🎯 FOKUS';
+                    camBtn.onclick=ev=>{ev.stopPropagation();if(typeof window.World3D.toggleVatsCameraMode==='function')window.World3D.toggleVatsCameraMode();};
+                    imgWrap.appendChild(camBtn);
+                }
                 box.appendChild(imgWrap);
+                if(use3dVats&&typeof window.World3D.ensureReadyForVats==='function'){
+                    window.World3D.ensureReadyForVats(state.enemy);
+                    if(state.revision!==lastFxRev&&state.lastEvent){
+                        lastFxRev=state.revision;
+                        const ev=state.lastEvent;
+                        if(ev.type==='hit'&&typeof window.World3D.triggerVatsHit==='function'){
+                            window.World3D.triggerVatsHit('laser',ev.crit?'crit':'hit','torso');
+                        }else if(ev.type==='miss'&&typeof window.World3D.triggerVatsHit==='function'){
+                            window.World3D.triggerVatsHit('laser','miss','torso');
+                        }else if(ev.type==='enemy'){
+                            if(ev.damage>0&&typeof window.World3D.triggerEnemyCounterHit==='function')window.World3D.triggerEnemyCounterHit();
+                        }else if((ev.type==='heal'||ev.type==='aid')&&typeof window.World3D.triggerPlayerHeal==='function'){
+                            window.World3D.triggerPlayerHeal();
+                        }
+                    }
+                }
                 box.appendChild(node('p',`${state.enemy.name} · ${state.enemy.hp}/${state.enemy.maxHp} TP`,'text-xl font-bold text-red-400 mb-1'));
                 const enemyPct=Math.max(0,Math.min(100,Math.round((state.enemy.hp/state.enemy.maxHp)*100)));
                 const hpBarWrap=node('div','','w-full h-3 bg-green-950 border border-green-700 mb-3 relative overflow-hidden');
@@ -215,7 +248,7 @@
                 update(next){if(!valid()||busy||uncertain)throw Error('Kampfansicht nicht bereit.');accept(next,state.revision);render();},
                 setConnection(value){if(!valid()||typeof value!=='boolean')throw Error('Kampfansicht nicht bereit.');connected=value;render();},
                 setRefreshing(value){if(!valid()||typeof value!=='boolean'||busy)throw Error('Kampfansicht nicht bereit.');refreshing=value;render();},
-                close(){if(busy||refreshing||uncertain||!valid()||options.canClose()!==true)throw Error('Kampfabschluss nicht bestätigt.');closed=true;if(typeof window!=='undefined'&&typeof window.removeEventListener==='function'){window.removeEventListener('keydown',onKeyDown);}overlay.remove();active=null;if(typeof options.onClosed==='function')options.onClosed();}
+                close(){if(busy||refreshing||uncertain||!valid()||options.canClose()!==true)throw Error('Kampfabschluss nicht bestätigt.');closed=true;if(typeof window!=='undefined'&&typeof window.removeEventListener==='function'){window.removeEventListener('keydown',onKeyDown);}if(typeof window!=='undefined'&&window.World3D&&typeof window.World3D.unmountVats==='function'){window.World3D.unmountVats();}overlay.remove();active=null;if(typeof options.onClosed==='function')options.onClosed();}
             });
             mountTarget.appendChild(overlay);render();return handle;
         }

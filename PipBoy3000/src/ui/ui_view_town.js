@@ -14,13 +14,58 @@ Object.assign(UI, {
         const cid = cityId || (Game?.state && Game.state.currentCityId) || 'rusty_springs';
         const stageEl = document.createElement('div');
         stageEl.id = 'town-3d-stage';
-        stageEl.className = 'hidden w-full h-32 sm:h-40 border border-green-700/80 bg-[#020a02] rounded overflow-hidden shrink-0 mb-2';
+        stageEl.className = 'hidden relative w-full h-32 sm:h-40 border border-green-700/80 bg-[#020a02] rounded overflow-hidden shrink-0 mb-2';
         const header = wrapper.querySelector('.pip-header');
         if (header && header.nextSibling) wrapper.insertBefore(stageEl, header.nextSibling);
         else wrapper.appendChild(stageEl);
         const kind = subView === 'ghost_city' ? 'ghost_city' : 'town';
         window.World3D.ensureReadyForScene(stageEl, kind, { cityId: cid, subView });
         return stageEl;
+    },
+
+    openTownBuildingAction: function(action, cityId = null) {
+        if (!action || typeof Game === 'undefined' || !Game.state) return false;
+        const cid = cityId || Game.state.currentCityId || 'rusty_springs';
+        if (window.PipAudio && typeof window.PipAudio.play === 'function') window.PipAudio.play('click');
+        switch (action) {
+            case 'shop':
+                if (typeof this.renderShop === 'function') { this.renderShop(); return true; }
+                break;
+            case 'clinic':
+                if (typeof this.renderClinic === 'function') { this.renderClinic(); return true; }
+                break;
+            case 'crafting':
+                if (typeof this.renderCrafting === 'function') { this.renderCrafting(); return true; }
+                break;
+            case 'bounties':
+                if (typeof this.renderBountyBoard === 'function') { this.renderBountyBoard(); return true; }
+                break;
+            case 'companions':
+                if (typeof this.renderCompanions === 'function') { this.renderCompanions(); return true; }
+                break;
+            case 'caravan_travel':
+                if (typeof this.renderCaravanTravel === 'function') { this.renderCaravanTravel(cid); return true; }
+                break;
+            case 'citadel_arena':
+                if (typeof this.renderCitadelArena === 'function') { this.renderCitadelArena(); return true; }
+                break;
+            case 'town_square':
+                if (typeof this.renderTownSquare === 'function') { this.renderTownSquare(cid); return true; }
+                break;
+            case 'ghost_boss':
+                if (typeof window !== 'undefined' && window.World3D && window.World3D.isEnabled?.() && typeof window.World3D.syncScene === 'function') {
+                    window.World3D.syncScene('town', { cityId: 'ghost_city', subView: 'ghost_boss' });
+                }
+                if (typeof Game.startGhostCityBoss === 'function') { Game.startGhostCityBoss(); return true; }
+                break;
+            case 'ghost_scavenge':
+                if (typeof window !== 'undefined' && window.World3D && window.World3D.isEnabled?.() && typeof window.World3D.syncScene === 'function') {
+                    window.World3D.syncScene('town', { cityId: 'ghost_city', subView: 'ghost_scavenge' });
+                }
+                if (typeof Game.lootGhostCityLocker === 'function') { Game.lootGhostCityLocker(); return true; }
+                break;
+        }
+        return false;
     },
 
     backFromCityService: function(cityId = null) {
@@ -140,6 +185,20 @@ Object.assign(UI, {
   // ==========================================
     // === WERKBANK (Crafting & Scrap) ===
     // ==========================================
+    previewCraftingItem3d: function(itemDef, invItem = null, metaText = '') {
+        if (typeof document === 'undefined' || !itemDef) return false;
+        const stage = document.getElementById('crafting-3d-item-stage');
+        if (!stage || typeof window === 'undefined' || !window.World3D || !window.World3D.isEnabled?.() || typeof window.World3D.ensureReadyForPreview !== 'function') {
+            return false;
+        }
+        const titleEl = document.getElementById('crafting-3d-item-title');
+        const metaEl = document.getElementById('crafting-3d-item-meta');
+        if (titleEl) titleEl.textContent = (invItem?.props?.name) || itemDef.name || itemDef.id || 'BAUPLAN';
+        if (metaEl && metaText) metaEl.textContent = metaText;
+        window.World3D.ensureReadyForPreview(stage, itemDef, invItem);
+        return true;
+    },
+
     renderCrafting: function(tab = 'create') {
         Game.state.view = 'crafting';
         const view = document.getElementById('view-container');
@@ -210,6 +269,21 @@ Object.assign(UI, {
 
         view.appendChild(wrapper);
         this.mountTown3dStage(wrapper, 'crafting');
+
+        if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.isEnabled === 'function' && window.World3D.isEnabled()) {
+            const cBar = document.createElement('div');
+            cBar.id = 'crafting-3d-item-bar';
+            cBar.className = 'w-full mb-3 p-2 border border-green-700/80 bg-[#020c03] rounded flex items-center gap-3';
+            cBar.innerHTML = `
+                <div id="crafting-3d-item-stage" class="w-28 h-24 shrink-0 border border-green-800/80 bg-black rounded overflow-hidden"></div>
+                <div class="flex-1 min-w-0">
+                    <div class="text-[10px] font-mono text-cyan-400 tracking-widest uppercase">🔮 3D-WERKBANK-MODELL</div>
+                    <div id="crafting-3d-item-title" class="text-lg font-vt323 font-bold text-[#39ff14] truncate">BAUPLAN / AUSSTATTUNG WÄHLEN</div>
+                    <div id="crafting-3d-item-meta" class="text-xs font-mono text-green-400/85 truncate">Überfahre ein Rezept oder Objekt für Live-3D</div>
+                </div>
+            `;
+            wrapper.insertBefore(cBar, listContent);
+        }
 
         // Werkbank- & Modding-Bestand für Live-Tutorial erfassen
         const armorSlotsAll = ['body', 'head', 'arms', 'legs', 'feet', 'back'];
@@ -377,6 +451,7 @@ Object.assign(UI, {
                 return (a.recipe.lvl || 1) - (b.recipe.lvl || 1);
             });
 
+            let firstCraftPreview = null;
             entries.forEach(({ recipe, outId, outItem, reqHtml, canCraft }) => {
                 const countLabel = (recipe.count || 1) > 1 ? `${recipe.count}× ` : (recipe.out === 'AMMO' ? '10× ' : '');
                 const statBits = [];
@@ -385,9 +460,13 @@ Object.assign(UI, {
                 if (outItem.slots) statBits.push(`+${outItem.slots} Slots`);
                 if (outItem.cost) statBits.push(`${outItem.cost * (recipe.count || 1)} KK`);
                 const metaHtml = statBits.length ? `<span class="text-[11px] font-mono text-green-400/80 ml-1">(${statBits.join(' · ')})</span>` : '';
+                const craftDef = { ...outItem, id: outId };
+                const craftMeta = statBits.length ? statBits.join(' · ') : `Bauplan Lv.${recipe.lvl || 1}`;
+                if (!firstCraftPreview) firstCraftPreview = { craftDef, craftMeta };
 
                 const div = document.createElement('div');
                 div.className = `border ${canCraft ? 'border-green-600 bg-[#020d02]' : 'border-green-900/50 bg-[#010601] opacity-60'} p-3 flex justify-between items-center gap-3`;
+                div.onmouseenter = () => UI.previewCraftingItem3d(craftDef, null, craftMeta);
                 div.innerHTML = `
                     <div class="min-w-0">
                         <div class="flex items-center gap-2 flex-wrap">
@@ -400,6 +479,9 @@ Object.assign(UI, {
                 `;
                 listContent.appendChild(div);
             });
+            if (firstCraftPreview && typeof UI.previewCraftingItem3d === 'function') {
+                UI.previewCraftingItem3d(firstCraftPreview.craftDef, null, firstCraftPreview.craftMeta);
+            }
             if(entries.length === 0) listContent.innerHTML += '<div class="text-green-700 italic mt-10 text-center">Keine passenden Baupläne in dieser Kategorie.</div>';
             if (lockedBlueprintCount > 0) {
                 const lockHint = document.createElement('div');
@@ -472,6 +554,7 @@ Object.assign(UI, {
             wSecTitle.textContent = `🔫 WAFFEN-MODDING & UPGRADES (bis ${wMaxMods} Mods · +0..+5)`;
             listContent.appendChild(wSecTitle);
 
+            let firstModPreview = null;
             if (weapons.length === 0) {
                 const emptyW = document.createElement('div');
                 emptyW.className = 'text-center text-green-700 p-3 border border-green-900 bg-[#020a02] text-xs';
@@ -488,6 +571,9 @@ Object.assign(UI, {
 
                     const card = document.createElement('div');
                     card.className = "border-2 border-green-700 bg-[#020d02] p-3 space-y-2";
+                    const wMeta = `DMG ${stats.dmg || def.baseDmg || 2} · Mods ${installed.length}/${wMaxMods}`;
+                    if (!firstModPreview) firstModPreview = { def: { ...def, id: w.id }, item: w, meta: wMeta };
+                    card.onmouseenter = () => UI.previewCraftingItem3d({ ...def, id: w.id }, w, wMeta);
 
                     const installedHtml = installed.length === 0
                         ? `<div class="text-xs text-green-700 italic">Noch keine Mods verbaut (0/${wMaxMods} Slots belegt)</div>`
@@ -571,6 +657,9 @@ Object.assign(UI, {
 
                     const card = document.createElement('div');
                     card.className = 'border-2 border-cyan-800/80 bg-[#020d02] p-3 space-y-2';
+                    const aMeta = `DEF ${totalDef} · Mods ${installed.length}/${aMaxMods}`;
+                    if (!firstModPreview) firstModPreview = { def: { ...def, id: a.id }, item: a, meta: aMeta };
+                    card.onmouseenter = () => UI.previewCraftingItem3d({ ...def, id: a.id }, a, aMeta);
 
                     const installedHtml = installed.length === 0
                         ? `<div class="text-xs text-green-700 italic">Noch keine Rüstungs-Mods verbaut (0/${aMaxMods})</div>`
@@ -688,6 +777,9 @@ Object.assign(UI, {
                         <button type="button" class="text-yellow-400 border border-yellow-700 px-2 py-0.5 shrink-0 font-bold" onclick="window.ArmorMods.scrapMod(${m.idx}); UI.renderCrafting('mod');">ZERLEGEN</button>
                     </div>`).join('');
                 listContent.appendChild(spareBox);
+            }
+            if (firstModPreview && typeof UI.previewCraftingItem3d === 'function') {
+                UI.previewCraftingItem3d(firstModPreview.def, firstModPreview.item, firstModPreview.meta);
             }
         } else {
             // SCRAP LIST
@@ -2181,8 +2273,37 @@ Object.assign(UI, {
         view.appendChild(wrapper);
         this.mountTown3dStage(wrapper, 'shop');
 
+        if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.isEnabled === 'function' && window.World3D.isEnabled()) {
+            const pBar = document.createElement('div');
+            pBar.id = 'shop-3d-item-bar';
+            pBar.className = 'w-full mb-3 p-2 border border-green-700/80 bg-[#020c03] rounded flex items-center gap-3';
+            pBar.innerHTML = `
+                <div id="shop-3d-item-stage" class="w-28 h-24 shrink-0 border border-green-800/80 bg-black rounded overflow-hidden"></div>
+                <div class="flex-1 min-w-0">
+                    <div class="text-[10px] font-mono text-cyan-400 tracking-widest uppercase">🔮 3D-WARENSCHAU</div>
+                    <div id="shop-3d-item-title" class="text-lg font-vt323 font-bold text-[#39ff14] truncate">WÄHLE EINE WARE</div>
+                    <div id="shop-3d-item-meta" class="text-xs font-mono text-green-400/85 truncate">Überfahre ein Angebot für Live-3D</div>
+                </div>
+            `;
+            wrapper.insertBefore(pBar, listContent);
+        }
+
         if(mode === 'buy') this.renderShopBuy(listContent);
         else this.renderShopSell(listContent);
+    },
+
+    previewShopItem3d: function(itemDef, invItem = null, metaText = '') {
+        if (typeof document === 'undefined' || !itemDef) return false;
+        const stage = document.getElementById('shop-3d-item-stage');
+        if (!stage || typeof window === 'undefined' || !window.World3D || !window.World3D.isEnabled?.() || typeof window.World3D.ensureReadyForPreview !== 'function') {
+            return false;
+        }
+        const titleEl = document.getElementById('shop-3d-item-title');
+        const metaEl = document.getElementById('shop-3d-item-meta');
+        if (titleEl) titleEl.textContent = (invItem?.props?.name) || itemDef.name || itemDef.id || 'WARE';
+        if (metaEl && metaText) metaEl.textContent = metaText;
+        window.World3D.ensureReadyForPreview(stage, itemDef, invItem);
+        return true;
     },
 
     renderShopBuy: function(container) {
@@ -2198,6 +2319,7 @@ Object.assign(UI, {
             .filter(entry => entry.qty > 0)
             .sort((a, b) => (a.item.cost || 1) - (b.item.cost || 1));
 
+        let firstShopPreview = null;
         const createRow = (symbol, name, qty, price, key, isAmmo = false) => {
             const canBuy = myCaps >= price;
             
@@ -2215,6 +2337,12 @@ Object.assign(UI, {
 
             const row = document.createElement('div');
             row.className = `shop-item-row flex justify-between items-center mb-2 border-2 ${colorBorder} ${colorBg} h-16 relative z-10 transition-all select-none`;
+            const itemDef = Game.items && Game.items[key];
+            const metaLine = `${price} KK · Vorrat ${qty}`;
+            if (itemDef) {
+                if (!firstShopPreview) firstShopPreview = { itemDef, metaLine };
+                row.onmouseenter = () => UI.previewShopItem3d(itemDef, null, metaLine);
+            }
             
             if (canBuy) {
                 row.style.cursor = 'pointer';
@@ -2302,6 +2430,9 @@ Object.assign(UI, {
                 });
             }
         }
+        if (firstShopPreview && typeof UI.previewShopItem3d === 'function') {
+            UI.previewShopItem3d(firstShopPreview.itemDef, null, firstShopPreview.metaLine);
+        }
     },
 
     renderShopSell: function(container) {
@@ -2313,6 +2444,7 @@ Object.assign(UI, {
             return;
         }
 
+        let firstSellPreview = null;
         Game.state.inventory.forEach((item, idx) => {
             const def = Game.items[item.id];
             if(!def) return;
@@ -2330,6 +2462,9 @@ Object.assign(UI, {
 
             const div = document.createElement('div');
             div.className = `shop-item-row flex justify-between items-center mb-2 border-2 ${canSell ? 'border-green-700 bg-[#020d02] hover:bg-[#062106] hover:border-[#39ff14]' : 'border-red-900 bg-[#120404] opacity-55'} h-14 transition-all select-none relative z-10`;
+            const metaLine = `Verkauf ${sellPrice} KK · x${item.count}`;
+            if (!firstSellPreview) firstSellPreview = { def, item, metaLine };
+            div.onmouseenter = () => UI.previewShopItem3d(def, item, metaLine);
             
             if(canSell) {
                 div.style.cursor = 'pointer';
@@ -2352,6 +2487,9 @@ Object.assign(UI, {
             `;
             container.appendChild(div);
         });
+        if (firstSellPreview && typeof UI.previewShopItem3d === 'function') {
+            UI.previewShopItem3d(firstSellPreview.def, firstSellPreview.item, firstSellPreview.metaLine);
+        }
     },
 
     setShopQty: function(val, source) {

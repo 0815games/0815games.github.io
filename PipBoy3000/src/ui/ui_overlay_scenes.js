@@ -485,6 +485,9 @@ Object.assign(UI, {
             overlay.style.display = 'none';
             overlay.style.background = '';
             overlay.innerHTML = '';
+            if (typeof window.World3D !== 'undefined' && typeof window.World3D.unmountPreview === 'function') {
+                window.World3D.unmountPreview();
+            }
             if (typeof window.World3D !== 'undefined' && window.World3D.clearEncounterFocus) {
                 window.World3D.clearEncounterFocus();
             }
@@ -518,6 +521,7 @@ Object.assign(UI, {
                 </div>
                 <span class="text-2xl">${npc.icon || '🧭'}</span>
             </div>
+            <div id="poi-wanderer-3d-stage" class="hidden w-full h-24 border border-cyan-700/80 bg-[#020a0d] rounded overflow-hidden"></div>
             <p class="text-sm italic text-green-200/90 leading-relaxed">${npc.quote}</p>
             <div id="wanderer-feedback" class="hidden text-xs font-mono p-2 border border-green-700 bg-black/60 text-[#39ff14]"></div>
             <div class="flex flex-col gap-2">
@@ -530,6 +534,11 @@ Object.assign(UI, {
 
         overlay.innerHTML = '';
         overlay.appendChild(box);
+        const wandStage = box.querySelector('#poi-wanderer-3d-stage');
+        if (wandStage && is3dActive && typeof window.World3D.ensureReadyForPreview === 'function') {
+            wandStage.classList.remove('hidden');
+            window.World3D.ensureReadyForPreview(wandStage, { __worldPoi: true, id: 'poi_wanderer', poiKind: 'wanderer' }, null);
+        }
 
         const fb = box.querySelector('#wanderer-feedback');
         const showFb = (msg) => {

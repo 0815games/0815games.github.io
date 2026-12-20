@@ -743,6 +743,7 @@ const UI = {
         }
         if(this.els.charSelectScreen) this.els.charSelectScreen.style.display = 'none'; 
         if(this.els.newCharOverlay) this.els.newCharOverlay.classList.add('hidden');
+        if(typeof window !== 'undefined' && window.World3D && typeof window.World3D.unmountScene === 'function') window.World3D.unmountScene();
         if(this.els.deleteOverlay) this.els.deleteOverlay.style.display = 'none';
         if(this.els.spawnScreen) this.els.spawnScreen.style.display = 'none';
 
@@ -895,6 +896,7 @@ const UI = {
                 this.els.btnCharDeleteAction.disabled = true;
                 this.els.btnCharDeleteAction.classList.add('opacity-50', 'cursor-not-allowed');
             }
+            if (typeof this.syncCharSelect3dPreview === 'function') this.syncCharSelect3dPreview(-1);
             return;
         }
         if (this.selectedSlot === index) { this.triggerCharSlot(); return; }
@@ -923,6 +925,28 @@ const UI = {
                 this.els.btnCharDeleteAction.classList.add('opacity-50', 'cursor-not-allowed');
             }
         }
+        if (typeof this.syncCharSelect3dPreview === 'function') this.syncCharSelect3dPreview(index);
+    },
+
+    syncCharSelect3dPreview: function(slotIndex) {
+        if (typeof document === 'undefined' || typeof window === 'undefined') return false;
+        const stageEl = document.getElementById('char-select-3d-stage');
+        if (!stageEl) return false;
+        const screen = document.getElementById('char-select-screen');
+        const save = (typeof slotIndex === 'number' && slotIndex >= 0 && this.currentSaves) ? this.currentSaves[slotIndex] : null;
+        if (!screen || screen.style.display === 'none' || !save || !window.World3D || typeof window.World3D.ensureReadyForScene !== 'function' || !window.World3D.isEnabled()) {
+            stageEl.classList.add('hidden');
+            if (window.World3D && typeof window.World3D.unmountScene === 'function' && stageEl.contains(document.getElementById('scene-3d-canvas'))) {
+                window.World3D.unmountScene();
+            }
+            return false;
+        }
+        stageEl.classList.remove('hidden');
+        window.World3D.ensureReadyForScene(stageEl, 'char', {
+            subView: 'select',
+            previewState: { equip: save.equip || {}, perkLevels: save.perkLevels || {} }
+        });
+        return true;
     },
 
     toggleCharSlot: function(index, event) {
@@ -954,6 +978,7 @@ const UI = {
             this.els.inputNewCharName.value = "";
             if (this.els.chkHardcoreMode) this.els.chkHardcoreMode.checked = false;
             if (typeof this.resetNewCharSpecial === 'function') this.resetNewCharSpecial('balanced');
+            if (typeof this.syncNewChar3dPreview === 'function') this.syncNewChar3dPreview();
             this.els.inputNewCharName.focus();
         }
     },
