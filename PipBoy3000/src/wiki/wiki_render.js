@@ -160,6 +160,9 @@
             });
 
             content.dataset.wikiCategory = category;
+            if (category !== 'monsters' && typeof window !== 'undefined' && window.World3D && typeof window.World3D.unmountPreview === 'function') {
+                window.World3D.unmountPreview();
+            }
 
             if (category === 'manual') {
                 const liveDashboard = (typeof window !== 'undefined' && window.WikiManual)
@@ -337,6 +340,13 @@
                                 ${apexBosses.length > 0 ? `<button type="button" data-bestiary-filter="apex" class="bestiary-filter-btn text-[11px] font-mono border border-amber-500 text-amber-300 hover:bg-amber-900/40 px-2 py-1">👑 APEX-BOSSE (${apexBosses.length})</button>` : ''}
                             </div>
                         </div>
+                        <div id="bestiary-3d-dock" class="hidden border border-cyan-500/80 bg-[#021007] p-3 mb-3 rounded-md">
+                            <div class="flex items-center justify-between gap-2 mb-2">
+                                <div class="text-xs font-mono text-cyan-300 tracking-widest uppercase">🔮 3D-V.A.T.S.-SCANNER: <span id="bestiary-3d-title" class="text-yellow-300 font-bold"></span></div>
+                                <button type="button" id="bestiary-3d-close" class="text-xs font-mono border border-red-600 text-red-300 px-2 py-0.5 hover:bg-red-950/60">✕ SCHLIESSEN</button>
+                            </div>
+                            <div id="bestiary-3d-stage" class="w-full h-44 sm:h-52 border border-green-700/80 bg-[#020c03] rounded overflow-hidden"></div>
+                        </div>
                         <div id="bestiary-empty" class="hidden text-center text-yellow-400 border border-yellow-700/70 bg-black/70 p-4 text-sm font-mono rounded-md">Keine Kreatur passt zu diesem Filter.</div>
                         <div class="grid grid-cols-1 xl:grid-cols-2 gap-3">
                     `;
@@ -381,6 +391,7 @@
                                             <div class="font-bold text-yellow-400 text-base sm:text-lg leading-tight">${escHtml(m.name)} ${m.isLegendary ? '<span class="text-amber-300">★</span>' : ''}</div>
                                             <div class="flex items-center gap-1.5 flex-wrap">
                                                 ${tierBadge}
+                                                <button type="button" data-bestiary-3d-id="${escAttr(id)}" data-bestiary-3d-name="${escAttr(m.name)}" class="bestiary-3d-btn hidden text-[10px] font-mono border border-cyan-500 text-cyan-300 hover:bg-cyan-950/60 px-1.5 py-0.5">🔮 3D</button>
                                                 <span class="text-xs font-mono bg-green-900 text-green-100 px-2 py-0.5">LVL ${minLvl}</span>
                                             </div>
                                         </div>
@@ -437,7 +448,10 @@
                                         <div class="flex-1 min-w-0">
                                             <div class="flex flex-wrap justify-between items-start gap-1.5 border-b border-red-900/70 pb-1">
                                                 <div class="font-bold text-red-400 text-base sm:text-lg leading-tight">☠️ ${escHtml(cfg.name)}</div>
-                                                <span class="text-[10px] font-mono border border-red-500 bg-red-950 text-red-200 px-2 py-0.5">EBENE 3 · ${escHtml(dLabel)}</span>
+                                                <div class="flex items-center gap-1.5 flex-wrap">
+                                                    <button type="button" data-bestiary-3d-id="${escAttr(cfg.baseId)}" data-bestiary-3d-name="${escAttr(cfg.name)}" data-bestiary-3d-boss="1" class="bestiary-3d-btn hidden text-[10px] font-mono border border-cyan-500 text-cyan-300 hover:bg-cyan-950/60 px-1.5 py-0.5">🔮 3D</button>
+                                                    <span class="text-[10px] font-mono border border-red-500 bg-red-950 text-red-200 px-2 py-0.5">EBENE 3 · ${escHtml(dLabel)}</span>
+                                                </div>
                                             </div>
                                             <div class="text-[11px] font-mono text-yellow-300 mt-1">Skaliert mit Spieler-Level · Basis-Typ: ${escHtml(base.name || cfg.baseId)}</div>
                                             <div class="grid grid-cols-4 gap-1.5 text-xs font-mono text-center bg-black/60 border border-red-900/50 p-1.5 mt-2">
@@ -481,7 +495,10 @@
                                         <div class="flex-1 min-w-0">
                                             <div class="flex flex-wrap justify-between items-start gap-1.5 border-b border-amber-900/70 pb-1">
                                                 <div class="font-bold text-amber-300 text-base sm:text-lg leading-tight">👑 ${escHtml(ab.name)}</div>
-                                                <span class="text-[10px] font-mono border border-amber-500 bg-amber-950 text-amber-200 px-2 py-0.5">${escHtml(ab.badge || `LVL ${ab.minLvl}+`)}</span>
+                                                <div class="flex items-center gap-1.5 flex-wrap">
+                                                    <button type="button" data-bestiary-3d-id="${escAttr(ab.baseMonsterId)}" data-bestiary-3d-name="${escAttr(ab.name)}" data-bestiary-3d-apex="1" class="bestiary-3d-btn hidden text-[10px] font-mono border border-cyan-500 text-cyan-300 hover:bg-cyan-950/60 px-1.5 py-0.5">🔮 3D</button>
+                                                    <span class="text-[10px] font-mono border border-amber-500 bg-amber-950 text-amber-200 px-2 py-0.5">${escHtml(ab.badge || `LVL ${ab.minLvl}+`)}</span>
+                                                </div>
                                             </div>
                                             <div class="text-[11px] font-mono text-yellow-200/90 mt-1">${escHtml(ab.desc || '')} · Basis-Typ: ${escHtml(base.name || ab.baseMonsterId)}</div>
                                             <div class="grid grid-cols-4 gap-1.5 text-xs font-mono text-center bg-black/60 border border-amber-900/50 p-1.5 mt-2">
@@ -882,6 +899,46 @@
                         allOpen = !allOpen;
                         content.querySelectorAll('.bestiary-details').forEach(d => { d.open = allOpen; });
                         toggleScansBtn.textContent = allOpen ? 'SCANS ZU' : 'SCANS AUF';
+                    });
+                }
+
+                const dock3d = content.querySelector('#bestiary-3d-dock');
+                const stage3d = content.querySelector('#bestiary-3d-stage');
+                const title3d = content.querySelector('#bestiary-3d-title');
+                const close3d = content.querySelector('#bestiary-3d-close');
+                const btns3d = Array.from(content.querySelectorAll('.bestiary-3d-btn'));
+                const is3dOn = Boolean(typeof window !== 'undefined' && window.World3D && typeof window.World3D.isEnabled === 'function' && window.World3D.isEnabled() && typeof window.World3D.ensureReadyForPreview === 'function');
+                if (is3dOn) {
+                    btns3d.forEach(b => {
+                        b.classList.remove('hidden');
+                        b.addEventListener('click', () => {
+                            if (!dock3d || !stage3d) return;
+                            const enemyId = b.getAttribute('data-bestiary-3d-id');
+                            const enemyName = b.getAttribute('data-bestiary-3d-name') || enemyId;
+                            const isBoss = b.getAttribute('data-bestiary-3d-boss') === '1';
+                            const isApex = b.getAttribute('data-bestiary-3d-apex') === '1';
+                            dock3d.classList.remove('hidden');
+                            if (title3d) title3d.textContent = enemyName;
+                            window.World3D.ensureReadyForPreview(stage3d, {
+                                __monsterPreview: true,
+                                id: `monster_${enemyId}_${isApex ? 'apex' : (isBoss ? 'boss' : 'std')}`,
+                                enemyId,
+                                name: enemyName,
+                                isBoss,
+                                isApex
+                            }, null);
+                            if (typeof dock3d.scrollIntoView === 'function') {
+                                try { dock3d.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_) {}
+                            }
+                        });
+                    });
+                }
+                if (close3d && dock3d) {
+                    close3d.addEventListener('click', () => {
+                        dock3d.classList.add('hidden');
+                        if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.unmountPreview === 'function') {
+                            window.World3D.unmountPreview();
+                        }
                     });
                 }
             } else if (category === 'items') {

@@ -62,7 +62,7 @@ Object.assign(UI, {
             </div>
             
             <div class="flex-1 overflow-y-auto custom-scroll flex flex-col items-center justify-center gap-3.5 text-center pb-4">
-                <img src="assets/town-clinic.jpg" alt="Klinik" class="w-24 h-24 object-contain artwork-soft">
+                <img id="clinic-2d-art" src="assets/town-clinic.jpg" alt="Klinik" class="w-24 h-24 object-contain artwork-soft">
                 
                 <div class="pip-subpanel p-4 w-full max-w-md border-2 border-green-700">
                     <div class="text-yellow-400 mb-2 font-bold border-b border-green-800 pb-1 tracking-widest text-sm">PATIENTEN STATUS</div>
@@ -106,7 +106,11 @@ Object.assign(UI, {
             </div>
         `;
         view.appendChild(wrapper);
-        this.mountTown3dStage(wrapper, 'clinic', cid);
+        const clinicStage = this.mountTown3dStage(wrapper, 'clinic', cid);
+        if (clinicStage) {
+            const art2d = wrapper.querySelector('#clinic-2d-art');
+            if (art2d) art2d.classList.add('hidden');
+        }
 
         const openBtn = wrapper.querySelector('#btn-clinic-respec-open');
         const confirmBox = wrapper.querySelector('#clinic-respec-confirm');

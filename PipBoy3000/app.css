@@ -1920,6 +1920,10 @@
     --tw-bg-opacity: 1;
     background-color: rgb(2 7 2 / var(--tw-bg-opacity, 1))
 }
+.bg-\[\#020803\] {
+    --tw-bg-opacity: 1;
+    background-color: rgb(2 8 3 / var(--tw-bg-opacity, 1))
+}
 .bg-\[\#020a02\] {
     --tw-bg-opacity: 1;
     background-color: rgb(2 10 2 / var(--tw-bg-opacity, 1))
@@ -1968,6 +1972,10 @@
 }
 .bg-\[\#021003\]\/90 {
     background-color: rgb(2 16 3 / 0.9)
+}
+.bg-\[\#021007\] {
+    --tw-bg-opacity: 1;
+    background-color: rgb(2 16 7 / var(--tw-bg-opacity, 1))
 }
 .bg-\[\#02100a\] {
     --tw-bg-opacity: 1;
@@ -3783,6 +3791,9 @@
 .hover\:bg-cyan-950\/50:hover {
     background-color: rgb(8 51 68 / 0.5)
 }
+.hover\:bg-cyan-950\/60:hover {
+    background-color: rgb(8 51 68 / 0.6)
+}
 .hover\:bg-gray-200:hover {
     --tw-bg-opacity: 1;
     background-color: rgb(229 231 235 / var(--tw-bg-opacity, 1))
@@ -3843,6 +3854,9 @@
 .hover\:bg-red-950:hover {
     --tw-bg-opacity: 1;
     background-color: rgb(69 10 10 / var(--tw-bg-opacity, 1))
+}
+.hover\:bg-red-950\/60:hover {
+    background-color: rgb(69 10 10 / 0.6)
 }
 .hover\:bg-white:hover {
     --tw-bg-opacity: 1;
@@ -4057,6 +4071,9 @@
     .sm\:h-28 {
         height: 7rem
     }
+    .sm\:h-32 {
+        height: 8rem
+    }
     .sm\:h-36 {
         height: 9rem
     }
@@ -4065,6 +4082,9 @@
     }
     .sm\:h-44 {
         height: 11rem
+    }
+    .sm\:h-52 {
+        height: 13rem
     }
     .sm\:h-\[76px\] {
         height: 76px

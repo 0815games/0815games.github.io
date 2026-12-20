@@ -32,6 +32,17 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.25',
+    datum: '2026-11-24',
+    title: '3D-Innenräume, Bestiarium-Scanner, 3D-Avatar-Gear & GLB-Hybrid-Pipeline (Phase 1E–2E)',
+    punkte: [
+      '3D-Stadt-Innenräume (`src/game/world3d/scenes_diorama.js`, `src/game/world3d_engine.js`, `src/ui/ui_view_town.js`): Klinik (Auto-Doc-Liege mit bewegtem Scan-Bogen & Arzt), Werkbank (Stahl-Schraubstock, Blaupause & funkelnder Laser-Schweißarm) und Handelsposten (Tresen, Kasse, Nuka-Regal & Händler) besitzen jetzt dedizierte 3D-Innenraum-Bühnen.',
+      '3D-Dungeon-Eingang, Karawanen-Händler & Bestiarium (`src/game/world3d/dungeon_props.js`, `preview_models.js`, `src/wiki/wiki_render.js`, `src/ui/ui_render_overlays.js`): Dungeon-Eingang, Karawane und alle 19 Bestiarium-Kreaturen sind drehbar in 3D inspizierbar, samt weicher Begegnungskamera.',
+      'Lebendige 3D-Oberwelt, Laufpfad & Welthologramm (`src/game/world3d/characters.js`, `palette.js`, `src/game/world3d_engine.js`): Karawanen-Planwagen, Koop-Gefährten mit Halo, sichtbare Helme/Gasmasken/Hüte & individuelle 3D-Waffen (Minigun, Flammenwerfer, Energie, Zielfernrohr-Gewehr, Schlagringe) direkt am Avatar, wandernde Tagesschatten, Glutfunken, `pathGroup`-Laufpfad auf Höhenniveau und treibende RAD-Wolken/Sturmbänder im Welthologramm.',
+      'Reaktives 3D-V.A.T.S. & GLB-Hybrid-Pipeline (`src/game/world3d/asset_loader.js`, `src/game/world3d_engine.js`): Waffenspezifische 3D-VFX, Crit-Schockwellen, Kamera-Rückstoß-Kick, Biometrie-Scan-Ring, Verkrüppelungs-/Blutungs-Signale sowie `World3DAssets` (optionales Nachladen & Auto-Skalieren von `.glb`-Modellen für Gegner, Avatar, Gefährten, Karawane & Items mit nahtlosem prozeduralem Low-Poly-Fallback).'
+    ]
+  },
+  {
     version: '15.24',
     datum: '2026-11-24',
     title: 'Komplettes 3D-Upgrade: Begehbare Städte, Charakter- & Item-Vorschau, Themen-Dungeons, Dialog-Kamera & 3D-Minispiele',
@@ -158,7 +169,7 @@ window.GameData.RELEASED_PATCHES = [
     punkte: [
       'Kein Schwarzbild mehr nach Kampf-Reload (`src/game/game_core.js`, `src/ui/ui_render_core.js`, `src/game/game_combat.js`): Lädt ein Spielstand mit aktivem Kampf (`view === \'combat\'` und lebendem Gegner), stellt `Game.init()` den Kampf direkt im `#view-container` wieder her statt in `UI.isCombatLocked(\'map\')` hängen zu bleiben; defekte Kampfstände ohne Gegner oder bei gescheitertem Template-Load fallen sauber auf die Karte zurück.',
       'Leer-Container-Schutz in `UI.switchView` & Abbruch-Cleanup in `Combat.start`: Blockiert ein laufender Kampf den Wechsel zu einer anderen Ansicht bei leerem `#view-container`, wird automatisch die Kampf-Ansicht nachgeladen; schlägt der Kampf-Template-Aufruf fehl, wird der Kampf-Lock wieder zurückgesetzt.',
-      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.24`, `app.css?v=15.24`, `app.js?v=15.24` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
+      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.25`, `app.css?v=15.25`, `app.js?v=15.25` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
     ]
   },
   {

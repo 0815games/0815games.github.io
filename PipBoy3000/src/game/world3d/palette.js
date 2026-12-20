@@ -66,12 +66,15 @@ export function getArmorColors(state) {
 
 export function getWeaponStyle(state) {
     const w = state?.equip?.weapon;
-    if (!w) return { kind: 'melee', col: 0x94a3b8, glow: 0x000000 };
-    const id = String(w.id || '');
+    if (!w) return { kind: 'fists', col: 0x94a3b8, glow: 0x000000 };
+    const id = String(w.id || '').toLowerCase();
+    if (id === 'fists' || id.includes('knuckle') || id.includes('power_fist')) return { kind: 'fists', col: 0x94a3b8, glow: id.includes('power') ? 0x38bdf8 : 0x000000 };
+    if (id.includes('flamer') || id.includes('flame') || id.includes('incinerator')) return { kind: 'flame', col: 0xb91c1c, glow: 0xf97316 };
+    if (id.includes('minigun') || id.includes('gatling') || id.includes('fatman') || id.includes('missile') || id.includes('launcher')) return { kind: 'heavy', col: 0x334155, glow: 0xfacc15 };
     if (id.includes('plasma') || id.includes('alien')) return { kind: 'energy', col: 0x334155, glow: 0x39ff14 };
     if (id.includes('laser') || id.includes('gauss')) return { kind: 'energy', col: 0x475569, glow: 0x38bdf8 };
     if (w.ammoType) {
-        if (id.includes('rifle') || id.includes('sniper') || id.includes('shotgun') || id.includes('minigun')) {
+        if (id.includes('rifle') || id.includes('sniper') || id.includes('shotgun')) {
             return { kind: 'rifle', col: 0x3f3f46, glow: 0x000000 };
         }
         return { kind: 'pistol', col: 0x52525b, glow: 0x000000 };

@@ -1,7 +1,8 @@
 // Pip-Boy 3003 — Phase 1B: 3D-Charakter-Biometrie & Waffen-/Item-Vorschau
 import * as THREE from 'three';
 import { getArmorColors } from './palette.js';
-import { buildPlayerGroup, buildCompanionGroup } from './characters.js';
+import { buildPlayerGroup, buildCompanionGroup, buildWandererGroup } from './characters.js';
+import { tryAttachOptionalGlb } from './asset_loader.js';
 
 function disposeGroup(group) {
     if (!group) return;
@@ -67,38 +68,11 @@ export function buildCharPreviewContent(root, opts = {}, state = null) {
     scanBeam.position.y = 0.35;
     root.add(scanBeam);
 
-    // Hauptfigur aus buildPlayerGroup
+    // Hauptfigur aus buildPlayerGroup (bringt bereits Helm/Gasmaske/Hut & detaillierte Waffe mit)
     const player = buildPlayerGroup(st);
     player.scale.setScalar(1.38);
 
-    // Zusätzliche sichtbare Ausrüstungs-Details pro Slot
-    const headId = String(eq.head?.id || '').toLowerCase();
-    if (headId) {
-        const headGear = new THREE.Group();
-        if (headId.includes('mask') || headId.includes('gas')) {
-            const filterMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.45, roughness: 0.4, flatShading: true });
-            const fL = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.08, 8), filterMat);
-            fL.rotation.x = Math.PI / 2; fL.position.set(-0.07, 0.72, -0.17); headGear.add(fL);
-            const fR = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.08, 8), filterMat);
-            fR.rotation.x = Math.PI / 2; fR.position.set(0.07, 0.72, -0.17); headGear.add(fR);
-        } else if (headId.includes('hat') || headId.includes('hut') || headId.includes('cap')) {
-            const hatMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.85, flatShading: true });
-            const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.03, 12), hatMat);
-            brim.position.set(0, 0.90, 0); headGear.add(brim);
-            const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.17, 0.14, 10), hatMat);
-            crown.position.set(0, 0.97, 0); headGear.add(crown);
-        } else {
-            const helmCol = headId.includes('power') ? 0xcbd5e1 : (headId.includes('combat') ? 0x3f6212 : 0x57534e);
-            const dome = new THREE.Mesh(
-                new THREE.SphereGeometry(0.21, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.65),
-                new THREE.MeshStandardMaterial({ color: helmCol, metalness: 0.35, roughness: 0.5, flatShading: true })
-            );
-            dome.position.set(0, 0.80, 0);
-            headGear.add(dome);
-        }
-        player.add(headGear);
-    }
-
+    // Zusätzliche sichtbare Rüstungs- & Rucksack-Details pro Slot
     if (eq.arms) {
         const armCol = String(eq.arms.id || '').includes('power') ? 0x94a3b8 : 0x78350f;
         const armMat = new THREE.MeshStandardMaterial({ color: armCol, metalness: 0.35, roughness: 0.55, flatShading: true });
@@ -526,6 +500,9 @@ export function buildItemPreviewContent(root, itemDef, invItem = null) {
         itemMesh = buildSupplyOrMiscMesh(itemDef, invItem, accentCol);
     }
     itemMesh.position.y = 0.08;
+    if (itemDef?.id) {
+        tryAttachOptionalGlb(`item:${itemDef.id}`, itemMesh, { targetHeight: 0.92, baseY: -0.34 });
+    }
     turntable.add(itemMesh);
 
     return {
@@ -534,4 +511,58 @@ export function buildItemPreviewContent(root, itemDef, invItem = null) {
         itemMesh,
         scanRing
     };
+}
+
+export function buildCaravanPreviewContent(root) {
+    disposeGroup(root);
+    const g = new THREE.Group();
+
+    const plinth = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.05, 1.2, 0.16, 14),
+        new THREE.MeshStandardMaterial({ color: 0x4b3a26, roughness: 0.92, flatShading: true })
+    );
+    plinth.position.y = -0.45;
+    g.add(plinth);
+
+    const cart = new THREE.Mesh(
+        new THREE.BoxGeometry(0.95, 0.44, 0.62),
+        new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.85, flatShading: true })
+    );
+    cart.position.set(-0.22, -0.02, -0.15);
+    g.add(cart);
+
+    const tarp = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.34, 0.34, 0.92, 6, 1, false, 0, Math.PI),
+        new THREE.MeshStandardMaterial({ color: 0xe7e5e4, roughness: 0.9, flatShading: true })
+    );
+    tarp.rotation.z = Math.PI / 2;
+    tarp.position.set(-0.22, 0.20, -0.15);
+    g.add(tarp);
+
+    for (const [wx, wz] of [[-0.55, 0.19], [0.12, 0.19], [-0.55, -0.49], [0.12, -0.49]]) {
+        const wheel = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.18, 0.18, 0.06, 10),
+            new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.85 })
+        );
+        wheel.rotation.x = Math.PI / 2;
+        wheel.position.set(wx, -0.19, wz);
+        g.add(wheel);
+    }
+
+    const lantern = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.09, 0),
+        new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xfacc15, emissiveIntensity: 1.8 })
+    );
+    lantern.position.set(0.32, 0.25, 0.14);
+    g.add(lantern);
+
+    const trader = buildWandererGroup(0xd97706, 0x451a03);
+    trader.position.set(0.45, -0.37, 0.22);
+    trader.rotation.y = -0.35;
+    trader.scale.setScalar(0.75);
+    g.add(trader);
+    tryAttachOptionalGlb('poi:caravan', g, { targetHeight: 1.25, baseY: -0.37 });
+
+    root.add(g);
+    return { kind: 'caravan', itemMesh: g };
 }
