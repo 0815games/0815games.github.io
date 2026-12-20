@@ -756,3 +756,327 @@ export function buildVaultSceneContent(scene) {
 
     return { group, doorPivot, beacon, warnLight };
 }
+
+function parseHexColor(cssColor, fallback = 0x39ff14) {
+    if (typeof cssColor === 'string' && cssColor.startsWith('#')) {
+        const n = parseInt(cssColor.slice(1), 16);
+        if (Number.isFinite(n)) return n;
+    }
+    return fallback;
+}
+
+// Phase 1A+: 3D-Gebäude, Eingangs-Markierungen & Wahrzeichen direkt auf der begehbaren 50x50-Stadtkarte
+export function buildTownWalkableProps(staticGroup, entityCache, gameState, mw = 50, mh = 50, isTileKnownFn = null) {
+    if (!staticGroup || !gameState || !gameState.inCityHub) return;
+    const cid = gameState.inCityHub;
+    const isGhost = cid === 'ghost_city';
+    const stations = gameState.townStations ? Object.values(gameState.townStations) : [];
+    const props = Array.isArray(gameState.townProps) ? gameState.townProps : [];
+
+    if (entityCache) {
+        entityCache.cityRings = [];
+        entityCache.cityRadars = [];
+    }
+
+    const toWorld = (tx, ty) => [tx - mw / 2 + 0.5, ty - mh / 2 + 0.5];
+    const isKnown = (tx, ty) => (typeof isTileKnownFn === 'function') ? isTileKnownFn(Math.round(tx), Math.round(ty)) : true;
+
+    const steelMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.48, roughness: 0.45, flatShading: true });
+    const darkMetalMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.55, roughness: 0.4, flatShading: true });
+    const woodMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.85, flatShading: true });
+    const sandWallMat = new THREE.MeshStandardMaterial({
+        color: cid === 'new_arroyo' ? 0xd97706 : (cid === 'steel_citadel' ? 0x64748b : (isGhost ? 0x374151 : 0xa16207)),
+        roughness: 0.85,
+        flatShading: true
+    });
+
+    // 1) Begehbare Stations-Gebäude + Eingangs-Pads
+    for (const st of stations) {
+        if (!st || !isKnown(st.x, st.y)) continue;
+        const accentHex = parseHexColor(st.color, 0x39ff14);
+        const [px, pz] = toWorld(st.x, st.y);
+        const [bx, bz] = toWorld(st.bx, st.by);
+
+        // Leuchtender Boden-Ring auf dem Eingangs-Pad
+        const padGroup = new THREE.Group();
+        const ring = new THREE.Mesh(
+            new THREE.TorusGeometry(0.42, 0.05, 6, 16),
+            new THREE.MeshStandardMaterial({ color: accentHex, emissive: accentHex, emissiveIntensity: 1.35 })
+        );
+        ring.rotation.x = Math.PI / 2;
+        ring.position.y = 0.05;
+        padGroup.add(ring);
+
+        const gem = new THREE.Mesh(
+            new THREE.OctahedronGeometry(0.16, 0),
+            new THREE.MeshStandardMaterial({ color: accentHex, emissive: accentHex, emissiveIntensity: 1.5, flatShading: true })
+        );
+        gem.position.y = 0.72;
+        padGroup.add(gem);
+        padGroup.position.set(px, 0, pz);
+        staticGroup.add(padGroup);
+        if (entityCache && entityCache.cityRings) {
+            entityCache.cityRings.push({ gem, ring, baseY: 0.72, phase: st.x * 0.4 + st.y * 0.7 });
+        }
+
+        // Maßgeschneidertes 3D-Gebäude / Wahrzeichen auf dem Footprint
+        const g = new THREE.Group();
+        g.position.set(bx, 0, bz);
+
+        if (st.kind === 'gate') {
+            const pillarL = new THREE.Mesh(new THREE.BoxGeometry(0.9, 2.8, 0.9), steelMat);
+            pillarL.position.set(-1.15, 1.4, 0);
+            pillarL.castShadow = true;
+            g.add(pillarL);
+            const pillarR = pillarL.clone();
+            pillarR.position.x = 1.15;
+            g.add(pillarR);
+            const lintel = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.7, 1.0), darkMetalMat);
+            lintel.position.set(0, 2.95, 0);
+            lintel.castShadow = true;
+            g.add(lintel);
+            const gateSign = new THREE.Mesh(
+                new THREE.BoxGeometry(1.6, 0.35, 0.2),
+                new THREE.MeshStandardMaterial({ color: accentHex, emissive: accentHex, emissiveIntensity: 1.3 })
+            );
+            gateSign.position.set(0, 2.95, -0.52);
+            g.add(gateSign);
+        } else if (st.kind === 'shop') {
+            const body = new THREE.Mesh(new THREE.BoxGeometry(2.8, 2.0, 3.2), sandWallMat);
+            body.position.y = 1.0;
+            body.castShadow = true;
+            g.add(body);
+            const roof = new THREE.Mesh(
+                new THREE.BoxGeometry(3.2, 0.28, 3.6),
+                new THREE.MeshStandardMaterial({ color: cid === 'steel_citadel' ? 0x1d4ed8 : (cid === 'new_arroyo' ? 0x15803d : 0xb45309), roughness: 0.7, flatShading: true })
+            );
+            roof.position.y = 2.12;
+            roof.castShadow = true;
+            g.add(roof);
+            const awning = new THREE.Mesh(
+                new THREE.BoxGeometry(0.9, 0.12, 2.4),
+                new THREE.MeshStandardMaterial({ color: accentHex, emissive: accentHex, emissiveIntensity: 0.45, roughness: 0.5 })
+            );
+            awning.position.set(1.65, 1.45, 0);
+            awning.rotation.z = -0.25;
+            g.add(awning);
+        } else if (st.kind === 'clinic') {
+            const body = new THREE.Mesh(
+                new THREE.BoxGeometry(2.8, 2.1, 3.2),
+                new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.75, flatShading: true })
+            );
+            body.position.y = 1.05;
+            body.castShadow = true;
+            g.add(body);
+            const roof = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.25, 3.4), steelMat);
+            roof.position.y = 2.22;
+            g.add(roof);
+            const crossMat = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 1.25 });
+            const c1 = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.35, 0.22), crossMat);
+            c1.position.set(0, 2.58, 0);
+            const c2 = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.95, 0.22), crossMat);
+            c2.position.set(0, 2.58, 0);
+            g.add(c1, c2);
+        } else if (st.kind === 'crafting') {
+            const base = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.5, 2.4), darkMetalMat);
+            base.position.y = 0.75;
+            base.castShadow = true;
+            g.add(base);
+            const canopy = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.22, 2.7), woodMat);
+            canopy.position.y = 2.15;
+            g.add(canopy);
+            const forgeGlow = new THREE.Mesh(
+                new THREE.SphereGeometry(0.32, 7, 5),
+                new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xf97316, emissiveIntensity: 1.7 })
+            );
+            forgeGlow.position.set(0, 1.68, 0.6);
+            g.add(forgeGlow);
+        } else if (st.kind === 'town_hall') {
+            const hall = new THREE.Mesh(new THREE.BoxGeometry(4.4, 2.35, 2.8), sandWallMat);
+            hall.position.y = 1.18;
+            hall.castShadow = true;
+            g.add(hall);
+            const pediment = new THREE.Mesh(
+                new THREE.ConeGeometry(2.6, 1.2, 4),
+                new THREE.MeshStandardMaterial({ color: accentHex, emissive: accentHex, emissiveIntensity: 0.35, roughness: 0.65, flatShading: true })
+            );
+            pediment.rotation.y = Math.PI / 4;
+            pediment.position.y = 2.95;
+            g.add(pediment);
+        } else if (st.kind === 'bounties') {
+            const frame = new THREE.Mesh(new THREE.BoxGeometry(2.4, 2.1, 0.45), woodMat);
+            frame.position.y = 1.1;
+            frame.castShadow = true;
+            g.add(frame);
+            for (const fx of [-0.65, 0, 0.65]) {
+                const paper = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.42, 0.56, 0.08),
+                    new THREE.MeshStandardMaterial({ color: 0xfef3c7, emissive: 0x78350f, emissiveIntensity: 0.35 })
+                );
+                paper.position.set(fx, 1.25, 0.26);
+                g.add(paper);
+            }
+        } else if (st.kind === 'companions') {
+            const tent = new THREE.Mesh(
+                new THREE.ConeGeometry(1.6, 2.1, 5),
+                new THREE.MeshStandardMaterial({ color: 0x6b21a8, roughness: 0.85, flatShading: true })
+            );
+            tent.position.y = 1.05;
+            tent.castShadow = true;
+            g.add(tent);
+        } else if (st.kind === 'caravan') {
+            const wagon = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.3, 1.8), woodMat);
+            wagon.position.y = 0.85;
+            wagon.castShadow = true;
+            g.add(wagon);
+            const tarp = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.95, 0.95, 2.3, 8, 1, false, 0, Math.PI),
+                new THREE.MeshStandardMaterial({ color: 0x0e7490, roughness: 0.8, flatShading: true })
+            );
+            tarp.rotation.z = Math.PI / 2;
+            tarp.position.y = 1.5;
+            g.add(tarp);
+        } else if (st.kind === 'arena') {
+            const ringBase = new THREE.Mesh(new THREE.CylinderGeometry(2.5, 2.7, 0.32, 8), darkMetalMat);
+            ringBase.position.y = 0.16;
+            ringBase.receiveShadow = true;
+            g.add(ringBase);
+            for (let i = 0; i < 8; i++) {
+                const a = (i / 8) * Math.PI * 2;
+                const post = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 1.9, 6), steelMat);
+                post.position.set(Math.cos(a) * 2.3, 1.05, Math.sin(a) * 2.3);
+                post.castShadow = true;
+                g.add(post);
+            }
+            const spot = new THREE.Mesh(
+                new THREE.TorusGeometry(2.25, 0.08, 6, 16),
+                new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 1.15 })
+            );
+            spot.rotation.x = Math.PI / 2;
+            spot.position.y = 1.92;
+            g.add(spot);
+        } else if (st.kind === 'supply_crate') {
+            const crateA = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.95, 1.1), woodMat);
+            crateA.position.set(-0.35, 0.48, 0);
+            const crateB = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.85, 0.95), steelMat);
+            crateB.position.set(0.45, 0.43, 0.25);
+            g.add(crateA, crateB);
+        } else if (st.kind === 'spring') {
+            const poolRing = new THREE.Mesh(
+                new THREE.TorusGeometry(0.85, 0.14, 6, 14),
+                new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x06b6d4, emissiveIntensity: 1.15 })
+            );
+            poolRing.rotation.x = Math.PI / 2;
+            poolRing.position.y = 0.12;
+            g.add(poolRing);
+        } else if (st.kind === 'ghost_reactor') {
+            const base = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.9, 1.2, 8), darkMetalMat);
+            base.position.y = 0.6;
+            const core = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.82, 0.82, 2.7, 10),
+                new THREE.MeshStandardMaterial({ color: 0x4ade80, emissive: 0x39ff14, emissiveIntensity: 1.75 })
+            );
+            core.position.y = 1.65;
+            g.add(base, core);
+        } else if (st.kind === 'ghost_terminal') {
+            const consoleMesh = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.9, 1.4), darkMetalMat);
+            consoleMesh.position.y = 0.95;
+            const screen = new THREE.Mesh(
+                new THREE.BoxGeometry(1.1, 0.65, 0.1),
+                new THREE.MeshStandardMaterial({ color: 0xc084fc, emissive: 0xa855f7, emissiveIntensity: 1.5 })
+            );
+            screen.position.set(0.92, 1.25, 0);
+            screen.rotation.y = Math.PI / 2;
+            g.add(consoleMesh, screen);
+        } else if (st.kind === 'ghost_locker') {
+            const bank = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.1, 2.6), steelMat);
+            bank.position.y = 1.05;
+            g.add(bank);
+        } else if (st.kind === 'ghost_meds') {
+            const medBox = new THREE.Mesh(
+                new THREE.BoxGeometry(1.5, 1.1, 1.5),
+                new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.7 })
+            );
+            medBox.position.y = 0.55;
+            g.add(medBox);
+        }
+
+        staticGroup.add(g);
+    }
+
+    // 2) Große Wahrzeichen & Laternen
+    for (const p of props) {
+        if (!p || !isKnown(p.x, p.y)) continue;
+        const [wx, wz] = toWorld(p.x, p.y);
+        const pg = new THREE.Group();
+        pg.position.set(wx, 0, wz);
+
+        if (p.kind === 'watertower') {
+            for (const [lx, lz] of [[-0.9, -0.9], [0.9, -0.9], [-0.9, 0.9], [0.9, 0.9]]) {
+                const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 3.1, 6), steelMat);
+                leg.position.set(lx, 1.55, lz);
+                leg.castShadow = true;
+                pg.add(leg);
+            }
+            const tank = new THREE.Mesh(
+                new THREE.CylinderGeometry(1.35, 1.35, 1.75, 10),
+                new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.75, flatShading: true })
+            );
+            tank.position.y = 3.85;
+            tank.castShadow = true;
+            pg.add(tank);
+            const cap = new THREE.Mesh(new THREE.ConeGeometry(1.5, 0.9, 10), darkMetalMat);
+            cap.position.y = 5.15;
+            pg.add(cap);
+        } else if (p.kind === 'greenhouse') {
+            const dome = new THREE.Mesh(
+                new THREE.SphereGeometry(2.1, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2),
+                new THREE.MeshStandardMaterial({ color: 0x34d399, emissive: 0x059669, emissiveIntensity: 0.5, transparent: true, opacity: 0.65, flatShading: true })
+            );
+            dome.position.y = 1.9;
+            pg.add(dome);
+        } else if (p.kind === 'radar_tower') {
+            const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.65, 3.6, 8), darkMetalMat);
+            tower.position.y = 2.3;
+            pg.add(tower);
+            const dish = new THREE.Mesh(
+                new THREE.ConeGeometry(1.05, 0.55, 8, 1, true),
+                new THREE.MeshStandardMaterial({ color: 0x94a3b8, side: THREE.DoubleSide, metalness: 0.55, roughness: 0.35 })
+            );
+            dish.position.y = 4.35;
+            dish.rotation.x = Math.PI * 0.68;
+            pg.add(dish);
+            if (entityCache && entityCache.cityRadars) {
+                entityCache.cityRadars.push(dish);
+            }
+        } else if (p.kind === 'lamp') {
+            const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 2.2, 6), darkMetalMat);
+            post.position.y = 1.1;
+            const bulbCol = isGhost ? 0xa855f7 : 0xfef08a;
+            const bulb = new THREE.Mesh(
+                new THREE.SphereGeometry(0.18, 6, 5),
+                new THREE.MeshStandardMaterial({ color: bulbCol, emissive: bulbCol, emissiveIntensity: 1.7 })
+            );
+            bulb.position.y = 2.25;
+            pg.add(post, bulb);
+        } else if (p.kind === 'ghost_ruin') {
+            const pillar = new THREE.Mesh(new THREE.BoxGeometry(1.4, 2.9, 1.4), sandWallMat);
+            pillar.position.y = 1.45;
+            pillar.rotation.z = 0.09;
+            pillar.castShadow = true;
+            pg.add(pillar);
+        } else if (p.kind === 'beacon') {
+            const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.16, 3.1, 6), steelMat);
+            mast.position.y = 1.55;
+            const orb = new THREE.Mesh(
+                new THREE.SphereGeometry(0.24, 8, 6),
+                new THREE.MeshStandardMaterial({ color: 0xc084fc, emissive: 0xa855f7, emissiveIntensity: 1.8 })
+            );
+            orb.position.y = 3.2;
+            pg.add(mast, orb);
+        }
+
+        staticGroup.add(pg);
+    }
+}
+

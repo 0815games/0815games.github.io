@@ -28,7 +28,8 @@ import {
     resolveSceneCameraPreset,
     buildCampSceneContent,
     buildTownSceneContent,
-    buildVaultSceneContent
+    buildVaultSceneContent,
+    buildTownWalkableProps
 } from './world3d/scenes_diorama.js';
 
 class World3DController {
@@ -89,6 +90,8 @@ class World3DController {
             radOrbs: [],
             campFlames: [],
             ambientBugs: [],
+            cityRings: [],
+            cityRadars: [],
             stepDust: [],
             weatherPts: null,
             weatherKind: '',
@@ -602,14 +605,15 @@ class World3DController {
     _computeStaticSignature(game) {
         const st = game.state;
         const sec = st.sector ? `${st.sector.x},${st.sector.y}` : '0,0';
-        const expKey = (st.dungeonLevel > 0) ? `d:${st.dungeonLevel}` : `s:${sec}`;
+        const inCityHub = st.inCityHub ? String(st.inCityHub) : '';
+        const expKey = inCityHub ? `city:${inCityHub}` : ((st.dungeonLevel > 0) ? `d:${st.dungeonLevel}` : `s:${sec}`);
         const expStr = (st.explored && st.explored[expKey]) ? String(st.explored[expKey]) : '';
         const expSig = `${expStr.length}:${expStr.slice(-16)}`;
-        const evs = (typeof window !== 'undefined' && window.TerrainSystem && !(st.dungeonLevel > 0))
+        const evs = (!inCityHub && typeof window !== 'undefined' && window.TerrainSystem && !(st.dungeonLevel > 0))
             ? window.TerrainSystem.getSectorEvents(st).map(e => `${e.type}:${e.x},${e.y}:${e.triggered ? 1 : 0}`).join('|')
             : '';
         const mapHash = hashMapStrings(st.currentMap);
-        return `${sec}|${st.dungeonLevel || 0}|${st.currentBiome || ''}|${expSig}|${mapHash}|${evs}`;
+        return `${inCityHub}|${sec}|${st.dungeonLevel || 0}|${st.currentBiome || ''}|${expSig}|${mapHash}|${evs}`;
     }
 
     _buildStaticTerrain(game) {
@@ -617,6 +621,8 @@ class World3DController {
         this.entityCache.towerLights = [];
         this.entityCache.animatedWaterBase = [];
         this.entityCache.ambientBugs = [];
+        this.entityCache.cityRings = [];
+        this.entityCache.cityRadars = [];
         this.floorMesh = null;
         this.hillMesh = null;
         this.rockLowMesh = null;
@@ -630,6 +636,7 @@ class World3DController {
         const biome = st.currentBiome || 'wasteland';
         const pal = getBiomePalette(biome);
         const isDungeon = (st.dungeonLevel || 0) > 0;
+        const inCityHub = Boolean(st.inCityHub);
 
         // Schwebender Diorama-Sockel (Dungeon = dunkler Bunker-/Fels-Kern)
         const plinthTop = new THREE.Mesh(
@@ -679,7 +686,7 @@ class World3DController {
             }
         }
 
-        const expKey = isDungeon ? `d:${st.dungeonLevel}` : (st.sector ? `s:${st.sector.x},${st.sector.y}` : '');
+        const expKey = inCityHub ? `city:${st.inCityHub}` : (isDungeon ? `d:${st.dungeonLevel}` : (st.sector ? `s:${st.sector.x},${st.sector.y}` : ''));
         const expGrid = (typeof window !== 'undefined' && window.ExploredCodec && st.explored && st.explored[expKey])
             ? window.ExploredCodec.decodeGrid(st.explored[expKey], mw * mh)
             : null;
@@ -974,8 +981,13 @@ class World3DController {
             this.staticGroup.add(g);
         }
 
+        // 10b. Begehbare 3D-Stadt-Gebäude, Eingangs-Marker & Wahrzeichen (Phase 1A+)
+        if (inCityHub) {
+            buildTownWalkableProps(this.staticGroup, this.entityCache, st, mw, mh, (tx, ty) => isTileKnown(st, tx, ty, mw, mh, expGrid));
+        }
+
         // 10. Sektor-Terrain-Ereignisse
-        if (!isDungeon && typeof window !== 'undefined' && window.TerrainSystem) {
+        if (!isDungeon && !inCityHub && typeof window !== 'undefined' && window.TerrainSystem) {
             const evs = window.TerrainSystem.getSectorEvents(st);
             for (const ev of evs) {
                 if (!ev || !isTileKnown(st, ev.x, ev.y, mw, mh, expGrid)) continue;
@@ -1170,7 +1182,8 @@ class World3DController {
         const mh = game.MAP_H || 50;
         const map = st.currentMap || [];
         const isDungeon = (st.dungeonLevel || 0) > 0;
-        const expKey = isDungeon ? `d:${st.dungeonLevel}` : (st.sector ? `s:${st.sector.x},${st.sector.y}` : '');
+        const inCityHub = Boolean(st.inCityHub);
+        const expKey = inCityHub ? `city:${st.inCityHub}` : (isDungeon ? `d:${st.dungeonLevel}` : (st.sector ? `s:${st.sector.x},${st.sector.y}` : ''));
         const expGrid = (typeof window !== 'undefined' && window.ExploredCodec && st.explored && st.explored[expKey])
             ? window.ExploredCodec.decodeGrid(st.explored[expKey], mw * mh)
             : null;
@@ -1188,10 +1201,10 @@ class World3DController {
                 else wanderers.push({ x, y });
             }
         }
-        const clouds = (typeof game.radWolkenImSektor === 'function')
+        const clouds = (!inCityHub && typeof game.radWolkenImSektor === 'function')
             ? game.radWolkenImSektor()
-            : (Array.isArray(st.radClouds) ? st.radClouds.filter(c => c && c.sektor && st.sector && c.sektor.x === st.sector.x && c.sektor.y === st.sector.y) : []);
-        const campHere = Boolean(!isDungeon && st.camp && st.camp.sector && st.sector && st.camp.sector.x === st.sector.x && st.camp.sector.y === st.sector.y);
+            : ((!inCityHub && Array.isArray(st.radClouds)) ? st.radClouds.filter(c => c && c.sektor && st.sector && c.sektor.x === st.sector.x && c.sektor.y === st.sector.y) : []);
+        const campHere = Boolean(!isDungeon && !inCityHub && st.camp && st.camp.sector && st.sector && st.camp.sector.x === st.sector.x && st.camp.sector.y === st.sector.y);
         const armorId = st?.equip?.armor?.id || '';
         const weaponId = st?.equip?.weapon?.id || '';
         const compId = st?.companion?.id || '';
@@ -1582,6 +1595,23 @@ class World3DController {
             const ny = ab.cy + (ab.flyer ? Math.sin(t * 3.1) * 0.14 : 0);
             ab.mesh.position.set(nx, ny, nz);
             ab.mesh.rotation.y = -t;
+        }
+        if (this.entityCache.cityRings) {
+            for (const cr of this.entityCache.cityRings) {
+                if (cr.gem) {
+                    cr.gem.rotation.y = timeMs * 0.0025 + cr.phase;
+                    cr.gem.position.y = cr.baseY + Math.sin(timeMs * 0.004 + cr.phase) * 0.1;
+                }
+                if (cr.ring) {
+                    const pulse = 1 + Math.sin(timeMs * 0.0045 + cr.phase) * 0.12;
+                    cr.ring.scale.set(pulse, pulse, 1);
+                }
+            }
+        }
+        if (this.entityCache.cityRadars) {
+            for (const dish of this.entityCache.cityRadars) {
+                dish.rotation.y = timeMs * 0.0011;
+            }
         }
 
         this.orbit.targetX += (wx - this.orbit.targetX) * 0.16;

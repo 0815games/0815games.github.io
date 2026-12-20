@@ -612,6 +612,11 @@ Object.assign(UI, {
                 const step = this.resolveMapMoveDirection(1, 0);
                 moveFn(step.dx, step.dy);
                 return;
+            } else if ((e.key === 'e' || e.key === 'E' || e.key === 'Enter') && !Game.state.inDialog && window.TownHub && window.TownHub.isActive(Game.state)) {
+                if (window.TownHub.interactNearby(Game)) {
+                    e.preventDefault();
+                    return;
+                }
             }
             else if (e.key === '+' || e.key === '=') { this.zoomSectorMap(0.15); return; }
             else if (e.key === '-') { this.zoomSectorMap(-0.15); return; }
@@ -755,6 +760,22 @@ Object.assign(UI, {
         if (!t) return null;
         const px = Game.state.player ? Game.state.player.x : 0;
         const py = Game.state.player ? Game.state.player.y : 0;
+
+        if (typeof window !== 'undefined' && window.TownHub && window.TownHub.isActive(Game.state)) {
+            const isGhost = Game.state.inCityHub === 'ghost_city';
+            const distCity = Math.hypot(tx - px, ty - py);
+            if (!isGhost || distCity <= 8) {
+                const stHit = window.TownHub.getStationAt(Game.state, tx, ty);
+                if (stHit) {
+                    return { label: `${stHit.icon} ${stHit.label}`, interactive: true };
+                }
+                const npc = Array.isArray(Game.state.townNpcs) && Game.state.townNpcs.find(n => n && n.x === tx && n.y === ty);
+                if (npc) {
+                    return { label: `💬 ${npc.name} (Ansprechen)`, interactive: true };
+                }
+            }
+        }
+
         const elev = (typeof window !== 'undefined' && window.TerrainSystem)
             ? window.TerrainSystem.getTacticalElevation(Game.state, px, py)
             : { losBonus: 0 };
@@ -817,10 +838,13 @@ Object.assign(UI, {
         if (tx < 0 || tx >= mw || ty < 0 || ty >= mh) return null;
         if (sx === tx && sy === ty) return null;
         const inDungeon = (Game.state.dungeonLevel || 0) > 0;
+        const inCityHub = Boolean(typeof window !== 'undefined' && window.TownHub && window.TownHub.isActive(Game.state));
         const blocked = inDungeon
             ? new Set(['#', '^', 'Y', 't', '~'])
-            : new Set(['#', 't']);
-        const stopOnTile = new Set(['X', 'M', 'W', 'V', 'C', 'O', 'Z', 'G', 'S', 'H', 'A', 'R', 'K', 'N', 'v', 'E', 'b', 'p', '!']);
+            : (inCityHub ? new Set(['#', 't', '~']) : new Set(['#', 't']));
+        const stopOnTile = inCityHub
+            ? new Set(['W', 'E'])
+            : new Set(['X', 'M', 'W', 'V', 'C', 'O', 'Z', 'G', 'S', 'H', 'A', 'R', 'K', 'N', 'v', 'E', 'b', 'p', '!']);
         const targetTile = map[ty] && map[ty][tx];
         if (blocked.has(targetTile)) return null;
 
@@ -878,7 +902,25 @@ Object.assign(UI, {
         if (typeof this.istBlockierendesOverlayOffen === 'function' && this.istBlockierendesOverlayOffen()) return false;
         const px = Game.state.player ? Game.state.player.x : 0;
         const py = Game.state.player ? Game.state.player.y : 0;
-        const path = this._findSectorPath(px, py, tx, ty);
+
+        let goalX = tx;
+        let goalY = ty;
+        if (typeof window !== 'undefined' && window.TownHub && window.TownHub.isActive(Game.state)) {
+            const clickedSt = window.TownHub.getStationAt(Game.state, tx, ty);
+            if (clickedSt) {
+                if (px === clickedSt.x && py === clickedSt.y) {
+                    window.TownHub.triggerStation(Game, clickedSt);
+                    return true;
+                }
+                goalX = clickedSt.x;
+                goalY = clickedSt.y;
+                if (Game.state._cityPadCooldownKey === `${goalX},${goalY}`) {
+                    delete Game.state._cityPadCooldownKey;
+                }
+            }
+        }
+
+        const path = this._findSectorPath(px, py, goalX, goalY);
         if (!path || !path.length) return false;
 
         this.cancelSectorAutoWalk();

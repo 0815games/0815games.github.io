@@ -36,6 +36,7 @@ export const ORDER = [
   'src/game/game_core.js',
   'src/game/game_terrain.js',
   'src/game/game_map.js',
+  'src/game/game_town_hub.js',
   'src/game/world_air.js',
   'src/game/game_render.js',
   'src/game/world3d_bridge.js',

@@ -9,7 +9,8 @@ import {
   resolveSceneCameraPreset,
   buildCampSceneContent,
   buildTownSceneContent,
-  buildVaultSceneContent
+  buildVaultSceneContent,
+  buildTownWalkableProps
 } from '../src/game/world3d/scenes_diorama.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -189,3 +190,165 @@ test('v15.24: UI bindet 3D-Szenen in Lager, Städte & Vault-Einzug ein und läss
   await UI.switchView('char').catch(() => {});
   assert.ok(unmountSceneCalls >= 1, 'Verlassen auf andere Views räumt #scene-3d-canvas sauber ab');
 });
+
+test('v15.24+: Begehbare 3D-Städte & Geisterstadt mit Pfadfindung, Stationen, NPCs & Rückkehr ins Ödland', async () => {
+  const { window, dom } = loadBundle(APP_PATH);
+  try {
+  window.eval(readFileSync(WORLD3D_PATH, 'utf8'));
+  const { document, UI, Game, World3D, TownHub } = window;
+  const engine = window.World3DEngine;
+
+  document.body.innerHTML = `<div id="view-container"></div><div id="ui-dialog-overlay"></div>`;
+  UI.els = { view: document.getElementById('view-container') };
+
+  // 1. Alle 4 Layouts + 3D-Gebäude-Erzeugung prüfen
+  for (const cid of ['rusty_springs', 'new_arroyo', 'steel_citadel', 'ghost_city']) {
+    const built = TownHub.buildLayout(cid, 50, 50);
+    assert.equal(built.map.length, 50, `${cid}: 50 Zeilen`);
+    assert.equal(built.map[0].length, 50, `${cid}: 50 Spalten`);
+    assert.equal(built.map[40][25], 'E', `${cid}: Ausgangstor liegt bei (25,40)`);
+    assert.equal(built.map[built.spawn.y][built.spawn.x], '=', `${cid}: Spawnpunkt ist begehbare Straße`);
+    assert.ok(built.stations.length >= 6, `${cid}: mindestens 6 begehbare Stationen`);
+
+    const staticGroup = new THREE.Group();
+    const cache = { cityRings: [], cityRadars: [] };
+    const stObj = {
+      inCityHub: cid,
+      currentCityId: cid === 'ghost_city' ? 'rusty_springs' : cid,
+      currentBiome: built.meta.biome,
+      currentMap: built.map,
+      townStations: built.stationMap,
+      townNpcs: built.npcs,
+      townProps: built.props
+    };
+    window.World3DEngine.staticGroup = staticGroup;
+    window.World3DEngine._sharedGeo = window.World3DEngine._sharedGeo && Object.keys(window.World3DEngine._sharedGeo).length
+      ? window.World3DEngine._sharedGeo
+      : { box1: new THREE.BoxGeometry(1,1,1) };
+    buildTownWalkableProps(staticGroup, cache, stObj, 50, 50);
+    assert.ok(cache.cityRings.length >= 6, `${cid}: Eingangsringe im 3D-Terrain gebaut`);
+    assert.ok(staticGroup.children.length >= 12, `${cid}: 3D-Gebäude & Wahrzeichen im Stadt-Terrain platziert`);
+    if (cid === 'steel_citadel') {
+      assert.ok(cache.cityRadars.length >= 1, 'Stahl-Zitadelle baut animierten 3D-Kommandoradar');
+    }
+  }
+
+  // 2. Begehbarer Spielfluss im 3D-Modus (Portal -> Laufen -> Station öffnen -> Zurück -> Tor verlassen)
+  World3D.isEnabled = () => true;
+  World3D.ensureReadyForMapView = () => true;
+  World3D.ensureReadyForScene = () => true;
+  World3D.unmount = () => {};
+  World3D.unmountScene = () => {};
+  UI.enterCityCinematic = (cb) => cb();
+  Game.initCanvas = () => {};
+  Game.renderStaticMap = () => {};
+  UI.drawVaultBoy = () => {};
+  UI.refreshSocialNoticeNow = () => {};
+  UI.starteAfkSchutz = () => {};
+
+  const outerMap = Array.from({ length: 50 }, () => Array(50).fill('.'));
+  outerMap[12][15] = 'C';
+  Game.worldData = { '2,3': { layout: outerMap, biome: 'wasteland' } };
+  Game.state = {
+    view: 'map',
+    lvl: 5,
+    hp: 60,
+    maxHp: 80,
+    rads: 0,
+    caps: 350,
+    sector: { x: 2, y: 3 },
+    player: { x: 15, y: 12, rot: 0 },
+    currentMap: outerMap,
+    currentBiome: 'wasteland',
+    explored: { 's:2,3': 'marker_outer' },
+    visitedSectors: ['2,3'],
+    inventory: [],
+    storage: [],
+    equip: {},
+    stats: { STR: 5, PER: 5, END: 5, CHA: 5, INT: 5, AGI: 5, LUC: 5 },
+    activeQuests: [],
+    completedQuests: []
+  };
+
+  Game.enterCity('rusty_springs');
+  await new Promise(r => setTimeout(r, 15));
+
+  assert.equal(Game.state.inCityHub, 'rusty_springs', 'Im 3D-Modus betritt der Spieler direkt die begehbare Stadt');
+  assert.equal(Game.state.view, 'map', 'Begehbare 3D-Stadt läuft direkt in der Karten-/3D-Ansicht');
+  assert.equal(Game.state.savedPosition.x, 15, 'Außenwelt-Position X wird sicher gemerkt');
+  assert.equal(Game.state.savedPosition.y, 12, 'Außenwelt-Position Y wird sicher gemerkt');
+  assert.equal(Game.state.sectorExploredCache['s:2,3'], 'marker_outer', 'Außenwelt-Erkundung wird gecacht');
+  assert.ok(document.getElementById('city-hub-banner') && !document.getElementById('city-hub-banner').classList.contains('hidden'), 'Stadt-HUD-Banner ist sichtbar');
+
+  // Pfadfindung vom Tor zu Moiras Handelsposten (Eingang 14,24) inkl. Klick auf das Gebäude selbst (12,23)
+  const pathToShop = UI._findSectorPath(Game.state.player.x, Game.state.player.y, 14, 24);
+  assert.ok(Array.isArray(pathToShop) && pathToShop.length > 5, 'A* findet einen gültigen Weg zu Moiras Handelsposten');
+  const tipShop = UI._describeMapTile(12, 23);
+  assert.ok(tipShop && tipShop.label.includes('MOIRAS HANDELSPOSTEN'), 'Gebäude-Footprint zeigt den Laden-Tooltip');
+
+  // Zufallskämpfe in der Stadt sind sicher aus (auch bei Math.random = 0)
+  const origRandom = Math.random;
+  Math.random = () => 0;
+  let combatTriggered = false;
+  const origStartCombat = Game.startCombat;
+  Game.startCombat = () => { combatTriggered = true; };
+
+  // Auf Straße laufen & Bürger ansprechen
+  Game.move(0, -1); // 25,37
+  assert.equal(Game.state.player.y, 37, 'Spieler bewegt sich frei auf der Stadtstraße');
+  assert.equal(combatTriggered, false, 'In sicheren Städten gibt es keine Zufallskämpfe');
+
+  // Direkt neben ein Station-Pad stellen -> Interaktions-Button erscheint & Klick öffnet Shop
+  Game.state.player.x = 15;
+  Game.state.player.y = 24;
+  UI.update(true);
+  const interactBtn = document.getElementById('city-hub-interact');
+  assert.ok(interactBtn && !interactBtn.classList.contains('hidden') && interactBtn.textContent.includes('MOIRAS'), 'Interaktions-Button erscheint direkt vor der Station');
+
+  // Ein Schritt westwärts auf (14,24) betritt automatisch den Handelsposten
+  Game.move(-1, 0);
+  await new Promise(r => setTimeout(r, 15));
+  assert.equal(Game.state.view, 'shop', 'Einlaufen in Moiras Handelsposten öffnet den Shop');
+
+  // ZURÜCK bringt den Spieler wieder direkt vor den Handelsposten in die 3D-Stadt
+  UI.backFromCityService();
+  await new Promise(r => setTimeout(r, 15));
+  assert.equal(Game.state.view, 'map', 'backFromCityService kehrt in die begehbare 3D-Stadt zurück');
+  assert.equal(Game.state.inCityHub, 'rusty_springs');
+  assert.equal(Game.state.player.x, 15);
+  assert.equal(Game.state.player.y, 24);
+  assert.equal(Game.state._cityPadCooldownKey, '14,24', 'Pad-Cooldown verhindert Endlos-Wiedereintritt');
+
+  // Durch das Südtor (25,40) hinauslaufen -> Rückkehr an Außenwelt-Position & Erkundung wiederhergestellt
+  Game.state.player.x = 25;
+  Game.state.player.y = 39;
+  Game.move(0, 1);
+  await new Promise(r => setTimeout(r, 15));
+  assert.equal(Game.state.inCityHub, undefined, 'Verlassen am Stadttor beendet den Stadt-Hub');
+  assert.equal(Game.state.player.x, 15);
+  assert.equal(Game.state.player.y, 12);
+  assert.ok(String(Game.state.explored['s:2,3']).includes('marker_outer'), 'Außenwelt-Erkundung bleibt exakt erhalten');
+
+  // 3. Geisterstadt im 3D-Modus ebenfalls begehbar
+  Game.enterGhostCity();
+  await new Promise(r => setTimeout(r, 15));
+  assert.equal(Game.state.inCityHub, 'ghost_city', 'Auch die Geisterstadt ist im 3D-Modus direkt begehbar');
+  assert.equal(Game.state.view, 'map');
+  Game.leaveGhostCity();
+  await new Promise(r => setTimeout(r, 15));
+  assert.equal(Game.state.inCityHub, undefined);
+
+  // 4. 2D-Modus bleibt klassisches Menü
+  World3D.isEnabled = () => false;
+  Game.enterCity('new_arroyo');
+  assert.equal(Game.state.view, 'city', 'Im 2D-Modus bleibt das klassische Stadt-Menü erhalten');
+
+  Math.random = origRandom;
+  Game.startCombat = origStartCombat;
+  } finally {
+    if (window.Game?.loopId) { window.cancelAnimationFrame(window.Game.loopId); window.Game.loopId = null; }
+    if (window.Game?.saveTimer) { clearTimeout(window.Game.saveTimer); window.Game.saveTimer = null; }
+    if (window.UI?.beendeAfkSchutz) window.UI.beendeAfkSchutz();
+  }
+});
+

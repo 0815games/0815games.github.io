@@ -36,12 +36,18 @@ Object.assign(UI, {
                     <div id="hud-elevation-badge" class="hidden shrink-0 bg-black/90 border border-yellow-500/80 rounded px-1.5 py-0.5 text-[10px] sm:text-[11px] font-mono font-bold text-yellow-300 tracking-wider leading-none shadow-[0_0_8px_rgba(250,204,21,0.3)] whitespace-nowrap pointer-events-none" title="Erhöhte Position: +2 Felder Sichtradius, +10% Fernkampf-V.A.T.S. und -30% bodennahe RAD-Wolken">▲ ANHÖHE</div>
                 </div>
                 <div class="sector-hud-stack absolute inset-3 flex flex-col justify-between items-start gap-2 z-20 pointer-events-none">
+                    <div id="city-hub-banner" class="hidden no-joystick pointer-events-auto bg-black/90 border-2 border-cyan-500/80 rounded px-2.5 py-1 shadow-[0_0_14px_rgba(34,211,238,0.35)] flex flex-wrap items-center gap-2 max-w-[78vw]">
+                        <span data-city-label class="text-xs sm:text-sm font-vt323 font-bold tracking-wider text-cyan-300 uppercase whitespace-nowrap">STADT</span>
+                        <button type="button" data-city-menu class="action-button px-2 py-0.5 text-[11px] border-yellow-500/80 text-yellow-300" title="Schnell-Menü dieser Stadt öffnen">📋 MENÜ</button>
+                        <button type="button" data-city-exit class="action-button px-2 py-0.5 text-[11px] border-red-500/80 text-red-300" title="Stadt verlassen und ins Ödland zurückkehren">🚪 VERLASSEN</button>
+                    </div>
                     <button id="btn-camp-overlay" type="button" class="hidden pointer-events-auto bg-black/90 border-2 border-green-500 text-green-500 px-2.5 py-1.5 hover:bg-green-900 transition-all shadow-[0_0_15px_rgba(57,255,20,0.4)] cursor-pointer flex flex-col items-center">
                         <span class="text-xl leading-none">⛺</span>
                         <span class="text-xs font-bold leading-tight">BAUEN</span>
                     </button>
                     <div id="hud-mission-tracker" role="button" tabindex="0" class="hidden mt-auto" onclick="UI.toggleView('quests')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();UI.toggleView('quests');}" title="Missionen öffnen"></div>
                 </div>
+                <button id="city-hub-interact" type="button" class="hidden no-joystick pointer-events-auto absolute bottom-16 sm:bottom-[60px] left-1/2 -translate-x-1/2 z-20 bg-black/95 border-2 border-[#39ff14] text-[#39ff14] px-3.5 py-1.5 rounded font-mono text-xs sm:text-sm font-bold tracking-wider shadow-[0_0_16px_rgba(57,255,20,0.5)] hover:bg-green-950/80 whitespace-nowrap"></button>
                 <div id="hud-quickbar" class="no-joystick absolute bottom-3 left-3 sm:left-1/2 sm:-translate-x-1/2 z-20 flex flex-wrap items-center gap-1 pointer-events-auto"></div>
                 <div id="map-zoom-hud" class="no-joystick absolute bottom-3 right-3 z-20 flex flex-col items-end gap-1 pointer-events-none">
                     <div id="map-tile-tooltip" class="hidden px-2 py-0.5 bg-black/90 border border-green-700 text-[#39ff14] font-mono text-xs rounded shadow-[0_0_8px_rgba(57,255,20,0.3)] whitespace-nowrap"></div>
@@ -207,17 +213,65 @@ Object.assign(UI, {
             this.els.ammo.setAttribute('aria-label', ammoType ? `${ammoName}: ${ammoCount}` : 'Keine Munition benötigt');
         }
 
+        // Begehbare 3D-Stadt HUD & Interaktions-Button
+        const cityBanner = document.getElementById('city-hub-banner');
+        const cityInteract = document.getElementById('city-hub-interact');
+        const inCityHub = Boolean(window.TownHub && window.TownHub.isActive(Game.state) && Game.state.view === 'map');
+        if (cityBanner) {
+            if (inCityHub) {
+                const cid = Game.state.inCityHub;
+                const meta = window.TownHub.getMeta(cid);
+                cityBanner.classList.remove('hidden');
+                cityBanner.style.borderColor = meta.accent || '#22d3ee';
+                const lbl = cityBanner.querySelector('[data-city-label]');
+                if (lbl) {
+                    const rep = (window.CityReputation && !meta.isGhost && typeof window.CityReputation.getRank === 'function')
+                        ? window.CityReputation.getRank(Game.state, cid).label
+                        : meta.badge;
+                    lbl.textContent = `${meta.isGhost ? '☢️' : '🏛️'} ${meta.name} · ${rep}`;
+                }
+                const menuBtn = cityBanner.querySelector('[data-city-menu]');
+                if (menuBtn) {
+                    menuBtn.onclick = () => {
+                        if (cid === 'ghost_city') UI.switchView('ghost_city');
+                        else UI.switchView('city').then(() => { if (UI.renderCity) UI.renderCity(cid); });
+                    };
+                }
+                const exitBtn = cityBanner.querySelector('[data-city-exit]');
+                if (exitBtn) {
+                    exitBtn.onclick = () => {
+                        if (cid === 'ghost_city' && typeof Game.leaveGhostCity === 'function') Game.leaveGhostCity();
+                        else if (typeof Game.leaveCity === 'function') Game.leaveCity();
+                    };
+                }
+            } else {
+                cityBanner.classList.add('hidden');
+            }
+        }
+        if (cityInteract) {
+            const nearbySt = inCityHub ? window.TownHub.getNearbyStation(Game.state) : null;
+            if (nearbySt) {
+                cityInteract.classList.remove('hidden');
+                cityInteract.textContent = `[E] ${nearbySt.icon} ${nearbySt.label}`;
+                cityInteract.style.borderColor = nearbySt.color || '#39ff14';
+                cityInteract.onclick = () => window.TownHub.triggerStation(Game, nearbySt);
+            } else {
+                cityInteract.classList.add('hidden');
+                cityInteract.onclick = null;
+            }
+        }
+
         // Camp Button: vor dem Bau = BAUEN; danach = reine Schnell-Navigation zum Zelt auf der Karte.
         const campBtn = document.getElementById('btn-camp-overlay');
         if(campBtn) {
-            const campDeployed = !!(Game.state.camp && Game.state.camp.sector);
+            const campDeployed = !inCityHub && !!(Game.state.camp && Game.state.camp.sector);
             const campNavActive = Boolean(
                 campDeployed && navObj &&
                 Number(navObj.x) === Number(Game.state.camp.sector.x) &&
                 Number(navObj.y) === Number(Game.state.camp.sector.y) &&
                 navObj.type === 'CAMP'
             );
-            const campBlocked = !campDeployed && window.GameCampRules && window.GameCampRules.blockReason(Game.state);
+            const campBlocked = inCityHub || (!campDeployed && window.GameCampRules && window.GameCampRules.blockReason(Game.state));
             const campMode = campDeployed
                 ? (campNavActive ? 'nav-on' : 'nav-off')
                 : ((hasCampKit && !campBlocked) ? 'build' : 'hidden');

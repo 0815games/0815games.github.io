@@ -43,7 +43,12 @@ export function getBiomePalette(biome) {
 }
 
 export function isTileKnown(state, x, y, mw, mh, expGrid) {
-    if (!state || !state.explored) return false;
+    if (!state) return false;
+    if (state.inCityHub) {
+        if (state.inCityHub !== 'ghost_city') return true;
+        return Boolean(expGrid && expGrid[y * mw + x] && expGrid[y * mw + x] !== ' ');
+    }
+    if (!state.explored) return false;
     if (expGrid && expGrid[y * mw + x] && expGrid[y * mw + x] !== ' ') return true;
     const secPre = (state.sector && !(state.dungeonLevel > 0))
         ? `${state.sector.x},${state.sector.y}:`
