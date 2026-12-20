@@ -363,6 +363,7 @@ export function buildCampSceneContent(root, opts = {}, state = null) {
 export function buildTownSceneContent(root, opts = {}, state = null) {
     disposeGroupMeshes(root);
     const cityId = opts.cityId === 'ghost_city' ? 'ghost_city' : (opts.cityId || state?.currentCityId || 'rusty_springs');
+    const subView = String(opts.subView || 'city');
     const isGhost = cityId === 'ghost_city';
     const isArroyo = cityId === 'new_arroyo';
     const isCitadel = cityId === 'steel_citadel';
@@ -372,8 +373,194 @@ export function buildTownSceneContent(root, opts = {}, state = null) {
         spores: [],
         lights: [],
         companions: [],
-        beacons: []
+        beacons: [],
+        scanBar: null,
+        sparkCore: null
     };
+
+    // Phase 1E: Dedizierte 3D-Innenraum-Bühnen für Klinik, Werkbank & Handelsposten
+    if (!isGhost && (subView === 'clinic' || subView === 'crafting' || subView === 'shop')) {
+        const preset = resolveSceneCameraPreset('town', { cityId, subView });
+        const cx = preset.look[0];
+        const cz = preset.look[2];
+        const room = new THREE.Group();
+        room.position.set(cx, 0, cz);
+
+        const floorCol = subView === 'clinic' ? 0x0f241c : (subView === 'crafting' ? 0x1e242b : 0x3b2c1e);
+        const roomFloor = new THREE.Mesh(
+            new THREE.BoxGeometry(3.8, 0.22, 2.8),
+            new THREE.MeshStandardMaterial({ color: floorCol, roughness: 0.85, flatShading: true })
+        );
+        roomFloor.position.y = -0.11;
+        roomFloor.receiveShadow = true;
+        room.add(roomFloor);
+
+        const backWallCol = subView === 'clinic' ? 0xcbd5e1 : (subView === 'crafting' ? 0x334155 : 0x573b26);
+        const backWall = new THREE.Mesh(
+            new THREE.BoxGeometry(3.8, 1.85, 0.16),
+            new THREE.MeshStandardMaterial({ color: backWallCol, roughness: 0.82, flatShading: true })
+        );
+        backWall.position.set(0, 0.92, -1.32);
+        room.add(backWall);
+
+        if (subView === 'clinic') {
+            // Auto-Doc Liege + beweglicher Scan-Bogen + Monitor + Doc-NPC
+            const bed = new THREE.Mesh(
+                new THREE.BoxGeometry(1.65, 0.34, 0.72),
+                new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.65, flatShading: true })
+            );
+            bed.position.set(-0.25, 0.25, 0.1);
+            room.add(bed);
+            const pillow = new THREE.Mesh(
+                new THREE.BoxGeometry(0.32, 0.12, 0.56),
+                new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.8 })
+            );
+            pillow.position.set(-0.85, 0.48, 0.1);
+            room.add(pillow);
+
+            const archMat = new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x0891b2, emissiveIntensity: 0.8 });
+            const arch = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.05, 6, 14, Math.PI), archMat);
+            arch.rotation.y = Math.PI / 2;
+            arch.position.set(-0.25, 0.42, 0.1);
+            room.add(arch);
+
+            const scanBar = new THREE.Mesh(
+                new THREE.BoxGeometry(0.12, 0.05, 0.74),
+                new THREE.MeshStandardMaterial({ color: 0x39ff14, emissive: 0x39ff14, emissiveIntensity: 1.6 })
+            );
+            scanBar.position.set(-0.25, 0.92, 0.1);
+            room.add(scanBar);
+            anim.scanBar = scanBar;
+
+            const crossMat = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xdc2626, emissiveIntensity: 1.2 });
+            const cH = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.16, 0.06), crossMat);
+            cH.position.set(0, 1.35, -1.2);
+            room.add(cH);
+            const cV = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.54, 0.06), crossMat);
+            cV.position.set(0, 1.35, -1.2);
+            room.add(cV);
+
+            const doc = buildWandererGroup(0xf8fafc, 0x94a3b8);
+            doc.position.set(1.05, 0, -0.35);
+            doc.rotation.y = -0.35;
+            room.add(doc);
+
+            const medLight = new THREE.PointLight(0x22d3ee, 2.8, 7);
+            medLight.position.set(0, 1.8, 0.4);
+            room.add(medLight);
+            anim.lights.push(medLight);
+        } else if (subView === 'crafting') {
+            // Stahl-Werkbank + Schraubstock + Laser-Schweißarm + Funken + Blaupause
+            const bench = new THREE.Mesh(
+                new THREE.BoxGeometry(2.15, 0.16, 0.95),
+                new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.78, flatShading: true })
+            );
+            bench.position.set(0, 0.58, 0.08);
+            room.add(bench);
+            for (const [lx, lz] of [[-0.9, -0.3], [0.9, -0.3], [-0.9, 0.45], [0.9, 0.45]]) {
+                const leg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.56, 0.12), new THREE.MeshStandardMaterial({ color: 0x475569 }));
+                leg.position.set(lx, 0.28, lz);
+                room.add(leg);
+            }
+            const vise = new THREE.Mesh(
+                new THREE.BoxGeometry(0.30, 0.22, 0.24),
+                new THREE.MeshStandardMaterial({ color: 0xdc2626, metalness: 0.55, roughness: 0.35 })
+            );
+            vise.position.set(-0.72, 0.77, 0.28);
+            room.add(vise);
+
+            const blueprint = new THREE.Mesh(
+                new THREE.BoxGeometry(0.82, 0.03, 0.54),
+                new THREE.MeshStandardMaterial({ color: 0x0284c7, emissive: 0x22d3ee, emissiveIntensity: 0.75 })
+            );
+            blueprint.position.set(0.38, 0.68, 0.12);
+            room.add(blueprint);
+
+            const gunStock = new THREE.Mesh(
+                new THREE.BoxGeometry(0.68, 0.14, 0.10),
+                new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.75, roughness: 0.25 })
+            );
+            gunStock.position.set(-0.08, 0.75, 0.14);
+            room.add(gunStock);
+
+            const armBase = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.08, 0.10, 0.72, 8),
+                new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.6 })
+            );
+            armBase.position.set(-0.22, 1.0, -0.25);
+            armBase.rotation.x = 0.45;
+            room.add(armBase);
+
+            const sparkCore = new THREE.Mesh(
+                new THREE.OctahedronGeometry(0.12, 0),
+                new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xf97316, emissiveIntensity: 2.0 })
+            );
+            sparkCore.position.set(-0.08, 0.88, 0.14);
+            room.add(sparkCore);
+            anim.sparkCore = sparkCore;
+
+            const pegBoard = new THREE.Mesh(
+                new THREE.BoxGeometry(1.75, 0.72, 0.06),
+                new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.9 })
+            );
+            pegBoard.position.set(0, 1.25, -1.2);
+            room.add(pegBoard);
+
+            const weldLight = new THREE.PointLight(0xfacc15, 2.6, 6);
+            weldLight.position.set(0, 1.5, 0.5);
+            room.add(weldLight);
+            anim.lights.push(weldLight);
+        } else {
+            // Handelsposten-Tresen + Kasse + Auslagenregal + Händler-NPC
+            const counter = new THREE.Mesh(
+                new THREE.BoxGeometry(2.35, 0.74, 0.68),
+                new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.85, flatShading: true })
+            );
+            counter.position.set(0, 0.37, 0.22);
+            room.add(counter);
+
+            const register = new THREE.Mesh(
+                new THREE.BoxGeometry(0.42, 0.28, 0.32),
+                new THREE.MeshStandardMaterial({ color: 0xca8a04, metalness: 0.6, roughness: 0.35 })
+            );
+            register.position.set(0.58, 0.88, 0.22);
+            room.add(register);
+
+            const crate = new THREE.Mesh(
+                new THREE.BoxGeometry(0.45, 0.28, 0.36),
+                new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.75, flatShading: true })
+            );
+            crate.position.set(-0.55, 0.88, 0.22);
+            room.add(crate);
+
+            const shelf = new THREE.Mesh(
+                new THREE.BoxGeometry(2.2, 1.15, 0.32),
+                new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.88, flatShading: true })
+            );
+            shelf.position.set(0, 0.85, -1.05);
+            room.add(shelf);
+            for (const [bx, col] of [[-0.65, 0xef4444], [-0.2, 0x39ff14], [0.25, 0x22d3ee], [0.7, 0xfacc15]]) {
+                const bottle = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.06, 0.08, 0.28, 8),
+                    new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.7 })
+                );
+                bottle.position.set(bx, 1.18, -0.88);
+                room.add(bottle);
+            }
+
+            const trader = buildWandererGroup(0xd97706, 0x451a03);
+            trader.position.set(0, 0, -0.45);
+            room.add(trader);
+
+            const shopLight = new THREE.PointLight(0xfef08a, 2.8, 7);
+            shopLight.position.set(0, 1.85, 0.55);
+            room.add(shopLight);
+            anim.lights.push(shopLight);
+        }
+
+        root.add(room);
+        return anim;
+    }
 
     const floorCol = isGhost ? 0x1e1628 : (isArroyo ? 0x2c5634 : (isCitadel ? 0x333b44 : 0x5c4a35));
     const plinthCol = isGhost ? 0x120a1c : (isArroyo ? 0x233827 : (isCitadel ? 0x1e252d : 0x3b2d20));

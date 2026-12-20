@@ -254,3 +254,45 @@ export function buildDungeonInteriorDetails(staticGroup, entityCache, st, mw, mh
         }
     }
 }
+
+export function buildDungeonPortalPreviewContent(root, dungeonType = 'cave') {
+    while (root.children.length > 0) {
+        const ch = root.children[0];
+        root.remove(ch);
+    }
+    const dtype = String(dungeonType || 'cave');
+    const theme = getDungeonTheme(dtype, 1);
+
+    const g = new THREE.Group();
+    const base = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.1, 1.25, 0.22, 12),
+        new THREE.MeshStandardMaterial({ color: theme.floorA, roughness: 0.9, flatShading: true })
+    );
+    base.position.y = -0.34;
+    g.add(base);
+
+    const pillarMat = new THREE.MeshStandardMaterial({ color: theme.wallCol, roughness: 0.78, flatShading: true });
+    for (const px of [-0.72, 0.72]) {
+        const p = new THREE.Mesh(new THREE.BoxGeometry(0.36, theme.wallHeight * 1.1, 0.36), pillarMat);
+        p.position.set(px, (theme.wallHeight * 1.1) / 2 - 0.23, -0.25);
+        g.add(p);
+    }
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.24, 0.38), pillarMat);
+    lintel.position.set(0, theme.wallHeight * 1.1 - 0.12, -0.25);
+    g.add(lintel);
+
+    const sign = new THREE.Mesh(
+        new THREE.BoxGeometry(0.95, 0.12, 0.42),
+        new THREE.MeshStandardMaterial({ color: theme.wallAccent, emissive: theme.wallAccent, emissiveIntensity: 1.3 })
+    );
+    sign.position.set(0, theme.wallHeight * 1.1 - 0.12, -0.24);
+    g.add(sign);
+
+    const portalProp = buildDungeonPoiProp('v', dtype);
+    portalProp.position.set(0, -0.22, 0.28);
+    portalProp.scale.setScalar(0.88);
+    g.add(portalProp);
+
+    root.add(g);
+    return { itemMesh: g, theme };
+}
