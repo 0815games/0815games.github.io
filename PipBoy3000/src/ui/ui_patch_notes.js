@@ -34,12 +34,12 @@ window.GameData.RELEASED_PATCHES = [
   {
     version: '15.25',
     datum: '2026-11-24',
-    title: '3D-Innenräume, Bestiarium-Scanner, 3D-Laufpfad & Reaktives Welthologramm (Phase 1E–2C)',
+    title: '3D-Innenräume, Bestiarium-Scanner, 3D-Laufpfad & GLB-Hybrid-Pipeline (Phase 1E–2D)',
     punkte: [
       '3D-Stadt-Innenräume (`src/game/world3d/scenes_diorama.js`, `src/game/world3d_engine.js`, `src/ui/ui_view_town.js`): Klinik (Auto-Doc-Liege mit bewegtem Scan-Bogen & Arzt), Werkbank (Stahl-Schraubstock, Blaupause & funkelnder Laser-Schweißarm) und Handelsposten (Tresen, Kasse, Nuka-Regal & Händler) besitzen jetzt dedizierte 3D-Innenraum-Bühnen.',
       '3D-Dungeon-Eingang, Karawanen-Händler & Bestiarium (`src/game/world3d/dungeon_props.js`, `preview_models.js`, `src/wiki/wiki_render.js`, `src/ui/ui_render_overlays.js`): Dungeon-Eingang, Karawane und alle 19 Bestiarium-Kreaturen sind drehbar in 3D inspizierbar, samt weicher Begegnungskamera.',
-      'Lebendige 3D-Oberwelt, Laufpfad & Taktik (`src/game/world3d_engine.js`): Karawanen fahren als 3D-Planwagen mit Laterne, Koop-Partner tragen vollwertige 3D-Gefährten-Modelle mit Halo, Rüstungswechsel über `equip.body` aktualisieren sofort den 3D-Avatar, Lagerfeuer senden Glutfunken, der Hover-Ring färbt sich taktisch nach Zieltyp, und auf der 3D-Sektorkarte zeigt `pathGroup` den A*-Laufpfad schon beim Hovern und während des Auto-Walks live auf Höhenniveau.',
-      '3D-Weltkarten-Atmosphäre & V.A.T.S.-Feedback (`src/game/world3d_engine.js`): Das 3D-Welthologramm rendert treibende 3D-RAD-Wolken und aktive Wetterfront-Sturmbänder; im 3D-V.A.T.S. liefern waffenspezifische VFX, Crit-Boden-Schockwellen sowie rot glühende Verkrüppelungs- & Blutungs-Markierungen klares Kampf-Feedback.'
+      'Lebendige 3D-Oberwelt, Laufpfad & Welthologramm (`src/game/world3d_engine.js`): Karawanen fahren als 3D-Planwagen mit Laterne, Koop-Partner tragen vollwertige 3D-Gefährten-Modelle mit Halo, Rüstungswechsel über `equip.body` aktualisieren sofort den 3D-Avatar, Lagerfeuer senden Glutfunken, `pathGroup` zeichnet den A*-Laufpfad auf Höhenniveau und das 3D-Welthologramm zeigt treibende RAD-Wolken sowie Wetterfront-Sturmbänder.',
+      'Reaktives 3D-V.A.T.S. & GLB-Hybrid-Pipeline (`src/game/world3d/asset_loader.js`, `src/game/world3d_engine.js`): Waffenspezifische 3D-VFX, Crit-Schockwellen, Kamera-Rückstoß-Kick, Biometrie-Scan-Ring, rot leuchtende Verkrüppelungs-/Blutungs-Signale sowie `World3DAssets` (optionales Nachladen & Auto-Skalieren von `.glb`-Modellen mit nahtlosem prozeduralem Low-Poly-Fallback).'
     ]
   },
   {

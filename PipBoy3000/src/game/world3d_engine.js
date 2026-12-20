@@ -45,6 +45,9 @@ import {
 import {
     buildMinigameSceneContent
 } from './world3d/minigame_scenes.js';
+import {
+    tryAttachOptionalGlb
+} from './world3d/asset_loader.js';
 
 class World3DController {
     constructor() {
@@ -169,12 +172,14 @@ class World3DController {
             enemyGroup: null,
             beamGroup: null,
             ringMesh: null,
+            scanRing: null,
             targetBracket: null,
             partMap: new Map(),
             focusedPart: 'torso',
             enemySig: '',
             hitShake: 0,
             hitFlash: 0,
+            camKick: 0,
             orbit: { yaw: 0.35, pitch: 0.25, distance: 3.3 },
             pointer: { down: false, dragging: false, startX: 0, startY: 0, lastX: 0, lastY: 0 },
             rafId: null,
@@ -2707,13 +2712,21 @@ class World3DController {
             stageGroup.add(rk);
         }
 
-        // 3D-Ziel-Bracket um das anvisierte Körperteil
+        // 3D-Ziel-Bracket um das anvisierte Körperteil + Biometrie-Scan-Laser-Ring
         const targetBracket = new THREE.Mesh(
             new THREE.TorusGeometry(0.24, 0.016, 6, 20),
             new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.9 })
         );
         targetBracket.visible = false;
         stageGroup.add(targetBracket);
+
+        const scanRing = new THREE.Mesh(
+            new THREE.TorusGeometry(0.68, 0.012, 6, 32),
+            new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.48 })
+        );
+        scanRing.rotation.x = Math.PI / 2;
+        scanRing.position.y = -0.35;
+        stageGroup.add(scanRing);
 
         scene.add(stageGroup);
 
@@ -2726,8 +2739,10 @@ class World3DController {
         this.vats.camera = camera;
         this.vats.stageGroup = stageGroup;
         this.vats.ringMesh = ringMesh;
+        this.vats.scanRing = scanRing;
         this.vats.targetBracket = targetBracket;
         this.vats.beamGroup = beamGroup;
+        this.vats.camKick = 0;
         this.vats.enemySig = '';
         this.vats.mounted = true;
 
@@ -2767,8 +2782,10 @@ class World3DController {
         this.vats.camera = null;
         this.vats.stageGroup = null;
         this.vats.enemyGroup = null;
+        this.vats.scanRing = null;
         this.vats.targetBracket = null;
         this.vats.beamGroup = null;
+        this.vats.camKick = 0;
         this.vats.partMap.clear();
         this.vats.enemySig = '';
     }
@@ -3259,6 +3276,9 @@ class World3DController {
             this.vats.enemyGroup = built.group;
             this.vats.partMap = built.partMap;
             this.vats.stageGroup.add(built.group);
+            const archKey = resolveEnemyArchId(enemy);
+            tryAttachOptionalGlb(`enemy:${enemy.id || archKey}`, built.group, { targetHeight: 1.48, baseY: -0.76 })
+                || tryAttachOptionalGlb(`enemy:${archKey}`, built.group, { targetHeight: 1.48, baseY: -0.76 });
             this.setVatsPartFocus(this.vats.focusedPart || 'torso');
         }
         return true;
@@ -3392,6 +3412,7 @@ class World3DController {
         if (outcome !== 'miss') {
             v.hitShake = outcome === 'crit' ? 1.0 : 0.6;
             v.hitFlash = 1.0;
+            v.camKick = outcome === 'crit' ? 0.42 : 0.22;
         }
         if (v.beamGroup) {
             this._clearGroup(v.beamGroup);
@@ -3544,8 +3565,21 @@ class World3DController {
             v.hitFlash = 0;
             this.setVatsPartFocus(v.focusedPart || 'torso');
         }
-        const horiz = Math.cos(v.orbit.pitch) * v.orbit.distance;
-        const vert = Math.sin(v.orbit.pitch) * v.orbit.distance;
+        if (v.scanRing) {
+            const scanT = Math.sin(timeMs * 0.0024) * 0.5 + 0.5;
+            v.scanRing.position.y = -0.62 + scanT * 1.28;
+            if (v.scanRing.material) {
+                v.scanRing.material.opacity = 0.28 + Math.sin(timeMs * 0.006) * 0.18;
+            }
+        }
+        if (v.camKick > 0.008) {
+            v.camKick *= 0.84;
+        } else {
+            v.camKick = 0;
+        }
+        const effectiveDist = Math.max(1.85, v.orbit.distance - v.camKick);
+        const horiz = Math.cos(v.orbit.pitch) * effectiveDist;
+        const vert = Math.sin(v.orbit.pitch) * effectiveDist;
         v.camera.position.set(
             Math.sin(v.orbit.yaw) * horiz,
             vert + 0.1,
@@ -4072,6 +4106,9 @@ class World3DController {
             }
             const spinWrap = new THREE.Group();
             spinWrap.add(mGroup);
+            const archKey = resolveEnemyArchId({ id: itemDef.enemyId || 'raider', name: itemDef.name || '' });
+            tryAttachOptionalGlb(`enemy:${itemDef.enemyId || archKey}`, spinWrap, { targetHeight: 1.18, baseY: -0.50 })
+                || tryAttachOptionalGlb(`enemy:${archKey}`, spinWrap, { targetHeight: 1.18, baseY: -0.50 });
             turntable.add(spinWrap);
             rootGroup.add(turntable);
             anim = { kind: 'monster', turntable, itemMesh: spinWrap, staticY: true };

@@ -20,10 +20,11 @@
 
 # CHANGELOG
 
-## v15.25 (3D-Innenräume, Bestiarium-Scanner, 3D-Laufpfad & Reaktives Welthologramm, 2026-11-24)
+## v15.25 (3D-Innenräume, Bestiarium-Scanner, 3D-Laufpfad & GLB-Hybrid-Pipeline, 2026-11-24)
 - **Dedizierte 3D-Innenräume (`src/game/world3d/scenes_diorama.js`, `src/game/world3d_engine.js`, `src/ui/ui_view_town.js`)**: `clinic`, `crafting` und `shop` bauen im 3D-Modus detaillierte Innenraum-Bühnen (Auto-Doc-Scan-Bogen `scanBar`, Laser-Schweißfunken `sparkCore`, Händlertresen mit Kasse & Auslagenregal).
 - **3D-Bestiarium-Scanner, Karawanen- & Dungeon-Vorschau (`src/wiki/wiki_render.js`, `src/game/world3d/dungeon_props.js`, `preview_models.js`, `src/ui/ui_render_overlays.js`)**: Kreaturen & Bosse lassen sich im Bestiarium über `🔮 3D` drehbar betrachten; `UI.showDungeonWarning` und `UI.openCaravanTrader` zeigen im 3D-Modus interaktive 3D-Dioramen samt Begegnungskamera.
-- **Reaktive 3D-Oberwelt, 3D-Laufpfad, Welthologramm-Wetter & V.A.T.S.-Status-VFX (`src/game/world3d_engine.js`)**: Karawanen-Planwagen, Koop-Gefährten mit Halo, sofortiger Rüstungs-Sync über `equip.body`, Glutfunken & Rad-Sporen, taktisch gefärbter Hover-Ring, A*-3D-Wegpunktvorschau (`pathGroup`), treibende 3D-RAD-Wolken & Sturmbänder auf dem Welthologramm sowie waffenspezifische V.A.T.S.-VFX, Crit-Schockwellen und Verkrüppelungs-/Blutungs-Markierungen.
+- **Reaktive 3D-Oberwelt, Laufpfad, Welthologramm-Wetter & V.A.T.S. (`src/game/world3d_engine.js`)**: Karawanen-Planwagen, Koop-Gefährten mit Halo, `equip.body`-Rüstungs-Sync, Glutfunken & Rad-Sporen, taktischer Hover-Ring, A*-3D-Wegpunktvorschau (`pathGroup`), RAD-Wolken & Sturmbänder auf dem Welthologramm, V.A.T.S.-Kamera-Kick, Biometrie-Scan-Ring & Status-Markierungen.
+- **Optionale GLB/GLTF-Hybrid-Pipeline (`src/game/world3d/asset_loader.js`)**: `World3DAssets` lädt und normiert bei Registrierung echte `.glb`-Modelle per `GLTFLoader` + `THREE.Box3` und fällt ohne Asset sofort fehlerfrei auf das prozedurale Low-Poly-Mesh zurück.
 
 ## v15.24 (Komplettes 3D-Upgrade: Begehbare Städte, Charakter- & Item-Vorschau, Themen-Dungeons, Dialog-Kamera & 3D-Minispiele, 2026-11-24)
 - **3D-Engine modularisiert & begehbare 3D-Städte (`src/game/game_town_hub.js`, `src/game/world3d/palette.js`, `characters.js`, `scenes_diorama.js`)**: Rusty Springs, Oase Neu-Arroyo, Stahl-Zitadelle und die Geisterstadt werden im 3D-Modus zu echten begehbaren 50×50-Karten mit Händlern, Stationen, NPCs, Pfadfindung und Rückkehr zum Ödland-Anker; dazu eigene Lager-3D-Bühne und das animierte Vault-101-Stahltor.
