@@ -307,6 +307,14 @@
             return null;
         },
 
+        getOrbitYaw: function() {
+            if (!this.isActive()) return 0;
+            const yaw = (typeof window !== 'undefined' && window.World3DEngine && window.World3DEngine.orbit)
+                ? Number(window.World3DEngine.orbit.yaw)
+                : 0;
+            return Number.isFinite(yaw) ? yaw : 0;
+        },
+
         unmount: function() {
             if (typeof window !== 'undefined' && window.World3DEngine && typeof window.World3DEngine.unmount === 'function') {
                 window.World3DEngine.unmount();
@@ -520,6 +528,13 @@
             if (this.isVats3dEnabled() && typeof window !== 'undefined' && window.World3DEngine && typeof window.World3DEngine.setVatsPartFocus === 'function') {
                 window.World3DEngine.setVatsPartFocus(partKey);
             }
+        },
+
+        getVatsProjectedAnchors: function(bodyParts) {
+            if (this.isVats3dEnabled() && typeof window !== 'undefined' && window.World3DEngine && typeof window.World3DEngine.getVatsProjectedAnchors === 'function') {
+                return window.World3DEngine.getVatsProjectedAnchors(bodyParts);
+            }
+            return null;
         },
 
         triggerVatsHit: function(kind, outcome, partKey) {

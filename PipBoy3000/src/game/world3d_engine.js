@@ -2892,22 +2892,42 @@ class World3DController {
             place('head', new THREE.SphereGeometry(0.19, 10, 8), 0, 0.14, 0.48, bodyCol, 0x052e16, 0.25);
             addEyes('sensor', 0.12, 0.18, 0.56, isCaz ? 0xfacc15 : 0xef4444, 0.085);
             place('head', new THREE.ConeGeometry(0.03, 0.28, 5), 0, 0.02, 0.68, 0x1c1917, 0x000000, 0.1, { rot: [Math.PI / 1.7, 0, 0] });
-            // 4 schimmernde Insektenflügel
-            const wingGeo = new THREE.CylinderGeometry(0.16, 0.08, 0.86, 6);
-            const wL = place('wings', wingGeo, -0.52, 0.34, 0.02, isCaz ? 0xfb923c : 0xd9f99d, isCaz ? 0x9a3412 : 0x365314, 0.45, {
-                rot: [0.15, 0, Math.PI / 2.2],
-                scale: [0.18, 1, 1.3],
-                transparent: true,
-                opacity: 0.78
-            });
-            const wR = place('wings', wingGeo, 0.52, 0.34, 0.02, isCaz ? 0xfb923c : 0xd9f99d, isCaz ? 0x9a3412 : 0x365314, 0.45, {
-                rot: [0.15, 0, -Math.PI / 2.2],
-                scale: [0.18, 1, 1.3],
-                transparent: true,
-                opacity: 0.78
-            });
-            g.userData.wingL = wL;
-            g.userData.wingR = wR;
+            // 4 schimmernde Insektenflügel mit Schulter-Pivot direkt am Thorax
+            const wingCol = isCaz ? 0xfb923c : 0xd9f99d;
+            const wingEm = isCaz ? 0x9a3412 : 0x365314;
+            const foreWingGeo = new THREE.CylinderGeometry(0.14, 0.06, 0.92, 6);
+            const hindWingGeo = new THREE.CylinderGeometry(0.10, 0.05, 0.62, 6);
+            const buildWingPivot = (side) => {
+                const pivot = new THREE.Group();
+                pivot.position.set(side * 0.22, 0.18, 0.08);
+                const baseZ = side * (-Math.PI / 2.6);
+                pivot.rotation.set(0.18, side * -0.22, baseZ);
+                pivot.userData.baseRotZ = baseZ;
+
+                const fore = new THREE.Mesh(foreWingGeo, mkMat(wingCol, wingEm, 0.45, {
+                    transparent: true,
+                    opacity: 0.72
+                }));
+                fore.position.set(0, 0.46, 0);
+                fore.scale.set(1.25, 1.0, 0.14);
+                pivot.add(fore);
+                reg('wings', fore);
+
+                const hind = new THREE.Mesh(hindWingGeo, mkMat(wingCol, wingEm, 0.38, {
+                    transparent: true,
+                    opacity: 0.62
+                }));
+                hind.position.set(side * -0.06, 0.30, -0.18);
+                hind.rotation.x = -0.35;
+                hind.scale.set(1.15, 1.0, 0.12);
+                pivot.add(hind);
+                reg('wings', hind);
+
+                g.add(pivot);
+                return pivot;
+            };
+            g.userData.wingL = buildWingPivot(-1);
+            g.userData.wingR = buildWingPivot(1);
             // Angezogene Fangbeine & Stachel
             for (const sx of [-1, 1]) {
                 place('legs', new THREE.CylinderGeometry(0.02, 0.015, 0.36, 5), sx * 0.22, -0.22, 0.22, bodyCol, 0x052e16, 0.2, { rot: [0.6, 0, sx * 0.25] });
@@ -3168,20 +3188,99 @@ class World3DController {
         return true;
     }
 
+    _getMeshWorldPoint(mesh, outVec) {
+        const target = outVec || new THREE.Vector3();
+        if (mesh && typeof mesh.getWorldPosition === 'function') {
+            mesh.getWorldPosition(target);
+            return target;
+        }
+        const p = (mesh && mesh.position) ? mesh.position : { x: 0, y: 0, z: 0 };
+        if (typeof target.set === 'function') {
+            target.set(Number(p.x) || 0, Number(p.y) || 0, Number(p.z) || 0);
+        } else {
+            target.x = Number(p.x) || 0;
+            target.y = Number(p.y) || 0;
+            target.z = Number(p.z) || 0;
+        }
+        return target;
+    }
+
+    _resolveVatsPartFocusPoint(partKey) {
+        const v = this.vats;
+        if (!v.partMap) return null;
+        const meshes = v.partMap.get(partKey);
+        if (!meshes || !meshes.length) return null;
+        if (v.enemyGroup && typeof v.enemyGroup.updateMatrixWorld === 'function') {
+            v.enemyGroup.updateMatrixWorld(true);
+        }
+        const pts = meshes.map((m) => this._getMeshWorldPoint(m, new THREE.Vector3()));
+        if (pts.length === 1) return pts[0];
+
+        let minX = Infinity, maxX = -Infinity;
+        for (const p of pts) {
+            if (p.x < minX) minX = p.x;
+            if (p.x > maxX) maxX = p.x;
+        }
+
+        // Bei symmetrischen Links/Rechts-Paaren (Flügel, Arme, Scheren, Beine) nicht
+        // zwischen beiden Seiten im Leeren mitteln, sondern auf die sichtbarere Seite fokussieren.
+        if (maxX - minX > 0.45 && ['wings', 'arms', 'claws', 'legs'].includes(partKey)) {
+            const camPos = (v.camera && v.camera.position) ? v.camera.position : { x: 0, y: 0, z: 3 };
+            const leftPts = pts.filter(p => p.x < 0);
+            const rightPts = pts.filter(p => p.x >= 0);
+            const avg = (arr) => {
+                const res = { x: 0, y: 0, z: 0 };
+                for (const p of arr) { res.x += p.x; res.y += p.y; res.z += p.z; }
+                const n = arr.length || 1;
+                res.x /= n; res.y /= n; res.z /= n;
+                return res;
+            };
+            if (leftPts.length && rightPts.length) {
+                const lAvg = avg(leftPts);
+                const rAvg = avg(rightPts);
+                const dL = Math.hypot(lAvg.x - (camPos.x || 0), lAvg.y - (camPos.y || 0), lAvg.z - (camPos.z || 0));
+                const dR = Math.hypot(rAvg.x - (camPos.x || 0), rAvg.y - (camPos.y || 0), rAvg.z - (camPos.z || 0));
+                const chosen = (dR <= dL + 0.08) ? rAvg : lAvg;
+                return new THREE.Vector3(chosen.x, chosen.y, chosen.z);
+            }
+        }
+
+        let sx = 0, sy = 0, sz = 0;
+        for (const p of pts) { sx += p.x; sy += p.y; sz += p.z; }
+        return new THREE.Vector3(sx / pts.length, sy / pts.length, sz / pts.length);
+    }
+
+    getVatsProjectedAnchors(bodyParts) {
+        const v = this.vats;
+        if (!this.isVatsMounted() || !v.camera || !v.camera.matrixWorldInverse?.elements || !v.camera.projectionMatrix?.elements || !v.partMap || !Array.isArray(bodyParts)) return null;
+        if (typeof THREE.Vector3 !== 'function') return null;
+        const anchors = [];
+        for (let i = 0; i < bodyParts.length; i++) {
+            const part = bodyParts[i];
+            const pt = this._resolveVatsPartFocusPoint(part && part.key);
+            if (!pt || typeof pt.project !== 'function') {
+                anchors.push(null);
+                continue;
+            }
+            const ndc = pt.clone().project(v.camera);
+            if (!Number.isFinite(ndc.x) || !Number.isFinite(ndc.y)) {
+                anchors.push(null);
+                continue;
+            }
+            const ax = Math.max(8, Math.min(92, Math.round(((ndc.x + 1) * 0.5) * 1000) / 10));
+            const ay = Math.max(8, Math.min(92, Math.round(((1 - ndc.y) * 0.5) * 1000) / 10));
+            anchors.push({ idx: i, ax, ay });
+        }
+        return anchors;
+    }
+
     setVatsPartFocus(partKey) {
         const v = this.vats;
         v.focusedPart = partKey || 'torso';
         if (!v.partMap) return;
-        let sumX = 0, sumY = 0, sumZ = 0, cnt = 0;
         for (const [k, meshes] of v.partMap.entries()) {
             const on = k === v.focusedPart;
             for (const m of meshes) {
-                if (on) {
-                    sumX += m.position.x;
-                    sumY += m.position.y;
-                    sumZ += m.position.z;
-                    cnt++;
-                }
                 if (!m.material || !m.material.emissive) continue;
                 if (on) {
                     m.material.emissive.setHex(0xfacc15);
@@ -3193,8 +3292,9 @@ class World3DController {
             }
         }
         if (v.targetBracket) {
-            if (cnt > 0) {
-                v.targetBracket.position.set(sumX / cnt, sumY / cnt, sumZ / cnt + 0.14);
+            const focusPt = this._resolveVatsPartFocusPoint(v.focusedPart);
+            if (focusPt) {
+                v.targetBracket.position.set(focusPt.x, focusPt.y, focusPt.z + 0.14);
                 v.targetBracket.visible = true;
             } else {
                 v.targetBracket.visible = false;
@@ -3212,8 +3312,7 @@ class World3DController {
         if (v.beamGroup) {
             this._clearGroup(v.beamGroup);
             const col = kind === 'plasma' ? 0x39ff14 : (kind === 'laser' ? 0x38bdf8 : (kind === 'emp' ? 0x22d3ee : 0xfacc15));
-            const targetMeshes = v.partMap.get(partKey || v.focusedPart) || [];
-            const targetPt = targetMeshes[0] ? targetMeshes[0].position.clone() : new THREE.Vector3(0, 0.1, 0);
+            const targetPt = this._resolveVatsPartFocusPoint(partKey || v.focusedPart) || new THREE.Vector3(0, 0.1, 0);
             const beam = new THREE.Mesh(
                 new THREE.CylinderGeometry(kind === 'plasma' ? 0.045 : 0.025, 0.035, 2.3, 6),
                 new THREE.MeshBasicMaterial({ color: col })
@@ -3270,9 +3369,11 @@ class World3DController {
             }
             v.enemyGroup.position.set(shakeX, Math.sin(timeMs * 0.003) * 0.03, 0);
             if (v.enemyGroup.userData.wingL && v.enemyGroup.userData.wingR) {
-                const flap = Math.sin(timeMs * 0.03) * 0.35;
-                v.enemyGroup.userData.wingL.rotation.z = flap;
-                v.enemyGroup.userData.wingR.rotation.z = -flap;
+                const flap = Math.sin(timeMs * 0.03) * 0.28;
+                const baseL = v.enemyGroup.userData.wingL.userData?.baseRotZ ?? (Math.PI / 2.6);
+                const baseR = v.enemyGroup.userData.wingR.userData?.baseRotZ ?? (-Math.PI / 2.6);
+                v.enemyGroup.userData.wingL.rotation.z = baseL + flap;
+                v.enemyGroup.userData.wingR.rotation.z = baseR - flap;
             }
         }
         if (v.ringMesh) {
@@ -3286,12 +3387,34 @@ class World3DController {
             Math.cos(v.orbit.yaw) * horiz
         );
         v.camera.lookAt(0, 0, 0);
+        if (v.camera && typeof v.camera.updateMatrixWorld === 'function') {
+            v.camera.updateMatrixWorld(true);
+        }
         if (v.targetBracket && v.targetBracket.visible) {
+            const focusPt = this._resolveVatsPartFocusPoint(v.focusedPart || 'torso');
+            if (focusPt) {
+                const camX = Number(v.camera.position.x) || 0;
+                const camY = Number(v.camera.position.y) || 0;
+                const camZ = Number(v.camera.position.z) || 0;
+                const dx = camX - focusPt.x;
+                const dy = camY - focusPt.y;
+                const dz = camZ - focusPt.z;
+                const len = Math.hypot(dx, dy, dz) || 1;
+                v.targetBracket.position.set(
+                    focusPt.x + (dx / len) * 0.16,
+                    focusPt.y + (dy / len) * 0.16,
+                    focusPt.z + (dz / len) * 0.16
+                );
+            }
             const pulse = 0.92 + Math.sin(timeMs * 0.008) * 0.12;
             v.targetBracket.scale.setScalar(pulse);
             if (typeof v.targetBracket.lookAt === 'function') {
                 v.targetBracket.lookAt(v.camera.position);
             }
+        }
+        if (typeof UI !== 'undefined' && typeof UI.updateVats3dAnchors === 'function' && typeof Combat !== 'undefined' && Array.isArray(Combat.bodyParts)) {
+            const anchors = this.getVatsProjectedAnchors(Combat.bodyParts);
+            if (anchors) UI.updateVats3dAnchors(anchors);
         }
         v.renderer.render(v.scene, v.camera);
         return true;
