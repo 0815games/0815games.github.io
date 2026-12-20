@@ -38,7 +38,8 @@ import {
 import {
     getDungeonTheme,
     buildDungeonPoiProp,
-    buildDungeonInteriorDetails
+    buildDungeonInteriorDetails,
+    buildDungeonPortalPreviewContent
 } from './world3d/dungeon_props.js';
 import {
     buildMinigameSceneContent
@@ -3451,6 +3452,13 @@ class World3DController {
                     sp.mesh.position.y = sp.baseY + Math.sin(t * 0.0018 + sp.phase) * 0.25;
                 }
             }
+            if (anim.scanBar) {
+                anim.scanBar.position.x = -0.25 + Math.sin(t * 0.0025) * 0.55;
+            }
+            if (anim.sparkCore) {
+                anim.sparkCore.scale.setScalar(0.8 + Math.abs(Math.sin(t * 0.02)) * 0.75);
+                anim.sparkCore.rotation.y = t * 0.01;
+            }
             if (Array.isArray(anim.companions)) {
                 for (const c of anim.companions) {
                     if (c.userData?.tail) c.userData.tail.rotation.y = Math.sin(t * 0.01) * 0.4;
@@ -3677,7 +3685,9 @@ class World3DController {
         const rootGroup = new THREE.Group();
         scene.add(rootGroup);
 
-        const anim = buildItemPreviewContent(rootGroup, itemDef, invItem);
+        const anim = itemDef.__dungeonPortal
+            ? buildDungeonPortalPreviewContent(rootGroup, itemDef.dungeonType)
+            : buildItemPreviewContent(rootGroup, itemDef, invItem);
 
         hostEl.innerHTML = '';
         hostEl.appendChild(canvas);

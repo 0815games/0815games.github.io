@@ -1077,12 +1077,22 @@ Object.assign(UI, {
         box.onclick = (e) => e.stopPropagation();
 
         box.innerHTML = `
-            <div class="w-full aspect-[16/9] overflow-hidden mb-3 bg-black">
+            <div id="dungeon-3d-stage" class="hidden w-full aspect-[16/9] border border-red-700/80 bg-[#020803] rounded overflow-hidden mb-3"></div>
+            <div id="dungeon-2d-banner" class="w-full aspect-[16/9] overflow-hidden mb-3 bg-black">
                 <img src="${info.img}" alt="${info.title}" class="w-full h-full object-cover artwork-soft-banner">
             </div>
             <h2 class="text-2xl font-bold text-red-500 mb-1 tracking-widest">⚠️ ${info.title} ⚠️</h2>
             <p class="text-green-300/90 text-sm mb-3 leading-snug">${info.desc}</p>
         `;
+        if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.isEnabled === 'function' && window.World3D.isEnabled() && typeof window.World3D.ensureReadyForPreview === 'function') {
+            const stage3d = box.querySelector('#dungeon-3d-stage');
+            const banner2d = box.querySelector('#dungeon-2d-banner');
+            if (stage3d) {
+                stage3d.classList.remove('hidden');
+                if (banner2d) banner2d.classList.add('hidden');
+                window.World3D.ensureReadyForPreview(stage3d, { __dungeonPortal: true, id: `dungeon_${dungeonType}`, dungeonType }, null);
+            }
+        }
 
         let selectedTier = 1;
         const supportsTier = dungeonType === 'military' || dungeonType === 'tower';

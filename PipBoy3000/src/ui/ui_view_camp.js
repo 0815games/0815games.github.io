@@ -509,6 +509,10 @@ Object.assign(UI, {
         const card = document.getElementById('camp-cook-stage-card');
         const badge = document.getElementById('camp-cook-badge');
         const art = document.getElementById('camp-cook-art');
+        if (art) {
+            const is3d = Boolean(typeof window !== 'undefined' && window.World3D && window.World3D.isEnabled && window.World3D.isEnabled());
+            art.classList.toggle('hidden', is3d);
+        }
         const itemIcon = document.getElementById('camp-cook-item-icon');
         const title = document.getElementById('camp-cook-title');
         const subtitle = document.getElementById('camp-cook-subtitle');
