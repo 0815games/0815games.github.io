@@ -224,6 +224,20 @@ Object.assign(UI, {
         }
     },
 
+    previewCampItem3d: function(itemDef, invItem = null, metaText = '') {
+        if (typeof document === 'undefined' || !itemDef) return false;
+        const stage = document.getElementById('camp-3d-item-stage');
+        if (!stage || typeof window === 'undefined' || !window.World3D || !window.World3D.isEnabled?.() || typeof window.World3D.ensureReadyForPreview !== 'function') {
+            return false;
+        }
+        const titleEl = document.getElementById('camp-3d-item-title');
+        const metaEl = document.getElementById('camp-3d-item-meta');
+        if (titleEl) titleEl.textContent = (invItem?.props?.name) || itemDef.name || itemDef.id || 'VORRAT';
+        if (metaEl && metaText) metaEl.textContent = metaText;
+        window.World3D.ensureReadyForPreview(stage, itemDef, invItem);
+        return true;
+    },
+
     renderCampStorage: function() {
         this.campMode = 'storage';
         const storageView = document.getElementById('camp-storage-view');
@@ -243,6 +257,27 @@ Object.assign(UI, {
         const kopf = document.getElementById('camp-storage-head');
         if(!liste) return;
 
+        const camp3dOn = Boolean(typeof window !== 'undefined' && window.World3D && typeof window.World3D.isEnabled === 'function' && window.World3D.isEnabled());
+        let campBar = document.getElementById('camp-3d-item-bar');
+        if (camp3dOn && liste.parentElement) {
+            if (!campBar) {
+                campBar = document.createElement('div');
+                campBar.id = 'camp-3d-item-bar';
+                campBar.className = 'w-full mb-2 p-2 border border-green-700/80 bg-[#020c03] rounded flex items-center gap-3';
+                campBar.innerHTML = `
+                    <div id="camp-3d-item-stage" class="w-24 h-20 shrink-0 border border-green-800/80 bg-black rounded overflow-hidden"></div>
+                    <div class="flex-1 min-w-0">
+                        <div class="text-[10px] font-mono text-cyan-400 tracking-widest uppercase">🔮 3D-TRUHEN-SCAN</div>
+                        <div id="camp-3d-item-title" class="text-lg font-vt323 font-bold text-[#39ff14] truncate">VORRAT WÄHLEN</div>
+                        <div id="camp-3d-item-meta" class="text-xs font-mono text-green-400/85 truncate">Überfahre einen Gegenstand für Live-3D</div>
+                    </div>
+                `;
+                liste.parentElement.insertBefore(campBar, liste);
+            }
+        } else if (campBar) {
+            campBar.remove();
+        }
+
         const belegt = Game.getCampStorageUsed();
         const plaetze = Game.getCampStorageSlots();
         if(kopf) kopf.textContent = `Belegt: ${belegt} / ${plaetze} Plätze · Truhe wächst mit der Lagerstufe`;
@@ -251,6 +286,7 @@ Object.assign(UI, {
         liste.innerHTML = '';
 
         // --- Schrank ---
+        let firstCampPreview = null;
         const lager = Game.getCampStorage();
         if(lager.length === 0) {
             liste.innerHTML = '<div class="text-green-600/80 italic text-center my-4 py-4 border border-green-900/60 bg-[#020d02]">Die Truhe ist leer.</div>';
@@ -258,8 +294,12 @@ Object.assign(UI, {
             lager.forEach((eintrag, i) => {
                 const def = Game.items[eintrag.id] || {};
                 const displayName = (eintrag.props && eintrag.props.name) || eintrag.name || def.name || eintrag.id || 'Unbekanntes Item';
+                const campDef = { ...def, id: eintrag.id, name: displayName };
+                const campMeta = `Truhe · x${eintrag.count || 1}`;
+                if (!firstCampPreview) firstCampPreview = { campDef, eintrag, campMeta };
                 const div = document.createElement('div');
                 div.className = "border border-green-600 bg-[#020d02] p-2.5 mb-2 flex justify-between items-center gap-2";
+                div.onmouseenter = () => UI.previewCampItem3d(campDef, eintrag, campMeta);
                 div.innerHTML = `
                     <div class="flex items-center gap-2 overflow-hidden">
                         ${UI.itemSymbol(eintrag.id, def.type, 'klein')}
@@ -290,8 +330,12 @@ Object.assign(UI, {
         rucksack.forEach((item, i) => {
             const def = Game.items[item.id] || {};
             const displayName = (item.props && item.props.name) || item.name || def.name || item.id || 'Unbekanntes Item';
+            const rDef = { ...def, id: item.id, name: displayName };
+            const rMeta = `Rucksack · x${item.count || 1}`;
+            if (!firstCampPreview) firstCampPreview = { campDef: rDef, eintrag: item, campMeta: rMeta };
             const div = document.createElement('div');
             div.className = "border border-green-800 bg-[#020a02] p-2.5 mb-1.5 flex justify-between items-center gap-2";
+            div.onmouseenter = () => UI.previewCampItem3d(rDef, item, rMeta);
             div.innerHTML = `
                 <div class="flex items-center gap-2 overflow-hidden">
                     ${UI.itemSymbol(item.id, def.type, 'klein')}
@@ -315,6 +359,9 @@ Object.assign(UI, {
             leer.className = "text-green-700 italic text-center text-sm py-3";
             leer.textContent = "Rucksack ist leer.";
             liste.appendChild(leer);
+        }
+        if (firstCampPreview && typeof UI.previewCampItem3d === 'function') {
+            UI.previewCampItem3d(firstCampPreview.campDef, firstCampPreview.eintrag, firstCampPreview.campMeta);
         }
     },
 

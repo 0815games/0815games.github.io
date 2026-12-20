@@ -454,3 +454,135 @@ test('Block 5 (Mehr 3D): Geisterstadt-Innenräume, Welt-POI-Vorschauen, Oberwelt
   UI.syncCharSelect3dPreview(0);
   assert.ok(sceneCalls.some(c => c.elId === 'char-select-3d-stage' && c.kind === 'char' && c.subView === 'select'), 'syncCharSelect3dPreview lädt gespeicherten Bewohner in #char-select-3d-stage');
 });
+
+test('Block 6 (Noch mehr 3D): Himmelskörper (Sonne/Atom-Mond), Dungeon-Sporen, Werkbank-/Lager-Truhen-/Wiki-Item-3D & Geisterstadt-Innenfokus', () => {
+  const { window } = loadBundle(APP_PATH);
+  const Engine = installMockSceneEngine(window);
+  const { World3D, UI, Game, document } = window;
+
+  // 1) 3D-Himmelskörper (Sonne tagsüber, Atom-Vollmond nachts, in Dungeons ausgeblendet)
+  Engine.scene = new THREE.Scene();
+  Engine.celestialGroup = new THREE.Group();
+  Engine.celestialCore = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+  Engine.celestialHalo = new THREE.Mesh(new THREE.RingGeometry(1.2, 1.8, 12), new THREE.MeshBasicMaterial({ color: 0xfde047 }));
+  Engine.starField = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ opacity: 0 }));
+
+  Game.state = {
+    view: 'crafting',
+    inDialog: false,
+    lvl: 3,
+    caps: 500,
+    currentCityId: 'ghost_city',
+    inCityHub: 'ghost_city',
+    dungeonLevel: 0,
+    player: { x: 5, y: 5 },
+    sector: { x: 2, y: 2 },
+    equip: { weapon: { id: '10mm_pistol' }, body: { id: 'leather_armor' } },
+    inventory: [
+      { id: '10mm_pistol', count: 1 },
+      { id: 'stimpack', count: 2 },
+      { id: 'scrap_metal', count: 10 },
+      { id: 'cloth', count: 10 }
+    ],
+    knownRecipes: ['craft_stimpack', 'craft_10mm'],
+    camp: {
+      level: 2,
+      sector: { x: 2, y: 2 },
+      x: 5,
+      y: 5,
+      storage: [{ id: 'stimpack', count: 1 }]
+    }
+  };
+  Game.items = {
+    '10mm_pistol': { id: '10mm_pistol', name: '10mm Pistole', type: 'weapon', baseDmg: 12, cost: 50, desc: 'Pistole' },
+    leather_armor: { id: 'leather_armor', name: 'Lederrüstung', type: 'body', def: 5, cost: 80, desc: 'Schutz' },
+    stimpack: { id: 'stimpack', name: 'Stimpack', type: 'consumable', cost: 40, desc: 'Heilt TP' },
+    scrap_metal: { id: 'scrap_metal', name: 'Altmetall', type: 'component', cost: 5, desc: 'Metall' },
+    cloth: { id: 'cloth', name: 'Stoff', type: 'component', cost: 4, desc: 'Stoff' }
+  };
+  Game.recipes = [
+    { id: 'craft_stimpack', out: 'stimpack', lvl: 1, type: 'med', req: { cloth: 1 } }
+  ];
+  Game.getCampStorage = () => Game.state.camp.storage;
+  Game.getCampStorageUsed = () => 1;
+  Game.getCampStorageSlots = () => 10;
+
+  Engine._updateAtmosphere(Game, 0.5, { kind: 'clear' });
+  assert.equal(Engine.celestialGroup.visible, true, 'Sonne ist tagsüber im 3D-Himmel sichtbar');
+  assert.equal(Engine.celestialCore.material.color.getHex(), 0xfef08a, 'Tag-Himmelskörper ist goldene Ödland-Sonne');
+
+  Engine._updateAtmosphere(Game, 0.02, { kind: 'clear' });
+  assert.equal(Engine.celestialCore.material.color.getHex(), 0x86efac, 'Nacht-Himmelskörper wird grüner Atom-Vollmond');
+  assert.equal(Engine.starField.visible, true, 'Nachthimmel aktiviert starField');
+
+  Game.state.dungeonLevel = 1;
+  Engine._updateAtmosphere(Game, 0.5, { kind: 'clear' });
+  assert.equal(Engine.celestialGroup.visible, false, 'Im Dungeon wird der Himmelskörper ausgeblendet');
+
+  // 2) Dungeon-Sporenpartikel
+  Engine.fxGroup = new THREE.Group();
+  Engine.qualityTier = 'medium';
+  Engine._syncWeatherParticles({ kind: 'clear' }, 100, 'cave', true);
+  assert.ok(Engine.entityCache.weatherKind.startsWith('spores:'), 'Dungeons spawnen schwebende 3D-Sporenpartikel');
+  assert.equal(getWeatherParticleColor('spores'), 0x6ee7b7);
+
+  // 3) UI-3D: Werkbank, Geisterstadt-Innenfokus, Lager-Schrank & Wiki-Item-Scanner
+  const previewCalls = [];
+  const sceneSyncCalls = [];
+  World3D.isEnabled = () => true;
+  World3D.ensureReadyForPreview = (el, itemDef) => {
+    previewCalls.push({ elId: el?.id, itemId: itemDef?.id });
+    return true;
+  };
+  World3D.ensureReadyForScene = () => true;
+  World3D.syncScene = (kind, opts) => { sceneSyncCalls.push({ kind, ...opts }); };
+
+  UI.els = UI.els || {};
+  UI.els.view = document.getElementById('view-container');
+  if (!UI.els.view) {
+    UI.els.view = document.createElement('div');
+    UI.els.view.id = 'view-container';
+    document.body.appendChild(UI.els.view);
+  }
+
+  // Werkbank (create & mod)
+  UI.renderCrafting('create');
+  assert.ok(document.getElementById('crafting-3d-item-stage'), 'renderCrafting("create") erzeugt #crafting-3d-item-stage');
+  assert.ok(previewCalls.some(c => c.elId === 'crafting-3d-item-stage' && c.itemId === 'stimpack'), 'renderCrafting("create") lädt erstes Bauplan-Item in 3D');
+
+  UI.renderCrafting('mod');
+  assert.ok(previewCalls.some(c => c.elId === 'crafting-3d-item-stage' && c.itemId === '10mm_pistol'), 'renderCrafting("mod") lädt erste moddbare Waffe in 3D');
+
+  // Geisterstadt-Innenraum-Kamerafokus bei ghost_boss / ghost_scavenge
+  Game.startGhostCityBoss = () => {};
+  Game.lootGhostCityLocker = () => {};
+  UI.openTownBuildingAction('ghost_boss', 'ghost_city');
+  UI.openTownBuildingAction('ghost_scavenge', 'ghost_city');
+  assert.ok(sceneSyncCalls.some(c => c.cityId === 'ghost_city' && c.subView === 'ghost_boss'), 'openTownBuildingAction("ghost_boss") synchronisiert Geisterstadt-Boss-Kamera');
+  assert.ok(sceneSyncCalls.some(c => c.cityId === 'ghost_city' && c.subView === 'ghost_scavenge'), 'openTownBuildingAction("ghost_scavenge") synchronisiert Geisterstadt-Plünder-Kamera');
+
+  // Lager-Truhe 3D-Scanner
+  const campWrap = document.createElement('div');
+  const campStorageView = document.createElement('div');
+  campStorageView.id = 'camp-storage-view';
+  const campStorageList = document.createElement('div');
+  campStorageList.id = 'camp-storage-list';
+  campStorageView.appendChild(campStorageList);
+  campWrap.appendChild(campStorageView);
+  UI.els.view.innerHTML = '';
+  UI.els.view.appendChild(campWrap);
+  UI.syncCamp3dStage = () => {};
+  UI.renderCampStorage();
+  assert.ok(document.getElementById('camp-3d-item-stage'), 'renderCampStorage erzeugt #camp-3d-item-stage');
+  assert.ok(previewCalls.some(c => c.elId === 'camp-3d-item-stage' && c.itemId === 'stimpack'), 'renderCampStorage lädt erstes Truhen-Item in 3D');
+
+  // Wiki-Item-3D-Scanner
+  if (typeof UI.renderWiki === 'function') {
+    UI.els.view.innerHTML = '<div id="wiki-content"></div>';
+    UI.renderWiki('items');
+    const itemBtn = UI.els.view.querySelector('.wiki-item-3d-btn');
+    assert.ok(itemBtn && !itemBtn.classList.contains('hidden'), 'Wiki Items-Ansicht aktiviert .wiki-item-3d-btn im 3D-Modus');
+    itemBtn.click();
+    assert.ok(previewCalls.some(c => c.elId === 'wiki-item-3d-stage'), 'Klick auf Wiki-3D-Button startet 3D-Item-Scanner');
+  }
+});

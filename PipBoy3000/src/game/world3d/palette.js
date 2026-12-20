@@ -88,6 +88,7 @@ export function getWeatherParticleColor(kind) {
     if (kind === 'sandstorm') return 0xfbbf24;
     if (kind === 'ash') return 0xfb923c;
     if (kind === 'snow') return 0xf8fafc;
+    if (kind === 'spores') return 0x6ee7b7;
     return 0xa7f3d0;
 }
 

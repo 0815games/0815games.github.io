@@ -484,6 +484,21 @@ class World3DController {
         const starField = new THREE.Points(starGeo, starMat);
         scene.add(starField);
 
+        // 3D-Himmelskörper (Sonne tagsüber, Atom-Vollmond bei Nacht)
+        const celestialGroup = new THREE.Group();
+        const celestialCore = new THREE.Mesh(
+            new THREE.SphereGeometry(1.55, 16, 12),
+            new THREE.MeshBasicMaterial({ color: 0xfef08a })
+        );
+        const celestialHalo = new THREE.Mesh(
+            new THREE.RingGeometry(1.9, 2.55, 24),
+            new THREE.MeshBasicMaterial({ color: 0xfde047, side: THREE.DoubleSide, transparent: true, opacity: 0.32 })
+        );
+        celestialHalo.rotation.x = Math.PI / 5;
+        celestialGroup.add(celestialCore, celestialHalo);
+        celestialGroup.position.set(16, 22, -26);
+        scene.add(celestialGroup);
+
         this.container = stage;
         this.renderer = renderer;
         this.scene = scene;
@@ -505,6 +520,9 @@ class World3DController {
         this.navArrowGroup = navArrowGroup;
         this.wadeRing = wadeRing;
         this.starField = starField;
+        this.celestialGroup = celestialGroup;
+        this.celestialCore = celestialCore;
+        this.celestialHalo = celestialHalo;
         this.radarCanvas = radarCvs;
         this.radarCtx = radarCvs.getContext('2d');
         this.lastStaticSig = '';
@@ -557,6 +575,9 @@ class World3DController {
         this.navArrowGroup = null;
         this.wadeRing = null;
         this.starField = null;
+        this.celestialGroup = null;
+        this.celestialCore = null;
+        this.celestialHalo = null;
         this.campLight = null;
         this.entityCache.weatherPts = null;
         this.entityCache.weatherKind = '';
@@ -1605,7 +1626,7 @@ class World3DController {
             }
             return;
         }
-        let kind = (weatherStatus && weatherStatus.kind) ? weatherStatus.kind : 'clear';
+        let kind = isDungeon ? 'spores' : ((weatherStatus && weatherStatus.kind) ? weatherStatus.kind : 'clear');
         if (kind === 'clear' && !isDungeon) {
             const b = String(biome || '').toLowerCase();
             if (b.includes('volcan') || b.includes('ash') || b.includes('glow')) kind = 'ash';
@@ -1628,9 +1649,9 @@ class World3DController {
             }
             const mat = new THREE.PointsMaterial({
                 color: getWeatherParticleColor(kind),
-                size: kind === 'rain' ? 0.14 : (kind === 'snow' ? 0.22 : (kind === 'ash' ? 0.17 : 0.20)),
+                size: kind === 'rain' ? 0.14 : (kind === 'snow' ? 0.22 : (kind === 'spores' ? 0.16 : (kind === 'ash' ? 0.17 : 0.20))),
                 transparent: true,
-                opacity: kind === 'clear' ? 0.35 : (kind === 'snow' ? 0.85 : 0.78)
+                opacity: kind === 'clear' ? 0.35 : (kind === 'snow' ? 0.85 : (kind === 'spores' ? 0.58 : 0.78))
             });
             const pts = new THREE.Points(geo, mat);
             this.fxGroup.add(pts);
@@ -1640,10 +1661,10 @@ class World3DController {
         const pts = this.entityCache.weatherPts;
         if (pts && pts.geometry && pts.geometry.attributes && pts.geometry.attributes.position) {
             const arr = pts.geometry.attributes.position.array;
-            const fallSpeed = kind === 'rain' ? 0.18 : (kind === 'radstorm' ? 0.08 : (kind === 'snow' ? 0.032 : (kind === 'ash' ? 0.018 : 0.02)));
-            const driftX = kind === 'sandstorm' ? 0.14 : (kind === 'radstorm' ? 0.055 : 0.015);
+            const fallSpeed = kind === 'rain' ? 0.18 : (kind === 'radstorm' ? 0.08 : (kind === 'snow' ? 0.032 : (kind === 'spores' ? 0.009 : (kind === 'ash' ? 0.018 : 0.02))));
+            const driftX = kind === 'sandstorm' ? 0.14 : (kind === 'radstorm' ? 0.055 : (kind === 'spores' ? 0.005 : 0.015));
             for (let i = 0; i < arr.length; i += 3) {
-                const sway = (kind === 'snow' || kind === 'ash') ? Math.sin(timeMs * 0.002 + i) * 0.018 : 0;
+                const sway = (kind === 'snow' || kind === 'ash' || kind === 'spores') ? Math.sin(timeMs * 0.002 + i) * 0.018 : 0;
                 arr[i] += driftX + sway;
                 arr[i + 1] -= fallSpeed;
                 if (arr[i] > 23) arr[i] = -23;
@@ -1786,6 +1807,25 @@ class World3DController {
             const starAlpha = (!isDungeon && darkness > 0.25) ? Math.min(0.85, (darkness - 0.25) * 1.4) : 0;
             this.starField.material.opacity = starAlpha;
             this.starField.visible = starAlpha > 0.02;
+        }
+        if (this.celestialGroup) {
+            if (isDungeon) {
+                this.celestialGroup.visible = false;
+            } else {
+                this.celestialGroup.visible = true;
+                const arcAng = (phase - 0.5) * Math.PI * 1.15;
+                this.celestialGroup.position.set(Math.sin(arcAng) * 26, Math.max(10, Math.cos(arcAng) * 24), -24);
+                const isNight = darkness > 0.42;
+                if (this.celestialCore && this.celestialCore.material && typeof this.celestialCore.material.color?.setHex === 'function') {
+                    this.celestialCore.material.color.setHex(isNight ? 0x86efac : 0xfef08a);
+                }
+                if (this.celestialHalo && this.celestialHalo.material) {
+                    if (typeof this.celestialHalo.material.color?.setHex === 'function') {
+                        this.celestialHalo.material.color.setHex(isNight ? 0x39ff14 : 0xfde047);
+                    }
+                    this.celestialHalo.material.opacity = isNight ? 0.36 : 0.25;
+                }
+            }
         }
     }
 
