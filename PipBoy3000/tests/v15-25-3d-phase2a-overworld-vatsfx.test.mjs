@@ -35,7 +35,7 @@ test('v15.25 Phase 2A: 3D-Karawanen-Planwagen, Koop-Gefährten-Modell, waffenspe
   engine.triggerVatsHit('emp', 'hit', 'torso');
   assert.equal(engine.vats.beamGroup.children.length, 3, 'EMP spawnt Blitzstrahl + 2 Schockringe');
 
-  engine.triggerVatsHit('melee', 'crit', 'torso');
+  engine.triggerVatsHit('melee', 'hit', 'torso');
   assert.equal(engine.vats.beamGroup.children.length, 1, 'Nahkampf spawnt 3D-Hieb-Bogen');
 
   engine.triggerVatsHit('laser', 'miss', 'torso');

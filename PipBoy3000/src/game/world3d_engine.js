@@ -109,6 +109,7 @@ class World3DController {
             dungeonPulses: [],
             dungeonFlames: [],
             stepDust: [],
+            ambientSparks: [],
             weatherPts: null,
             weatherKind: '',
             monsters: [],
@@ -455,6 +456,7 @@ class World3DController {
         this.entityCache.weatherKind = '';
         this.entityCache.ambientBugs = [];
         this.entityCache.stepDust = [];
+        this.entityCache.ambientSparks = [];
         this.radarCanvas = null;
         this.radarCtx = null;
         this.lastStaticSig = '';
@@ -593,6 +595,12 @@ class World3DController {
             if (this.hoverRing) {
                 const hoverY = this._getTileElevationY(ch, isDungeon) + 0.06;
                 this.hoverRing.position.set(tile.x - mw / 2 + 0.5, hoverY, tile.y - mh / 2 + 0.5);
+                if (this.hoverRing.material && this.hoverRing.material.color) {
+                    const ringCol = ch === 'M' ? 0xef4444
+                        : (['C', 'N', 'W', 'D', 'U', 'V', 'O', 'R', 'T', 'B', 'K', 'A', 'L', 'I', 'J'].includes(ch) ? 0xfacc15
+                        : (ch === '~' ? 0x38bdf8 : ((ch === '#' || ch === 'Y') ? 0x94a3b8 : 0x39ff14)));
+                    this.hoverRing.material.color.setHex(ringCol);
+                }
                 this.hoverRing.visible = true;
             }
             if (typeof UI !== 'undefined' && typeof UI._describeMapTile === 'function') {
@@ -1297,7 +1305,7 @@ class World3DController {
             ? game.radWolkenImSektor()
             : ((!inCityHub && Array.isArray(st.radClouds)) ? st.radClouds.filter(c => c && c.sektor && st.sector && c.sektor.x === st.sector.x && c.sektor.y === st.sector.y) : []);
         const campHere = Boolean(!isDungeon && !inCityHub && st.camp && st.camp.sector && st.sector && st.camp.sector.x === st.sector.x && st.camp.sector.y === st.sector.y);
-        const armorId = st?.equip?.armor?.id || '';
+        const armorId = st?.equip?.body?.id || st?.equip?.armor?.id || '';
         const weaponId = st?.equip?.weapon?.id || '';
         const compId = st?.companion?.id || '';
         const coopPartner = (typeof window !== 'undefined' && window.CoopSession && typeof window.CoopSession.getPartnerPosition === 'function')
@@ -1487,6 +1495,60 @@ class World3DController {
         }
     }
 
+    _updateAmbientSparks(timeMs) {
+        if (!this.fxGroup) return;
+        const particlesOn = !(typeof window !== 'undefined' && window.PipSettings && !window.PipSettings.get('particles'));
+        if (!particlesOn) {
+            for (const sp of this.entityCache.ambientSparks) this.fxGroup.remove(sp.mesh);
+            this.entityCache.ambientSparks = [];
+            return;
+        }
+        // Lagerfeuer-Glutfunken (warme Glut) + Strahlungswolken-Sporen (neongrün)
+        if (this.entityCache.ambientSparks.length < 18) {
+            if (this.entityCache.campFlames.length && this.campLight && this.campLight.intensity > 0 && (timeMs % 3 === 0)) {
+                const ember = new THREE.Mesh(
+                    new THREE.OctahedronGeometry(0.045, 0),
+                    new THREE.MeshBasicMaterial({ color: 0xfb923c, transparent: true, opacity: 0.9 })
+                );
+                ember.position.set(
+                    this.campLight.position.x + (Math.random() - 0.5) * 0.24,
+                    this.campLight.position.y - 0.25,
+                    this.campLight.position.z + (Math.random() - 0.5) * 0.24
+                );
+                this.fxGroup.add(ember);
+                this.entityCache.ambientSparks.push({ mesh: ember, life: 1.0, vy: 0.032, drift: (Math.random() - 0.5) * 0.01 });
+            } else if (this.entityCache.radOrbs.length && (timeMs % 5 === 0)) {
+                const ro = this.entityCache.radOrbs[Math.floor(Math.random() * this.entityCache.radOrbs.length)];
+                if (ro && ro.mesh) {
+                    const spore = new THREE.Mesh(
+                        new THREE.OctahedronGeometry(0.055, 0),
+                        new THREE.MeshBasicMaterial({ color: 0x39ff14, transparent: true, opacity: 0.78 })
+                    );
+                    const spread = ro.baseScale * 0.75;
+                    spore.position.set(
+                        ro.mesh.position.x + (Math.random() - 0.5) * spread,
+                        0.28 + Math.random() * 0.4,
+                        ro.mesh.position.z + (Math.random() - 0.5) * spread
+                    );
+                    this.fxGroup.add(spore);
+                    this.entityCache.ambientSparks.push({ mesh: spore, life: 1.0, vy: 0.018, drift: (Math.random() - 0.5) * 0.015 });
+                }
+            }
+        }
+        for (let i = this.entityCache.ambientSparks.length - 1; i >= 0; i--) {
+            const sp = this.entityCache.ambientSparks[i];
+            sp.life -= 0.035;
+            sp.mesh.position.y += sp.vy;
+            sp.mesh.position.x += sp.drift;
+            sp.mesh.rotation.y += 0.08;
+            if (sp.mesh.material) sp.mesh.material.opacity = Math.max(0, sp.life * 0.85);
+            if (sp.life <= 0) {
+                this.fxGroup.remove(sp.mesh);
+                this.entityCache.ambientSparks.splice(i, 1);
+            }
+        }
+    }
+
     _updateAtmosphere(game, timePhase, weatherStatus) {
         const st = game.state;
         const isDungeon = (st?.dungeonLevel || 0) > 0;
@@ -1574,6 +1636,7 @@ class World3DController {
         this.lastPlayerPos.x = vx;
         this.lastPlayerPos.y = vy;
         this._updateStepDust(wx, playerLift, wz, isMoving);
+        this._updateAmbientSparks(timeMs);
 
         if (this.wadeRing) {
             if (curTile === '~' && !isDungeon) {
@@ -1669,14 +1732,20 @@ class World3DController {
             this.campLight.intensity = 2.1 + Math.sin(timeMs * 0.018) * 0.45;
         }
         for (const mo of this.entityCache.monsters) {
-            mo.group.position.y = mo.baseY + Math.sin(timeMs * 0.004 + mo.phase) * 0.04;
             const dx = wx - mo.x;
             const dz = wz - mo.z;
-            if (dx * dx + dz * dz < 64) {
+            const distSq = dx * dx + dz * dz;
+            const alert = distSq < 20.25;
+            const bobAmp = alert ? 0.065 : 0.035;
+            const bobSpeed = alert ? 0.0085 : 0.0038;
+            mo.group.position.y = mo.baseY + Math.abs(Math.sin(timeMs * bobSpeed + mo.phase)) * bobAmp;
+            if (distSq < 64) {
                 mo.group.rotation.y = Math.atan2(-dx, -dz);
+            } else {
+                mo.group.rotation.y = Math.sin(timeMs * 0.0008 + mo.phase) * 0.55;
             }
             if (mo.group.userData.wingL && mo.group.userData.wingR) {
-                const flap = Math.sin(timeMs * 0.025 + mo.phase) * 0.45;
+                const flap = Math.sin(timeMs * (alert ? 0.035 : 0.022) + mo.phase) * 0.45;
                 mo.group.userData.wingL.rotation.z = flap;
                 mo.group.userData.wingR.rotation.z = -flap;
             }
@@ -3136,13 +3205,21 @@ class World3DController {
         const v = this.vats;
         v.focusedPart = partKey || 'torso';
         if (!v.partMap) return;
+        const debuffs = (typeof Combat !== 'undefined' && Combat.enemy && Combat.enemy._vatsDebuffs)
+            ? Combat.enemy._vatsDebuffs
+            : (typeof Game !== 'undefined' && Game.state && Game.state.enemy ? Game.state.enemy._vatsDebuffs : null);
+        const crippled = Array.isArray(debuffs?.crippledParts) ? debuffs.crippledParts : [];
         for (const [k, meshes] of v.partMap.entries()) {
             const on = k === v.focusedPart;
+            const isCrippled = crippled.includes(k);
             for (const m of meshes) {
                 if (!m.material || !m.material.emissive) continue;
                 if (on) {
                     m.material.emissive.setHex(0xfacc15);
                     m.material.emissiveIntensity = 1.25;
+                } else if (isCrippled) {
+                    m.material.emissive.setHex(0xdc2626);
+                    m.material.emissiveIntensity = 0.85;
                 } else {
                     m.material.emissive.setHex(m.userData.baseEmissive ?? 0x052e16);
                     m.material.emissiveIntensity = m.userData.baseEmissiveIntensity ?? 0.22;
@@ -3235,6 +3312,15 @@ class World3DController {
                 spark.position.copy(targetPt);
                 v.beamGroup.add(spark);
             }
+            if (outcome === 'crit') {
+                const shockFloor = new THREE.Mesh(
+                    new THREE.RingGeometry(0.45, 0.72, 24),
+                    new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide, transparent: true, opacity: 0.92 })
+                );
+                shockFloor.rotation.x = -Math.PI / 2;
+                shockFloor.position.set(0, -0.73, 0);
+                v.beamGroup.add(shockFloor);
+            }
             setTimeout(() => {
                 if (v.beamGroup) this._clearGroup(v.beamGroup);
             }, 220);
@@ -3285,6 +3371,29 @@ class World3DController {
         }
         if (v.ringMesh) {
             v.ringMesh.rotation.z = timeMs * 0.0012;
+            const debuffs = (typeof Combat !== 'undefined' && Combat.enemy && Combat.enemy._vatsDebuffs)
+                ? Combat.enemy._vatsDebuffs
+                : (typeof Game !== 'undefined' && Game.state && Game.state.enemy ? Game.state.enemy._vatsDebuffs : null);
+            const bleeding = Number(debuffs?.bleedTurns || 0) > 0;
+            if (v.ringMesh.material && v.ringMesh.material.color) {
+                v.ringMesh.material.color.setHex(bleeding ? 0xef4444 : 0x39ff14);
+                v.ringMesh.material.opacity = bleeding ? (0.55 + Math.sin(timeMs * 0.012) * 0.25) : 0.52;
+            }
+        }
+        if (v.hitFlash > 0.02) {
+            v.hitFlash *= 0.82;
+            const meshes = v.partMap ? v.partMap.get(v.focusedPart || 'torso') : null;
+            if (meshes) {
+                for (const m of meshes) {
+                    if (m.material && m.material.emissive) {
+                        m.material.emissive.setHex(0xffffff);
+                        m.material.emissiveIntensity = 1.25 + v.hitFlash * 1.4;
+                    }
+                }
+            }
+        } else if (v.hitFlash > 0) {
+            v.hitFlash = 0;
+            this.setVatsPartFocus(v.focusedPart || 'torso');
         }
         const horiz = Math.cos(v.orbit.pitch) * v.orbit.distance;
         const vert = Math.sin(v.orbit.pitch) * v.orbit.distance;
