@@ -34,12 +34,12 @@ window.GameData.RELEASED_PATCHES = [
   {
     version: '15.25',
     datum: '2026-11-24',
-    title: '3D-Innenräume, Bestiarium-3D-Scanner, Karawanen- & Dungeon-Vorschau (Phase 1E + 1F)',
+    title: '3D-Innenräume, Bestiarium-Scanner, Karawanen-Planwagen & V.A.T.S.-Waffen-VFX (Phase 1E–2A)',
     punkte: [
       '3D-Stadt-Innenräume (`src/game/world3d/scenes_diorama.js`, `src/game/world3d_engine.js`, `src/ui/ui_view_town.js`): Klinik (Auto-Doc-Liege mit bewegtem Scan-Bogen & Arzt), Werkbank (Stahl-Schraubstock, Blaupause & funkelnder Laser-Schweißarm) und Handelsposten (Tresen, Kasse, Nuka-Regal & Händler) besitzen jetzt dedizierte 3D-Innenraum-Bühnen.',
-      '3D-Dungeon-Eingang & Karawanen-Händler (`src/game/world3d/dungeon_props.js`, `src/game/world3d/preview_models.js`, `src/ui/ui_render_overlays.js`): Dungeon-Warn-Dialog (`showDungeonWarning`) und Karawanen-Handel (`openCaravanTrader`) rendern im 3D-Modus drehbare 3D-Dioramen statt statischer Banner.',
+      '3D-Dungeon-Eingang & Karawanen-Händler (`src/game/world3d/dungeon_props.js`, `src/game/world3d/preview_models.js`, `src/ui/ui_render_overlays.js`): Dungeon-Warn-Dialog (`showDungeonWarning`) und Karawanen-Handel (`openCaravanTrader`) rendern im 3D-Modus drehbare 3D-Dioramen statt statischer Banner samt weicher Begegnungskamera.',
       '3D-Bestiarium-Scanner (`src/wiki/wiki_render.js`, `src/game/world3d_engine.js`): Alle 19 Ödland-Kreaturen, Dungeon-Bosse und Apex-Bosse lassen sich im Bestiarium über `🔮 3D` live auf dem Biometrie-Drehteller inspizieren.',
-      'Sauberer 3D-Fokus (`src/ui/ui_view_town.js`, `src/ui/ui_view_camp.js`): Doppelte 2D-Platzhalterbilder in Klinik und Lager-Kochmodal werden im 3D-Modus ausgeblendet, während der 2D-Standard unverändert bleibt.'
+      'Lebendige 3D-Oberwelt & V.A.T.S.-VFX (`src/game/world3d_engine.js`): Fahrende Karawanen erscheinen als echte 3D-Planwagen mit Händler & Laterne, Koop-Partner als vollwertige 3D-Gefährten mit Cyan-Halo, und im 3D-V.A.T.S. zeigen Feuerkegel, EMP-Schockringe, Nahkampf-Hiebe, Plasma/Laser und Querschläger jeden Treffer eigenständig.'
     ]
   },
   {

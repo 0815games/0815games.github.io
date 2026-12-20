@@ -1189,7 +1189,45 @@ class World3DController {
             g.add(m);
             return g;
         }
-        const cityCol = ch === 'O' ? 0x0ea5e9 : (ch === 'Z' ? 0x94a3b8 : (ch === 'N' ? 0xd97706 : 0x64748b));
+        if (ch === 'N') {
+            // Phase 2A: Fahrender 3D-Karawanen-Planwagen + Händler + Laterne
+            const cart = new THREE.Mesh(
+                new THREE.BoxGeometry(0.84, 0.36, 0.54),
+                new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.85, flatShading: true })
+            );
+            cart.position.set(-0.08, 0.30, -0.08);
+            cart.castShadow = true;
+            g.add(cart);
+            const tarp = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.28, 0.28, 0.80, 6, 1, false, 0, Math.PI),
+                new THREE.MeshStandardMaterial({ color: 0xe7e5e4, roughness: 0.9, flatShading: true })
+            );
+            tarp.rotation.z = Math.PI / 2;
+            tarp.position.set(-0.08, 0.48, -0.08);
+            tarp.castShadow = true;
+            g.add(tarp);
+            for (const [wx, wz] of [[-0.36, 0.20], [0.20, 0.20], [-0.36, -0.36], [0.20, -0.36]]) {
+                const wheel = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.15, 0.15, 0.05, 8),
+                    new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.85 })
+                );
+                wheel.rotation.x = Math.PI / 2;
+                wheel.position.set(wx, 0.15, wz);
+                g.add(wheel);
+            }
+            const lantern = new THREE.Mesh(
+                new THREE.OctahedronGeometry(0.08, 0),
+                new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xfacc15, emissiveIntensity: 1.8 })
+            );
+            lantern.position.set(0.38, 0.54, 0.14);
+            g.add(lantern);
+            const trader = buildWandererGroup(0xd97706, 0x451a03);
+            trader.position.set(0.32, 0, 0.30);
+            trader.scale.setScalar(0.86);
+            g.add(trader);
+            return g;
+        }
+        const cityCol = ch === 'O' ? 0x0ea5e9 : (ch === 'Z' ? 0x94a3b8 : 0x64748b);
         const base = new THREE.Mesh(
             new THREE.BoxGeometry(0.86, 0.98, 0.86),
             new THREE.MeshStandardMaterial({ color: cityCol, roughness: 0.78, flatShading: true })
@@ -1228,7 +1266,7 @@ class World3DController {
 
     _buildMonsterGroup(x, y) { return buildMonsterGroup(x, y); }
 
-    _buildWandererGroup() { return buildWandererGroup(); }
+    _buildWandererGroup(coatCol, hatCol) { return buildWandererGroup(coatCol, hatCol); }
 
     _syncDynamicEntities(game) {
         const st = game.state;
@@ -1288,13 +1326,14 @@ class World3DController {
         }
 
         if (coopPartner && Number.isInteger(coopPartner.x) && Number.isInteger(coopPartner.y)) {
-            const pg = new THREE.Group();
-            const body = new THREE.Mesh(
-                new THREE.CylinderGeometry(0.19, 0.22, 0.56, 7),
-                new THREE.MeshStandardMaterial({ color: 0x06b6d4, emissive: 0x22d3ee, emissiveIntensity: 0.7, flatShading: true })
+            const pg = buildWandererGroup(0x06b6d4, 0x0e7490);
+            const halo = new THREE.Mesh(
+                new THREE.TorusGeometry(0.24, 0.025, 6, 16),
+                new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x22d3ee, emissiveIntensity: 1.6 })
             );
-            body.position.y = 0.34;
-            pg.add(body);
+            halo.rotation.x = Math.PI / 2;
+            halo.position.y = 1.05;
+            pg.add(halo);
             const hLift = this._getTileElevationY(map[coopPartner.y] && map[coopPartner.y][coopPartner.x], isDungeon);
             pg.position.set(coopPartner.x - mw / 2 + 0.5, hLift, coopPartner.y - mh / 2 + 0.5);
             this.dynamicGroup.add(pg);
@@ -3130,18 +3169,67 @@ class World3DController {
         }
         if (v.beamGroup) {
             this._clearGroup(v.beamGroup);
-            const col = kind === 'plasma' ? 0x39ff14 : (kind === 'laser' ? 0x38bdf8 : (kind === 'emp' ? 0x22d3ee : 0xfacc15));
             const targetPt = this._resolveVatsPartFocusPoint(partKey || v.focusedPart) || new THREE.Vector3(0, 0.1, 0);
-            const beam = new THREE.Mesh(
-                new THREE.CylinderGeometry(kind === 'plasma' ? 0.045 : 0.025, 0.035, 2.3, 6),
-                new THREE.MeshBasicMaterial({ color: col })
-            );
-            beam.position.set(targetPt.x, targetPt.y, targetPt.z + 1.05);
-            beam.rotation.x = Math.PI / 2;
-            v.beamGroup.add(beam);
-            if (outcome !== 'miss') {
+            if (outcome === 'miss') {
+                // Abprallender Querschläger vorbei am anvisierten Körperteil
+                const missBeam = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.018, 0.025, 2.5, 6),
+                    new THREE.MeshBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.75 })
+                );
+                missBeam.position.set(targetPt.x + 0.42, targetPt.y + 0.28, targetPt.z + 0.9);
+                missBeam.rotation.set(Math.PI / 2, 0, -0.28);
+                v.beamGroup.add(missBeam);
+            } else if (kind === 'flame') {
+                // Dreifacher Feuerkegel + glühende Glut
+                for (let f = 0; f < 3; f++) {
+                    const fCol = f === 0 ? 0xfef08a : (f === 1 ? 0xf97316 : 0xdc2626);
+                    const cone = new THREE.Mesh(
+                        new THREE.ConeGeometry(0.14 + f * 0.08, 1.5 - f * 0.2, 7),
+                        new THREE.MeshBasicMaterial({ color: fCol, transparent: true, opacity: 0.85 - f * 0.15 })
+                    );
+                    cone.position.set(targetPt.x, targetPt.y, targetPt.z + 0.75 - f * 0.15);
+                    cone.rotation.x = -Math.PI / 2;
+                    v.beamGroup.add(cone);
+                }
+            } else if (kind === 'emp') {
+                // Elektrischer EMP-Schockring + Blitzstrahl
+                const empBeam = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.032, 0.032, 2.3, 6),
+                    new THREE.MeshBasicMaterial({ color: 0x22d3ee })
+                );
+                empBeam.position.set(targetPt.x, targetPt.y, targetPt.z + 1.05);
+                empBeam.rotation.x = Math.PI / 2;
+                v.beamGroup.add(empBeam);
+                for (const r of [0.26, 0.42]) {
+                    const shockRing = new THREE.Mesh(
+                        new THREE.TorusGeometry(r, 0.024, 6, 16),
+                        new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.9 })
+                    );
+                    shockRing.position.copy(targetPt);
+                    v.beamGroup.add(shockRing);
+                }
+            } else if (kind === 'melee') {
+                // Nahkampf-Hieb-Bogen + Einschlag-Stern
+                const slash = new THREE.Mesh(
+                    new THREE.TorusGeometry(0.36, 0.035, 6, 14, Math.PI * 0.85),
+                    new THREE.MeshBasicMaterial({ color: outcome === 'crit' ? 0xfacc15 : 0xf8fafc })
+                );
+                slash.position.set(targetPt.x, targetPt.y, targetPt.z + 0.16);
+                slash.rotation.z = -Math.PI * 0.2;
+                v.beamGroup.add(slash);
+            } else {
+                // Plasma, Laser & Ballistik
+                const col = kind === 'plasma' ? 0x39ff14 : (kind === 'laser' ? 0xef4444 : 0xfacc15);
+                const radius = kind === 'plasma' ? 0.05 : (kind === 'laser' ? 0.022 : 0.028);
+                const beam = new THREE.Mesh(
+                    new THREE.CylinderGeometry(radius, radius * 1.2, 2.3, 6),
+                    new THREE.MeshBasicMaterial({ color: col })
+                );
+                beam.position.set(targetPt.x, targetPt.y, targetPt.z + 1.05);
+                beam.rotation.x = Math.PI / 2;
+                v.beamGroup.add(beam);
                 const spark = new THREE.Mesh(
-                    new THREE.OctahedronGeometry(outcome === 'crit' ? 0.24 : 0.15, 0),
+                    new THREE.OctahedronGeometry(outcome === 'crit' ? 0.26 : 0.16, 0),
                     new THREE.MeshBasicMaterial({ color: outcome === 'crit' ? 0xfacc15 : col, transparent: true, opacity: 0.92 })
                 );
                 spark.position.copy(targetPt);
@@ -3149,7 +3237,7 @@ class World3DController {
             }
             setTimeout(() => {
                 if (v.beamGroup) this._clearGroup(v.beamGroup);
-            }, 200);
+            }, 220);
         }
         return true;
     }

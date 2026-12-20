@@ -1253,6 +1253,10 @@ Object.assign(UI, {
         overlay.innerHTML = '';
         this._trapEscKey();
         Game.state.inDialog = true;
+        Game.state._encounterTarget = { x: nx, y: ny };
+        if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.focusEncounter === 'function') {
+            window.World3D.focusEncounter(nx, ny);
+        }
 
         let showIntro = !!opts.showIntro;
         if (!Game.state.seenCaravanIntro && !opts.dismissIntro) {
