@@ -86,6 +86,12 @@ const TOWN_CAMERA_TARGETS = {
 };
 
 export function resolveSceneCameraPreset(kind, opts = {}) {
+    if (kind === 'minigame') {
+        return { look: [0, 0.48, 0], offset: [0.0, 1.38, 3.05] };
+    }
+    if (kind === 'char') {
+        return { look: [0, 0.72, 0], offset: [0.12, 1.15, 2.85] };
+    }
     if (kind === 'camp') {
         const sub = String(opts.subView || 'main');
         return CAMP_CAMERA_TARGETS[sub] || CAMP_CAMERA_TARGETS.main;

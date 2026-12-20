@@ -34,11 +34,12 @@ window.GameData.RELEASED_PATCHES = [
   {
     version: '15.24',
     datum: '2026-11-24',
-    title: '3D-Bühnen für Lager, Städte, Geisterstadt & Vault-101-Tor (Phase 0 + 1A)',
+    title: 'Komplettes 3D-Upgrade: Begehbare Städte, Charakter- & Item-Vorschau, Themen-Dungeons, Dialog-Kamera & 3D-Minispiele',
     punkte: [
-      'Modularisierte 3D-Engine (`src/game/world3d/palette.js`, `characters.js`, `scenes_diorama.js`, `world3d_engine.js`): Gemeinsame Low-Poly-Paletten, Spieler-/Begleiter-/NPC-Modelle und Szenen-Dioramen sind sauber in das Lazy-Bundle `world3d.js` entflochten.',
-      'Lager-3D-Diorama (`templates/camp.html`, `src/ui/ui_view_camp.js`): Das Zelt wächst optisch mit der Lagerstufe (inkl. Solar & Fahne), Lagerfeuer mit Glut-Partikeln und Grill/Topf/Kessel lodert live, die Lagertruhe öffnet beim Hineinsehen den Deckel und die Kamera schwenkt passend auf Feuer, Truhe oder Zelt.',
-      'Stadt-, Sperrzonen- & Vault-101-3D-Bühnen (`src/ui/ui_view_town.js`, `src/ui/ui_overlay_scenes.js`, `src/ui/ui_bug_report.js`): Rusty Springs (Wasserturm & Markt), Oase Neu-Arroyo (Hydroponik-Kuppel & Quelle), Stahl-Zitadelle (Radarturm & Arena-Ring) und die Geisterstadt (Ruinen & Rad-Sporen) erhalten eigene 3D-Kulissen mit Subview-Kamera-Fokus; `enterVault()` rollt ein echtes gezahntes 3D-Vault-101-Stahltor vor dem Tunnel zur Seite.'
+      'Modularisierte 3D-Engine & begehbare 3D-Städte (`src/game/game_town_hub.js`, `src/game/world3d/*`): Rusty Springs, Oase Neu-Arroyo, Stahl-Zitadelle und Geisterstadt sind im 3D-Modus echte 50×50-Karten mit Gebäuden, Händlern, Stationen, NPCs, Lager-Diorama und animiertem Vault-101-Tor.',
+      '3D-Charakter-Biometrie & 3D-Item-Drehteller (`src/game/world3d/preview_models.js`, `src/ui/ui_render_views.js`, `src/ui/ui_render_overlays.js`): Die Charakteransicht zeigt im 3D-Modus einen drehbaren Biometrie-Scanner samt Begleiter und Ausrüstungsslots; Inventar- und Ausrüstungsdialoge zeigen alle Waffen, Rüstungen und Vorräte als echte 3D-Modelle mit Raritäts-Ring.',
+      'Thematische 3D-Dungeons & Begegnungskamera (`src/game/world3d/dungeon_props.js`, `src/game/world3d_engine.js`, `src/ui/ui_overlay_scenes.js`): Alle 5 Dungeon-Typen erhalten eigene Licht-, Wand-, Tresor-, Schacht- und Interieur-Details; Wanderer- und Truhen-Begegnungen schwenken weich in eine nahe Gesprächs-Perspektive mit transparentem HUD.',
+      'Taktile 3D-Minispiele (`src/game/world3d/minigame_scenes.js`, `src/ui/ui_render_minigames.js`): Alle 7 Minispiele (Schlossknacken, Terminal-Hacking, Würfelspiel, Bomben-Entschärfung, Memory, Schaltkreis & Tresor-Knacker) besitzen live reagierende 3D-Modelle direkt über dem Bedienfeld.'
     ]
   },
   {

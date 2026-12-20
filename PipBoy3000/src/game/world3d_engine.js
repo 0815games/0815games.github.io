@@ -31,6 +31,18 @@ import {
     buildVaultSceneContent,
     buildTownWalkableProps
 } from './world3d/scenes_diorama.js';
+import {
+    buildCharPreviewContent,
+    buildItemPreviewContent
+} from './world3d/preview_models.js';
+import {
+    getDungeonTheme,
+    buildDungeonPoiProp,
+    buildDungeonInteriorDetails
+} from './world3d/dungeon_props.js';
+import {
+    buildMinigameSceneContent
+} from './world3d/minigame_scenes.js';
 
 class World3DController {
     constructor() {
@@ -92,6 +104,8 @@ class World3DController {
             ambientBugs: [],
             cityRings: [],
             cityRadars: [],
+            dungeonPulses: [],
+            dungeonFlames: [],
             stepDust: [],
             weatherPts: null,
             weatherKind: '',
@@ -99,6 +113,15 @@ class World3DController {
             companions: [],
             wanderers: [],
             coopPartners: []
+        };
+        this.dialogCam = {
+            active: false,
+            targetTx: null,
+            targetTy: null,
+            blend: 0,
+            savedYaw: null,
+            savedPitch: null,
+            savedDist: null
         };
         this._sharedGeo = {};
         this._sharedMat = {};
@@ -181,6 +204,23 @@ class World3DController {
             startedAt: 0,
             rafId: null,
             boundResize: () => this.resizeVault()
+        };
+
+        // Phase 1B: Unabhängige 3D-Item-/Waffen-Vorschau für Modals & Inspektor
+        this.previewStage = {
+            mounted: false,
+            container: null,
+            renderer: null,
+            scene: null,
+            camera: null,
+            rootGroup: null,
+            anim: null,
+            sig: '',
+            orbitYaw: 0.45,
+            orbitPitch: 0.25,
+            pointer: { down: false, lastX: 0, lastY: 0 },
+            rafId: null,
+            boundResize: () => this.resizePreview()
         };
     }
 
@@ -613,7 +653,7 @@ class World3DController {
             ? window.TerrainSystem.getSectorEvents(st).map(e => `${e.type}:${e.x},${e.y}:${e.triggered ? 1 : 0}`).join('|')
             : '';
         const mapHash = hashMapStrings(st.currentMap);
-        return `${inCityHub}|${sec}|${st.dungeonLevel || 0}|${st.currentBiome || ''}|${expSig}|${mapHash}|${evs}`;
+        return `${inCityHub}|${sec}|${st.dungeonLevel || 0}|${st.dungeonType || ''}|${st.currentBiome || ''}|${expSig}|${mapHash}|${evs}`;
     }
 
     _buildStaticTerrain(game) {
@@ -623,6 +663,8 @@ class World3DController {
         this.entityCache.ambientBugs = [];
         this.entityCache.cityRings = [];
         this.entityCache.cityRadars = [];
+        this.entityCache.dungeonPulses = [];
+        this.entityCache.dungeonFlames = [];
         this.floorMesh = null;
         this.hillMesh = null;
         this.rockLowMesh = null;
@@ -636,12 +678,13 @@ class World3DController {
         const biome = st.currentBiome || 'wasteland';
         const pal = getBiomePalette(biome);
         const isDungeon = (st.dungeonLevel || 0) > 0;
+        const dungeonTheme = isDungeon ? getDungeonTheme(st.dungeonType, st.dungeonLevel) : null;
         const inCityHub = Boolean(st.inCityHub);
 
-        // Schwebender Diorama-Sockel (Dungeon = dunkler Bunker-/Fels-Kern)
+        // Schwebender Diorama-Sockel (Dungeon = thematischer Bunker-/Fels-/Markt-Kern)
         const plinthTop = new THREE.Mesh(
             new THREE.BoxGeometry(mw + 1.2, 0.9, mh + 1.2),
-            new THREE.MeshStandardMaterial({ color: isDungeon ? 0x1e293b : pal.plinth, roughness: 0.92, flatShading: true })
+            new THREE.MeshStandardMaterial({ color: dungeonTheme ? dungeonTheme.plinthTop : pal.plinth, roughness: 0.92, flatShading: true })
         );
         plinthTop.position.set(0, -0.95, 0);
         plinthTop.receiveShadow = true;
@@ -649,7 +692,7 @@ class World3DController {
 
         const plinthCore = new THREE.Mesh(
             new THREE.CylinderGeometry(mw * 0.62, mw * 0.34, 4.2, 8),
-            new THREE.MeshStandardMaterial({ color: isDungeon ? 0x0f172a : 0x241d17, roughness: 0.98, flatShading: true })
+            new THREE.MeshStandardMaterial({ color: dungeonTheme ? dungeonTheme.plinthCore : 0x241d17, roughness: 0.98, flatShading: true })
         );
         plinthCore.rotation.y = Math.PI / 8;
         plinthCore.position.set(0, -3.5, 0);
@@ -787,8 +830,8 @@ class World3DController {
                 dummy.rotation.set(0, 0, 0);
                 dummy.updateMatrix();
                 floorMesh.setMatrixAt(i, dummy.matrix);
-                if (isDungeon) {
-                    colorHelper.setHex(r > 0.5 ? 0x26323f : 0x1e293b);
+                if (dungeonTheme) {
+                    colorHelper.setHex(r > 0.5 ? dungeonTheme.floorA : dungeonTheme.floorB);
                 } else {
                     colorHelper.setHex(r > 0.5 ? pal.floor : pal.floorAlt);
                 }
@@ -866,11 +909,13 @@ class World3DController {
         }
 
         // 6. Ruinen-/Dungeon-Mauern (#)
-        const wallMat = isDungeon
-            ? new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.78, flatShading: true })
+        const wallMat = dungeonTheme
+            ? new THREE.MeshStandardMaterial({ color: dungeonTheme.wallCol, roughness: 0.78, flatShading: true })
             : this._sharedMat.wall;
         buildInstances(wallPos, this._sharedGeo.wallBlock, wallMat, (it, d) => {
-            const hVar = isDungeon ? 1.15 : (0.8 + pseudoRand(it.tx, it.ty) * 0.65);
+            const hVar = dungeonTheme
+                ? (dungeonTheme.wallHeight * (0.92 + pseudoRand(it.tx, it.ty) * 0.16))
+                : (0.8 + pseudoRand(it.tx, it.ty) * 0.65);
             d.position.set(it.x, (1.35 * hVar) / 2, it.z);
             d.scale.set(1, hVar, 1);
             d.rotation.set(0, 0, 0);
@@ -976,7 +1021,9 @@ class World3DController {
 
         // 9. POIs & Truhen
         for (const p of poiList) {
-            const g = this._createPoiProp(p.ch);
+            const g = (isDungeon && ['v', 'E', 'X', 'B'].includes(p.ch))
+                ? buildDungeonPoiProp(p.ch, st.dungeonType)
+                : this._createPoiProp(p.ch);
             g.position.set(p.x, 0, p.z);
             this.staticGroup.add(g);
         }
@@ -984,6 +1031,11 @@ class World3DController {
         // 10b. Begehbare 3D-Stadt-Gebäude, Eingangs-Marker & Wahrzeichen (Phase 1A+)
         if (inCityHub) {
             buildTownWalkableProps(this.staticGroup, this.entityCache, st, mw, mh, (tx, ty) => isTileKnown(st, tx, ty, mw, mh, expGrid));
+        }
+
+        // 10c. Thematische 3D-Dungeon-Interieur-Details (Phase 1C)
+        if (isDungeon) {
+            buildDungeonInteriorDetails(this.staticGroup, this.entityCache, st, mw, mh, (tx, ty) => isTileKnown(st, tx, ty, mw, mh, expGrid));
         }
 
         // 10. Sektor-Terrain-Ereignisse
@@ -1397,6 +1449,7 @@ class World3DController {
     _updateAtmosphere(game, timePhase, weatherStatus) {
         const st = game.state;
         const isDungeon = (st?.dungeonLevel || 0) > 0;
+        const dTheme = isDungeon ? getDungeonTheme(st?.dungeonType, st?.dungeonLevel) : null;
         const pal = getBiomePalette(st?.currentBiome);
         const lightingOn = !(typeof window !== 'undefined' && window.PipSettings && !window.PipSettings.get('dayNightLighting'));
         const phase = typeof timePhase === 'number' ? timePhase : 0.5;
@@ -1409,9 +1462,9 @@ class World3DController {
             else if (mins >= 360 && mins < 480) darkness = 0.85 - ((mins - 360) / 120) * 0.85;
             else if (mins >= 1080 && mins < 1200) darkness = ((mins - 1080) / 120) * 0.85;
         }
-        const dayCol = new THREE.Color(isDungeon ? 0x0b1218 : pal.skyDay);
-        const nightCol = new THREE.Color(isDungeon ? 0x060b10 : pal.skyNight);
-        const duskCol = new THREE.Color(isDungeon ? 0x080f15 : pal.skyDusk);
+        const dayCol = new THREE.Color(dTheme ? dTheme.skyCol : pal.skyDay);
+        const nightCol = new THREE.Color(dTheme ? dTheme.skyCol : pal.skyNight);
+        const duskCol = new THREE.Color(dTheme ? dTheme.skyCol : pal.skyDusk);
         const sky = darkness > 0.45
             ? duskCol.clone().lerp(nightCol, (darkness - 0.45) / 0.4)
             : dayCol.clone().lerp(duskCol, darkness / 0.45);
@@ -1425,8 +1478,8 @@ class World3DController {
             this.scene.background = sky;
             if (this.scene.fog) this.scene.fog.color.copy(sky);
         }
-        if (this.ambientLight) this.ambientLight.intensity = isDungeon ? 0.68 : (1.15 - darkness * 0.72);
-        if (this.sunLight) this.sunLight.intensity = isDungeon ? 0.55 : (1.35 - darkness * 1.15);
+        if (this.ambientLight) this.ambientLight.intensity = dTheme ? dTheme.ambientInt : (1.15 - darkness * 0.72);
+        if (this.sunLight) this.sunLight.intensity = dTheme ? dTheme.sunInt : (1.35 - darkness * 1.15);
         if (this.flashlight) this.flashlight.intensity = (isDungeon || darkness > 0.12) ? (Math.max(0.55, darkness) * 4.4) : 0;
     }
 
@@ -1613,20 +1666,87 @@ class World3DController {
                 dish.rotation.y = timeMs * 0.0011;
             }
         }
+        if (this.entityCache.dungeonPulses) {
+            for (const dp of this.entityCache.dungeonPulses) {
+                const s = 0.92 + Math.sin(timeMs * 0.0045 + dp.phase) * 0.14;
+                dp.mesh.scale.y = (dp.mesh.geometry?.type === 'OctahedronGeometry' ? 1.55 : 1) * s;
+                dp.mesh.rotation.y = timeMs * 0.0015 + dp.phase;
+            }
+        }
+        if (this.entityCache.dungeonFlames) {
+            for (const df of this.entityCache.dungeonFlames) {
+                df.mesh.scale.setScalar(0.85 + Math.sin(timeMs * 0.016 + df.phase) * 0.25);
+                df.mesh.rotation.y = timeMs * 0.005;
+            }
+        }
 
-        this.orbit.targetX += (wx - this.orbit.targetX) * 0.16;
-        this.orbit.targetZ += (wz - this.orbit.targetZ) * 0.16;
-        const horiz = Math.cos(this.orbit.pitch) * this.orbit.distance;
-        const vert = Math.sin(this.orbit.pitch) * this.orbit.distance;
-        this.camera.position.set(
-            this.orbit.targetX + Math.sin(this.orbit.yaw) * horiz,
-            playerLift + vert,
-            this.orbit.targetZ + Math.cos(this.orbit.yaw) * horiz
+        // Phase 1C: Begegnungs- & Dialog-Kamera (sanfter Over-Shoulder-/Nah-Zoom)
+        const wantDialogCam = Boolean(
+            this.dialogCam.active ||
+            (st.inDialog && st.view === 'map' && st._encounterTarget)
         );
-        this.camera.lookAt(this.orbit.targetX, playerLift + 0.35, this.orbit.targetZ);
+        let camTargetX = wx;
+        let camTargetZ = wz;
+        let camYaw = this.orbit.yaw;
+        let camPitch = this.orbit.pitch;
+        let camDist = this.orbit.distance;
+
+        if (wantDialogCam) {
+            const tgt = (this.dialogCam.targetTx !== null && this.dialogCam.targetTy !== null)
+                ? { x: this.dialogCam.targetTx, y: this.dialogCam.targetTy }
+                : st._encounterTarget;
+            if (tgt && typeof tgt.x === 'number' && typeof tgt.y === 'number') {
+                const txWorld = tgt.x - mw / 2 + 0.5;
+                const tzWorld = tgt.y - mh / 2 + 0.5;
+                camTargetX = (wx + txWorld) * 0.5;
+                camTargetZ = (wz + tzWorld) * 0.5;
+                const dx = txWorld - wx;
+                const dz = tzWorld - wz;
+                if (dx * dx + dz * dz > 0.01) {
+                    camYaw = Math.atan2(-dx, -dz) + 0.55;
+                }
+            }
+            this.dialogCam.blend = Math.min(1, this.dialogCam.blend + 0.12);
+            camPitch = this.orbit.pitch + (0.36 - this.orbit.pitch) * this.dialogCam.blend;
+            camDist = this.orbit.distance + (4.4 - this.orbit.distance) * this.dialogCam.blend;
+        } else {
+            this.dialogCam.blend = Math.max(0, this.dialogCam.blend - 0.12);
+            if (this.dialogCam.blend > 0.01) {
+                camPitch = this.orbit.pitch + (0.36 - this.orbit.pitch) * this.dialogCam.blend;
+                camDist = this.orbit.distance + (4.4 - this.orbit.distance) * this.dialogCam.blend;
+            }
+        }
+
+        this.orbit.targetX += (camTargetX - this.orbit.targetX) * 0.16;
+        this.orbit.targetZ += (camTargetZ - this.orbit.targetZ) * 0.16;
+        const effYaw = wantDialogCam
+            ? (this.orbit.yaw + (camYaw - this.orbit.yaw) * this.dialogCam.blend * 0.35)
+            : this.orbit.yaw;
+        const horiz = Math.cos(camPitch) * camDist;
+        const vert = Math.sin(camPitch) * camDist;
+        this.camera.position.set(
+            this.orbit.targetX + Math.sin(effYaw) * horiz,
+            playerLift + vert,
+            this.orbit.targetZ + Math.cos(effYaw) * horiz
+        );
+        this.camera.lookAt(this.orbit.targetX, playerLift + (wantDialogCam ? 0.52 : 0.35), this.orbit.targetZ);
 
         this.renderer.render(this.scene, this.camera);
         this._drawMinimapRadar(game, timeMs);
+        return true;
+    }
+
+    focusEncounter(tx, ty) {
+        this.dialogCam.active = true;
+        this.dialogCam.targetTx = Number.isFinite(tx) ? tx : null;
+        this.dialogCam.targetTy = Number.isFinite(ty) ? ty : null;
+        return true;
+    }
+
+    clearEncounterFocus() {
+        this.dialogCam.active = false;
+        this.dialogCam.targetTx = null;
+        this.dialogCam.targetTy = null;
         return true;
     }
 
@@ -3194,7 +3314,11 @@ class World3DController {
             const dx = x - s.pointer.lastX;
             s.pointer.lastX = x;
             s.pointer.lastY = y;
-            s.orbitYawOffset = Math.max(-1.6, Math.min(1.6, s.orbitYawOffset - dx * 0.009));
+            if (s.kind === 'char') {
+                s.orbitYawOffset -= dx * 0.012;
+            } else {
+                s.orbitYawOffset = Math.max(-1.6, Math.min(1.6, s.orbitYawOffset - dx * 0.009));
+            }
         };
         const onUp = () => { s.pointer.down = false; };
         dom.addEventListener('pointerdown', (e) => onDown(e.clientX, e.clientY));
@@ -3224,27 +3348,42 @@ class World3DController {
         const cookMethod = opts.cookMethod || 'grill';
         const cookingActive = Boolean(opts.cookingActive);
         const biome = opts.biome || gameState?.currentBiome || 'wasteland';
-        const armorId = gameState?.equip?.armor?.id || '';
+        const armorId = gameState?.equip?.body?.id || gameState?.equip?.armor?.id || '';
+        const headId = gameState?.equip?.head?.id || '';
+        const armsId = gameState?.equip?.arms?.id || '';
+        const legsId = gameState?.equip?.legs?.id || '';
+        const feetId = gameState?.equip?.feet?.id || '';
+        const backId = gameState?.equip?.back?.id || '';
         const weaponId = gameState?.equip?.weapon?.id || '';
         const compId = gameState?.companion?.id || '';
 
         const isGhost = kind === 'ghost_city' || cityId === 'ghost_city';
-        const bgCol = isGhost ? 0x0b0414 : 0x06100a;
+        const bgCol = isGhost ? 0x0b0414 : ((kind === 'char' || kind === 'minigame') ? 0x031105 : 0x06100a);
         if (s.scene.background && typeof s.scene.background.setHex === 'function') s.scene.background.setHex(bgCol);
         if (s.scene.fog && s.scene.fog.color && typeof s.scene.fog.color.setHex === 'function') {
             s.scene.fog.color.setHex(bgCol);
-            s.scene.fog.density = isGhost ? 0.065 : 0.032;
+            s.scene.fog.density = isGhost ? 0.065 : ((kind === 'char' || kind === 'minigame') ? 0.02 : 0.032);
         }
 
-        const sig = `${kind}|${cityId}|${subView}|${campLevel}|${cookMethod}|${cookingActive ? 1 : 0}|${biome}|${armorId}|${weaponId}|${compId}`;
+        const mgType = kind === 'minigame' ? String(opts.minigameType || 'hacking') : '';
+        const mgDigits = kind === 'minigame' ? Number(opts.mgState?.digits || opts.mgState?.guess?.length || 0) : 0;
+        const sig = kind === 'minigame'
+            ? `minigame|${mgType}|${mgDigits}`
+            : `${kind}|${cityId}|${subView}|${campLevel}|${cookMethod}|${cookingActive ? 1 : 0}|${biome}|${headId}|${armorId}|${armsId}|${legsId}|${feetId}|${backId}|${weaponId}|${compId}`;
         if (sig !== s.sig) {
             s.sig = sig;
             s.kind = kind;
-            if (kind === 'camp') {
+            if (kind === 'minigame') {
+                s.anim = buildMinigameSceneContent(s.rootGroup, { minigameType: mgType, mgState: opts.mgState });
+            } else if (kind === 'char') {
+                s.anim = buildCharPreviewContent(s.rootGroup, opts, gameState);
+            } else if (kind === 'camp') {
                 s.anim = buildCampSceneContent(s.rootGroup, { biome, campLevel, subView, cookMethod, cookingActive }, gameState);
             } else {
                 s.anim = buildTownSceneContent(s.rootGroup, { cityId: isGhost ? 'ghost_city' : cityId, subView }, gameState);
             }
+        } else if (kind === 'minigame' && s.anim && typeof s.anim.updateState === 'function') {
+            s.anim.updateState(opts.mgState);
         }
 
         const preset = resolveSceneCameraPreset(kind, { cityId: isGhost ? 'ghost_city' : cityId, subView });
@@ -3317,6 +3456,28 @@ class World3DController {
                     if (c.userData?.tail) c.userData.tail.rotation.y = Math.sin(t * 0.01) * 0.4;
                     if (c.userData?.isBot) c.position.y = Math.sin(t * 0.004) * 0.08;
                 }
+            }
+            if (anim.kind === 'char') {
+                if (anim.scanBeam) {
+                    anim.scanBeam.position.y = 0.20 + ((Math.sin(t * 0.0022) + 1) * 0.5) * 1.15;
+                }
+                if (anim.scanRing) {
+                    anim.scanRing.rotation.z = t * 0.0012;
+                }
+                if (anim.player) {
+                    anim.player.position.y = Math.sin(t * 0.0025) * 0.025;
+                }
+                if (anim.companion) {
+                    if (anim.companion.userData?.tail) anim.companion.userData.tail.rotation.y = Math.sin(t * 0.01) * 0.4;
+                    if (anim.companion.userData?.isBot) anim.companion.position.y = Math.sin(t * 0.004) * 0.08;
+                }
+            }
+            if (anim.kind === 'minigame' && anim.rolling && Array.isArray(anim.diceMeshes)) {
+                anim.diceMeshes.forEach((d, idx) => {
+                    d.rotation.x = t * 0.014 + idx * 1.1;
+                    d.rotation.y = t * 0.018 + idx * 0.7;
+                    d.position.y = 0.46 + Math.abs(Math.sin(t * 0.01 + idx)) * 0.35;
+                });
             }
         }
 
@@ -3472,6 +3633,152 @@ class World3DController {
         v.scene = null;
         v.camera = null;
         v.parts = null;
+    }
+
+    // =====================================================
+    // === PHASE 1B: 3D-ITEM- & WAFFEN-VORSCHAU ============
+    // =====================================================
+    isPreviewMounted() {
+        const p = this.previewStage;
+        return Boolean(p.mounted && p.container && p.container.parentElement);
+    }
+
+    mountPreview(hostEl, itemDef, invItem = null) {
+        if (typeof document === 'undefined' || !hostEl || !itemDef) return false;
+        this.unmountPreview();
+
+        const canvas = document.createElement('canvas');
+        canvas.id = 'preview-3d-canvas';
+        canvas.className = 'w-full h-full block cursor-grab active:cursor-grabbing';
+
+        let renderer;
+        try {
+            renderer = createSceneWebGLRenderer(canvas);
+        } catch (_) {
+            return false;
+        }
+
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x031105);
+        scene.fog = new THREE.FogExp2(0x031105, 0.04);
+
+        const w = Math.max(160, hostEl.clientWidth || 220);
+        const h = Math.max(130, hostEl.clientHeight || 160);
+        const camera = new THREE.PerspectiveCamera(40, w / h, 0.1, 40);
+
+        scene.add(new THREE.HemisphereLight(0x86efac, 0x0f172a, 1.05));
+        const keyLight = new THREE.DirectionalLight(0xfef3c7, 1.45);
+        keyLight.position.set(2.5, 4.5, 3.5);
+        scene.add(keyLight);
+        const rimLight = new THREE.DirectionalLight(0x39ff14, 0.55);
+        rimLight.position.set(-3.0, 2.0, -3.0);
+        scene.add(rimLight);
+
+        const rootGroup = new THREE.Group();
+        scene.add(rootGroup);
+
+        const anim = buildItemPreviewContent(rootGroup, itemDef, invItem);
+
+        hostEl.innerHTML = '';
+        hostEl.appendChild(canvas);
+        renderer.setSize(w, h, false);
+
+        const p = this.previewStage;
+        p.mounted = true;
+        p.container = hostEl;
+        p.renderer = renderer;
+        p.scene = scene;
+        p.camera = camera;
+        p.rootGroup = rootGroup;
+        p.anim = anim;
+        p.orbitYaw = 0.45;
+        p.orbitPitch = 0.25;
+        p.sig = `${itemDef.id || itemDef.name || ''}|${invItem?.upgradeLevel || 0}|${invItem?.props?.modCount || 0}`;
+
+        const onDown = (x, y) => { p.pointer.down = true; p.pointer.lastX = x; p.pointer.lastY = y; };
+        const onMove = (x, y) => {
+            if (!p.pointer.down) return;
+            const dx = x - p.pointer.lastX;
+            const dy = y - p.pointer.lastY;
+            p.pointer.lastX = x;
+            p.pointer.lastY = y;
+            p.orbitYaw -= dx * 0.015;
+            p.orbitPitch = Math.max(-0.45, Math.min(0.85, p.orbitPitch + dy * 0.01));
+        };
+        const onUp = () => { p.pointer.down = false; };
+        canvas.addEventListener('pointerdown', (e) => onDown(e.clientX, e.clientY));
+        canvas.addEventListener('pointermove', (e) => onMove(e.clientX, e.clientY));
+        canvas.addEventListener('pointerup', onUp);
+        canvas.addEventListener('pointercancel', onUp);
+        canvas.addEventListener('pointerleave', onUp);
+
+        if (typeof window !== 'undefined') window.addEventListener('resize', p.boundResize);
+
+        this.renderPreviewFrame();
+        const tick = () => {
+            if (!p.mounted) { p.rafId = null; return; }
+            this.renderPreviewFrame();
+            if (typeof requestAnimationFrame === 'function') {
+                p.rafId = requestAnimationFrame(tick);
+            }
+        };
+        if (typeof requestAnimationFrame === 'function') {
+            p.rafId = requestAnimationFrame(tick);
+        }
+        return true;
+    }
+
+    resizePreview() {
+        const p = this.previewStage;
+        if (!p.mounted || !p.container || !p.renderer || !p.camera) return;
+        const w = Math.max(160, p.container.clientWidth || 220);
+        const h = Math.max(130, p.container.clientHeight || 160);
+        p.camera.aspect = w / h;
+        p.camera.updateProjectionMatrix();
+        p.renderer.setSize(w, h, false);
+    }
+
+    renderPreviewFrame() {
+        const p = this.previewStage;
+        if (!p.mounted || !p.renderer || !p.scene || !p.camera) return false;
+        const t = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+        if (p.anim && p.anim.itemMesh) {
+            p.anim.itemMesh.position.y = 0.08 + Math.sin(t * 0.0028) * 0.04;
+            if (!p.pointer.down) {
+                p.anim.itemMesh.rotation.y = t * 0.0011;
+            }
+        }
+        const dist = 2.25;
+        const cp = Math.cos(p.orbitPitch);
+        p.camera.position.set(
+            Math.sin(p.orbitYaw) * cp * dist,
+            Math.sin(p.orbitPitch) * dist + 0.12,
+            Math.cos(p.orbitYaw) * cp * dist
+        );
+        p.camera.lookAt(0, 0.02, 0);
+        p.renderer.render(p.scene, p.camera);
+        return true;
+    }
+
+    unmountPreview() {
+        const p = this.previewStage;
+        if (p.rafId && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(p.rafId);
+        p.rafId = null;
+        if (typeof window !== 'undefined') window.removeEventListener('resize', p.boundResize);
+        if (p.renderer) {
+            try { p.renderer.dispose(); } catch (_) {}
+        }
+        if (p.container) {
+            try { p.container.innerHTML = ''; } catch (_) {}
+        }
+        p.mounted = false;
+        p.container = null;
+        p.renderer = null;
+        p.scene = null;
+        p.camera = null;
+        p.rootGroup = null;
+        p.anim = null;
+        p.sig = '';
     }
 }
 

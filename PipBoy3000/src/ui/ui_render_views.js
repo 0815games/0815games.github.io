@@ -286,7 +286,24 @@ Object.assign(UI, {
             wrapper.scrollTop = 0;
         }
 
-        if (tab === 'stats') setTimeout(() => UI.drawVaultBoy('char-silhouette-canvas'), 100);
+        if (tab === 'stats') {
+            setTimeout(() => UI.drawVaultBoy('char-silhouette-canvas'), 100);
+            const charStage = document.getElementById('char-3d-stage');
+            const charCanvas = document.getElementById('char-silhouette-canvas');
+            const charHint = document.getElementById('char-3d-hint');
+            if (charStage && typeof window.World3D !== 'undefined' && typeof window.World3D.ensureReadyForScene === 'function') {
+                window.World3D.ensureReadyForScene(charStage, 'char', { subView: 'biometry' });
+                const syncCharStageVis = () => {
+                    const active = !charStage.classList.contains('hidden');
+                    if (charCanvas) charCanvas.classList.toggle('hidden', active);
+                    if (charHint) charHint.classList.toggle('hidden', !active);
+                };
+                syncCharStageVis();
+                setTimeout(syncCharStageVis, 120);
+            }
+        } else if (typeof window.World3D !== 'undefined' && typeof window.World3D.unmountScene === 'function') {
+            window.World3D.unmountScene();
+        }
     },
 
     renderCharacterVisuals: function(container) {
@@ -366,7 +383,9 @@ Object.assign(UI, {
                             <span>BIOMETRIE</span>
                             <span>${Math.round((Number(p.hp || 0) / Math.max(1, Number(p.maxHp || 100))) * 100)}% VITAL</span>
                         </div>
+                        <div id="char-3d-stage" class="hidden w-[220px] sm:w-[240px] h-[270px] border border-green-800/70 bg-[#020b03] rounded overflow-hidden"></div>
                         <canvas id="char-silhouette-canvas" width="240" height="290" class="block w-[220px] sm:w-[240px] h-auto"></canvas>
+                        <div id="char-3d-hint" class="hidden text-[9px] font-mono text-green-500/80 tracking-widest mt-1">⟳ ZIEHEN ZUM 360°-DREHEN</div>
                     </div>
                     <div class="grid grid-cols-3 md:grid-cols-1 gap-2 order-3">
                         ${renderSlot('body', eq.body)}

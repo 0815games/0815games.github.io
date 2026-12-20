@@ -694,6 +694,9 @@
 .h-\[16px\] {
     height: 16px
 }
+.h-\[270px\] {
+    height: 270px
+}
 .h-\[2px\] {
     height: 2px
 }
@@ -1925,12 +1928,20 @@
     --tw-bg-opacity: 1;
     background-color: rgb(2 10 4 / var(--tw-bg-opacity, 1))
 }
+.bg-\[\#020b03\] {
+    --tw-bg-opacity: 1;
+    background-color: rgb(2 11 3 / var(--tw-bg-opacity, 1))
+}
 .bg-\[\#020c02\] {
     --tw-bg-opacity: 1;
     background-color: rgb(2 12 2 / var(--tw-bg-opacity, 1))
 }
 .bg-\[\#020c02\]\/70 {
     background-color: rgb(2 12 2 / 0.7)
+}
+.bg-\[\#020c03\] {
+    --tw-bg-opacity: 1;
+    background-color: rgb(2 12 3 / var(--tw-bg-opacity, 1))
 }
 .bg-\[\#020c04\] {
     --tw-bg-opacity: 1;
@@ -1968,6 +1979,9 @@
 }
 .bg-\[\#021010\]\/80 {
     background-color: rgb(2 16 16 / 0.8)
+}
+.bg-\[\#021010\]\/95 {
+    background-color: rgb(2 16 16 / 0.95)
 }
 .bg-\[\#021202\] {
     --tw-bg-opacity: 1;
@@ -4042,6 +4056,9 @@
     }
     .sm\:h-28 {
         height: 7rem
+    }
+    .sm\:h-36 {
+        height: 9rem
     }
     .sm\:h-40 {
         height: 10rem

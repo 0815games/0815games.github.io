@@ -128,6 +128,10 @@ Object.assign(UI, {
         const dice = document.getElementById('dice-overlay');
         if(dice) dice.classList.add('hidden');
 
+        if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.unmountScene === 'function') {
+            window.World3D.unmountScene();
+        }
+
         if (wasView === 'dice') return;
 
         if(typeof UI.switchView === 'function') {
@@ -135,6 +139,29 @@ Object.assign(UI, {
         } else {
             if(typeof Game !== 'undefined' && Game.state) Game.state.view = 'map';
             if(this.els && this.els.view) this.els.view.innerHTML = '';
+        }
+    },
+
+    _syncMinigame3dStage: function(type, mgState, hostEl) {
+        if (typeof document === 'undefined' || typeof window === 'undefined' || !window.World3D || !window.World3D.isEnabled || !window.World3D.isEnabled()) {
+            const existing = document.getElementById('minigame-3d-stage');
+            if (existing) existing.classList.add('hidden');
+            return;
+        }
+        const host = typeof hostEl === 'string' ? document.querySelector(hostEl) : hostEl;
+        if (!host) return;
+        let stage = document.getElementById('minigame-3d-stage');
+        if (!stage) {
+            stage = document.createElement('div');
+            stage.id = 'minigame-3d-stage';
+            stage.className = 'w-full max-w-md h-28 sm:h-36 border border-green-700/80 bg-[#020c03] rounded overflow-hidden mx-auto mb-2 shrink-0';
+            host.insertBefore(stage, host.firstChild);
+        } else if (stage.parentElement !== host) {
+            host.insertBefore(stage, host.firstChild);
+        }
+        stage.classList.remove('hidden');
+        if (typeof window.World3D.ensureReadyForScene === 'function') {
+            window.World3D.ensureReadyForScene(stage, 'minigame', { minigameType: type, mgState });
         }
     },
 
@@ -208,6 +235,7 @@ Object.assign(UI, {
                 wordContainer.appendChild(btn);
             });
         }
+        this._syncMinigame3dStage('hacking', h, '#hacking-game-root');
         this.syncPracticeBanner();
     },
 
@@ -294,6 +322,9 @@ Object.assign(UI, {
                  MiniGames.lockpicking.currentAngle = angle;
                  const pin = document.getElementById('bobby-pin');
                  if(pin) pin.style.transform = `rotate(${angle}deg)`;
+                 if(window.World3D && window.World3D.isEnabled && window.World3D.isEnabled()) {
+                     window.World3D.syncScene('minigame', { minigameType: 'lockpicking', mgState: MiniGames.lockpicking });
+                 }
             };
 
             if(root) {
@@ -317,6 +348,7 @@ Object.assign(UI, {
         if(hpText) hpText.textContent = `${Math.max(0, lp.health)}%`;
         if(spareCount && typeof lp.getSpareCount === 'function') spareCount.textContent = String(lp.getSpareCount());
         if(spareNotice) spareNotice.textContent = lp.lastSpareNotice || '';
+        this._syncMinigame3dStage('lockpicking', lp, '#lockpicking-root');
         this.syncPracticeBanner();
     },
 
@@ -375,6 +407,8 @@ Object.assign(UI, {
                 </div>
             </div>
         `;
+        const diceCard = container.querySelector('.border-4');
+        this._syncMinigame3dStage('dice', game, diceCard || container);
     },
 
     // --- DEFUSAL ---
@@ -441,6 +475,7 @@ Object.assign(UI, {
                 lightsContainer.innerHTML = lightsHtml;
             }
         }
+        this._syncMinigame3dStage('defusal', game, '#defusal-game-root');
         this.syncPracticeBanner();
     },
 
@@ -497,6 +532,7 @@ Object.assign(UI, {
                 }
             }
         }
+        this._syncMinigame3dStage('memory', game, '#memory-game-root');
         this.syncPracticeBanner();
     },
 
@@ -586,6 +622,7 @@ Object.assign(UI, {
                 `;
             }).join('')).join('');
         }
+        this._syncMinigame3dStage('wiring', game, '#wiring-game-root');
         this.syncPracticeBanner();
     },
 
@@ -675,6 +712,7 @@ Object.assign(UI, {
                 }).join('');
             }
         }
+        this._syncMinigame3dStage('safecracker', game, '#safecracker-game-root');
         this.syncPracticeBanner();
     },
 

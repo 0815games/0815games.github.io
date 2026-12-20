@@ -57,7 +57,7 @@ export function isTileKnown(state, x, y, mw, mh, expGrid) {
 }
 
 export function getArmorColors(state) {
-    const armorId = String(state?.equip?.armor?.id || '');
+    const armorId = String(state?.equip?.body?.id || state?.equip?.armor?.id || '');
     if (armorId.includes('power')) return { torso: 0x94a3b8, accent: 0x38bdf8, trim: 0x475569, isPower: true };
     if (armorId.includes('combat')) return { torso: 0x3f6212, accent: 0x39ff14, trim: 0x1a2e05, isPower: false };
     if (armorId.includes('leather')) return { torso: 0x78350f, accent: 0xd97706, trim: 0x451a03, isPower: false };

@@ -108,6 +108,9 @@ export const WORLD3D_ORDER = [
   'src/game/world3d/palette.js',
   'src/game/world3d/characters.js',
   'src/game/world3d/scenes_diorama.js',
+  'src/game/world3d/preview_models.js',
+  'src/game/world3d/dungeon_props.js',
+  'src/game/world3d/minigame_scenes.js',
   'src/game/world3d_engine.js'
 ];
 

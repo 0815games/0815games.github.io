@@ -483,7 +483,7 @@
         }
 
         let drawY = 58;
-        const visible3DCanvas = Array.from(target.querySelectorAll('#worldmap-holo-canvas, #world3d-canvas, #vats-3d-canvas, #scene-3d-canvas, #vault-3d-canvas'))
+        const visible3DCanvas = Array.from(target.querySelectorAll('#worldmap-holo-canvas, #world3d-canvas, #vats-3d-canvas, #scene-3d-canvas, #vault-3d-canvas, #preview-3d-canvas'))
             .find(c => {
                 const st = typeof window.getComputedStyle === 'function' ? window.getComputedStyle(c) : null;
                 return (!st || (st.display !== 'none' && st.visibility !== 'hidden')) && c.width > 0 && c.height > 0;
