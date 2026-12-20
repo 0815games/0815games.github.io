@@ -34,12 +34,12 @@ window.GameData.RELEASED_PATCHES = [
   {
     version: '15.25',
     datum: '2026-11-24',
-    title: '3D-Innenräume, Bestiarium-Scanner, 3D-Laufpfad & GLB-Hybrid-Pipeline (Phase 1E–2D)',
+    title: '3D-Innenräume, Bestiarium-Scanner, 3D-Avatar-Gear & GLB-Hybrid-Pipeline (Phase 1E–2E)',
     punkte: [
       '3D-Stadt-Innenräume (`src/game/world3d/scenes_diorama.js`, `src/game/world3d_engine.js`, `src/ui/ui_view_town.js`): Klinik (Auto-Doc-Liege mit bewegtem Scan-Bogen & Arzt), Werkbank (Stahl-Schraubstock, Blaupause & funkelnder Laser-Schweißarm) und Handelsposten (Tresen, Kasse, Nuka-Regal & Händler) besitzen jetzt dedizierte 3D-Innenraum-Bühnen.',
       '3D-Dungeon-Eingang, Karawanen-Händler & Bestiarium (`src/game/world3d/dungeon_props.js`, `preview_models.js`, `src/wiki/wiki_render.js`, `src/ui/ui_render_overlays.js`): Dungeon-Eingang, Karawane und alle 19 Bestiarium-Kreaturen sind drehbar in 3D inspizierbar, samt weicher Begegnungskamera.',
-      'Lebendige 3D-Oberwelt, Laufpfad & Welthologramm (`src/game/world3d_engine.js`): Karawanen fahren als 3D-Planwagen mit Laterne, Koop-Partner tragen vollwertige 3D-Gefährten-Modelle mit Halo, Rüstungswechsel über `equip.body` aktualisieren sofort den 3D-Avatar, Lagerfeuer senden Glutfunken, `pathGroup` zeichnet den A*-Laufpfad auf Höhenniveau und das 3D-Welthologramm zeigt treibende RAD-Wolken sowie Wetterfront-Sturmbänder.',
-      'Reaktives 3D-V.A.T.S. & GLB-Hybrid-Pipeline (`src/game/world3d/asset_loader.js`, `src/game/world3d_engine.js`): Waffenspezifische 3D-VFX, Crit-Schockwellen, Kamera-Rückstoß-Kick, Biometrie-Scan-Ring, rot leuchtende Verkrüppelungs-/Blutungs-Signale sowie `World3DAssets` (optionales Nachladen & Auto-Skalieren von `.glb`-Modellen mit nahtlosem prozeduralem Low-Poly-Fallback).'
+      'Lebendige 3D-Oberwelt, Laufpfad & Welthologramm (`src/game/world3d/characters.js`, `palette.js`, `src/game/world3d_engine.js`): Karawanen-Planwagen, Koop-Gefährten mit Halo, sichtbare Helme/Gasmasken/Hüte & individuelle 3D-Waffen (Minigun, Flammenwerfer, Energie, Zielfernrohr-Gewehr, Schlagringe) direkt am Avatar, wandernde Tagesschatten, Glutfunken, `pathGroup`-Laufpfad auf Höhenniveau und treibende RAD-Wolken/Sturmbänder im Welthologramm.',
+      'Reaktives 3D-V.A.T.S. & GLB-Hybrid-Pipeline (`src/game/world3d/asset_loader.js`, `src/game/world3d_engine.js`): Waffenspezifische 3D-VFX, Crit-Schockwellen, Kamera-Rückstoß-Kick, Biometrie-Scan-Ring, Verkrüppelungs-/Blutungs-Signale sowie `World3DAssets` (optionales Nachladen & Auto-Skalieren von `.glb`-Modellen für Gegner, Avatar, Gefährten, Karawane & Items mit nahtlosem prozeduralem Low-Poly-Fallback).'
     ]
   },
   {

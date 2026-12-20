@@ -1255,6 +1255,7 @@ class World3DController {
             trader.position.set(0.32, 0, 0.30);
             trader.scale.setScalar(0.86);
             g.add(trader);
+            tryAttachOptionalGlb('poi:caravan', g, { targetHeight: 1.45, baseY: 0 });
             return g;
         }
         const cityCol = ch === 'O' ? 0x0ea5e9 : (ch === 'Z' ? 0x94a3b8 : 0x64748b);
@@ -1328,13 +1329,14 @@ class World3DController {
             : ((!inCityHub && Array.isArray(st.radClouds)) ? st.radClouds.filter(c => c && c.sektor && st.sector && c.sektor.x === st.sector.x && c.sektor.y === st.sector.y) : []);
         const campHere = Boolean(!isDungeon && !inCityHub && st.camp && st.camp.sector && st.sector && st.camp.sector.x === st.sector.x && st.camp.sector.y === st.sector.y);
         const armorId = st?.equip?.body?.id || st?.equip?.armor?.id || '';
+        const headId = st?.equip?.head?.id || '';
         const weaponId = st?.equip?.weapon?.id || '';
         const compId = st?.companion?.id || '';
         const coopPartner = (typeof window !== 'undefined' && window.CoopSession && typeof window.CoopSession.getPartnerPosition === 'function')
             ? window.CoopSession.getPartnerPosition()
             : null;
         const partnerKey = coopPartner && Number.isInteger(coopPartner.x) ? `${coopPartner.x},${coopPartner.y}` : '';
-        const dynSig = `${armorId}|${weaponId}|${compId}|${partnerKey}|${campHere ? `${st.camp.x},${st.camp.y}` : ''}|M:${monsters.map(m => `${m.x},${m.y}`).join(';')}|W:${wanderers.map(w => `${w.x},${w.y}`).join(';')}|C:${clouds.map(c => `${c.x},${c.y},${c.radius}`).join(';')}`;
+        const dynSig = `${armorId}|${headId}|${weaponId}|${compId}|${partnerKey}|${campHere ? `${st.camp.x},${st.camp.y}` : ''}|M:${monsters.map(m => `${m.x},${m.y}`).join(';')}|W:${wanderers.map(w => `${w.x},${w.y}`).join(';')}|C:${clouds.map(c => `${c.x},${c.y},${c.radius}`).join(';')}`;
 
         if (dynSig === this.lastDynamicSig && this.playerGroup) return;
         this.lastDynamicSig = dynSig;
@@ -1604,7 +1606,18 @@ class World3DController {
             if (this.scene.fog) this.scene.fog.color.copy(sky);
         }
         if (this.ambientLight) this.ambientLight.intensity = dTheme ? dTheme.ambientInt : (1.15 - darkness * 0.72);
-        if (this.sunLight) this.sunLight.intensity = dTheme ? dTheme.sunInt : (1.35 - darkness * 1.15);
+        if (this.sunLight) {
+            this.sunLight.intensity = dTheme ? dTheme.sunInt : (1.35 - darkness * 1.15);
+            if (!isDungeon && this.sunLight.position && typeof this.sunLight.position.set === 'function') {
+                // Tageszeit-wandernder Sonnenbogen für dynamische Schatten (Ost -> Zenith -> West)
+                const sunAng = (phase - 0.5) * Math.PI * 1.15;
+                this.sunLight.position.set(
+                    Math.sin(sunAng) * 28,
+                    Math.max(12, Math.cos(sunAng) * 32),
+                    14
+                );
+            }
+        }
         if (this.flashlight) this.flashlight.intensity = (isDungeon || darkness > 0.12) ? (Math.max(0.55, darkness) * 4.4) : 0;
     }
 
