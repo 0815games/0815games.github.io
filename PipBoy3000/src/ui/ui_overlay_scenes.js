@@ -251,6 +251,9 @@ Object.assign(UI, {
     _cancelVaultCinematic: function() {
         if (this._vaultTimer) clearTimeout(this._vaultTimer);
         this._vaultTimer = null;
+        if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.unmountVault === 'function') {
+            window.World3D.unmountVault();
+        }
         const layer = document.getElementById('vault-anim-layer');
         if (layer) layer.remove();
     },
@@ -278,6 +281,9 @@ Object.assign(UI, {
             <div class="vault-cinematic-caption" aria-hidden="true"><span>VAULT 101</span><small>ZUGANG WIRD FREIGEGEBEN</small></div>
             <button type="button" class="vault-cinematic-skip">ÜBERSPRINGEN</button>`;
         document.body.appendChild(animLayer);
+        if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.ensureReadyForVault === 'function') {
+            window.World3D.ensureReadyForVault(animLayer);
+        }
         const abschliessen = () => {
             if (document.getElementById('vault-anim-layer') !== animLayer) return;
             this._cancelVaultCinematic();
@@ -464,15 +470,28 @@ Object.assign(UI, {
         const alreadyTraded = !!Game.state._talkedWanderers[wKey + '_trade'];
 
         Game.state.inDialog = true;
+        Game.state._encounterTarget = { x: tx, y: ty };
+        if (typeof window.World3D !== 'undefined' && window.World3D.focusEncounter) {
+            window.World3D.focusEncounter(tx, ty);
+        }
+        const is3dActive = Boolean(typeof window.World3D !== 'undefined' && window.World3D.isEnabled && window.World3D.isEnabled());
         overlay.style.display = 'flex';
+        if (is3dActive) overlay.style.background = 'rgba(0, 0, 0, 0.38)';
 
         const box = document.createElement('div');
-        box.className = 'pip-modal-box w-full max-w-md border-2 border-cyan-400 bg-[#021010] p-5 text-green-300 shadow-2xl space-y-4';
+        box.className = 'pip-modal-box w-full max-w-md border-2 border-cyan-400 bg-[#021010]/95 p-5 text-green-300 shadow-2xl space-y-4';
 
         const close = () => {
             overlay.style.display = 'none';
+            overlay.style.background = '';
             overlay.innerHTML = '';
-            if (Game.state) Game.state.inDialog = false;
+            if (typeof window.World3D !== 'undefined' && window.World3D.clearEncounterFocus) {
+                window.World3D.clearEncounterFocus();
+            }
+            if (Game.state) {
+                Game.state.inDialog = false;
+                delete Game.state._encounterTarget;
+            }
             if (isExhausted() && window.NpcDeparture && typeof window.NpcDeparture.start === 'function') {
                 window.NpcDeparture.start(tx, ty, 'W', { name: npc.name });
             }

@@ -1828,6 +1828,10 @@ input.login-input { background: #000; border: 2px solid var(--pip-green); color:
     color: #b9ff8d;
     font-family: 'VT323', monospace;
 }
+#vault-anim-layer.has-vault-3d .vault-cinematic-corridor,
+#vault-anim-layer.has-vault-3d .vault-cinematic-door {
+    opacity: 0;
+}
 .vault-cinematic-corridor {
     position: absolute;
     top: 0; right: 0; bottom: 0; left: 0;

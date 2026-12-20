@@ -9,8 +9,8 @@ function _getRadarExploredGrid(game) {
     const h = game.MAP_H || 50;
     const sx = st.sector ? st.sector.x : 0;
     const sy = st.sector ? st.sector.y : 0;
-    const sk = `${sx},${sy}`;
-    const rawVal = exp[`s:${sk}`];
+    const sk = st.inCityHub ? `city:${st.inCityHub}` : `${sx},${sy}`;
+    const rawVal = st.inCityHub ? exp[sk] : exp[`s:${sk}`];
     if (_radarExploredCache.expRef === exp &&
         _radarExploredCache.sk === sk &&
         _radarExploredCache.rawVal === rawVal &&
@@ -26,7 +26,7 @@ function _getRadarExploredGrid(game) {
         grid = new Array(w * h).fill(' ');
     }
     const prefix = `${sk}_`;
-    for (const k of Object.keys(exp)) {
+    if (!st.inCityHub) for (const k of Object.keys(exp)) {
         if (!k.startsWith(prefix)) continue;
         const parts = k.slice(prefix.length).split(',');
         if (parts.length === 2) {
@@ -70,10 +70,13 @@ Object.assign(Game, {
         const sy = size / mh;
         const camYaw = (opts && Number.isFinite(Number(opts.cameraYaw))) ? Number(opts.cameraYaw) : 0;
 
-        const danger = (this.state && this.state.sectorDanger)
-            || ((typeof WorldGen !== 'undefined' && typeof WorldGen.getSectorDanger === 'function' && this.state.sector)
-                ? WorldGen.getSectorDanger(this.state.sector.x, this.state.sector.y)
-                : { shortLabel: 'LVL 1-2', color: '#39ff14' });
+        const inCityHub = Boolean(this.state && this.state.inCityHub);
+        const danger = inCityHub
+            ? { shortLabel: this.state.inCityHub === 'ghost_city' ? 'SPERRZONE' : 'STADT', color: this.state.inCityHub === 'ghost_city' ? '#c084fc' : '#22d3ee' }
+            : ((this.state && this.state.sectorDanger)
+                || ((typeof WorldGen !== 'undefined' && typeof WorldGen.getSectorDanger === 'function' && this.state.sector)
+                    ? WorldGen.getSectorDanger(this.state.sector.x, this.state.sector.y)
+                    : { shortLabel: 'LVL 1-2', color: '#39ff14' }));
 
         ctx.save();
         ctx.fillStyle = 'rgba(0, 14, 2, 0.88)';
@@ -117,9 +120,9 @@ Object.assign(Game, {
         const expGrid = _getRadarExploredGrid(this);
         const secKey = this.state.sector ? `${this.state.sector.x},${this.state.sector.y}` : '';
         const secPre = secKey ? `${secKey},` : '';
-        const compactVal = exp[`s:${secKey}`];
+        const compactVal = inCityHub ? exp[`city:${this.state.inCityHub}`] : exp[`s:${secKey}`];
         const expRev = (typeof window !== 'undefined' && window.ExploredCodec) ? window.ExploredCodec.rev : 0;
-        const radarSig = `${secPre}|${mw}x${mh}|${expRev}|${typeof compactVal === 'string' ? compactVal.length : Object.keys(exp).length}`;
+        const radarSig = `${inCityHub ? this.state.inCityHub : secPre}|${mw}x${mh}|${expRev}|${typeof compactVal === 'string' ? compactVal.length : Object.keys(exp).length}`;
         const nowMs = time || Date.now();
         let drewCachedRadar = false;
         if (typeof document !== 'undefined') {
@@ -249,6 +252,16 @@ Object.assign(Game, {
                 if (!isKnown) continue;
                 ctx.fillStyle = ev.type === 'radio_tower' ? '#22d3ee' : '#facc15';
                 ctx.fillRect(rx + ev.x * sx - 1.2, ry + ev.y * sy - 1.2, 2.8, 2.8);
+            }
+        }
+
+        if (inCityHub && this.state.townStations) {
+            for (const st of Object.values(this.state.townStations)) {
+                if (!st) continue;
+                const isKnownSt = this.state.inCityHub !== 'ghost_city' || (expGrid && expGrid[st.y * mw + st.x] && expGrid[st.y * mw + st.x] !== ' ');
+                if (!isKnownSt) continue;
+                ctx.fillStyle = st.color || '#facc15';
+                ctx.fillRect(rx + st.x * sx - 1.5, ry + st.y * sy - 1.5, 3.6, 3.6);
             }
         }
 

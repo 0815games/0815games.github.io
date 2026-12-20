@@ -6,6 +6,31 @@ Object.assign(UI, {
     shopQty: 1,
     shopMode: 'buy',
 
+    mountTown3dStage: function(wrapper, subView = 'city', cityId = null) {
+        if (!wrapper || typeof document === 'undefined') return null;
+        if (typeof window === 'undefined' || !window.World3D || typeof window.World3D.ensureReadyForScene !== 'function' || !window.World3D.isEnabled()) {
+            return null;
+        }
+        const cid = cityId || (Game?.state && Game.state.currentCityId) || 'rusty_springs';
+        const stageEl = document.createElement('div');
+        stageEl.id = 'town-3d-stage';
+        stageEl.className = 'hidden w-full h-32 sm:h-40 border border-green-700/80 bg-[#020a02] rounded overflow-hidden shrink-0 mb-2';
+        const header = wrapper.querySelector('.pip-header');
+        if (header && header.nextSibling) wrapper.insertBefore(stageEl, header.nextSibling);
+        else wrapper.appendChild(stageEl);
+        const kind = subView === 'ghost_city' ? 'ghost_city' : 'town';
+        window.World3D.ensureReadyForScene(stageEl, kind, { cityId: cid, subView });
+        return stageEl;
+    },
+
+    backFromCityService: function(cityId = null) {
+        if (typeof window !== 'undefined' && window.TownHub && window.TownHub.isActive(Game && Game.state) && window.World3D && typeof window.World3D.isEnabled === 'function' && window.World3D.isEnabled()) {
+            window.TownHub.returnToHub(Game);
+            return;
+        }
+        this.renderCity(cityId);
+    },
+
     // ==========================================
     // === KLINIK (Dr. Zimmermann) ===
     // ==========================================
@@ -33,7 +58,7 @@ Object.assign(UI, {
                     <h2 class="pip-title truncate">${clinicMeta.title}</h2>
                     <div class="text-[11px] text-green-500 tracking-widest uppercase truncate">${clinicMeta.sub}</div>
                 </div>
-                <button type="button" class="action-button pip-back-btn" onclick="UI.renderCity()">ZURÜCK</button>
+                <button type="button" class="action-button pip-back-btn" onclick="UI.backFromCityService()">ZURÜCK</button>
             </div>
             
             <div class="flex-1 overflow-y-auto custom-scroll flex flex-col items-center justify-center gap-3.5 text-center pb-4">
@@ -81,6 +106,7 @@ Object.assign(UI, {
             </div>
         `;
         view.appendChild(wrapper);
+        this.mountTown3dStage(wrapper, 'clinic', cid);
 
         const openBtn = wrapper.querySelector('#btn-clinic-respec-open');
         const confirmBox = wrapper.querySelector('#clinic-respec-confirm');
@@ -142,7 +168,7 @@ Object.assign(UI, {
                 <button type="button" id="workbench-tutorial-toggle" class="action-button pip-header-btn text-xs font-bold ${showTutorial ? 'border-yellow-400 text-yellow-300 bg-yellow-950/30' : 'border-cyan-700 text-cyan-300'}">
                     ${showTutorial ? '✕ ANLEITUNG' : '❓ TUTORIAL'}
                 </button>
-                <button type="button" class="action-button pip-back-btn" onclick="UI.renderCity()">ZURÜCK</button>
+                <button type="button" class="action-button pip-back-btn" onclick="UI.backFromCityService()">ZURÜCK</button>
             </div>
         `;
         wrapper.appendChild(header);
@@ -179,6 +205,7 @@ Object.assign(UI, {
         wrapper.appendChild(listContent);
 
         view.appendChild(wrapper);
+        this.mountTown3dStage(wrapper, 'crafting');
 
         // Werkbank- & Modding-Bestand für Live-Tutorial erfassen
         const armorSlotsAll = ['body', 'head', 'arms', 'legs', 'feet', 'back'];
@@ -842,6 +869,7 @@ Object.assign(UI, {
                 <div class="bg-[#020d02] px-2 py-1 border border-green-800">SEC: <span class="text-[#39ff14] font-bold">${data.sec}</span></div>
                 <div class="bg-[#020d02] px-2 py-1 border border-green-800">RAD: <span class="text-yellow-400 font-bold">${data.rad}</span></div>
                 <div class="bg-[#020d02] px-2 py-1 border border-cyan-800">RUF: <span class="${repRank.color} font-bold">${repRank.label} (${repPts})</span></div>
+                ${(typeof window !== 'undefined' && window.World3D && typeof window.World3D.isEnabled === 'function' && window.World3D.isEnabled() && window.TownHub) ? `<button type="button" id="btn-enter-3d-town-walk" class="ml-auto action-button px-2.5 py-0.5 text-xs border-[#39ff14] text-[#39ff14] font-bold">🚶 IN 3D-STADT HERUMLAUFEN</button>` : ''}
             </div>
 
             <details id="city-briefing-panel" class="mt-2 border border-cyan-800/70 bg-[#010d0a] rounded px-3 py-2 text-left" ${openBriefingByDefault ? 'open' : ''}>
@@ -865,6 +893,15 @@ Object.assign(UI, {
                 </div>
             </details>
         `;
+        const walk3dBtn = header.querySelector('#btn-enter-3d-town-walk');
+        if (walk3dBtn) {
+            walk3dBtn.onclick = () => {
+                if (window.TownHub) {
+                    const keepPos = window.TownHub.isActive(Game.state);
+                    window.TownHub.enterHub(Game, cid, { keepSavedPos: true, keepSectorCache: keepPos, keepPlayerPos: keepPos });
+                }
+            };
+        }
         wrapper.appendChild(header);
 
         const grid = document.createElement('div');
@@ -1103,6 +1140,7 @@ Object.assign(UI, {
         wrapper.appendChild(grid);
 
         view.appendChild(wrapper);
+        this.mountTown3dStage(wrapper, 'city', cid);
     },
 
     renderGhostCity: function() {
@@ -1218,14 +1256,30 @@ Object.assign(UI, {
 
         wrapper.appendChild(grid);
 
+        const footerActions = document.createElement('div');
+        footerActions.className = "flex flex-wrap gap-2 mt-3 shrink-0";
+        if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.isEnabled === 'function' && window.World3D.isEnabled() && window.TownHub) {
+            const walkGhostBtn = document.createElement('button');
+            walkGhostBtn.type = "button";
+            walkGhostBtn.id = "btn-enter-3d-ghost-walk";
+            walkGhostBtn.className = "action-button flex-1 border-[#39ff14] text-[#39ff14] font-bold";
+            walkGhostBtn.textContent = "🚶 IN 3D-RUINEN HERUMLAUFEN";
+            walkGhostBtn.onclick = () => {
+                const keepPos = window.TownHub.isActive(Game.state);
+                window.TownHub.enterHub(Game, 'ghost_city', { keepSavedPos: true, keepSectorCache: keepPos, keepPlayerPos: keepPos });
+            };
+            footerActions.appendChild(walkGhostBtn);
+        }
         const footerBtn = document.createElement('button');
         footerBtn.type = "button";
-        footerBtn.className = "action-button w-full mt-3 shrink-0 border-purple-500 text-purple-300";
+        footerBtn.className = "action-button flex-1 border-purple-500 text-purple-300";
         footerBtn.textContent = "RUINENZENTRUM VERLASSEN";
         footerBtn.onclick = () => { if (Game.leaveGhostCity) Game.leaveGhostCity(); else Game.leaveCity(); };
-        wrapper.appendChild(footerBtn);
+        footerActions.appendChild(footerBtn);
+        wrapper.appendChild(footerActions);
 
         view.appendChild(wrapper);
+        this.mountTown3dStage(wrapper, 'ghost_city', 'ghost_city');
     },
 
     renderTownSquare: function(cityId) {
@@ -1444,9 +1498,10 @@ Object.assign(UI, {
         backBtn.type = "button";
         backBtn.className = "action-button w-full mt-3 shrink-0";
         backBtn.textContent = "ZURÜCK";
-        backBtn.onclick = () => UI.renderCity(cid);
+        backBtn.onclick = () => UI.backFromCityService(cid);
         wrapper.appendChild(backBtn);
         view.appendChild(wrapper);
+        this.mountTown3dStage(wrapper, 'town_square', cid);
     },
 
     renderCaravanTravel: function(cityId) {
@@ -1533,9 +1588,10 @@ Object.assign(UI, {
         backBtn.type = "button";
         backBtn.className = "action-button w-full mt-3 shrink-0";
         backBtn.textContent = "ZURÜCK";
-        backBtn.onclick = () => UI.renderCity(cid);
+        backBtn.onclick = () => UI.backFromCityService(cid);
         wrapper.appendChild(backBtn);
         view.appendChild(wrapper);
+        this.mountTown3dStage(wrapper, 'caravan_travel', cid);
     },
 
     renderCitadelArena: function(round = 1, playerScore = 0, foeScore = 0, lastNote = 'Wähle deine Kampfhaltung für Runde 1!') {
@@ -1545,7 +1601,7 @@ Object.assign(UI, {
 
         if (Game.state._citadelArenaLvl === Game.state.lvl && round === 1 && playerScore === 0 && foeScore === 0) {
             if (UI.log) UI.log('Das Sparring-Turnier der Zitadelle ist erst ab der nächsten Stufe wieder frei.', 'text-yellow-300');
-            UI.renderCity('steel_citadel');
+            UI.backFromCityService('steel_citadel');
             return;
         }
 
@@ -1628,8 +1684,9 @@ Object.assign(UI, {
             });
         }
 
-        wrapper.querySelector('#btn-arena-back').onclick = () => UI.renderCity('steel_citadel');
+        wrapper.querySelector('#btn-arena-back').onclick = () => UI.backFromCityService('steel_citadel');
         view.appendChild(wrapper);
+        this.mountTown3dStage(wrapper, 'citadel_arena', 'steel_citadel');
     },
 
     // ==========================================
@@ -1795,10 +1852,11 @@ Object.assign(UI, {
         footerBtn.type = "button";
         footerBtn.className = "action-button w-full mt-3 shrink-0";
         footerBtn.textContent = "ZURÜCK";
-        footerBtn.onclick = () => UI.renderCity();
+        footerBtn.onclick = () => UI.backFromCityService();
         wrapper.appendChild(footerBtn);
 
         view.appendChild(wrapper);
+        this.mountTown3dStage(wrapper, 'companions');
     },
 
     // ==========================================
@@ -2004,11 +2062,12 @@ Object.assign(UI, {
         backBtn.type = "button";
         backBtn.className = "action-button text-sm";
         backBtn.textContent = "ZURÜCK";
-        backBtn.onclick = () => UI.renderCity();
+        backBtn.onclick = () => UI.backFromCityService();
         footer.appendChild(backBtn);
         wrapper.appendChild(footer);
 
         view.appendChild(wrapper);
+        this.mountTown3dStage(wrapper, 'bounties', cid);
     },
 
     // ==========================================
@@ -2065,7 +2124,7 @@ Object.assign(UI, {
                         <span class="text-[10px] text-green-500 uppercase tracking-widest">VERMÖGEN</span>
                         <span class="text-lg text-yellow-400 font-bold font-vt323 leading-none">${Game.state.caps} KK</span>
                     </div>
-                    <button type="button" class="action-button pip-back-btn" onclick="UI.renderCity()">ZURÜCK</button>
+                    <button type="button" class="action-button pip-back-btn" onclick="UI.backFromCityService()">ZURÜCK</button>
                 </div>
             </div>
         `;
@@ -2116,6 +2175,7 @@ Object.assign(UI, {
         wrapper.appendChild(listContent);
 
         view.appendChild(wrapper);
+        this.mountTown3dStage(wrapper, 'shop');
 
         if(mode === 'buy') this.renderShopBuy(listContent);
         else this.renderShopSell(listContent);

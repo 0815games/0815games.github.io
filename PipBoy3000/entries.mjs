@@ -36,6 +36,7 @@ export const ORDER = [
   'src/game/game_core.js',
   'src/game/game_terrain.js',
   'src/game/game_map.js',
+  'src/game/game_town_hub.js',
   'src/game/world_air.js',
   'src/game/game_render.js',
   'src/game/world3d_bridge.js',
@@ -104,6 +105,12 @@ export const LAZY_ORDER = [
 ];
 
 export const WORLD3D_ORDER = [
+  'src/game/world3d/palette.js',
+  'src/game/world3d/characters.js',
+  'src/game/world3d/scenes_diorama.js',
+  'src/game/world3d/preview_models.js',
+  'src/game/world3d/dungeon_props.js',
+  'src/game/world3d/minigame_scenes.js',
   'src/game/world3d_engine.js'
 ];
 

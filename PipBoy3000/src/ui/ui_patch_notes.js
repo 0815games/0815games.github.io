@@ -32,6 +32,17 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.24',
+    datum: '2026-11-24',
+    title: 'Komplettes 3D-Upgrade: Begehbare Städte, Charakter- & Item-Vorschau, Themen-Dungeons, Dialog-Kamera & 3D-Minispiele',
+    punkte: [
+      'Modularisierte 3D-Engine & begehbare 3D-Städte (`src/game/game_town_hub.js`, `src/game/world3d/*`): Rusty Springs, Oase Neu-Arroyo, Stahl-Zitadelle und Geisterstadt sind im 3D-Modus echte 50×50-Karten mit Gebäuden, Händlern, Stationen, NPCs, Lager-Diorama und animiertem Vault-101-Tor.',
+      '3D-Charakter-Biometrie & 3D-Item-Drehteller (`src/game/world3d/preview_models.js`, `src/ui/ui_render_views.js`, `src/ui/ui_render_overlays.js`): Die Charakteransicht zeigt im 3D-Modus einen drehbaren Biometrie-Scanner samt Begleiter und Ausrüstungsslots; Inventar- und Ausrüstungsdialoge zeigen alle Waffen, Rüstungen und Vorräte als echte 3D-Modelle mit Raritäts-Ring.',
+      'Thematische 3D-Dungeons & Begegnungskamera (`src/game/world3d/dungeon_props.js`, `src/game/world3d_engine.js`, `src/ui/ui_overlay_scenes.js`): Alle 5 Dungeon-Typen erhalten eigene Licht-, Wand-, Tresor-, Schacht- und Interieur-Details; Wanderer- und Truhen-Begegnungen schwenken weich in eine nahe Gesprächs-Perspektive mit transparentem HUD.',
+      'Taktile 3D-Minispiele (`src/game/world3d/minigame_scenes.js`, `src/ui/ui_render_minigames.js`): Alle 7 Minispiele (Schlossknacken, Terminal-Hacking, Würfelspiel, Bomben-Entschärfung, Memory, Schaltkreis & Tresor-Knacker) besitzen live reagierende 3D-Modelle direkt über dem Bedienfeld.'
+    ]
+  },
+  {
     version: '15.23',
     datum: '2026-11-24',
     title: 'Kamera-relative 3D-Steuerung, V.A.T.S.-Flügel-Fix & ruhige Körperteil-Anzeige',
@@ -147,7 +158,7 @@ window.GameData.RELEASED_PATCHES = [
     punkte: [
       'Kein Schwarzbild mehr nach Kampf-Reload (`src/game/game_core.js`, `src/ui/ui_render_core.js`, `src/game/game_combat.js`): Lädt ein Spielstand mit aktivem Kampf (`view === \'combat\'` und lebendem Gegner), stellt `Game.init()` den Kampf direkt im `#view-container` wieder her statt in `UI.isCombatLocked(\'map\')` hängen zu bleiben; defekte Kampfstände ohne Gegner oder bei gescheitertem Template-Load fallen sauber auf die Karte zurück.',
       'Leer-Container-Schutz in `UI.switchView` & Abbruch-Cleanup in `Combat.start`: Blockiert ein laufender Kampf den Wechsel zu einer anderen Ansicht bei leerem `#view-container`, wird automatisch die Kampf-Ansicht nachgeladen; schlägt der Kampf-Template-Aufruf fehl, wird der Kampf-Lock wieder zurückgesetzt.',
-      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.23`, `app.css?v=15.23`, `app.js?v=15.23` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
+      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.24`, `app.css?v=15.24`, `app.js?v=15.24` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
     ]
   },
   {

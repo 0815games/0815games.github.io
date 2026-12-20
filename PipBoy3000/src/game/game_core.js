@@ -1148,6 +1148,14 @@ window.Game = {
             if (isNewGame) { if(typeof this.loadSector === 'function') this.loadSector(this.state.sector.x, this.state.sector.y); } 
             else { 
                 if(typeof this.loadSector === 'function') this.loadSector(this.state.sector.x, this.state.sector.y); 
+                if (this.state && this.state.inCityHub && window.TownHub) {
+                    const has3d = Boolean(typeof window !== 'undefined' && window.World3D && typeof window.World3D.isEnabled === 'function' && window.World3D.isEnabled());
+                    if (has3d) {
+                        window.TownHub.enterHub(this, this.state.inCityHub, { keepSectorCache: true, keepSavedPos: true, keepPlayerPos: true });
+                    } else {
+                        window.TownHub.leaveHub(this);
+                    }
+                }
             }
             const hasResumableCombat = Boolean(
                 !isNewGame &&

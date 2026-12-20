@@ -49,7 +49,7 @@ window.CoopInputGuard = (() => {
             const state=window.Game && window.Game.state;
             // Bei einem bereits eingetretenen Fehler werden Eingaben auch in
             // unsicheren Ansichten angehalten; das allein erlaubt KEINE Rückkehr.
-            if (!emergency && (!state || state.view!=='map' || !state.player || state.inDialog || state.enemy || state.isGameOver || state.dungeonLevel))
+            if (!emergency && (!state || state.view!=='map' || !state.player || state.inDialog || state.enemy || state.isGameOver || state.dungeonLevel || state.inCityHub))
                 throw new Error('Weltwechsel nur auf der freien Karte möglich.');
             if (!document.body) throw new Error('Eingabesicherung nicht verfügbar.');
             const ui=window.UI;
@@ -107,7 +107,7 @@ window.CoopWalkActionGuard = (() => {
             if (token) throw new Error('Trupp-Aktionssperre bereits aktiv.');
             const state=window.Game?.state;
             if (!options || typeof options.canRelease!=='function' || !state || state.view!=='map' ||
-                !state.player || state.enemy || state.inDialog || state.dungeonLevel || state.isGameOver ||
+                !state.player || state.enemy || state.inDialog || state.dungeonLevel || state.inCityHub || state.isGameOver ||
                 window.MiniGames?.active || window.MiniGames?.dice?.rolling || window.MiniGames?.defusal?.isRunning ||
                 window.Tutorial?.offen || window.Tutorial?.aktionLaeuft)
                 throw new Error('Trupp-Aktionssperre nicht bereit.');

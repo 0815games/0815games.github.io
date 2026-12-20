@@ -73,7 +73,16 @@ Object.assign(UI, {
 
     leaveDialog: function() {
         if (typeof this._cancelVaultCinematic === 'function') this._cancelVaultCinematic();
-        if(Game.state) Game.state.inDialog = false;
+        if (typeof window.World3D !== 'undefined' && typeof window.World3D.unmountPreview === 'function') {
+            window.World3D.unmountPreview();
+        }
+        if (typeof window.World3D !== 'undefined' && typeof window.World3D.clearEncounterFocus === 'function') {
+            window.World3D.clearEncounterFocus();
+        }
+        if(Game.state) {
+            Game.state.inDialog = false;
+            delete Game.state._encounterTarget;
+        }
         
         if(this._activeEscHandler) {
             document.removeEventListener('keydown', this._activeEscHandler);
@@ -257,7 +266,8 @@ Object.assign(UI, {
 
         if (isStimpack) {
              box.innerHTML = `
-                <div class="flex justify-center mb-3">${UI.itemSymbol(invItem.id, item.type, 'voll')}</div>
+                <div id="item-3d-stage" class="hidden w-full h-36 border border-green-700/80 bg-[#020c03] rounded overflow-hidden mb-1"></div>
+                <div id="item-2d-fallback" class="flex justify-center mb-3">${UI.itemSymbol(invItem.id, item.type, 'voll')}</div>
                 <h2 class="text-2xl font-bold text-green-400 mb-2 border-b border-green-500 pb-2 tracking-wider">${item.name}</h2>
                 <div class="text-sm mb-4 bg-green-900/20 p-2 border border-green-900">
                     <div class="flex justify-between"><span class="text-green-300">TP AKTUELL:</span> <span class="text-[#39ff14] font-bold">${Math.floor(Game.state.hp)} / ${Game.state.maxHp}</span></div>
@@ -279,6 +289,14 @@ Object.assign(UI, {
                 </div>
             `;
             overlay.appendChild(box);
+            if (typeof window.World3D !== 'undefined' && typeof window.World3D.ensureReadyForPreview === 'function') {
+                window.World3D.ensureReadyForPreview(
+                    document.getElementById('item-3d-stage'),
+                    Object.assign({ id: invItem.id }, item),
+                    invItem,
+                    { fallbackEl: document.getElementById('item-2d-fallback') }
+                );
+            }
             
             document.getElementById('btn-use-one').onclick = () => { Game.useItem(invIndex, 1); setTimeout(() => UI.leaveDialog(), 50); };
             document.getElementById('btn-use-max').onclick = () => { Game.useItem(invIndex, 'max'); setTimeout(() => UI.leaveDialog(), 50); };
@@ -367,7 +385,8 @@ Object.assign(UI, {
                 : (isUsable ? "GEGENSTAND BENUTZEN ODER WEGWERFEN?" : "NUR ZUM VERKAUFEN, AUFRÜSTEN ODER CRAFTEN GEEIGNET."));
 
         box.innerHTML = `
-            <div class="flex justify-center mb-3">${UI.itemSymbol(invItem.id, item.type, 'voll')}</div>
+            <div id="item-3d-stage" class="hidden w-full h-40 border border-green-700/80 bg-[#020c03] rounded overflow-hidden mb-1"></div>
+            <div id="item-2d-fallback" class="flex justify-center mb-3">${UI.itemSymbol(invItem.id, item.type, 'voll')}</div>
             <h2 class="text-2xl font-bold text-green-400 mb-2 tracking-wider">${displayName}</h2>
             <div class="text-sm text-green-200 mb-4 border-t border-b border-green-900 py-2 uppercase">
                 TYP: ${item.type.toUpperCase()}<br>WERT: ${item.cost} KK<br><span class="text-yellow-400">${statsText}</span>${compareHtml}
@@ -416,6 +435,14 @@ Object.assign(UI, {
         
         box.appendChild(btnContainer); 
         overlay.appendChild(box);
+        if (typeof window.World3D !== 'undefined' && typeof window.World3D.ensureReadyForPreview === 'function') {
+            window.World3D.ensureReadyForPreview(
+                document.getElementById('item-3d-stage'),
+                Object.assign({ id: invItem.id }, item),
+                invItem,
+                { fallbackEl: document.getElementById('item-2d-fallback') }
+            );
+        }
     },
 
     showEquippedDialog: function(slot) {
@@ -453,7 +480,8 @@ Object.assign(UI, {
         // .action-button (Schrift und Rahmen kommen aus dem Stylesheet).
         box.innerHTML = `
             <div class="text-xs text-yellow-600 font-bold tracking-widest mb-1">SLOT: ${slot.toUpperCase()}</div>
-            <div class="flex justify-center mb-3">${UI.itemSymbol(bildId, def.type || item.type, 'voll')}</div>
+            <div id="item-3d-stage" class="hidden w-full h-40 border border-yellow-600/70 bg-[#020c03] rounded overflow-hidden mb-1"></div>
+            <div id="item-2d-fallback" class="flex justify-center mb-3">${UI.itemSymbol(bildId, def.type || item.type, 'voll')}</div>
             <h2 class="text-2xl font-bold text-yellow-400 mb-2 border-b border-yellow-500 pb-2 tracking-wider">${name}</h2>
             ${upgInfo}
             <div class="flex flex-col gap-2 w-full">
@@ -467,6 +495,14 @@ Object.assign(UI, {
             </div>
         `;
         overlay.appendChild(box);
+        if (typeof window.World3D !== 'undefined' && typeof window.World3D.ensureReadyForPreview === 'function') {
+            window.World3D.ensureReadyForPreview(
+                document.getElementById('item-3d-stage'),
+                Object.assign({ id: bildId, type: def.type || item.type || slot, name }, def),
+                item,
+                { fallbackEl: document.getElementById('item-2d-fallback') }
+            );
+        }
 
         const bpBtn = document.getElementById('btn-eq-bp-mgr');
         if (bpBtn) bpBtn.onclick = () => { UI.openBackpackManager(); };

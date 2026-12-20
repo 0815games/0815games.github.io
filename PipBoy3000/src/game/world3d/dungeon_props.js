@@ -1,0 +1,256 @@
+// Pip-Boy 3003 — Phase 1C: Thematische 3D-Dungeons (5 Archetypen) & Interieur-Details
+import * as THREE from 'three';
+import { pseudoRand } from './palette.js';
+
+const DUNGEON_THEMES = {
+    market: {
+        floorA: 0x334b49,
+        floorB: 0x283b39,
+        wallCol: 0x7c3f28,
+        wallAccent: 0x38bdf8,
+        plinthTop: 0x223030,
+        plinthCore: 0x111a1a,
+        skyCol: 0x0b1618,
+        ambientInt: 0.78,
+        sunInt: 0.65,
+        wallHeight: 0.98
+    },
+    tower: {
+        floorA: 0x222d3d,
+        floorB: 0x192230,
+        wallCol: 0x334155,
+        wallAccent: 0x22d3ee,
+        plinthTop: 0x182230,
+        plinthCore: 0x0b111a,
+        skyCol: 0x08101c,
+        ambientInt: 0.68,
+        sunInt: 0.58,
+        wallHeight: 1.08
+    },
+    military: {
+        floorA: 0x2b3642,
+        floorB: 0x202933,
+        wallCol: 0x475569,
+        wallAccent: 0xfacc15,
+        plinthTop: 0x1e293b,
+        plinthCore: 0x0f172a,
+        skyCol: 0x0a1118,
+        ambientInt: 0.72,
+        sunInt: 0.60,
+        wallHeight: 1.06
+    },
+    raider: {
+        floorA: 0x3d2a1f,
+        floorB: 0x2f2017,
+        wallCol: 0x6b3a24,
+        wallAccent: 0xf97316,
+        plinthTop: 0x291a12,
+        plinthCore: 0x160d09,
+        skyCol: 0x160c08,
+        ambientInt: 0.74,
+        sunInt: 0.62,
+        wallHeight: 1.02
+    },
+    cave: {
+        floorA: 0x2c2621,
+        floorB: 0x221d19,
+        wallCol: 0x4b423b,
+        wallAccent: 0x39ff14,
+        plinthTop: 0x1f1b17,
+        plinthCore: 0x110e0c,
+        skyCol: 0x09110a,
+        ambientInt: 0.62,
+        sunInt: 0.48,
+        wallHeight: 1.05
+    }
+};
+
+export function getDungeonTheme(dungeonType = 'cave', dungeonLevel = 1) {
+    const base = DUNGEON_THEMES[dungeonType] || DUNGEON_THEMES.cave;
+    const depth = Math.max(0, Math.min(4, Number(dungeonLevel || 1) - 1));
+    return Object.assign({}, base, {
+        ambientInt: Math.max(0.45, base.ambientInt - depth * 0.04)
+    });
+}
+
+export function buildDungeonPoiProp(ch, dungeonType = 'cave') {
+    const g = new THREE.Group();
+    const theme = getDungeonTheme(dungeonType);
+
+    if (ch === 'v') {
+        // Begehbarer Abstiegsschacht mit Rahmen, Stufen & Richtungs-Juwel
+        const frameMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6, metalness: 0.35, flatShading: true });
+        const rim = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.14, 0.92), frameMat);
+        rim.position.y = 0.07;
+        g.add(rim);
+
+        const pit = new THREE.Mesh(
+            new THREE.BoxGeometry(0.66, 0.16, 0.66),
+            new THREE.MeshStandardMaterial({ color: 0x020617, emissive: 0x4c1d95, emissiveIntensity: 0.4 })
+        );
+        pit.position.y = 0.08;
+        g.add(pit);
+
+        for (let s = 0; s < 3; s++) {
+            const step = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.06, 0.16), frameMat);
+            step.position.set(0, 0.09 - s * 0.04, -0.18 + s * 0.18);
+            g.add(step);
+        }
+
+        const railMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.5, flatShading: true });
+        for (const sx of [-0.4, 0.4]) {
+            const post = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.42, 6), railMat);
+            post.position.set(sx, 0.25, -0.35);
+            g.add(post);
+        }
+
+        const marker = new THREE.Mesh(
+            new THREE.ConeGeometry(0.18, 0.36, 4),
+            new THREE.MeshStandardMaterial({ color: 0xa855f7, emissive: 0xa855f7, emissiveIntensity: 1.5, flatShading: true })
+        );
+        marker.rotation.x = Math.PI;
+        marker.position.y = 0.72;
+        g.add(marker);
+        return g;
+    }
+
+    if (ch === 'E') {
+        // Ausgangs-Schleusentür zurück ins Ödland
+        const archMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.4, roughness: 0.5, flatShading: true });
+        for (const sx of [-0.42, 0.42]) {
+            const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.12, 0.24), archMat);
+            pillar.position.set(sx, 0.56, 0);
+            pillar.castShadow = true;
+            g.add(pillar);
+        }
+        const lintel = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.2, 0.28), archMat);
+        lintel.position.set(0, 1.15, 0);
+        g.add(lintel);
+
+        const portal = new THREE.Mesh(
+            new THREE.BoxGeometry(0.68, 0.96, 0.08),
+            new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x22d3ee, emissiveIntensity: 1.2, transparent: true, opacity: 0.85 })
+        );
+        portal.position.set(0, 0.52, 0);
+        g.add(portal);
+        return g;
+    }
+
+    if (ch === 'X' || ch === 'B') {
+        const isOpen = ch === 'B';
+        const bodyMat = new THREE.MeshStandardMaterial({
+            color: isOpen ? 0x475569 : 0x78350f,
+            metalness: 0.45,
+            roughness: 0.55,
+            flatShading: true
+        });
+        const trimMat = new THREE.MeshStandardMaterial({
+            color: isOpen ? 0x64748b : 0xfacc15,
+            metalness: 0.65,
+            roughness: 0.35,
+            flatShading: true
+        });
+
+        const base = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.36, 0.52), bodyMat);
+        base.position.y = 0.18;
+        base.castShadow = true;
+        g.add(base);
+
+        const lid = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.12, 0.54), trimMat);
+        if (isOpen) {
+            lid.rotation.x = -1.25;
+            lid.position.set(0, 0.52, -0.24);
+        } else {
+            lid.position.set(0, 0.42, 0);
+        }
+        g.add(lid);
+
+        if (!isOpen) {
+            const lock = new THREE.Mesh(
+                new THREE.BoxGeometry(0.14, 0.14, 0.08),
+                new THREE.MeshStandardMaterial({ color: theme.wallAccent, emissive: theme.wallAccent, emissiveIntensity: 1.5 })
+            );
+            lock.position.set(0, 0.26, 0.27);
+            g.add(lock);
+
+            const gem = new THREE.Mesh(
+                new THREE.OctahedronGeometry(0.15, 0),
+                new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xfacc15, emissiveIntensity: 1.4 })
+            );
+            gem.position.y = 0.78;
+            g.add(gem);
+        }
+        return g;
+    }
+
+    return g;
+}
+
+export function buildDungeonInteriorDetails(staticGroup, entityCache, st, mw, mh, isKnownFn) {
+    if (!staticGroup || !st || !Array.isArray(st.currentMap)) return;
+    if (!entityCache.dungeonPulses) entityCache.dungeonPulses = [];
+    if (!entityCache.dungeonFlames) entityCache.dungeonFlames = [];
+
+    const dtype = String(st.dungeonType || 'cave');
+    const theme = getDungeonTheme(dtype, st.dungeonLevel || 1);
+    const map = st.currentMap;
+    let placed = 0;
+
+    for (let y = 2; y < mh - 2 && placed < 26; y++) {
+        const row = map[y];
+        if (!row) continue;
+        for (let x = 2; x < mw - 2 && placed < 26; x++) {
+            const ch = row[x];
+            const isWall = ch === '#' || ch === '^';
+            if (!isWall) continue;
+            if (isKnownFn && !isKnownFn(x, y)) continue;
+            const r = pseudoRand(x * 13 + 7, y * 19 + 3);
+            if (r < 0.90) continue;
+
+            // Nur an Wänden platzieren, die direkt an begehbaren Boden angrenzen
+            const touchesFloor = (map[y - 1]?.[x] === '.' || map[y + 1]?.[x] === '.' || row[x - 1] === '.' || row[x + 1] === '.');
+            if (!touchesFloor) continue;
+
+            const wx = x - mw / 2 + 0.5;
+            const wz = y - mh / 2 + 0.5;
+            const g = new THREE.Group();
+
+            if (dtype === 'cave') {
+                const crystal = new THREE.Mesh(
+                    new THREE.OctahedronGeometry(0.20, 0),
+                    new THREE.MeshStandardMaterial({ color: 0x39ff14, emissive: 0x39ff14, emissiveIntensity: 1.4, flatShading: true })
+                );
+                crystal.scale.set(0.85, 1.55, 0.85);
+                crystal.position.y = 1.08;
+                g.add(crystal);
+                entityCache.dungeonPulses.push({ mesh: crystal, baseY: 1.08, phase: x + y });
+            } else if (dtype === 'raider') {
+                const barrel = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.18, 0.20, 0.44, 8),
+                    new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.85, flatShading: true })
+                );
+                barrel.position.y = 1.15;
+                g.add(barrel);
+                const flame = new THREE.Mesh(
+                    new THREE.OctahedronGeometry(0.16, 0),
+                    new THREE.MeshStandardMaterial({ color: 0xfb923c, emissive: 0xf97316, emissiveIntensity: 1.9 })
+                );
+                flame.position.y = 1.48;
+                g.add(flame);
+                entityCache.dungeonFlames.push({ mesh: flame, baseY: 1.48, phase: x * 0.7 + y });
+            } else {
+                const beacon = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.24, 0.12, 0.24),
+                    new THREE.MeshStandardMaterial({ color: theme.wallAccent, emissive: theme.wallAccent, emissiveIntensity: 1.4 })
+                );
+                beacon.position.y = theme.wallHeight * 1.15 + 0.08;
+                g.add(beacon);
+                entityCache.dungeonPulses.push({ mesh: beacon, baseY: beacon.position.y, phase: x + y });
+            }
+
+            g.position.set(wx, 0, wz);
+            staticGroup.add(g);
+            placed++;
+        }
+    }
+}
