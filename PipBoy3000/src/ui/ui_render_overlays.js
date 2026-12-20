@@ -1329,7 +1329,8 @@ Object.assign(UI, {
             </div>
             <div id="caravan-scroll-body" class="flex-1 min-h-0 overflow-y-auto custom-scroll pr-1 space-y-3">
                 ${introHtml}
-                <div class="w-full h-24 sm:h-28 overflow-hidden bg-black border border-green-900/70">
+                <div id="caravan-3d-stage" class="hidden w-full h-28 sm:h-32 overflow-hidden bg-[#020c03] border border-green-700/80 rounded"></div>
+                <div id="caravan-2d-banner" class="w-full h-24 sm:h-28 overflow-hidden bg-black border border-green-900/70">
                     <img src="assets/caravan-trader.jpg" alt="Karawanen-Händler" class="w-full h-full object-cover artwork-soft-banner">
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -1358,6 +1359,15 @@ Object.assign(UI, {
             <button type="button" id="caravan-btn-close" class="action-button w-full mt-3 shrink-0">WEITERZIEHEN</button>
         `;
         overlay.appendChild(box);
+        if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.isEnabled === 'function' && window.World3D.isEnabled() && typeof window.World3D.ensureReadyForPreview === 'function') {
+            const c3d = document.getElementById('caravan-3d-stage');
+            const c2d = document.getElementById('caravan-2d-banner');
+            if (c3d) {
+                c3d.classList.remove('hidden');
+                if (c2d) c2d.classList.add('hidden');
+                window.World3D.ensureReadyForPreview(c3d, { __caravanPreview: true, id: 'caravan_trader' }, null);
+            }
+        }
 
         const dismissBtn = document.getElementById('caravan-intro-dismiss');
         if (dismissBtn) {

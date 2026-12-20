@@ -34,10 +34,11 @@ window.GameData.RELEASED_PATCHES = [
   {
     version: '15.25',
     datum: '2026-11-24',
-    title: '3D-Innenräume für Klinik, Werkbank & Handelsposten sowie 3D-Dungeon-Eingang (Phase 1E)',
+    title: '3D-Innenräume, Bestiarium-3D-Scanner, Karawanen- & Dungeon-Vorschau (Phase 1E + 1F)',
     punkte: [
       '3D-Stadt-Innenräume (`src/game/world3d/scenes_diorama.js`, `src/game/world3d_engine.js`, `src/ui/ui_view_town.js`): Klinik (Auto-Doc-Liege mit bewegtem Scan-Bogen & Arzt), Werkbank (Stahl-Schraubstock, Blaupause & funkelnder Laser-Schweißarm) und Handelsposten (Tresen, Kasse, Nuka-Regal & Händler) besitzen jetzt dedizierte 3D-Innenraum-Bühnen.',
-      '3D-Dungeon-Eingangs-Vorschau (`src/game/world3d/dungeon_props.js`, `src/ui/ui_render_overlays.js`): Der Dungeon-Warn-Dialog (`showDungeonWarning`) rendert im 3D-Modus über `#dungeon-3d-stage` ein drehbares 3D-Portal-Diorama passend zum jeweiligen Dungeon-Archetyp statt des statischen Banners.',
+      '3D-Dungeon-Eingang & Karawanen-Händler (`src/game/world3d/dungeon_props.js`, `src/game/world3d/preview_models.js`, `src/ui/ui_render_overlays.js`): Dungeon-Warn-Dialog (`showDungeonWarning`) und Karawanen-Handel (`openCaravanTrader`) rendern im 3D-Modus drehbare 3D-Dioramen statt statischer Banner.',
+      '3D-Bestiarium-Scanner (`src/wiki/wiki_render.js`, `src/game/world3d_engine.js`): Alle 19 Ödland-Kreaturen, Dungeon-Bosse und Apex-Bosse lassen sich im Bestiarium über `🔮 3D` live auf dem Biometrie-Drehteller inspizieren.',
       'Sauberer 3D-Fokus (`src/ui/ui_view_town.js`, `src/ui/ui_view_camp.js`): Doppelte 2D-Platzhalterbilder in Klinik und Lager-Kochmodal werden im 3D-Modus ausgeblendet, während der 2D-Standard unverändert bleibt.'
     ]
   },

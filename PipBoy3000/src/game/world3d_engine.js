@@ -33,7 +33,8 @@ import {
 } from './world3d/scenes_diorama.js';
 import {
     buildCharPreviewContent,
-    buildItemPreviewContent
+    buildItemPreviewContent,
+    buildCaravanPreviewContent
 } from './world3d/preview_models.js';
 import {
     getDungeonTheme,
@@ -3685,9 +3686,52 @@ class World3DController {
         const rootGroup = new THREE.Group();
         scene.add(rootGroup);
 
-        const anim = itemDef.__dungeonPortal
-            ? buildDungeonPortalPreviewContent(rootGroup, itemDef.dungeonType)
-            : buildItemPreviewContent(rootGroup, itemDef, invItem);
+        let anim;
+        if (itemDef.__dungeonPortal) {
+            anim = buildDungeonPortalPreviewContent(rootGroup, itemDef.dungeonType);
+        } else if (itemDef.__caravanPreview) {
+            anim = buildCaravanPreviewContent(rootGroup);
+        } else if (itemDef.__monsterPreview) {
+            const accentCol = itemDef.isApex ? 0xf59e0b : (itemDef.isBoss ? 0xef4444 : 0x39ff14);
+            const turntable = new THREE.Group();
+            const plinth = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.85, 0.98, 0.14, 16),
+                new THREE.MeshStandardMaterial({ color: 0x071a0c, roughness: 0.72, metalness: 0.25, flatShading: true })
+            );
+            plinth.position.y = -0.58;
+            turntable.add(plinth);
+            const ring = new THREE.Mesh(
+                new THREE.TorusGeometry(0.82, 0.024, 8, 24),
+                new THREE.MeshStandardMaterial({ color: accentCol, emissive: accentCol, emissiveIntensity: 1.6 })
+            );
+            ring.rotation.x = Math.PI / 2;
+            ring.position.y = -0.49;
+            turntable.add(ring);
+
+            const built = this._buildVatsEnemyModel({ id: itemDef.enemyId || 'raider', name: itemDef.name || '' });
+            const mGroup = built?.group || new THREE.Group();
+            try {
+                const box = new THREE.Box3().setFromObject(mGroup);
+                const size = new THREE.Vector3();
+                const center = new THREE.Vector3();
+                box.getSize(size);
+                box.getCenter(center);
+                const maxDim = Math.max(0.5, size.x, size.y, size.z);
+                const sc = 1.18 / maxDim;
+                mGroup.scale.setScalar(sc);
+                mGroup.position.set(-center.x * sc, -box.min.y * sc - 0.50, -center.z * sc);
+            } catch (_) {
+                mGroup.scale.setScalar(0.55);
+                mGroup.position.set(0, -0.48, 0);
+            }
+            const spinWrap = new THREE.Group();
+            spinWrap.add(mGroup);
+            turntable.add(spinWrap);
+            rootGroup.add(turntable);
+            anim = { kind: 'monster', turntable, itemMesh: spinWrap, staticY: true };
+        } else {
+            anim = buildItemPreviewContent(rootGroup, itemDef, invItem);
+        }
 
         hostEl.innerHTML = '';
         hostEl.appendChild(canvas);
@@ -3753,7 +3797,9 @@ class World3DController {
         if (!p.mounted || !p.renderer || !p.scene || !p.camera) return false;
         const t = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
         if (p.anim && p.anim.itemMesh) {
-            p.anim.itemMesh.position.y = 0.08 + Math.sin(t * 0.0028) * 0.04;
+            if (!p.anim.staticY) {
+                p.anim.itemMesh.position.y = 0.08 + Math.sin(t * 0.0028) * 0.04;
+            }
             if (!p.pointer.down) {
                 p.anim.itemMesh.rotation.y = t * 0.0011;
             }
