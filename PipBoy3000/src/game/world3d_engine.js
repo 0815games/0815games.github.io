@@ -67,6 +67,9 @@ class World3DController {
         this.flashTarget = null;
         this.campLight = null;
         this.hoverRing = null;
+        this.pathGroup = null;
+        this._hoverPathTile = null;
+        this._lastPathSig = '';
         this.navArrowGroup = null;
         this.wadeRing = null;
         this.playerGroup = null;
@@ -146,6 +149,8 @@ class World3DController {
             playerBeacon: null,
             caravanPin: null,
             poiMeshes: [],
+            radCloudMeshes: [],
+            weatherBands: [],
             orbit: { yaw: 0.42, pitch: 0.74, distance: 34, targetX: 0, targetZ: 0 },
             pointer: { active: new Map(), pinchDist: 0, down: false, dragging: false, startX: 0, startY: 0, lastX: 0, lastY: 0 },
             lastSig: '',
@@ -365,6 +370,9 @@ class World3DController {
         hoverRing.visible = false;
         scene.add(hoverRing);
 
+        const pathGroup = new THREE.Group();
+        scene.add(pathGroup);
+
         // 3D-Navigationsrichtungspfeil um die Spielerfigur + Watt-Wellenring
         const navArrowGroup = new THREE.Group();
         const navMat = new THREE.MeshStandardMaterial({
@@ -404,6 +412,9 @@ class World3DController {
         this.dynamicGroup = dynamicGroup;
         this.fxGroup = fxGroup;
         this.hoverRing = hoverRing;
+        this.pathGroup = pathGroup;
+        this._hoverPathTile = null;
+        this._lastPathSig = '';
         this.navArrowGroup = navArrowGroup;
         this.wadeRing = wadeRing;
         this.radarCanvas = radarCvs;
@@ -447,6 +458,9 @@ class World3DController {
         this.rockHighMesh = null;
         this.dynamicGroup = null;
         this.fxGroup = null;
+        this.pathGroup = null;
+        this._hoverPathTile = null;
+        this._lastPathSig = '';
         this.playerGroup = null;
         this.waterMesh = null;
         this.navArrowGroup = null;
@@ -583,10 +597,12 @@ class World3DController {
             const tile = this._screenToMapTile(e.clientX, e.clientY);
             const tipEl = document.getElementById('map-tile-tooltip');
             if (!tile) {
+                this._hoverPathTile = null;
                 if (this.hoverRing) this.hoverRing.visible = false;
                 if (tipEl) tipEl.classList.add('hidden');
                 return;
             }
+            this._hoverPathTile = { x: tile.x, y: tile.y };
             const mw = Game.MAP_W || 50;
             const mh = Game.MAP_H || 50;
             const row = Game.state?.currentMap?.[tile.y];
@@ -637,6 +653,7 @@ class World3DController {
             this.pointer.down = false;
             this.pointer.dragging = false;
             this.pointer.pinchDist = 0;
+            this._hoverPathTile = null;
             if (this.hoverRing) this.hoverRing.visible = false;
             const tipEl = document.getElementById('map-tile-tooltip');
             if (tipEl) tipEl.classList.add('hidden');
@@ -1603,6 +1620,71 @@ class World3DController {
         game._lastRadarRect = prevRect;
     }
 
+    _syncPathPreview(game, timeMs) {
+        if (!this.pathGroup) return;
+        const st = game && game.state;
+        if (!st || !st.currentMap || !st.player) return;
+
+        const mw = game.MAP_W || 50;
+        const mh = game.MAP_H || 50;
+        const map = st.currentMap;
+        const isDungeon = (st.dungeonLevel || 0) > 0;
+        const activePath = (typeof window !== 'undefined' && Array.isArray(window.__pipMapPath) && window.__pipMapPath.length > 0)
+            ? window.__pipMapPath
+            : null;
+        let path = activePath;
+        let isActiveWalk = Boolean(activePath);
+
+        if (!path && this._hoverPathTile && !st.inDialog && typeof UI !== 'undefined' && typeof UI._findSectorPath === 'function') {
+            if (this._hoverPathTile.x !== st.player.x || this._hoverPathTile.y !== st.player.y) {
+                const preview = UI._findSectorPath(st.player.x, st.player.y, this._hoverPathTile.x, this._hoverPathTile.y);
+                if (Array.isArray(preview) && preview.length > 0 && preview.length <= 42) {
+                    path = preview;
+                }
+            }
+        }
+
+        const sig = path
+            ? `${isActiveWalk ? 'A' : 'H'}:${st.player.x},${st.player.y}>${path.map(p => `${p.x},${p.y}`).join(';')}`
+            : '';
+
+        if (sig !== this._lastPathSig) {
+            this._lastPathSig = sig;
+            this._clearGroup(this.pathGroup);
+            if (path && path.length > 0) {
+                const dotCol = isActiveWalk ? 0x39ff14 : 0x22d3ee;
+                const dotMat = new THREE.MeshBasicMaterial({
+                    color: dotCol,
+                    transparent: true,
+                    opacity: isActiveWalk ? 0.9 : 0.65
+                });
+                const dotGeo = new THREE.OctahedronGeometry(isActiveWalk ? 0.11 : 0.085, 0);
+                for (let i = 0; i < path.length; i++) {
+                    const pt = path[i];
+                    const row = map[pt.y];
+                    const ch = row ? row[pt.x] : '.';
+                    const y = this._getTileElevationY(ch, isDungeon) + 0.18;
+                    const wx = pt.x - mw / 2 + 0.5;
+                    const wz = pt.y - mh / 2 + 0.5;
+                    const marker = new THREE.Mesh(dotGeo, dotMat);
+                    marker.position.set(wx, y, wz);
+                    marker.userData.baseY = y;
+                    marker.userData.stepIdx = i;
+                    this.pathGroup.add(marker);
+                }
+            }
+        }
+
+        if (this.pathGroup.children.length > 0) {
+            for (const ch of this.pathGroup.children) {
+                const idx = ch.userData.stepIdx || 0;
+                const baseY = ch.userData.baseY ?? 0.18;
+                ch.position.y = baseY + Math.sin(timeMs * 0.008 - idx * 0.45) * 0.04;
+                ch.rotation.y = timeMs * 0.003 + idx * 0.3;
+            }
+        }
+    }
+
     sync(game, visualPos, timePhase, weatherStatus) {
         if (!this.isMounted() || !this.renderer || !this.scene || !this.camera) return false;
         const st = game.state;
@@ -1616,6 +1698,7 @@ class World3DController {
         }
 
         this._syncDynamicEntities(game);
+        this._syncPathPreview(game, timeMs);
         this._syncWeatherParticles(weatherStatus, timeMs);
         this._updateAtmosphere(game, timePhase, weatherStatus);
 
@@ -1983,6 +2066,8 @@ class World3DController {
         this.holo.playerBeacon = null;
         this.holo.caravanPin = null;
         this.holo.poiMeshes = [];
+        this.holo.radCloudMeshes = [];
+        this.holo.weatherBands = [];
         this.holo.lastSig = '';
     }
 
@@ -2170,6 +2255,8 @@ class World3DController {
         this._clearGroup(h.terrainGroup);
         this._clearGroup(h.markerGroup);
         h.poiMeshes = [];
+        h.radCloudMeshes = [];
+        h.weatherBands = [];
         h.playerBeacon = null;
         h.caravanPin = null;
 
@@ -2370,6 +2457,50 @@ class World3DController {
             targetRing.position.set(b.x, b.y + 0.1, b.z);
             h.markerGroup.add(targetRing);
         }
+
+        // Phase 2C: Treibende 3D-RAD-Wolken & 3D-Wetterfront-Bänder auf dem Welthologramm
+        if (Array.isArray(st.radClouds) && st.radClouds.length > 0) {
+            const radMat = new THREE.MeshStandardMaterial({
+                color: 0x84cc16,
+                emissive: 0x39ff14,
+                emissiveIntensity: 0.9,
+                transparent: true,
+                opacity: 0.42,
+                depthWrite: false
+            });
+            for (const w of st.radClouds) {
+                if (!w || !w.sektor) continue;
+                const rPos = toHoloPos(w.sektor.x, w.sektor.y, (w.x || 25) / mw, (w.y || 25) / mh);
+                const radR = Math.max(0.32, Math.min(1.1, (Number(w.radius) || 2.5) * 0.16));
+                const cloudMesh = new THREE.Mesh(new THREE.SphereGeometry(radR, 10, 8), radMat);
+                cloudMesh.scale.set(1.25, 0.55, 1.25);
+                cloudMesh.position.set(rPos.x, rPos.y + 0.55, rPos.z);
+                h.markerGroup.add(cloudMesh);
+                h.radCloudMeshes.push({ mesh: cloudMesh, baseScale: 1.0, phase: (w.x || 0) + (w.y || 0) });
+            }
+        }
+
+        const wxStatus = (typeof window !== 'undefined' && window.WorldWeather && typeof window.WorldWeather.getStatus === 'function')
+            ? window.WorldWeather.getStatus(st)
+            : null;
+        if (wxStatus && wxStatus.kind && wxStatus.kind !== 'clear') {
+            const bandCol = wxStatus.kind === 'radstorm' ? 0x84cc16
+                : (wxStatus.kind === 'rain' ? 0x38bdf8 : 0xd97706);
+            const bandMat = new THREE.MeshBasicMaterial({
+                color: bandCol,
+                transparent: true,
+                opacity: 0.24,
+                depthWrite: false
+            });
+            for (let b = 0; b < 4; b++) {
+                const band = new THREE.Mesh(new THREE.BoxGeometry(size * 0.46, 0.22, size * 0.16), bandMat);
+                const baseZ = (b - 1.5) * (size * 0.22);
+                band.position.set((b - 1.5) * 4.5, 5.1 + (b % 2) * 0.55, baseZ);
+                band.rotation.y = -0.32;
+                h.markerGroup.add(band);
+                h.weatherBands.push({ mesh: band, span: size * 0.52, speed: 0.0022 + b * 0.0004, offset: b * 5.2 });
+            }
+        }
     }
 
     _startWorldMapLoop() {
@@ -2405,6 +2536,15 @@ class World3DController {
             p.mesh.rotation.y = timeMs * 0.0018 + i;
             p.mesh.position.y = p.baseY + Math.sin(timeMs * 0.003 + i) * 0.08;
         }
+        for (const rc of h.radCloudMeshes) {
+            const s = 1 + Math.sin(timeMs * 0.0035 + rc.phase) * 0.16;
+            rc.mesh.scale.set(1.25 * s, 0.55 * s, 1.25 * s);
+            rc.mesh.rotation.y = timeMs * 0.0008;
+        }
+        for (const wb of h.weatherBands) {
+            const span = wb.span || 15;
+            wb.mesh.position.x = (((timeMs * wb.speed + wb.offset) % (span * 2)) - span);
+        }
         const horiz = Math.cos(h.orbit.pitch) * h.orbit.distance;
         const vert = Math.sin(h.orbit.pitch) * h.orbit.distance;
         h.camera.position.set(
@@ -2426,7 +2566,16 @@ class World3DController {
         const nav = (typeof Navigation !== 'undefined' && typeof Navigation.stand === 'function') ? Navigation.stand() : null;
         const navSig = nav ? `${nav.x},${nav.y}` : '';
         const expCount = st.explored ? Object.keys(st.explored).length : 0;
-        const sig = `${seed}|${st.sector?.x},${st.sector?.y}|${st.player?.x},${st.player?.y}|${expCount}|${navSig}`;
+        const carSec = (typeof window !== 'undefined' && window.WorldGen && typeof window.WorldGen.getActiveCaravanSector === 'function')
+            ? window.WorldGen.getActiveCaravanSector(st.worldMinutes || 0)
+            : null;
+        const carSig = carSec ? `${carSec.x},${carSec.y}` : '';
+        const wxStatus = (typeof window !== 'undefined' && window.WorldWeather && typeof window.WorldWeather.getStatus === 'function')
+            ? window.WorldWeather.getStatus(st)
+            : null;
+        const wxKind = wxStatus ? (wxStatus.kind || 'clear') : 'clear';
+        const radCount = Array.isArray(st.radClouds) ? st.radClouds.length : 0;
+        const sig = `${seed}|${st.sector?.x},${st.sector?.y}|${st.player?.x},${st.player?.y}|${expCount}|${navSig}|${carSig}|${wxKind}|${radCount}`;
         if (sig !== this.holo.lastSig) {
             this.holo.lastSig = sig;
             this._buildWorldMapRelief(ui, game);
