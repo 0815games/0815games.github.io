@@ -32,6 +32,16 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.21',
+    datum: '2026-12-19',
+    title: '2D/3D-Abfrage nach Charakter-Start & geschützter Einstellungs-Wechsel',
+    punkte: [
+      '2D/3D-Auswahl nach START (`shell/index.html`, `src/ui/ui_core.js`, `src/ui/ui_input.js`): Die übersehene Modus-Leiste unten im Charakter-Menü ist entfernt; direkt nach `START` (oder Charakter-Erstellung) erscheint nun eine eigene Frage zwischen **Standard 2D** und **Experimentelles 3D**.',
+      'Ingame-Wechsel nur in der Spielwelt mit Speichern & Neustart (`src/ui/ui_settings.js`, `src/game/world3d_bridge.js`): Der Moduswechsel erfolgt im Spiel ausschließlich über die Einstellungen, ist nur in der Spielwelt (`view === "map"`, außerhalb von Kampf, Minispielen und Koop-Gastsperre) freigeschaltet, sichert den Spielstand vorab und lädt das Spiel sauber neu.',
+      'Einheitliche Ansicht ohne Kampf-/HUD-Umschalter (`src/ui/ui_render_core.js`, `templates/worldmap.html`, `src/ui/ui_view_combat.js`): Direkte Live-Umschalter auf Sektor-Karte, Weltkarte und im V.A.T.S.-Kampf wurden entfernt — Sektor, Weltkarten-Hologramm und V.A.T.S. folgen einheitlich der gewählten Ansicht.'
+    ]
+  },
+  {
     version: '15.20',
     datum: '2026-12-19',
     title: '3D-V.A.T.S.-Kampfbühne, mehr 3D-Details, Ödland-Bugs & 3D-Bugfixes',
@@ -116,7 +126,7 @@ window.GameData.RELEASED_PATCHES = [
     punkte: [
       'Kein Schwarzbild mehr nach Kampf-Reload (`src/game/game_core.js`, `src/ui/ui_render_core.js`, `src/game/game_combat.js`): Lädt ein Spielstand mit aktivem Kampf (`view === \'combat\'` und lebendem Gegner), stellt `Game.init()` den Kampf direkt im `#view-container` wieder her statt in `UI.isCombatLocked(\'map\')` hängen zu bleiben; defekte Kampfstände ohne Gegner oder bei gescheitertem Template-Load fallen sauber auf die Karte zurück.',
       'Leer-Container-Schutz in `UI.switchView` & Abbruch-Cleanup in `Combat.start`: Blockiert ein laufender Kampf den Wechsel zu einer anderen Ansicht bei leerem `#view-container`, wird automatisch die Kampf-Ansicht nachgeladen; schlägt der Kampf-Template-Aufruf fehl, wird der Kampf-Lock wieder zurückgesetzt.',
-      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.20`, `app.css?v=15.20`, `app.js?v=15.20` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
+      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.21`, `app.css?v=15.21`, `app.js?v=15.21` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
     ]
   },
   {

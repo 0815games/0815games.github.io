@@ -1128,22 +1128,6 @@ Object.assign(UI, {
         if(this.els?.charSelectScreen) this.els.charSelectScreen.style.display = 'flex';
         if(this.els?.charSlotsList) this.els.charSlotsList.innerHTML = '';
         if(typeof this.syncCharCoopRecoveryBanner === 'function') this.syncCharCoopRecoveryBanner(displaySaves);
-        if (typeof document !== 'undefined') {
-            document.querySelectorAll('[data-render-mode-choice]').forEach((btn) => {
-                btn.onclick = () => {
-                    const mode = btn.getAttribute('data-render-mode-choice');
-                    if (window.PipAudio) window.PipAudio.play('click');
-                    if (window.World3D && typeof window.World3D.setMode === 'function') {
-                        window.World3D.setMode(mode, { silent: true });
-                    } else if (window.PipSettings) {
-                        window.PipSettings.set('renderMode', mode);
-                    }
-                };
-            });
-            if (window.World3D && typeof window.World3D.syncButtons === 'function') {
-                window.World3D.syncButtons();
-            }
-        }
 
         const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 

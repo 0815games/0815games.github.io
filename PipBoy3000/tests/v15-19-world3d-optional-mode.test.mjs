@@ -9,7 +9,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const APP_PATH = join(ROOT, 'app.js');
 const WORLD3D_PATH = join(ROOT, 'world3d.js');
 
-test('v15.19: 2D bleibt Standard, UI-Schalter sind verankert und fehlendes WebGL fällt sicher auf 2D zurück', async () => {
+test('v15.19: 2D bleibt Standard, fehlendes WebGL fällt sicher auf 2D zurück und Live-HUD-Toggles sind entfernt', async () => {
   const { window } = loadBundle(APP_PATH);
   const { document, PipSettings, World3D, UI, Game } = window;
 
@@ -18,17 +18,14 @@ test('v15.19: 2D bleibt Standard, UI-Schalter sind verankert und fehlendes WebGL
   assert.equal(World3D.isEnabled(), false);
   assert.equal(World3D.isActive(), false);
 
-  // Charakter-Auswahl-Schalter in der ausgelieferten index.html vorhanden
+  // Charakter-Auswahl-Footer hat keine 2D/3D-Buttons mehr unten (Frage kommt erst nach START)
   const indexHtml = readFileSync(join(ROOT, 'index.html'), 'utf8');
-  assert.match(indexHtml, /data-render-mode-choice="2d"/, 'index.html muss 2D-Auswahl in Charakterwahl anbieten');
-  assert.match(indexHtml, /data-render-mode-choice="3d"/, 'index.html muss 3D-Auswahl in Charakterwahl anbieten');
+  assert.doesNotMatch(indexHtml, /data-render-mode-choice=/, 'index.html darf keine 2D/3D-Leiste unten in der Charakterwahl anzeigen');
 
-  // Map-HUD enthält #btn-toggle-3d
+  // Map-HUD enthält keinen Live-3D-Toggle mehr (Wechsel nur noch in den Einstellungen)
   const host = document.getElementById('view-container') || document.body;
   UI.mountMapView(host);
-  const mapToggle = document.getElementById('btn-toggle-3d');
-  assert.ok(mapToggle, 'Map-HUD muss #btn-toggle-3d besitzen');
-  assert.equal(mapToggle.textContent.trim(), '3D');
+  assert.equal(document.getElementById('btn-toggle-3d'), null, 'Map-HUD darf keinen #btn-toggle-3d-Live-Switch haben');
 
   // Ohne WebGL (JSDOM) fällt setMode('3d') sauber auf '2d' zurück statt abzustürzen
   Game.state = { view: 'map', currentMap: [['.']], player: { x: 0, y: 0, rot: 0 } };
@@ -148,9 +145,9 @@ test('v15.19: Weltkarten-3D-Hologramm besitzt 2D-Standard, Umschalter und Höhen
 
   assert.equal(World3D.isWorldMapHoloEnabled(), false, 'Weltkarte muss standardmäßig in 2D starten');
 
-  // Template prüfen
+  // Template enthält keinen separaten #worldmap-holo-btn-Live-Switch mehr
   const worldmapTpl = readFileSync(join(ROOT, 'templates/worldmap.html'), 'utf8');
-  assert.match(worldmapTpl, /id="worldmap-holo-btn"/, 'worldmap.html braucht #worldmap-holo-btn');
+  assert.doesNotMatch(worldmapTpl, /id="worldmap-holo-btn"/, 'worldmap.html darf keinen separaten #worldmap-holo-btn haben');
 
   // Ohne WebGL (JSDOM) fällt setWorldMapHolo(true) sicher auf false (2D) zurück
   const okHolo = await World3D.setWorldMapHolo(true, { silent: true });
@@ -249,8 +246,101 @@ test('v15.20: 3D-V.A.T.S.-Kampfbühne, lebende Ödland-Bugs, Map-Hash & WebGL-Fa
   assert.equal(vatsRendered, 1);
   engine.unmountVats();
 
-  // V.A.T.S. HTML-Button bleibt im Combat-View verankert
+  // V.A.T.S. enthält keinen Live-3D-Toggle-Button mehr (Wechsel nur in den Einstellungen in der Spielwelt)
   document.body.innerHTML = '<div data-vats-root="1"><h2 id="enemy-name"></h2><div class="vats-scanner-slot"></div><div class="vats-info-slot"></div><div id="enemy-hp-bar"></div></div>';
   UI.applyVatsStyle();
-  assert.ok(document.getElementById('btn-vats-3d-toggle'), 'V.A.T.S.-Scanner muss #btn-vats-3d-toggle anbieten');
+  assert.equal(document.getElementById('btn-vats-3d-toggle'), null, 'V.A.T.S.-Scanner darf keinen #btn-vats-3d-toggle im Kampf anbieten');
+});
+
+test('v15.21: Frage nach 2D/3D erscheint erst nach START im Charakter-Menü; Einstellungen wechseln nur in der Spielwelt mit Speichern & Reload', async () => {
+  const { window } = loadBundle(APP_PATH);
+  const { document, UI, Game, PipSettings, World3D } = window;
+
+  // 1) Charakter-Menü Start-Abfrage: Abbrechen bleibt im Charakter-Menü
+  document.body.innerHTML = '<div id="pipboy-case"><div id="char-select-screen" style="display:flex"></div><div id="game-screen" class="hidden" style="display:none"></div><div id="main-content"><div id="main-panel"></div></div></div>';
+  UI.els = {
+    charSelectScreen: document.getElementById('char-select-screen'),
+    gameScreen: document.getElementById('game-screen'),
+    loginStatus: document.createElement('div')
+  };
+  UI.showLoadingSequence = async () => {};
+  let initCalls = 0;
+  Game.init = () => { initCalls++; };
+  if (window.Network) window.Network.startPresence = () => {};
+
+  UI.charSelectMode = true;
+  const cancelledRun = UI.startGame({ playerName: 'HUGO', saveSlot: 0 }, 0);
+  await new Promise((r) => setTimeout(r, 10));
+  const promptOverlay = document.getElementById('render-mode-prompt-overlay');
+  assert.ok(promptOverlay, 'Nach START im Charakter-Menü muss das 2D/3D-Auswahl-Overlay erscheinen');
+  assert.ok(document.getElementById('btn-render-choice-2d'), 'Auswahl muss Standard 2D anbieten');
+  assert.ok(document.getElementById('btn-render-choice-3d'), 'Auswahl muss Experimentelles 3D anbieten');
+  document.getElementById('btn-render-choice-cancel').click();
+  assert.equal(await cancelledRun, false, 'Abbrechen darf Spiel nicht starten');
+  assert.equal(initCalls, 0);
+  assert.equal(UI.charSelectMode, true);
+
+  // 2) Auswahl "STANDARD 2D" startet das Spiel im 2D-Modus
+  const start2dRun = UI.startGame({ playerName: 'HUGO', saveSlot: 0 }, 0);
+  await new Promise((r) => setTimeout(r, 10));
+  document.getElementById('btn-render-choice-2d').click();
+  await start2dRun;
+  assert.equal(initCalls, 1, 'Nach Auswahl von Standard 2D muss Game.init laufen');
+  assert.equal(PipSettings.get('renderMode'), '2d');
+  assert.equal(UI.charSelectMode, false);
+
+  // 3) Ingame-Wechsel nur in der Spielwelt erlaubt
+  Game.state = { view: 'combat', enemy: { id: 'radRoach', name: 'Rad-Kakerlake', hp: 10, maxHp: 10 }, isGameOver: false };
+  assert.equal(World3D.canSwitchInGame(), false, 'Im Kampf darf Modus nicht gewechselt werden');
+
+  UI.els.dialogOverlay = document.createElement('div');
+  UI.els.dialogOverlay.id = 'ui-dialog-overlay';
+  document.body.appendChild(UI.els.dialogOverlay);
+  UI.showSettings();
+  const combatButtons = [...document.querySelectorAll('[data-setting-rendermode]')];
+  assert.equal(combatButtons.length, 2);
+  assert.ok(combatButtons.every((b) => b.disabled), 'Im Kampf müssen die 2D/3D-Einstellungsbuttons gesperrt sein');
+
+  Game.state = { view: 'worldmap', isGameOver: false };
+  assert.equal(World3D.canSwitchInGame(), false, 'Auf der Weltkarte darf Modus nicht gewechselt werden');
+
+  Game.state = { view: 'map', saveSlot: 0, isGameOver: false };
+  assert.equal(World3D.canSwitchInGame(), true, 'In der Spielwelt (map) darf Modus gewechselt werden');
+  UI.showSettings();
+  const worldButtons = [...document.querySelectorAll('[data-setting-rendermode]')];
+  assert.ok(worldButtons.every((b) => !b.disabled), 'In der Spielwelt müssen die 2D/3D-Buttons aktiv sein');
+
+  // 4) switchModeWithSaveAndReload speichert erst (inkl. pendingSaves) und lädt erst danach neu
+  const events = [];
+  let resolveCloudSave;
+  const cloudPromise = new Promise((res) => { resolveCloudSave = res; });
+  window.Network = {
+    pendingSaves: new Set([cloudPromise])
+  };
+  Game.saveGame = (force) => {
+    events.push(`save:${force}`);
+    return Promise.resolve(true);
+  };
+  PipSettings.reloadGame = () => {
+    events.push(`reload:${PipSettings.get('renderMode')}`);
+  };
+  // WebGL-Unterstützung simulieren für 3D-Wechseltest
+  const origCreate = document.createElement.bind(document);
+  document.createElement = (tag, ...rest) => {
+    const el = origCreate(tag, ...rest);
+    if (String(tag).toLowerCase() === 'canvas') {
+      el.getContext = (type) => (type === 'webgl2' || type === 'webgl' ? {} : null);
+    }
+    return el;
+  };
+  // Neues frisches Bundle mit WebGL-fähigem Canvas-Check für switchModeWithSaveAndReload prüfen
+  PipSettings.set('renderMode', '3d');
+  const switchPromise = World3D.switchModeWithSaveAndReload('2d');
+  await new Promise((r) => setTimeout(r, 15));
+  assert.deepEqual(events, ['save:true'], 'Vor Abschluss der Cloud-Speicherung darf noch kein Reload erfolgen');
+  resolveCloudSave(true);
+  const res = await switchPromise;
+  assert.equal(res.ok, true);
+  assert.equal(res.mode, '2d');
+  assert.deepEqual(events, ['save:true', 'reload:2d'], 'Nach Speicherung muss Reload mit neuem Modus erfolgen');
 });

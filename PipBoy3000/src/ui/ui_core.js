@@ -525,6 +525,100 @@ const UI = {
         return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || (navigator.maxTouchPoints && navigator.maxTouchPoints > 0);
     },
 
+    promptRenderModeOnStart: function() {
+        if (typeof document === 'undefined' || !document.body) return Promise.resolve('2d');
+        if (typeof this._closeRenderModePrompt === 'function') {
+            this._closeRenderModePrompt(null);
+        }
+        return new Promise((resolve) => {
+            const currentMode = (typeof window !== 'undefined' && window.PipSettings && typeof window.PipSettings.get === 'function' && window.PipSettings.get('renderMode') === '3d')
+                ? '3d'
+                : '2d';
+            const hasWebGL = Boolean(typeof window !== 'undefined' && window.World3D && typeof window.World3D.supportsWebGL === 'function' && window.World3D.supportsWebGL());
+            const prevFocus = document.activeElement;
+            const host = document.getElementById('pipboy-case') || document.body;
+
+            const overlay = document.createElement('div');
+            overlay.id = 'render-mode-prompt-overlay';
+            overlay.className = 'pip-crt-overlay z-[2000] bg-black/92 flex flex-col items-center justify-center p-3';
+            overlay.innerHTML = `
+                <section class="pip-modal-box max-w-md w-full flex flex-col gap-3 border-2 border-[#39ff14] bg-[#020c02] p-4 shadow-[0_0_32px_rgba(57,255,20,0.3)]" role="dialog" aria-modal="true" aria-labelledby="render-mode-prompt-title">
+                    <div class="flex items-center justify-between text-[10px] font-mono tracking-[0.25em] text-green-500 border-b border-green-900 pb-1.5 uppercase">
+                        <span>ROBCO INDUSTRIES // ANSICHT</span>
+                        <span>PRE-LAUNCH</span>
+                    </div>
+                    <div>
+                        <h2 id="render-mode-prompt-title" class="pip-title text-2xl sm:text-3xl tracking-wider leading-tight">GRAFIK-MODUS WÄHLEN</h2>
+                        <p class="text-xs sm:text-sm font-mono text-green-300/90 mt-1 leading-snug">
+                            Wie möchtest du das Ödland diesmal betreten?
+                        </p>
+                    </div>
+                    <div class="flex flex-col gap-2">
+                        <button type="button" id="btn-render-choice-2d" data-start-render-mode="2d" class="action-button w-full text-left p-3 flex flex-col gap-0.5 ${currentMode !== '3d' ? 'border-[#39ff14] bg-green-950/60 text-[#39ff14]' : 'border-green-700 text-green-300'}">
+                            <div class="flex items-center justify-between gap-2 w-full">
+                                <span class="font-bold text-base tracking-wider">STANDARD 2D</span>
+                                <span class="text-[10px] font-mono px-1.5 py-0.5 border border-green-600/80 bg-black/70 text-[#39ff14]">${currentMode !== '3d' ? 'AKTUELL · EMPFOHLEN' : 'EMPFOHLEN'}</span>
+                            </div>
+                            <span class="text-xs font-mono text-green-400/85">Klassische Pip-Boy-Ansicht · volle Übersicht &amp; stabile Performance</span>
+                        </button>
+                        <button type="button" id="btn-render-choice-3d" data-start-render-mode="3d" class="action-button w-full text-left p-3 flex flex-col gap-0.5 ${currentMode === '3d' ? 'border-cyan-400 bg-cyan-950/60 text-cyan-200' : 'border-cyan-700/80 text-cyan-300'}">
+                            <div class="flex items-center justify-between gap-2 w-full">
+                                <span class="font-bold text-base tracking-wider">EXPERIMENTELLES 3D</span>
+                                <span class="text-[10px] font-mono px-1.5 py-0.5 border border-cyan-600/80 bg-black/70 text-cyan-300">${currentMode === '3d' ? 'AKTUELL · BETA' : 'BETA'}</span>
+                            </div>
+                            <span class="text-xs font-mono text-cyan-300/85">Low-Poly-3D-Diorama für Spielwelt, Weltkarte &amp; V.A.T.S.${hasWebGL ? '' : ' (kein WebGL erkannt → 2D-Fallback)'}</span>
+                        </button>
+                    </div>
+                    <div class="text-[11px] font-mono text-yellow-300/90 border border-yellow-700/50 bg-yellow-950/25 px-2.5 py-1.5 leading-snug">
+                        Hinweis: Ein späterer Wechsel ist in der Spielwelt über die Einstellungen möglich (mit Speichern &amp; Neustart).
+                    </div>
+                    <button type="button" id="btn-render-choice-cancel" class="action-button w-full border-red-700/80 text-red-400 text-xs py-2">ABBRECHEN (ESC)</button>
+                </section>
+            `;
+
+            const btn2d = overlay.querySelector('#btn-render-choice-2d');
+            const btn3d = overlay.querySelector('#btn-render-choice-3d');
+            const btnCancel = overlay.querySelector('#btn-render-choice-cancel');
+            const buttons = [btn2d, btn3d, btnCancel].filter(Boolean);
+
+            let done = false;
+            const finish = (choice) => {
+                if (done) return;
+                done = true;
+                this._closeRenderModePrompt = null;
+                document.removeEventListener('keydown', onKey, true);
+                if (overlay.parentElement) overlay.remove();
+                if (prevFocus && prevFocus.isConnected && typeof prevFocus.focus === 'function') {
+                    prevFocus.focus();
+                }
+                resolve(choice);
+            };
+            this._closeRenderModePrompt = finish;
+
+            const onKey = (event) => {
+                if (event.key === 'Escape') {
+                    event.preventDefault();
+                    event.stopImmediatePropagation();
+                    finish(null);
+                } else if (event.key === 'Tab' && buttons.length) {
+                    event.preventDefault();
+                    event.stopImmediatePropagation();
+                    const pos = buttons.indexOf(document.activeElement);
+                    buttons[(pos + (event.shiftKey ? buttons.length - 1 : 1) + buttons.length) % buttons.length].focus();
+                }
+            };
+
+            if (btn2d) btn2d.onclick = () => { if (window.PipAudio) window.PipAudio.play('click'); finish('2d'); };
+            if (btn3d) btn3d.onclick = () => { if (window.PipAudio) window.PipAudio.play('click'); finish('3d'); };
+            if (btnCancel) btnCancel.onclick = () => { if (window.PipAudio) window.PipAudio.play('click'); finish(null); };
+            overlay.addEventListener('click', (event) => { if (event.target === overlay) finish(null); });
+            document.addEventListener('keydown', onKey, true);
+            host.appendChild(overlay);
+            if (currentMode === '3d' && btn3d) btn3d.focus();
+            else if (btn2d) btn2d.focus();
+        });
+    },
+
     startGame: async function(saveData, slotIndex, newName=null, options=null) {
         // Ein asynchron begonnener Start darf keinen geschützten Gastzustand
         // ersetzen – auch nicht, wenn die Sperre während der Animation kurz
@@ -536,6 +630,20 @@ const UI = {
                 this.syncCharCoopRecoveryBanner(this.currentSaves);
             }
             if (typeof this.log==='function') this.log('GAST-WIEDERHERSTELLUNG ERFORDERLICH', 'text-red-500'); return false;
+        }
+        if (this.charSelectMode && !(options && options.skipRenderModePrompt) && typeof this.promptRenderModeOnStart === 'function') {
+            const chosenMode = await this.promptRenderModeOnStart();
+            if (!chosenMode) return false;
+            if (window.World3D && typeof window.World3D.setMode === 'function') {
+                await window.World3D.setMode(chosenMode, { silent: chosenMode === '2d' });
+            } else if (window.PipSettings) {
+                window.PipSettings.set('renderMode', chosenMode);
+            }
+            if ((guard && (guard.isLocked() || guard.generation()!==guardGeneration)) ||
+                (window.CoopReloadBarrier && window.CoopReloadBarrier.isBlocked())) {
+                if (typeof this.log==='function') this.log('SPIELSTART WEGEN GAST-SPEICHERSCHUTZ ABGEBROCHEN', 'text-red-500');
+                return false;
+            }
         }
         this.charSelectMode = false;
         this.els.charSelectScreen.style.display = 'none';
@@ -619,6 +727,7 @@ const UI = {
             if (typeof this.log==='function') this.log('ABMELDUNG WEGEN GASTÜBERGANG ABGEBROCHEN', 'text-red-500');
             return false;
         }
+        if (typeof this._closeRenderModePrompt === 'function') this._closeRenderModePrompt(null);
         if (typeof this._cancelVaultCinematic === 'function') this._cancelVaultCinematic();
         if (typeof this._cancelCityCinematic === 'function') this._cancelCityCinematic();
         this.loginBusy = false;

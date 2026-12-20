@@ -424,6 +424,7 @@ Object.assign(UI, {
         }
 
         if (this.charSelectMode) {
+            if (typeof document !== 'undefined' && document.getElementById('render-mode-prompt-overlay')) return;
             if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') this.navigateCharSlot(-1);
             else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') this.navigateCharSlot(1);
             else if (e.key === 'Enter' || e.key === ' ') this.triggerCharSlot();
