@@ -743,6 +743,7 @@ const UI = {
         }
         if(this.els.charSelectScreen) this.els.charSelectScreen.style.display = 'none'; 
         if(this.els.newCharOverlay) this.els.newCharOverlay.classList.add('hidden');
+        if(typeof window !== 'undefined' && window.World3D && typeof window.World3D.unmountScene === 'function') window.World3D.unmountScene();
         if(this.els.deleteOverlay) this.els.deleteOverlay.style.display = 'none';
         if(this.els.spawnScreen) this.els.spawnScreen.style.display = 'none';
 
@@ -954,6 +955,7 @@ const UI = {
             this.els.inputNewCharName.value = "";
             if (this.els.chkHardcoreMode) this.els.chkHardcoreMode.checked = false;
             if (typeof this.resetNewCharSpecial === 'function') this.resetNewCharSpecial('balanced');
+            if (typeof this.syncNewChar3dPreview === 'function') this.syncNewChar3dPreview();
             this.els.inputNewCharName.focus();
         }
     },

@@ -32,6 +32,17 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.26',
+    datum: '2026-11-24',
+    title: '3D-Qualitätsstufen, Direktklick-Stadtgebäude, Duell-Kamera, 3D-Wetter & Koop-2D/3D-Mix',
+    punkte: [
+      'Direkt-Klick & 3D-Qualitätsstufen (`src/ui/ui_settings.js`, `src/game/world3d_bridge.js`, `src/game/world3d/scenes_diorama.js`, `src/game/world3d_engine.js`, `src/ui/ui_view_town.js`): Click-to-Move zeigt jetzt einen pulsierenden grünen Zielring im 3D-Terrain; Stadt- und Siedlungsgebäude im 3D-Diorama lassen sich direkt im 3D-Raum anvisieren und anklicken (`UI.openTownBuildingAction`); in den Einstellungen gibt es die drei Stufen Leistung (`low`), Ausgewogen (`medium`) und Ultra (`high`).',
+      '3D-Duell-Kamera im normalen Kampf (`src/game/world3d_engine.js`, `src/game/world3d_bridge.js`, `src/game/game_combat.js`, `src/ui/ui_view_combat.js`): Auch außerhalb des V.A.T.S.-Fokus zeigt der Kampf eine dreidimensionale Duell-Bühne mit Spieler-Avatar, aktivem Begleiter und Gegner samt Rückstoß-, Strahl-/Projektil- und Stimpack-Heilanimationen sowie direktem Wechsel über `#btn-vats-duel-cam`.',
+      '3D-Wetterpartikel & restliche Innenräume (`src/game/world3d/palette.js`, `src/game/world3d_engine.js`, `src/game/world3d/scenes_diorama.js`, `src/ui/ui_input.js`, `src/ui/ui_core.js`): Biom- und wetterabhängige 3D-Partikel für Regen, Sandsturm, Rad-Sturm, vulkanische Asche und Schnee skalieren mit der 3D-Qualitätsstufe; dedizierte 3D-Räume für Arena, Kopfgeldwand, Gefährten-Lounge, Rathaus/Stadtplatz sowie eine 3D-Vorschau in der Charaktererstellung (`#new-char-3d-stage`) vervollständigen alle Innenansichten.',
+      'Koop-2D/3D-Mix-Absicherung (`src/coop/coop_session.js`, `src/ui/ui_coop_combat.js`, `src/game/world3d_engine.js`, `src/game/world3d_bridge.js`): Ein Teilnehmer kann im selben Koop-Lauf klassisches 2D nutzen, während der Partner gleichzeitig in 3D spielt – mit kamera-relativer WASD-/Pfeilsteuerung, lokalem Live-2D/3D-Schalter (`#coop-toggle-render-btn`) im Koop-HUD ohne Reload, leuchtenden 3D-Taktik-Pings und parallelem 2D-/3D-Koop-Kampf.'
+    ]
+  },
+  {
     version: '15.25',
     datum: '2026-11-24',
     title: '3D-Innenräume, Bestiarium-Scanner, 3D-Avatar-Gear & GLB-Hybrid-Pipeline (Phase 1E–2E)',
@@ -169,7 +180,7 @@ window.GameData.RELEASED_PATCHES = [
     punkte: [
       'Kein Schwarzbild mehr nach Kampf-Reload (`src/game/game_core.js`, `src/ui/ui_render_core.js`, `src/game/game_combat.js`): Lädt ein Spielstand mit aktivem Kampf (`view === \'combat\'` und lebendem Gegner), stellt `Game.init()` den Kampf direkt im `#view-container` wieder her statt in `UI.isCombatLocked(\'map\')` hängen zu bleiben; defekte Kampfstände ohne Gegner oder bei gescheitertem Template-Load fallen sauber auf die Karte zurück.',
       'Leer-Container-Schutz in `UI.switchView` & Abbruch-Cleanup in `Combat.start`: Blockiert ein laufender Kampf den Wechsel zu einer anderen Ansicht bei leerem `#view-container`, wird automatisch die Kampf-Ansicht nachgeladen; schlägt der Kampf-Template-Aufruf fehl, wird der Kampf-Lock wieder zurückgesetzt.',
-      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.25`, `app.css?v=15.25`, `app.js?v=15.25` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
+      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.26`, `app.css?v=15.26`, `app.js?v=15.26` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
     ]
   },
   {

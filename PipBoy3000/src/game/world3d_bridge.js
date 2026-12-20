@@ -80,8 +80,12 @@
             script.async = true;
             script.onload = () => {
                 _loading = false;
-                if (window.World3DEngine) resolve(window.World3DEngine);
-                else {
+                if (window.World3DEngine) {
+                    if (typeof window.World3DEngine.setQuality === 'function' && window.World3D && typeof window.World3D.getQuality === 'function') {
+                        window.World3DEngine.setQuality(window.World3D.getQuality());
+                    }
+                    resolve(window.World3DEngine);
+                } else {
                     _loadFailed = true;
                     reject(new Error('World3DEngine missing after script load'));
                 }
@@ -120,6 +124,15 @@
             vatsBtn.textContent = vOn ? '2D' : '3D';
             vatsBtn.setAttribute('aria-pressed', vOn ? 'true' : 'false');
         }
+
+        const duelCamBtn = document.getElementById('btn-vats-duel-cam');
+        if (duelCamBtn) {
+            const vOn = window.World3D.isVats3dEnabled();
+            const isDuel = window.World3D.getVatsCameraMode() === 'duel';
+            duelCamBtn.classList.toggle('hidden', !vOn);
+            duelCamBtn.textContent = isDuel ? '🎥 DUELL' : '🎯 FOKUS';
+            duelCamBtn.setAttribute('aria-pressed', isDuel ? 'true' : 'false');
+        }
     }
 
     window.World3D = {
@@ -157,9 +170,13 @@
             if (target === '2d') {
                 writeConfiguredMode('2d');
                 this.unmount();
+                if (typeof document !== 'undefined' && document.querySelector('[data-coop-combat-overlay]')) {
+                    this.unmountVats();
+                }
                 updateUiIndicators();
-                if (typeof Game !== 'undefined' && Game.state && Game.state.view === 'map' && typeof Game.draw === 'function') {
-                    Game.draw();
+                if (typeof Game !== 'undefined' && Game.state && Game.state.view === 'map') {
+                    if (typeof Game.renderStaticMap === 'function') Game.renderStaticMap();
+                    if (typeof Game.draw === 'function') Game.draw();
                 }
                 return '2d';
             }
@@ -513,7 +530,8 @@
                 .then((engine) => {
                     updateUiIndicators();
                     const curEnemy = enemy || (typeof Game !== 'undefined' && Game.state && Game.state.enemy) || (typeof Combat !== 'undefined' && Combat.enemy);
-                    if (this.isVats3dEnabled() && typeof Game !== 'undefined' && Game.state && Game.state.view === 'combat' && curEnemy) {
+                    const hasFrame = typeof document !== 'undefined' && Boolean(document.querySelector('.vats-monster-frame'));
+                    if (this.isVats3dEnabled() && curEnemy && ((typeof Game !== 'undefined' && Game.state && Game.state.view === 'combat') || hasFrame)) {
                         if (engine && typeof engine.mountVats === 'function') engine.mountVats(curEnemy);
                     }
                 })
@@ -541,6 +559,39 @@
             if (this.isVats3dEnabled() && typeof window !== 'undefined' && window.World3DEngine && typeof window.World3DEngine.triggerVatsHit === 'function') {
                 window.World3DEngine.triggerVatsHit(kind, outcome, partKey);
             }
+        },
+
+        triggerEnemyCounterHit: function() {
+            if (this.isVats3dEnabled() && typeof window !== 'undefined' && window.World3DEngine && typeof window.World3DEngine.triggerEnemyCounterHit === 'function') {
+                window.World3DEngine.triggerEnemyCounterHit();
+            }
+        },
+
+        triggerPlayerHeal: function() {
+            if (this.isVats3dEnabled() && typeof window !== 'undefined' && window.World3DEngine && typeof window.World3DEngine.triggerPlayerHeal === 'function') {
+                window.World3DEngine.triggerPlayerHeal();
+            }
+        },
+
+        getVatsCameraMode: function() {
+            if (typeof window !== 'undefined' && window.World3DEngine && typeof window.World3DEngine.getVatsCameraMode === 'function') {
+                return window.World3DEngine.getVatsCameraMode();
+            }
+            return 'duel';
+        },
+
+        setVatsCameraMode: function(mode) {
+            if (this.isVats3dEnabled() && typeof window !== 'undefined' && window.World3DEngine && typeof window.World3DEngine.setVatsCameraMode === 'function') {
+                const res = window.World3DEngine.setVatsCameraMode(mode);
+                updateUiIndicators();
+                return res;
+            }
+            return 'duel';
+        },
+
+        toggleVatsCameraMode: function() {
+            const cur = this.getVatsCameraMode();
+            return this.setVatsCameraMode(cur === 'duel' ? 'vats' : 'duel');
         },
 
         unmountVats: function() {
@@ -677,6 +728,24 @@
             if (typeof window !== 'undefined' && window.World3DEngine && typeof window.World3DEngine.clearEncounterFocus === 'function') {
                 window.World3DEngine.clearEncounterFocus();
             }
+        },
+
+        getQuality: function() {
+            try {
+                if (typeof window !== 'undefined' && window.PipSettings && typeof window.PipSettings.get === 'function') {
+                    const q = window.PipSettings.get('quality3d');
+                    if (q === 'low' || q === 'medium' || q === 'high') return q;
+                }
+            } catch (_) {}
+            return 'medium';
+        },
+
+        applyQuality: function(tier) {
+            const q = (tier === 'low' || tier === 'high') ? tier : 'medium';
+            if (typeof window !== 'undefined' && window.World3DEngine && typeof window.World3DEngine.setQuality === 'function') {
+                return window.World3DEngine.setQuality(q);
+            }
+            return q;
         }
     };
 })();

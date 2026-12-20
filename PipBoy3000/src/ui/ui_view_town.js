@@ -14,13 +14,52 @@ Object.assign(UI, {
         const cid = cityId || (Game?.state && Game.state.currentCityId) || 'rusty_springs';
         const stageEl = document.createElement('div');
         stageEl.id = 'town-3d-stage';
-        stageEl.className = 'hidden w-full h-32 sm:h-40 border border-green-700/80 bg-[#020a02] rounded overflow-hidden shrink-0 mb-2';
+        stageEl.className = 'hidden relative w-full h-32 sm:h-40 border border-green-700/80 bg-[#020a02] rounded overflow-hidden shrink-0 mb-2';
         const header = wrapper.querySelector('.pip-header');
         if (header && header.nextSibling) wrapper.insertBefore(stageEl, header.nextSibling);
         else wrapper.appendChild(stageEl);
         const kind = subView === 'ghost_city' ? 'ghost_city' : 'town';
         window.World3D.ensureReadyForScene(stageEl, kind, { cityId: cid, subView });
         return stageEl;
+    },
+
+    openTownBuildingAction: function(action, cityId = null) {
+        if (!action || typeof Game === 'undefined' || !Game.state) return false;
+        const cid = cityId || Game.state.currentCityId || 'rusty_springs';
+        if (window.PipAudio && typeof window.PipAudio.play === 'function') window.PipAudio.play('click');
+        switch (action) {
+            case 'shop':
+                if (typeof this.renderShop === 'function') { this.renderShop(); return true; }
+                break;
+            case 'clinic':
+                if (typeof this.renderClinic === 'function') { this.renderClinic(); return true; }
+                break;
+            case 'crafting':
+                if (typeof this.renderCrafting === 'function') { this.renderCrafting(); return true; }
+                break;
+            case 'bounties':
+                if (typeof this.renderBountyBoard === 'function') { this.renderBountyBoard(); return true; }
+                break;
+            case 'companions':
+                if (typeof this.renderCompanions === 'function') { this.renderCompanions(); return true; }
+                break;
+            case 'caravan_travel':
+                if (typeof this.renderCaravanTravel === 'function') { this.renderCaravanTravel(cid); return true; }
+                break;
+            case 'citadel_arena':
+                if (typeof this.renderCitadelArena === 'function') { this.renderCitadelArena(); return true; }
+                break;
+            case 'town_square':
+                if (typeof this.renderTownSquare === 'function') { this.renderTownSquare(cid); return true; }
+                break;
+            case 'ghost_boss':
+                if (typeof Game.startGhostCityBoss === 'function') { Game.startGhostCityBoss(); return true; }
+                break;
+            case 'ghost_scavenge':
+                if (typeof Game.lootGhostCityLocker === 'function') { Game.lootGhostCityLocker(); return true; }
+                break;
+        }
+        return false;
     },
 
     backFromCityService: function(cityId = null) {

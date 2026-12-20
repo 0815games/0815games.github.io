@@ -1,0 +1,290 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import * as THREE from 'three';
+import { loadBundle } from './helpers/load-bundle.mjs';
+import { getWeatherParticleColor } from '../src/game/world3d/palette.js';
+import { buildTownSceneContent, resolveSceneCameraPreset } from '../src/game/world3d/scenes_diorama.js';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const APP_PATH = join(ROOT, 'app.js');
+const WORLD3D_PATH = join(ROOT, 'world3d.js');
+
+function installMockSceneEngine(window) {
+  window.THREE = THREE;
+  window.eval(readFileSync(WORLD3D_PATH, 'utf8'));
+  return window.World3DEngine;
+}
+
+test('v15.26 Block 1: quality3d-Stufen (low/medium/high), Click-to-Move-Ring & anklickbare 3D-Stadtgebäude', () => {
+  const { window } = loadBundle(APP_PATH);
+  const Engine = installMockSceneEngine(window);
+  const { World3D, PipSettings, UI, document } = window;
+
+  // 1) Qualitätsstufen in PipSettings & World3D
+  assert.equal(PipSettings.get('quality3d'), 'medium');
+  assert.equal(World3D.getQuality(), 'medium');
+  PipSettings.set('quality3d', 'high');
+  assert.equal(World3D.getQuality(), 'high');
+  assert.equal(Engine.qualityTier, 'high');
+  PipSettings.set('quality3d', 'low');
+  assert.equal(World3D.getQuality(), 'low');
+  assert.equal(Engine.qualityTier, 'low');
+
+  // 2) Click-to-Move Zielring-Property & Screen-to-Tile-Funktion vorhanden
+  assert.ok('targetPulseRing' in Engine);
+  assert.ok('targetPulseState' in Engine);
+  assert.equal(typeof Engine._screenToMapTile, 'function');
+
+  // 3) Stadt-Diorama taggt anklickbare Gebäude (userData.townAction & townLabel)
+  const sceneRoot = new THREE.Group();
+  const anim = buildTownSceneContent(
+    sceneRoot,
+    { cityId: 'rusty_springs', subView: 'city' },
+    { player: { hp: 100, maxHp: 100 }, equip: {} }
+  );
+  assert.ok(anim);
+  const taggedActions = new Set();
+  sceneRoot.traverse((obj) => {
+    if (obj.userData && obj.userData.townAction) {
+      taggedActions.add(obj.userData.townAction);
+    }
+  });
+  for (const act of ['shop', 'clinic', 'crafting', 'bounties', 'caravan_travel', 'companions', 'town_square']) {
+    assert.ok(taggedActions.has(act), `Stadtgebäude für '${act}' muss anklickbar getaggt sein`);
+  }
+
+  // Zitadelle enthält auch Arena
+  const citRoot = new THREE.Group();
+  buildTownSceneContent(citRoot, { cityId: 'steel_citadel', subView: 'city' }, { player: { hp: 100, maxHp: 100 }, equip: {} });
+  const citActions = new Set();
+  citRoot.traverse((o) => { if (o.userData?.townAction) citActions.add(o.userData.townAction); });
+  assert.ok(citActions.has('citadel_arena'), 'Zitadellen-Diorama taggt Arena-Aktion');
+
+  // 4) UI.openTownBuildingAction existiert und dispatches sauber
+  assert.equal(typeof UI.openTownBuildingAction, 'function');
+  let openedShop = false;
+  UI.renderShop = () => { openedShop = true; };
+  document.body.innerHTML = '<div id="main-content"><div id="view-container"></div></div>';
+  UI.els = { view: document.getElementById('view-container') };
+  window.Game.state = { view: 'city', activeCity: 'rusty_springs', player: { hp: 100, maxHp: 100 } };
+  assert.equal(UI.openTownBuildingAction('shop', 'rusty_springs'), true);
+  assert.equal(openedShop, true);
+});
+
+test('v15.26 Block 2: 3D-Duell-Kamera im normalen Kampf mit Avatar, Begleiter, Gegner, Treffer- & Heil-FX', () => {
+  const { window } = loadBundle(APP_PATH);
+  const Engine = installMockSceneEngine(window);
+  const { World3D, Combat, Game, UI, document } = window;
+
+  World3D.isVats3dEnabled = () => true;
+  assert.equal(Engine.vats.cameraMode, 'duel');
+  assert.equal(World3D.getVatsCameraMode(), 'duel');
+
+  // Toggle zwischen 'duel' und 'vats'
+  assert.equal(World3D.toggleVatsCameraMode(), 'vats');
+  assert.equal(Engine.vats.cameraMode, 'vats');
+  assert.equal(World3D.toggleVatsCameraMode(), 'duel');
+
+  // V.A.T.S.-/Duell-Player-Sync mit Spieler + Begleiter
+  Game.state = {
+    view: 'combat',
+    player: { hp: 80, maxHp: 100, stimpacks: 2, str: 6, per: 6, agi: 6, weaponPerk: 0 },
+    equip: { weapon: { id: 'laser_rifle', ammoType: 'ammo_ec' }, body: { id: 'combat_armor' } },
+    companion: { id: 'dogmeat', name: 'Streuner' },
+    enemy: { id: 'raider', name: 'Raider', hp: 50, maxHp: 50, dmg: 6, xp: 20 }
+  };
+  const hostEl = document.createElement('div');
+  const stageEl = document.createElement('div');
+  hostEl.appendChild(stageEl);
+  Engine.vats.mounted = true;
+  Engine.vats.container = stageEl;
+  Engine.vats.renderer = {};
+  Engine.vats.scene = new THREE.Scene();
+  Engine.vats.camera = new THREE.PerspectiveCamera(45, 16 / 9, 0.1, 60);
+  Engine.vats.stageGroup = new THREE.Group();
+  Engine.vats.scene.add(Engine.vats.stageGroup);
+  Engine.vats.fxGroup = new THREE.Group();
+  Engine.vats.scene.add(Engine.vats.fxGroup);
+  Engine.vats.beamGroup = new THREE.Group();
+  Engine.vats.scene.add(Engine.vats.beamGroup);
+  Engine.vats.enemyGroup = new THREE.Group();
+  Engine.vats.stageGroup.add(Engine.vats.enemyGroup);
+
+  assert.equal(Engine.syncVatsPlayer(), true);
+  assert.ok(Engine.vats.duelPlayerGroup, '3D-Duell-Szene baut Spieler-Avatar');
+  assert.ok(Engine.vats.duelCompanionGroup, '3D-Duell-Szene baut Begleiter-Modell');
+
+  // Gegenangriff- & Heil-FX + camKick-Erhalt
+  assert.equal(Engine.triggerEnemyCounterHit(), true);
+  assert.ok(Engine.vats.enemyAttackUntil > Date.now() - 10, 'Gegnerangriff setzt enemyAttackUntil-Timer');
+  assert.ok(Engine.vats.camKick > 0, 'Gegnerangriff löst Kamera-Kick aus');
+  assert.ok(Engine.vats.beamGroup.children.length >= 1, 'Gegnerangriff spawnt 3D-Duell-Strahl im Duel-Modus');
+
+  assert.equal(Engine.triggerPlayerHeal(), true);
+  assert.ok(Engine.vats.playerHealUntil > Date.now() - 10, 'Stimpack setzt playerHealUntil-Timer für Heil-Impuls');
+
+  // UI rendert #btn-vats-duel-cam im 3D-Kampf
+  document.body.innerHTML = '<div id="main-content"><div id="view-container"><div class="vats-scanner-slot"></div><div class="vats-info-slot"></div><h2 id="enemy-name"></h2></div></div>';
+  UI.els = { view: document.getElementById('view-container') };
+  Combat.enemy = Game.state.enemy;
+  Combat.targetPart = 1;
+  UI.renderCombat();
+  const camBtn = document.getElementById('btn-vats-duel-cam');
+  assert.ok(camBtn, 'Kampf-UI enthält #btn-vats-duel-cam im 3D-Modus');
+});
+
+test('v15.26 Block 3: 3D-Wetterpartikel (Asche/Schnee/Qualität), restliche Stadt-Innenräume & 3D-Charaktererstellung', () => {
+  const { window } = loadBundle(APP_PATH);
+  const Engine = installMockSceneEngine(window);
+  const { World3D, UI, document } = window;
+
+  // 1) Wetterpartikel-Farben für Asche & Schnee + Biom-Fallback
+  assert.equal(getWeatherParticleColor('ash'), 0xfb923c);
+  assert.equal(getWeatherParticleColor('snow'), 0xf8fafc);
+
+  Engine.fxGroup = new THREE.Group();
+  Engine.scene = new THREE.Scene();
+  Engine.scene.add(Engine.fxGroup);
+  Engine.qualityTier = 'high';
+  Engine._syncWeatherParticles({ kind: 'clear' }, 100, 'volcanic', false);
+  assert.ok(Engine.entityCache.weatherKind.startsWith('ash:'), 'Vulkanisches Biom erzeugt Asche-Partikel');
+  const highCount = Engine.entityCache.weatherPts.geometry.attributes.position.array.length / 3;
+
+  Engine.qualityTier = 'low';
+  Engine._syncWeatherParticles({ kind: 'clear' }, 200, 'arctic_frost', false);
+  assert.ok(Engine.entityCache.weatherKind.startsWith('snow:'), 'Frost-Biom erzeugt Schnee-Partikel');
+  const lowCount = Engine.entityCache.weatherPts.geometry.attributes.position.array.length / 3;
+  assert.ok(lowCount < highCount, 'Niedrige Qualitätsstufe reduziert Wetterpartikel-Dichte');
+
+  // 2) Fehlende Stadt-Innenräume (citadel_arena, bounties, companions, town_square) auf preset.look zentriert
+  for (const subView of ['citadel_arena', 'bounties', 'companions', 'town_square']) {
+    const preset = resolveSceneCameraPreset('town', { cityId: 'steel_citadel', subView });
+    const root = new THREE.Group();
+    buildTownSceneContent(
+      root,
+      { cityId: 'steel_citadel', subView },
+      { player: { hp: 100, maxHp: 100 }, equip: {}, companion: { id: 'dogmeat', name: 'Streuner' } }
+    );
+    const room = root.children.find(c => Math.abs(c.position.x - preset.look[0]) < 0.01 && Math.abs(c.position.z - preset.look[2]) < 0.01);
+    assert.ok(room && room.children.length >= 3, `Innenraum '${subView}' ist auf preset.look zentriert und mit 3D-Props bestückt`);
+  }
+
+  // 3) Charaktererstellung mit #new-char-3d-stage in beiden HTML-Einstiegen & Preset-Wechsel
+  const mainHtml = readFileSync(join(ROOT, 'index.html'), 'utf8');
+  const shellHtml = readFileSync(join(ROOT, 'shell', 'index.html'), 'utf8');
+  assert.ok(mainHtml.includes('id="new-char-3d-stage"'), 'PipBoy3000/index.html enthält #new-char-3d-stage');
+  assert.ok(shellHtml.includes('id="new-char-3d-stage"'), 'PipBoy3000/shell/index.html enthält #new-char-3d-stage');
+
+  document.body.innerHTML = `
+    <div id="new-char-overlay">
+      <div id="new-char-3d-stage" class="hidden"></div>
+      <div id="new-char-special-points"></div>
+      <div id="new-char-special-list"></div>
+    </div>
+  `;
+  const charSceneCalls = [];
+  World3D.isEnabled = () => true;
+  World3D.ensureReadyForScene = (el, kind, opts) => { charSceneCalls.push({ el, kind, opts }); };
+  UI.resetNewCharSpecial('sniper');
+  assert.equal(charSceneCalls.length, 1);
+  assert.equal(charSceneCalls[0].kind, 'char');
+  assert.equal(charSceneCalls[0].opts.subView, 'create');
+  assert.equal(charSceneCalls[0].opts.preset, 'sniper');
+  assert.equal(charSceneCalls[0].opts.previewState.equip.weapon.id, 'hunting_rifle');
+});
+
+test('v15.26 Block 4: Koop erlaubt gleichzeitigen 2D- und 3D-Mix (Koop-Kampf 2D+3D, 3D-Taktik-Pings & Partner-Sync)', async () => {
+  const { window } = loadBundle(APP_PATH);
+  const Engine = installMockSceneEngine(window);
+  const { World3D, UI, Game, document } = window;
+
+  document.body.innerHTML = '<main id="main-content"><div id="view-container"></div></main>';
+  UI.els = { view: document.getElementById('view-container') };
+  Game.state = {
+    view: 'map',
+    inDialog: false,
+    player: { x: 5, y: 5, hp: 100, maxHp: 100 },
+    sector: { x: 1, y: 1 },
+    currentMap: Array.from({ length: 12 }, () => Array.from({ length: 12 }, () => '.')),
+    monsters: [],
+    wanderers: []
+  };
+
+  window.CoopWalkActionGuard = { isBlocked: () => true, generation: () => 1 };
+
+  // 1) Koop-Kampf unterstützt gleichzeitig 3D-Bühne für 3D-Spieler & reine 2D-Ansicht für 2D-Spieler
+  const vatsCalls = [];
+  let unmountedVats = 0;
+  World3D.ensureReadyForVats = (enemy) => { vatsCalls.push({ op: 'mount', enemy: enemy?.name }); };
+  World3D.triggerVatsHit = (...args) => { vatsCalls.push({ op: 'hit', args }); };
+  World3D.triggerEnemyCounterHit = () => { vatsCalls.push({ op: 'enemy' }); };
+  World3D.triggerPlayerHeal = () => { vatsCalls.push({ op: 'heal' }); };
+  World3D.unmountVats = () => { unmountedVats += 1; };
+
+  const teamId = 'a'.repeat(32);
+  const battleId = 'b'.repeat(32);
+  const baseCombatState = {
+    id: battleId,
+    teamId,
+    status: 'active',
+    revision: 1,
+    turn: 0,
+    enemy: { id: 'ghoul', name: 'Wilder Ghul', hp: 40, maxHp: 40, dmg: 5 },
+    players: [
+      { uid: 'u1', name: 'ALPHA', hp: 90, maxHp: 100, str: 5, per: 6, damage: 10, stimpacks: 1 },
+      { uid: 'u2', name: 'BRAVO', hp: 85, maxHp: 100, str: 5, per: 5, damage: 8, stimpacks: 1 }
+    ],
+    lastEvent: null
+  };
+
+  // Fall A: 2D-Teilnehmer
+  World3D.isVats3dEnabled = () => false;
+  const h2d = UI.openCoopCombatView({
+    uid: 'u1',
+    teamId,
+    state: baseCombatState,
+    onAction: async () => baseCombatState,
+    onRetry: async () => baseCombatState,
+    isCurrent: () => true,
+    canClose: () => true
+  });
+  assert.equal(vatsCalls.length, 0, '2D-Koop-Teilnehmer startet keine 3D-Kampfbühne');
+  assert.equal(document.getElementById('btn-vats-duel-cam'), null, '2D-Koop-Teilnehmer sieht keinen 3D-Kamera-Knopf');
+  h2d.close();
+
+  // Fall B: 3D-Teilnehmer im selben Gefecht
+  World3D.isVats3dEnabled = () => true;
+  const h3d = UI.openCoopCombatView({
+    uid: 'u1',
+    teamId,
+    state: baseCombatState,
+    onAction: async () => baseCombatState,
+    onRetry: async () => baseCombatState,
+    isCurrent: () => true,
+    canClose: () => true
+  });
+  assert.ok(document.getElementById('btn-vats-duel-cam'), '3D-Koop-Teilnehmer erhält #btn-vats-duel-cam');
+  assert.ok(vatsCalls.some(c => c.op === 'mount'), '3D-Koop-Teilnehmer mountet 3D-V.A.T.S./Duell-Bühne');
+  h3d.update({ ...baseCombatState, revision: 2, turn: 1, lastEvent: { type: 'hit', crit: true, text: 'Volltreffer' } });
+  assert.ok(vatsCalls.some(c => c.op === 'hit'), 'Koop-Treffer löst 3D-Waffen-VFX aus');
+  h3d.update({ ...baseCombatState, revision: 3, turn: 0, lastEvent: { type: 'enemy', damage: 7, text: 'Gegenschlag' } });
+  assert.ok(vatsCalls.some(c => c.op === 'enemy'), 'Koop-Gegnerzug löst 3D-Gegenschlag-FX aus');
+  h3d.update({ ...baseCombatState, revision: 4, turn: 1, lastEvent: { type: 'heal', text: 'Stimpack' } });
+  assert.ok(vatsCalls.some(c => c.op === 'heal'), 'Koop-Heilung löst 3D-Heil-FX aus');
+  h3d.close();
+  assert.ok(unmountedVats >= 1, 'Schließen des Koop-Kampfes räumt 3D-V.A.T.S. sauber ab');
+
+  // 2) 3D-Engine rendert Partner-Avatar + Koop-Taktik-Pings (Cyan & Gold)
+  window.CoopSession = {
+    getPartnerPosition: () => ({ x: 7, y: 5, name: 'PARTNER' }),
+    getPartnerPing: () => ({ x: 8, y: 6 }),
+    getMyPing: () => ({ x: 4, y: 4 })
+  };
+  Engine.dynamicGroup = new THREE.Group();
+  Engine.lastDynamicSig = '';
+  Engine._syncDynamicEntities(Game);
+  assert.equal(Engine.entityCache.coopPings.length, 2, '3D-Sektorwelt zeigt sowohl Partner- als auch Eigen-Taktik-Ping als 3D-Baken');
+});

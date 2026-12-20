@@ -2124,4 +2124,162 @@ test('Regression CSS: Hover/Popup-Kontraste und HUD-Abstand sind sauber gesetzt'
     assert.match(css, /#social-popup-coop-join:hover[\s\S]*color:\s*#000\s*!important/s);
 });
 
+test('E2E Koop-2D/3D-Mix: Host in 2D und Gast in 3D spielen gleichzeitig über RTDB (kamera-relative Steuerung, Live-Toggle & 2D/3D-Kampf)', async () => {
+    const now = 1700000000000;
+    const hostSave = makePlayerSave({name: 'Bob', seed: 202, sector: {x: 4, y: 5}, x: 25, y: 25});
+    const guestSave = makePlayerSave({name: 'Alice', seed: 101, sector: {x: 1, y: 2}, x: 10, y: 12});
+    const [a, b] = ['bob', 'alice'].sort();
+    const root = {
+        sessions: {bob: {id: 'bobS'}, alice: {id: 'aliceS'}},
+        players: {
+            bob: {_session: 'bobS', lastSeen: now, name: 'Bob', sector: {x: 4, y: 5}},
+            alice: {_session: 'aliceS', lastSeen: now, name: 'Alice', sector: {x: 1, y: 2}},
+        },
+        experimentalFriendPairs: {[a]: {[b]: {status: 'accepted', sender: 'bob'}}},
+        saves: {bob: {'0': clone(hostSave)}, alice: {'0': clone(guestSave)}},
+    };
+    const {db} = createScopedRtdbMock(root, () => now);
+    const world3dCode = readFileSync(fileURLToPath(new URL('../world3d.js', import.meta.url)), 'utf8');
+
+    const setupMixedClient = (uid, sessionId, token, initialSave, mode) => {
+        const loaded = loadBundle(bundle);
+        const w = loaded.window;
+        w.PipSettings.set('renderMode', mode);
+        w.eval(world3dCode);
+        const origArr = w.ArrayBuffer, origU8 = w.Uint8Array;
+        Object.defineProperty(w, 'crypto', {
+            configurable: true,
+            value: {
+                getRandomValues: arr => webcrypto.getRandomValues(arr),
+                subtle: {async digest(algo, data) { const buf = await webcrypto.subtle.digest(algo, data); const out = new origArr(buf.byteLength); new origU8(out).set(new Uint8Array(buf)); return out; }},
+            },
+        });
+        w.TextEncoder = TextEncoder; w.TextDecoder = TextDecoder;
+        const rawIdb = new IDBFactory();
+        const wrapDb = idb => ({
+            objectStoreNames: idb.objectStoreNames,
+            createObjectStore: (...args) => idb.createObjectStore(...args),
+            transaction(s, m) {
+                const tx = idb.transaction(s, m);
+                return {
+                    objectStore: n => {
+                        const st = tx.objectStore(n);
+                        return {
+                            get(k) { const r = st.get(k); const o = {result: undefined}; r.onsuccess = () => { o.result = r.result === undefined ? undefined : w.JSON.parse(JSON.stringify(r.result)); o.onsuccess?.({target: o}); }; r.onerror = e => o.onerror?.(e); return o; },
+                            put(v, k) { const r = k === undefined ? st.put(JSON.parse(JSON.stringify(v))) : st.put(JSON.parse(JSON.stringify(v)), k); const o = {}; r.onsuccess = e => o.onsuccess?.(e); r.onerror = e => o.onerror?.(e); return o; },
+                            delete(k) { const r = st.delete(k); const o = {}; r.onsuccess = e => o.onsuccess?.(e); r.onerror = e => o.onerror?.(e); return o; },
+                        };
+                    },
+                    set oncomplete(fn) { tx.oncomplete = fn; },
+                    set onerror(fn) { tx.onerror = fn; },
+                    set onabort(fn) { tx.onabort = fn; },
+                    get error() { return tx.error; },
+                };
+            },
+            close: () => idb.close(),
+        });
+        w.indexedDB = {
+            open(name, ver) {
+                const rr = rawIdb.open(name, ver);
+                const proxy = {set onupgradeneeded(fn) { rr.onupgradeneeded = e => fn({target: {result: wrapDb(e.target.result)}}); }};
+                Object.defineProperty(proxy, 'onsuccess', {set(fn) { rr.onsuccess = e => fn({target: {result: wrapDb(e.target.result)}}); }});
+                Object.defineProperty(proxy, 'onerror', {set(fn) { rr.onerror = fn; }});
+                Object.defineProperty(proxy, 'result', {get() { return wrapDb(rr.result); }});
+                return proxy;
+            },
+        };
+        const hostMap = map();
+        w.Game.MAP_W = 50; w.Game.MAP_H = 50; w.Game.WORLD_W = 10; w.Game.WORLD_H = 10;
+        w.Game.state = clone(initialSave);
+        w.Game.state.currentMap = clone(hostMap);
+        w.Game.saveGame = () => { root.saves[uid]['0'] = JSON.parse(JSON.stringify(w.Game.state)); };
+        w.Game.worldData = {[`${initialSave.sector.x},${initialSave.sector.y}`]: {layout: clone(hostMap), biome: 'wasteland'}};
+        w.Game.renderStaticMap = () => {};
+        w.Game.draw = () => {};
+        w.UI.update = () => {};
+        w.UI.switchView = async v => { w.Game.state.view = v; };
+        w.UI.stopJoystick = () => {};
+        w.UI.log = () => {};
+        w.WorldGen.setSeed = seed => { w.Game.state.worldSeed = seed; };
+        w.WorldGen.getSectorBiome = () => 'wasteland';
+        w.Network.active = true; w.Network.myId = uid; w.Network.sessionId = sessionId;
+        w.Network.auth = {currentUser: {uid, getIdToken: async () => token}};
+        w.Network.flushSavesForSlot = async () => {}; w.Network.sendHeartbeat = async () => {}; w.Network.db = db;
+        w.fetch = async () => ({ok: false, status: 404, json: async () => ({error: 'no http'})});
+        return loaded;
+    };
+
+    const host = setupMixedClient('bob', 'bobS', 'bob-token', hostSave, '2d');
+    const guest = setupMixedClient('alice', 'aliceS', 'alice-token', guestSave, '3d');
+
+    try {
+        // Gast im 3D-Modus mit gedrehter Orbit-Kamera (90° nach links -> W = [-1, 0])
+        guest.window.World3D.isActive = () => guest.window.PipSettings.get('renderMode') === '3d';
+        guest.window.World3DEngine.orbit.yaw = Math.PI / 2;
+        const guestVatsMounts = [];
+        guest.window.World3D.isVats3dEnabled = () => guest.window.PipSettings.get('renderMode') === '3d';
+        guest.window.World3D.ensureReadyForVats = e => guestVatsMounts.push(e?.name);
+
+        const hostVatsMounts = [];
+        host.window.World3D.isVats3dEnabled = () => false;
+        host.window.World3D.ensureReadyForVats = e => hostVatsMounts.push(e?.name);
+
+        const created = await host.window.CoopSession.startAsHost('alice', 'Alice');
+        const guestFound = await guest.window.CoopSession.findMyTeam();
+        await guest.window.CoopSession.joinAsGuest(guestFound);
+
+        await waitFor(() =>
+            host.window.CoopSession.getState().phase === 'active' &&
+            guest.window.CoopSession.getState().phase === 'active',
+            'Host (2D) und Gast (3D) müssen aktiv im Koop laufen'
+        );
+
+        // 1. Kamera-relativer Tastendruck 'w' beim 3D-Gast bewegt ihn um [-1, 0] (nicht [0, -1]) und Host empfängt ihn
+        const beforeX = guest.window.Game.state.player.x;
+        const beforeY = guest.window.Game.state.player.y;
+        guest.window.document.dispatchEvent(new guest.window.KeyboardEvent('keydown', {key: 'w', bubbles: true, cancelable: true}));
+        assert.equal(guest.window.Game.state.player.x, beforeX - 1, '3D-Gast läuft kamera-relativ nach Westen');
+        assert.equal(guest.window.Game.state.player.y, beforeY);
+
+        await waitFor(() => host.window.CoopSession.getPartnerPosition()?.x === beforeX - 1, '2D-Host sieht 3D-Gast-Position im Sektor');
+
+        // 2. Host schaltet über den lokalen #coop-hud-Button auf 3D (und zurück) ohne Reload & ohne Gast-Einfluss
+        let hostModeSwitched = null;
+        host.window.World3D.toggleMode = async () => {
+            const next = host.window.PipSettings.get('renderMode') === '3d' ? '2d' : '3d';
+            host.window.PipSettings.set('renderMode', next);
+            hostModeSwitched = next;
+            return next;
+        };
+        const hostToggleBtn = host.window.document.getElementById('coop-toggle-render-btn');
+        assert.ok(hostToggleBtn, '#coop-hud zeigt lokalen 2D/3D-Schalter');
+        await hostToggleBtn.onclick();
+        assert.equal(hostModeSwitched, '3d');
+        assert.equal(guest.window.PipSettings.get('renderMode'), '3d', 'Gast bleibt unberührt');
+        await hostToggleBtn.onclick();
+        assert.equal(host.window.PipSettings.get('renderMode'), '2d', 'Host wechselt live zurück auf 2D');
+
+        // 3. Gemeinsames Gefecht: Host bleibt rein 2D, Gast nutzt gleichzeitig 3D-Duell-Kamera
+        await host.window.CoopSession.startCombat();
+        await waitFor(() =>
+            host.window.CoopSession.getState().phase === 'combat' &&
+            guest.window.CoopSession.getState().phase === 'combat',
+            '2D-Host und 3D-Gast starten gemeinsames Gefecht'
+        );
+        await waitFor(() =>
+            Boolean(guest.window.document.getElementById('btn-vats-duel-cam')) &&
+            guestVatsMounts.length >= 1,
+            '3D-Gast mountet im gemeinsamen Gefecht seine 3D-Duell-Szene'
+        );
+        assert.equal(hostVatsMounts.length, 0, '2D-Host bleibt im selben Gefecht im klassischen 2D-Modus');
+        assert.equal(host.window.document.getElementById('btn-vats-duel-cam'), null);
+
+        await host.window.CoopSession.leave().catch(() => {});
+        await guest.window.CoopSession.leave().catch(() => {});
+    } finally {
+        host.dom.window.close();
+        guest.dom.window.close();
+    }
+});
+
 
