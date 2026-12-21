@@ -182,6 +182,76 @@ export function createTerminalCrtTexture() {
     }, 64, 64, 1, 1);
 }
 
+export function createDicePipTexture(pips = 1) {
+    return createProceduralTexture((ctx, w, h) => {
+        ctx.fillStyle = '#fef3c7';
+        ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = '#d97706';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(2, 2, w - 4, h - 4);
+        const coords = {
+            1: [[0.5, 0.5]],
+            2: [[0.28, 0.28], [0.72, 0.72]],
+            3: [[0.26, 0.26], [0.5, 0.5], [0.74, 0.74]],
+            4: [[0.28, 0.28], [0.72, 0.28], [0.28, 0.72], [0.72, 0.72]],
+            5: [[0.26, 0.26], [0.74, 0.26], [0.5, 0.5], [0.26, 0.74], [0.74, 0.74]],
+            6: [[0.28, 0.24], [0.72, 0.24], [0.28, 0.5], [0.72, 0.5], [0.28, 0.76], [0.72, 0.76]]
+        }[Math.max(1, Math.min(6, pips))] || [[0.5, 0.5]];
+        ctx.fillStyle = pips === 1 ? '#b91c1c' : '#1c1917';
+        for (const [px, py] of coords) {
+            ctx.beginPath();
+            ctx.arc(px * w, py * h, w * 0.1, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    }, 64, 64, 1, 1);
+}
+
+export function createVaultNumberTexture(label = '101') {
+    return createProceduralTexture((ctx, w, h) => {
+        ctx.fillStyle = '#1d4ed8';
+        ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(w / 2, h / 2, w * 0.42, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = '#facc15';
+        ctx.font = 'bold 22px monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(label || '101'), w / 2, h / 2 + 1);
+    }, 64, 64, 1, 1);
+}
+
+export function createHazardStripeTexture() {
+    return createProceduralTexture((ctx, w, h) => {
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = '#18181b';
+        for (let i = -h; i < w + h; i += 16) {
+            ctx.beginPath();
+            ctx.moveTo(i, 0);
+            ctx.lineTo(i + 8, 0);
+            ctx.lineTo(i - h + 8, h);
+            ctx.lineTo(i - h, h);
+            ctx.closePath();
+            ctx.fill();
+        }
+    }, 64, 64, 1, 1);
+}
+
+export function createDialScaleTexture() {
+    return createProceduralTexture((ctx, w, h) => {
+        ctx.fillStyle = '#92400e';
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = '#fef3c7';
+        for (let x = 3; x < w; x += 6) {
+            const tall = ((x - 3) % 12 === 0);
+            ctx.fillRect(x, tall ? 4 : 12, 2, tall ? h - 8 : h - 24);
+        }
+    }, 64, 64, 1, 1);
+}
+
 export function createSharedAssets() {
     const roadTex = createProceduralTexture((ctx, w, h) => {
         ctx.fillStyle = '#3b3f44';

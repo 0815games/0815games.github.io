@@ -32,6 +32,16 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.37',
+    datum: '2026-11-24',
+    title: '3D-Feinschliff: Würfelaugen, Vault-101-Tor-Emblem, Warnschraffur & biom-eigene V.A.T.S.-Arenen',
+    punkte: [
+      '3D-Minispiele deutlich plastischer (`src/game/world3d/minigame_scenes.js`, `src/game/world3d/palette.js`): `dice` nutzt echte 6-seitige Würfelaugen-Texturen samt Holzrahmen um das Filzfeld, `defusal` bekommt gelb-schwarze Warnschraffur, Timer-Display und Kabelklemmen, und `safecracker` erhält Skalen-Walzen samt seitlichen Stahl-Verriegelungsbolzen.',
+      'Vault-101-Tor & Straßen-Telegrafenmasten (`src/game/world3d/scenes_diorama.js`, `src/game/world3d_engine.js`): Das gezahnte Bunker-Tor zeigt nun das gelb-auf-blaue `101`-Emblem samt Warnschraffur-Schwelle; entlang von Überlandstraßen stehen instanziierte Holz-Telegrafenmasten mit Querträger.',
+      'Biom-spezifische V.A.T.S.-Arenen (`src/game/world3d_engine.js`): `swamp` ergänzt leuchtende Sumpf-Pilzcluster, `desert` einen zweiarmigen Kaktus plus Wüstenschädel und `city`/Dungeon zeigen Bewehrungsstahl an den Betonsäulen.'
+    ]
+  },
+  {
     version: '15.36',
     datum: '2026-11-24',
     title: '3D-Ausbau Block 2 (Prio 2): Prozedurale CanvasTexturen, CRT-Terminals, Rad-Sporen & Instancing',
@@ -293,7 +303,7 @@ window.GameData.RELEASED_PATCHES = [
     punkte: [
       'Kein Schwarzbild mehr nach Kampf-Reload (`src/game/game_core.js`, `src/ui/ui_render_core.js`, `src/game/game_combat.js`): Lädt ein Spielstand mit aktivem Kampf (`view === \'combat\'` und lebendem Gegner), stellt `Game.init()` den Kampf direkt im `#view-container` wieder her statt in `UI.isCombatLocked(\'map\')` hängen zu bleiben; defekte Kampfstände ohne Gegner oder bei gescheitertem Template-Load fallen sauber auf die Karte zurück.',
       'Leer-Container-Schutz in `UI.switchView` & Abbruch-Cleanup in `Combat.start`: Blockiert ein laufender Kampf den Wechsel zu einer anderen Ansicht bei leerem `#view-container`, wird automatisch die Kampf-Ansicht nachgeladen; schlägt der Kampf-Template-Aufruf fehl, wird der Kampf-Lock wieder zurückgesetzt.',
-      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.36`, `app.css?v=15.36`, `app.js?v=15.36` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
+      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.37`, `app.css?v=15.37`, `app.js?v=15.37` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
     ]
   },
   {

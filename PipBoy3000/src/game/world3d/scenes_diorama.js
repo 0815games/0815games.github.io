@@ -1,6 +1,6 @@
 // Pip-Boy 3003 — Phase 1A: 3D-Bühnen für Lager, Städte/Sperrzone & Vault-101-Einzug
 import * as THREE from 'three';
-import { getBiomePalette } from './palette.js';
+import { getBiomePalette, createVaultNumberTexture, createHazardStripeTexture } from './palette.js';
 import { buildPlayerGroup, buildCompanionGroup, buildWandererGroup } from './characters.js';
 
 function tagTownInteractive(obj, action, label) {
@@ -1243,6 +1243,23 @@ export function buildVaultSceneContent(scene) {
     const centerHub = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.68, 0.64, 12), blueMat);
     centerHub.rotation.x = Math.PI / 2;
     doorPivot.add(centerHub);
+
+    const vaultTex = createVaultNumberTexture('101');
+    if (vaultTex) {
+        const emblem = new THREE.Mesh(
+            new THREE.CircleGeometry(0.56, 16),
+            new THREE.MeshStandardMaterial({ map: vaultTex, roughness: 0.4 })
+        );
+        emblem.position.z = 0.33;
+        doorPivot.add(emblem);
+    }
+    const hazTex = createHazardStripeTexture();
+    const threshold = new THREE.Mesh(
+        new THREE.BoxGeometry(3.8, 0.08, 0.85),
+        new THREE.MeshStandardMaterial({ color: hazTex ? 0xffffff : 0xfacc15, map: hazTex || null, roughness: 0.72 })
+    );
+    threshold.position.set(0, -1.48, 0.65);
+    group.add(threshold);
 
     // 8 Zahnradspeichen rund um das Tor
     for (let i = 0; i < 8; i++) {

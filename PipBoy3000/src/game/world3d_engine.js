@@ -1261,6 +1261,23 @@ class World3DController {
                         d.rotation.set(0, 0, 0);
                     }, true, true);
                 }
+            } else if (!inCityHub) {
+                const utilityPoles = roadPos.filter((rp) => ((rp.tx * 29 + rp.ty * 17) & 63) === 21);
+                if (utilityPoles.length) {
+                    const crossGeo = new THREE.BoxGeometry(0.46, 0.05, 0.05);
+                    buildInstances(utilityPoles, this._sharedGeo.deadTrunk, this._sharedMat.deadWood, (rp, d) => {
+                        const hC = rp.hInfo ? rp.hInfo.center : 0;
+                        d.position.set(rp.x - 0.42, hC + 0.68, rp.z - 0.42);
+                        d.scale.set(0.85, 1.85, 0.85);
+                        d.rotation.set(0.06, 0, -0.08);
+                    }, true, true);
+                    buildInstances(utilityPoles, crossGeo, this._sharedMat.deadWood, (rp, d) => {
+                        const hC = rp.hInfo ? rp.hInfo.center : 0;
+                        d.position.set(rp.x - 0.46, hC + 1.24, rp.z - 0.42);
+                        d.scale.set(1, 1, 1);
+                        d.rotation.set(0, ((rp.tx + rp.ty) & 1) ? Math.PI / 2 : 0, -0.08);
+                    }, true, true);
+                }
             }
         }
         if (wreckPos.length) {
@@ -4312,11 +4329,16 @@ class World3DController {
         }
         if (inDunVats || biome === 'city') {
             const pillarMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.78, flatShading: true });
+            const rebarMat = new THREE.MeshStandardMaterial({ color: 0x7c2d12, metalness: 0.4, roughness: 0.7 });
             for (const [px, pz] of [[-1.55, -0.55], [1.55, -0.55]]) {
                 const col = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.35, 0.24), pillarMat);
                 col.userData.arenaProp = 'city';
                 col.position.set(px, -0.25, pz);
-                stageGroup.add(col);
+                const rebar = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.32, 5), rebarMat);
+                rebar.userData.arenaProp = 'city';
+                rebar.position.set(px + 0.05, 0.50, pz);
+                rebar.rotation.z = 0.22;
+                stageGroup.add(col, rebar);
             }
         } else if (biome === 'forest' || biome === 'jungle' || biome === 'swamp') {
             const trunkMat = new THREE.MeshStandardMaterial({ color: 0x573b26, roughness: 0.9, flatShading: true });
@@ -4330,6 +4352,15 @@ class World3DController {
                 crown.position.set(tx, 0.15, tz);
                 stageGroup.add(trunk, crown);
             }
+            if (biome === 'swamp') {
+                const shroomMat = new THREE.MeshStandardMaterial({ color: 0x84cc16, emissive: 0x39ff14, emissiveIntensity: 0.85, flatShading: true });
+                for (const [sx, sz] of [[-1.22, -0.42], [1.18, -0.48]]) {
+                    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.12, 6), shroomMat);
+                    cap.userData.arenaProp = 'swamp';
+                    cap.position.set(sx, -0.74, sz);
+                    stageGroup.add(cap);
+                }
+            }
         } else if (biome === 'desert') {
             const cactusMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.85, flatShading: true });
             const cac = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.92, 6), cactusMat);
@@ -4339,7 +4370,17 @@ class World3DController {
             arm.userData.arenaProp = 'desert';
             arm.position.set(-1.36, -0.36, -0.62);
             arm.rotation.z = -0.7;
-            stageGroup.add(cac, arm);
+            const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.30, 6), cactusMat);
+            armL.userData.arenaProp = 'desert';
+            armL.position.set(-1.66, -0.46, -0.62);
+            armL.rotation.z = 0.65;
+            const skull = new THREE.Mesh(
+                new THREE.DodecahedronGeometry(0.14, 0),
+                new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.88, flatShading: true })
+            );
+            skull.userData.arenaProp = 'desert';
+            skull.position.set(1.38, -0.78, -0.50);
+            stageGroup.add(cac, arm, armL, skull);
         } else {
             // Ödland / Gebirge: verrostetes Ölfaß, schiefes Straßenschild & taktische Sandsäcke
             const drum = new THREE.Mesh(
