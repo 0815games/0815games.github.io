@@ -137,6 +137,7 @@ export function buildCampSceneContent(root, opts = {}, state = null) {
     const anim = {
         flames: [],
         embers: [],
+        smokePuffs: [],
         chestLid: null,
         pot: null,
         fireLight: null,
@@ -313,13 +314,20 @@ export function buildCampSceneContent(root, opts = {}, state = null) {
     fireGroup.add(potGroup);
     anim.pot = potGroup;
 
-    // Glut-Partikel über dem Feuer
+    // Glut-Partikel über dem Feuer + sanfter Rauch
     const emberMat = new THREE.MeshBasicMaterial({ color: opts.cookingActive ? 0x39ff14 : 0xfbbf24 });
     for (let i = 0; i < 8; i++) {
         const emb = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.05), emberMat);
         emb.position.set((Math.sin(i * 2.1) * 0.18), 0.35 + i * 0.14, (Math.cos(i * 1.7) * 0.18));
         fireGroup.add(emb);
         anim.embers.push({ mesh: emb, phase: i * 0.9, baseX: emb.position.x, baseZ: emb.position.z });
+    }
+    const campSmokeMat = new THREE.MeshBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.28 });
+    for (let sIdx = 0; sIdx < 4; sIdx++) {
+        const puff = new THREE.Mesh(new THREE.DodecahedronGeometry(0.09 + (sIdx % 2) * 0.035, 0), campSmokeMat);
+        puff.position.set(0, 0.72 + sIdx * 0.22, 0);
+        fireGroup.add(puff);
+        anim.smokePuffs.push({ mesh: puff, baseX: 0, baseZ: 0, baseY: 0.72, phase: sIdx * 0.24 });
     }
 
     const fireLight = new THREE.PointLight(0xf97316, opts.cookingActive ? 4.2 : 3.0, 9);
@@ -394,6 +402,7 @@ export function buildTownSceneContent(root, opts = {}, state = null) {
         radarDish: null,
         windRotors: [],
         smokePuffs: [],
+        banners: [],
         spores: [],
         lights: [],
         companions: [],
@@ -1158,6 +1167,22 @@ export function buildTownSceneContent(root, opts = {}, state = null) {
             tagTownInteractive(dish, 'town_square', 'STADTPLATZ & BEWOHNER');
             root.add(dish);
             anim.radarDish = dish;
+
+            // 4 wehende Bruderschafts-Banner auf Lanzen rund um den Arena-Ring
+            const poleMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.7, roughness: 0.35 });
+            const clothMat = new THREE.MeshStandardMaterial({ color: 0xb91c1c, emissive: 0x450a0a, emissiveIntensity: 0.35, roughness: 0.85, side: THREE.DoubleSide });
+            for (const [bx, bz] of [[-1.35, -0.45], [1.35, -0.45], [-1.35, 1.25], [1.35, 1.25]]) {
+                const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.032, 1.45, 6), poleMat);
+                pole.position.set(bx, 0.72, bz);
+                root.add(pole);
+                const clothPivot = new THREE.Group();
+                clothPivot.position.set(bx, 1.38, bz);
+                const cloth = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.56, 0.025), clothMat);
+                cloth.position.set(0, -0.28, 0.03);
+                clothPivot.add(cloth);
+                root.add(clothPivot);
+                anim.banners.push(clothPivot);
+            }
         } else {
             // Rusty Springs: Wasserturm + Stadtplatz-Feuer
             const wtLegMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.8 });

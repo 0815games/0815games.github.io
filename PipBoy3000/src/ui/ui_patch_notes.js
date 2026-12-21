@@ -32,6 +32,16 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.42',
+    datum: '2026-11-24',
+    title: '3D-Regenstriche, V.A.T.S.-Teileschäden & Zitadellen-Banner',
+    punkte: [
+      'Echter 3D-Regen & Wasser-PBR (`src/game/world3d_engine.js`, `src/game/world3d/palette.js`): `_syncWeatherParticles` rendert Regen jetzt als fallende schräge 3D-Regenstriche (`THREE.LineSegments`) statt Punktquadraten; `water` erhält eine klarere Glanz-Reflektivität (`roughness: 0.14`, `metalness: 0.28`).',
+      'V.A.T.S.-Verkrüppelungs-Feedback am Körperteil (`src/game/world3d_engine.js`): Verkrüppelte Einzelteile in `partMap` sacken sichtbar ab, knicken leicht ein und schlagen periodisch Schadensfunken.',
+      'Lagerfeuer-Rauch & Zitadellen-Banner (`src/game/world3d/scenes_diorama.js`, `src/game/world3d_engine.js`): Das Spieler-Lager erhält aufsteigende Rauchwölkchen und die Stählerne Zitadelle 4 im Wind wehende Lanzen-Banner rund um den Arena-Ring.'
+    ]
+  },
+  {
     version: '15.41',
     datum: '2026-11-24',
     title: '3D-Tiefe, Atmosphäre & lebendige Dungeons',
@@ -343,7 +353,7 @@ window.GameData.RELEASED_PATCHES = [
     punkte: [
       'Kein Schwarzbild mehr nach Kampf-Reload (`src/game/game_core.js`, `src/ui/ui_render_core.js`, `src/game/game_combat.js`): Lädt ein Spielstand mit aktivem Kampf (`view === \'combat\'` und lebendem Gegner), stellt `Game.init()` den Kampf direkt im `#view-container` wieder her statt in `UI.isCombatLocked(\'map\')` hängen zu bleiben; defekte Kampfstände ohne Gegner oder bei gescheitertem Template-Load fallen sauber auf die Karte zurück.',
       'Leer-Container-Schutz in `UI.switchView` & Abbruch-Cleanup in `Combat.start`: Blockiert ein laufender Kampf den Wechsel zu einer anderen Ansicht bei leerem `#view-container`, wird automatisch die Kampf-Ansicht nachgeladen; schlägt der Kampf-Template-Aufruf fehl, wird der Kampf-Lock wieder zurückgesetzt.',
-      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.41`, `app.css?v=15.41`, `app.js?v=15.41` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
+      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.42`, `app.css?v=15.42`, `app.js?v=15.42` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
     ]
   },
   {

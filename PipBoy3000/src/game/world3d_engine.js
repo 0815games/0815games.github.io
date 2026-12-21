@@ -3050,39 +3050,83 @@ class World3DController {
         if (!this.entityCache.weatherPts || this.entityCache.weatherKind !== `${kind}:${targetCount}`) {
             this._clearGroup(this.fxGroup);
             this.entityCache.stepDust = [];
-            const pos = new Float32Array(targetCount * 3);
-            for (let i = 0; i < targetCount; i++) {
-                pos[i * 3] = (pseudoRand(i, 1) - 0.5) * 46;
-                pos[i * 3 + 1] = 0.6 + pseudoRand(i, 2) * 8.5;
-                pos[i * 3 + 2] = (pseudoRand(i, 3) - 0.5) * 46;
+            const isRain = kind === 'rain';
+            if (isRain && typeof THREE.LineSegments === 'function') {
+                const linePos = new Float32Array(targetCount * 6);
+                for (let i = 0; i < targetCount; i++) {
+                    const rx = (pseudoRand(i, 1) - 0.5) * 46;
+                    const ry = 0.6 + pseudoRand(i, 2) * 8.5;
+                    const rz = (pseudoRand(i, 3) - 0.5) * 46;
+                    linePos[i * 6] = rx;
+                    linePos[i * 6 + 1] = ry;
+                    linePos[i * 6 + 2] = rz;
+                    linePos[i * 6 + 3] = rx + 0.05;
+                    linePos[i * 6 + 4] = ry + 0.42;
+                    linePos[i * 6 + 5] = rz;
+                }
+                const geo = new THREE.BufferGeometry();
+                if (typeof geo.setAttribute === 'function') {
+                    geo.setAttribute('position', new THREE.BufferAttribute(linePos, 3));
+                }
+                const mat = new THREE.LineBasicMaterial({
+                    color: getWeatherParticleColor(kind),
+                    transparent: true,
+                    opacity: 0.72
+                });
+                const rainLines = new THREE.LineSegments(geo, mat);
+                rainLines.userData.isRainLines = true;
+                this.fxGroup.add(rainLines);
+                this.entityCache.weatherPts = rainLines;
+            } else {
+                const pos = new Float32Array(targetCount * 3);
+                for (let i = 0; i < targetCount; i++) {
+                    pos[i * 3] = (pseudoRand(i, 1) - 0.5) * 46;
+                    pos[i * 3 + 1] = 0.6 + pseudoRand(i, 2) * 8.5;
+                    pos[i * 3 + 2] = (pseudoRand(i, 3) - 0.5) * 46;
+                }
+                const geo = new THREE.BufferGeometry();
+                if (typeof geo.setAttribute === 'function') {
+                    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+                }
+                const mat = new THREE.PointsMaterial({
+                    color: getWeatherParticleColor(kind),
+                    size: kind === 'rain' ? 0.14 : (kind === 'snow' ? 0.22 : (kind === 'spores' ? 0.16 : (kind === 'ash' ? 0.17 : 0.20))),
+                    transparent: true,
+                    opacity: kind === 'clear' ? 0.35 : (kind === 'snow' ? 0.85 : (kind === 'spores' ? 0.58 : 0.78))
+                });
+                const pts = new THREE.Points(geo, mat);
+                this.fxGroup.add(pts);
+                this.entityCache.weatherPts = pts;
             }
-            const geo = new THREE.BufferGeometry();
-            if (typeof geo.setAttribute === 'function') {
-                geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-            }
-            const mat = new THREE.PointsMaterial({
-                color: getWeatherParticleColor(kind),
-                size: kind === 'rain' ? 0.14 : (kind === 'snow' ? 0.22 : (kind === 'spores' ? 0.16 : (kind === 'ash' ? 0.17 : 0.20))),
-                transparent: true,
-                opacity: kind === 'clear' ? 0.35 : (kind === 'snow' ? 0.85 : (kind === 'spores' ? 0.58 : 0.78))
-            });
-            const pts = new THREE.Points(geo, mat);
-            this.fxGroup.add(pts);
-            this.entityCache.weatherPts = pts;
             this.entityCache.weatherKind = `${kind}:${targetCount}`;
         }
         const pts = this.entityCache.weatherPts;
         if (pts && pts.geometry && pts.geometry.attributes && pts.geometry.attributes.position) {
             const arr = pts.geometry.attributes.position.array;
-            const fallSpeed = kind === 'rain' ? 0.18 : (kind === 'radstorm' ? 0.08 : (kind === 'snow' ? 0.032 : (kind === 'spores' ? 0.009 : (kind === 'ash' ? 0.018 : 0.02))));
-            const driftX = kind === 'sandstorm' ? 0.14 : (kind === 'radstorm' ? 0.055 : (kind === 'spores' ? 0.005 : 0.015));
-            for (let i = 0; i < arr.length; i += 3) {
-                const sway = (kind === 'snow' || kind === 'ash' || kind === 'spores') ? Math.sin(timeMs * 0.002 + i) * 0.018 : 0;
-                arr[i] += driftX + sway;
-                arr[i + 1] -= fallSpeed;
-                if (arr[i] > 23) arr[i] = -23;
-                if (arr[i] < -23) arr[i] = 23;
-                if (arr[i + 1] < 0.3) arr[i + 1] = 9.0;
+            if (pts.userData?.isRainLines) {
+                const fallSpeed = 0.24;
+                for (let i = 0; i < arr.length; i += 6) {
+                    arr[i] += 0.025;
+                    arr[i + 1] -= fallSpeed;
+                    arr[i + 3] = arr[i] + 0.05;
+                    arr[i + 4] = arr[i + 1] + 0.42;
+                    if (arr[i] > 23) arr[i] = -23;
+                    if (arr[i + 1] < 0.2) {
+                        arr[i + 1] = 9.0;
+                        arr[i + 4] = 9.42;
+                    }
+                }
+            } else {
+                const fallSpeed = kind === 'rain' ? 0.18 : (kind === 'radstorm' ? 0.08 : (kind === 'snow' ? 0.032 : (kind === 'spores' ? 0.009 : (kind === 'ash' ? 0.018 : 0.02))));
+                const driftX = kind === 'sandstorm' ? 0.14 : (kind === 'radstorm' ? 0.055 : (kind === 'spores' ? 0.005 : 0.015));
+                for (let i = 0; i < arr.length; i += 3) {
+                    const sway = (kind === 'snow' || kind === 'ash' || kind === 'spores') ? Math.sin(timeMs * 0.002 + i) * 0.018 : 0;
+                    arr[i] += driftX + sway;
+                    arr[i + 1] -= fallSpeed;
+                    if (arr[i] > 23) arr[i] = -23;
+                    if (arr[i] < -23) arr[i] = 23;
+                    if (arr[i + 1] < 0.3) arr[i + 1] = 9.0;
+                }
             }
             pts.geometry.attributes.position.needsUpdate = true;
             if (kind === 'clear' || kind === 'ash') {
@@ -5994,6 +6038,37 @@ class World3DController {
                 v.enemyGroup.rotation.x = 0;
                 v.enemyGroup.rotation.z = limpTilt;
                 v.enemyGroup.rotation.y = isDuel ? -0.58 : 0;
+
+                // Verkrüppelte Körperteile visuell absacken/abknicken lassen & sporadische Funken auslösen
+                if (v.partMap && liveEnemy?.crippledParts) {
+                    let firstCrippledKey = null;
+                    const partEntries = (typeof v.partMap.entries === 'function')
+                        ? v.partMap.entries()
+                        : Object.entries(v.partMap);
+                    for (const [partKey, meshes] of partEntries) {
+                        const isCrippled = Boolean(liveEnemy.crippledParts[partKey]);
+                        if (isCrippled && !firstCrippledKey) firstCrippledKey = partKey;
+                        if (!Array.isArray(meshes)) continue;
+                        for (const m of meshes) {
+                            if (!m || !m.position || !m.rotation) continue;
+                            if (m.userData._vatsBaseY === undefined) m.userData._vatsBaseY = m.position.y;
+                            if (m.userData._vatsBaseRotZ === undefined) m.userData._vatsBaseRotZ = m.rotation.z;
+                            if (isCrippled) {
+                                const side = m.position.x >= 0 ? 1 : -1;
+                                m.position.y = m.userData._vatsBaseY - 0.065;
+                                m.rotation.z = m.userData._vatsBaseRotZ + side * 0.16;
+                            } else {
+                                m.position.y = m.userData._vatsBaseY;
+                                m.rotation.z = m.userData._vatsBaseRotZ;
+                            }
+                        }
+                    }
+                    if (firstCrippledKey && (!v._lastCrippleSparkAt || (timeMs - v._lastCrippleSparkAt) > 950)) {
+                        v._lastCrippleSparkAt = timeMs;
+                        const spPt = this._resolveVatsPartFocusPoint(firstCrippledKey);
+                        if (spPt) this._spawnVatsBurst(spPt, 0xf97316, 4, 0.042, true);
+                    }
+                }
             }
             if (v.telegraphRing) {
                 if (tele && tele.id) {
@@ -6537,11 +6612,16 @@ class World3DController {
             if (Array.isArray(anim.smokePuffs)) {
                 for (const sp of anim.smokePuffs) {
                     const cyc = ((t * 0.00045 + sp.phase) % 1);
-                    sp.mesh.position.y = 0.45 + cyc * 1.35;
+                    sp.mesh.position.y = (sp.baseY ?? 0.45) + cyc * 1.35;
                     sp.mesh.position.x = sp.baseX + Math.sin(t * 0.0025 + sp.phase * 6) * 0.12;
                     sp.mesh.position.z = sp.baseZ + Math.cos(t * 0.0022 + sp.phase * 6) * 0.10;
                     sp.mesh.scale.setScalar(0.75 + cyc * 0.65);
                 }
+            }
+            if (Array.isArray(anim.banners)) {
+                anim.banners.forEach((bn, idx) => {
+                    bn.rotation.x = Math.sin(t * 0.0038 + idx * 1.1) * 0.14;
+                });
             }
             if (Array.isArray(anim.beacons)) {
                 for (const b of anim.beacons) {

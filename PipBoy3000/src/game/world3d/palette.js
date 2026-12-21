@@ -388,8 +388,8 @@ export function createSharedAssets() {
                 map: waterTex,
                 emissive: 0x083344,
                 emissiveIntensity: 0.45,
-                roughness: 0.22,
-                metalness: 0.18,
+                roughness: 0.14,
+                metalness: 0.28,
                 transparent: true,
                 opacity: 0.86
             }),
