@@ -126,7 +126,11 @@ window.Game = {
                     (Array.isArray(window.__pipMapPath) && window.__pipMapPath.length > 0) ||
                     Boolean(window.UI && window.UI._autoWalkTimer)
                 );
+                if (typeof window !== 'undefined' && window.SectorCreatures && typeof window.SectorCreatures.tickLive === 'function') {
+                    window.SectorCreatures.tickLive(this);
+                }
                 const hasDynamic = hasTween ||
+                    (typeof this._creatureAnimUntil === 'number' && Date.now() < this._creatureAnimUntil) ||
                     (Array.isArray(this.particles) && this.particles.length > 0) ||
                     (Array.isArray(this.state._departingNPCs) && this.state._departingNPCs.length > 0) ||
                     _drawPx !== px || _drawPy !== py ||

@@ -265,6 +265,23 @@ Object.assign(Game, {
             }
         }
 
+        // Lebende Kreaturen im aktuellen Sichtfeld als pulsierende Radar-Kontakte anzeigen
+        const pxRadar = this.state.player.x;
+        const pyRadar = this.state.player.y;
+        const hasLosFn = typeof this.checkLineOfSight === 'function';
+        for (let y = 0; y < mh; y++) {
+            const row = mapGrid[y];
+            if (!row) continue;
+            for (let x = 0; x < mw; x++) {
+                if (row[x] !== 'M') continue;
+                const dSq = (x - pxRadar) * (x - pxRadar) + (y - pyRadar) * (y - pyRadar);
+                if (dSq > 12 * 12) continue;
+                if (hasLosFn && !this.checkLineOfSight(pxRadar, pyRadar, x, y)) continue;
+                ctx.fillStyle = '#ef4444';
+                ctx.fillRect(rx + x * sx - 1, ry + y * sy - 1, 2.6, 2.6);
+            }
+        }
+
         const pRx = rx + this.state.player.x * sx;
         const pRy = ry + this.state.player.y * sy;
         const pPulse = 2.2 + Math.sin((time || 0) / 220) * 0.6;

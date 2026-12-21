@@ -240,6 +240,637 @@ window.DoorSecurity = {
     }
 };
 
+const SectorCreatures = {
+    _uidSeq: 1,
+
+    _safeZoneCenterDist(sx, sy, x, y) {
+        if (typeof WorldGen === 'undefined' || !WorldGen.locations) return 999;
+        const locs = WorldGen.locations;
+        const isVault = locs.vault && locs.vault.x === sx && locs.vault.y === sy;
+        const isCity = (locs.city && locs.city.x === sx && locs.city.y === sy) ||
+            (locs.oasis && locs.oasis.x === sx && locs.oasis.y === sy) ||
+            (locs.citadel && locs.citadel.x === sx && locs.citadel.y === sy);
+        if (!isVault && !isCity) return 999;
+        return Math.abs(x - 25) + Math.abs(y - 21);
+    },
+
+    _isMajorSafeHubSector(sx, sy) {
+        if (typeof WorldGen === 'undefined' || !WorldGen.locations) return false;
+        const locs = WorldGen.locations;
+        return Boolean(
+            (locs.city && locs.city.x === sx && locs.city.y === sy) ||
+            (locs.oasis && locs.oasis.x === sx && locs.oasis.y === sy) ||
+            (locs.citadel && locs.citadel.x === sx && locs.citadel.y === sy)
+        );
+    },
+
+    _isVaultSector(sx, sy) {
+        if (typeof WorldGen === 'undefined' || !WorldGen.locations || !WorldGen.locations.vault) return false;
+        return WorldGen.locations.vault.x === sx && WorldGen.locations.vault.y === sy;
+    },
+
+    buildPool(game, opts = {}) {
+        const st = (game && game.state) || {};
+        const monsters = (game && game.monsters) || (typeof window !== 'undefined' && window.GameData && window.GameData.monsters) || {};
+        const lvl = Math.max(1, Number(st.lvl) || 1);
+        const dLvl = Number(opts.dungeonLevel ?? st.dungeonLevel) || 0;
+        const sx = Number.isFinite(Number(opts.sx)) ? Number(opts.sx) : (st.sector ? Number(st.sector.x) : 5);
+        const sy = Number.isFinite(Number(opts.sy)) ? Number(opts.sy) : (st.sector ? Number(st.sector.y) : 5);
+        const biome = opts.biome ||
+            (game && game.worldData && game.worldData[`${sx},${sy}`] && game.worldData[`${sx},${sy}`].biome) ||
+            st.currentBiome ||
+            ((typeof WorldGen !== 'undefined' && typeof WorldGen.getSectorBiome === 'function') ? WorldGen.getSectorBiome(sx, sy) : 'wasteland');
+        const zone = String(opts.zone ?? st.zone ?? '');
+
+        let pool = [];
+        if (zone.includes("Supermarkt")) {
+            pool = [monsters.raider, monsters.ghoul, monsters.wildDog, monsters.radRoach];
+            if (lvl >= 4) pool.push(monsters.protectron, monsters.superMutant);
+        } else if (zone.includes("Höhle")) {
+            pool = [monsters.moleRat, monsters.radScorpion, monsters.bloatfly, monsters.mirelurk, monsters.gecko];
+            if (lvl >= 5) pool.push(monsters.nightstalker, monsters.yaoGuai);
+            if (lvl >= 6) pool.push(monsters.gulper);
+        } else if (zone.includes("Militärbunker")) {
+            pool = [monsters.superMutant, monsters.ghoul, monsters.raider, monsters.protectron];
+            if (lvl >= 6) pool.push(monsters.gunner, monsters.centaur);
+            if (lvl >= 8) pool.push(monsters.sentryBot, monsters.deathclaw);
+        } else if (zone.includes("Funkturm")) {
+            pool = [monsters.moleRat, monsters.raider, monsters.ghoul, monsters.protectron];
+            if (lvl >= 5) pool.push(monsters.superMutant, monsters.gunner);
+            if (lvl >= 7) pool.push(monsters.sentryBot, monsters.deathclaw);
+        } else if (zone.includes("Raider-Lager")) {
+            pool = [monsters.raider, monsters.wildDog, monsters.superMutant];
+            if (lvl >= 6) pool.push(monsters.gunner);
+        } else if (zone.includes("Geisterstadt")) {
+            pool = [monsters.ghoul, monsters.centaur, monsters.superMutant, monsters.nightstalker, monsters.gulper, monsters.radScorpion];
+            if (lvl >= 7) pool.push(monsters.deathclaw);
+        } else if (biome === 'city') {
+            pool = [monsters.raider, monsters.ghoul, monsters.wildDog];
+            if (lvl >= 5) pool.push(monsters.superMutant, monsters.gunner);
+            if (lvl >= 6) pool.push(monsters.centaur);
+            if (lvl >= 8) pool.push(monsters.deathclaw);
+        } else if (biome === 'desert') {
+            pool = [monsters.radScorpion, monsters.raider, monsters.moleRat, monsters.gecko];
+            if (lvl >= 5) pool.push(monsters.cazador);
+        } else if (biome === 'jungle') {
+            pool = [monsters.bloatfly, monsters.ghoul, monsters.wildDog];
+            if (lvl >= 4) pool.push(monsters.radScorpion, monsters.mirelurk, monsters.cazador);
+            if (lvl >= 6) pool.push(monsters.gulper);
+        } else if (biome === 'swamp') {
+            pool = [monsters.bloatfly, monsters.moleRat, monsters.mirelurk];
+            if (lvl >= 5) pool.push(monsters.ghoul, monsters.gulper, monsters.cazador);
+            if (lvl >= 7) pool.push(monsters.centaur);
+        } else if (biome === 'forest' || biome === 'mountain') {
+            pool = [monsters.wildDog, monsters.moleRat, monsters.radScorpion];
+            if (lvl >= 6) pool.push(monsters.yaoGuai, monsters.nightstalker);
+        } else {
+            pool = [monsters.moleRat, monsters.radRoach, monsters.bloatfly, monsters.gecko];
+            if (lvl >= 2) pool.push(monsters.raider);
+            if (lvl >= 3) pool.push(monsters.wildDog);
+            if (lvl >= 5) pool.push(monsters.cazador);
+            if (lvl >= 6) pool.push(monsters.yaoGuai, monsters.nightstalker);
+        }
+
+        if (dLvl >= 3 && lvl >= 6 && Math.random() < 0.35) pool = [monsters.deathclaw];
+        else if (lvl >= 8 && Math.random() < 0.12) pool = [monsters.deathclaw];
+
+        const sectorDanger = (dLvl === 0 && typeof WorldGen !== 'undefined' && typeof WorldGen.getSectorDanger === 'function')
+            ? WorldGen.getSectorDanger(sx, sy)
+            : { minLvl: Math.max(1, dLvl * 2 - 1), maxLvl: Math.max(3, dLvl * 3 + 1), tier: dLvl >= 3 ? 'HOCH' : 'MITTEL' };
+        const isNight = (dLvl === 0 && typeof window !== 'undefined' && window.WorldWeather && typeof window.WorldWeather.isNight === 'function')
+            ? window.WorldWeather.isNight(st) : false;
+
+        if (isNight) {
+            if (monsters.ghoul && sectorDanger.maxLvl >= 3) pool.push(monsters.ghoul);
+            if (lvl >= 4 && sectorDanger.maxLvl >= 5 && monsters.nightstalker) pool.push(monsters.nightstalker);
+            if (lvl >= 4 && sectorDanger.maxLvl >= 4 && monsters.radScorpion) pool.push(monsters.radScorpion);
+        }
+        pool = pool.filter(m => m && m.name);
+
+        if (opts.tile === '~') {
+            const waterPool = [monsters.mirelurk, monsters.gulper].filter(m => m && m.name);
+            if (waterPool.length > 0) pool = waterPool;
+        }
+
+        const maxAllowedMonsterLvl = dLvl > 0
+            ? Math.max(3, lvl + dLvl * 2)
+            : Math.max(2, sectorDanger.maxLvl || 2);
+        const areaPool = pool.filter(m => (m.minLvl || 1) <= maxAllowedMonsterLvl);
+        if (areaPool.length > 0) {
+            pool = areaPool;
+        } else {
+            const safeFallback = [monsters.radRoach, monsters.moleRat, monsters.wildDog, monsters.gecko]
+                .filter(m => m && (m.minLvl || 1) <= maxAllowedMonsterLvl);
+            pool = safeFallback.length > 0 ? safeFallback : [monsters.radRoach].filter(Boolean);
+        }
+
+        if (dLvl === 0 && lvl <= 2 && sectorDanger.maxLvl <= 2) {
+            const starterPool = pool.filter(m => (m.minLvl || 1) <= 2);
+            if (starterPool.length > 0) pool = starterPool;
+        }
+        if (pool.length === 0 && monsters.radRoach) pool = [monsters.radRoach];
+
+        return { pool, monsters, sectorDanger, isNight, dLvl, biome, zone, lvl };
+    },
+
+    rollEnemy(game, opts = {}) {
+        const st = (game && game.state) || {};
+        const ctx = this.buildPool(game, opts);
+        const pool = ctx.pool;
+        if (!pool.length) return null;
+
+        const template = pool[Math.floor(Math.random() * pool.length)];
+        const enemyId = Object.keys(ctx.monsters || {}).find(k => ctx.monsters[k] === template) || template.id || 'radRoach';
+        const dLvl = ctx.dLvl;
+        const dTier = dLvl > 0 ? (st.dungeonTier || 1) : 1;
+        const tierMult = dTier >= 3 ? 1.7 : (dTier === 2 ? 1.35 : 1);
+        let difficultyMult = (1 + (dLvl * 0.2)) * tierMult;
+
+        let enemy = { ...template };
+        enemy.id = enemyId;
+        enemy.level = Math.max(ctx.sectorDanger.minLvl || 1, Math.min(ctx.sectorDanger.maxLvl || 10, template.minLvl || 1));
+
+        if (dLvl === 0 && ctx.zone.includes("Geisterstadt")) {
+            const ghostVariants = {
+                ghoul: "Leuchtender Nebel-Ghul",
+                centaur: "Verstrahlter Geister-Zentaur",
+                superMutant: "Nebel-Supermutant",
+                gulper: "Katakomben-Schlinger",
+                nightstalker: "Phantom-Nachtpirscher",
+                radScorpion: "Leucht-Skorpion",
+                deathclaw: "Geister-Alpha-Todeskralle"
+            };
+            if (ghostVariants[enemy.id]) {
+                enemy.name = ghostVariants[enemy.id];
+                enemy.isGhostMutant = true;
+                enemy.drops = [...(enemy.drops || []), { id: 'nuclear_mat', c: 0.35 }];
+            }
+        }
+        if (dLvl === 0) {
+            if (ctx.sectorDanger.tier === 'SICHER' || ctx.sectorDanger.tier === 'NIEDRIG') difficultyMult *= 0.88;
+            else if (ctx.sectorDanger.tier === 'EXTREM') difficultyMult *= 1.15;
+        }
+        if (isNaN(difficultyMult)) difficultyMult = 1;
+        enemy.hp = Math.max(8, Math.floor((enemy.hp || 12) * difficultyMult));
+        enemy.maxHp = enemy.hp;
+        enemy.dmg = Math.max(2, Math.floor((enemy.dmg || 4) * difficultyMult));
+        enemy.loot = Math.floor((enemy.loot || 5) * difficultyMult);
+
+        if (ctx.isNight) {
+            enemy.isNocturnal = true;
+            enemy.loot = Math.floor((enemy.loot || 10) * 1.25);
+            if (Array.isArray(enemy.xp)) enemy.xp = [Math.ceil(enemy.xp[0] * 1.25), Math.ceil(enemy.xp[1] * 1.25)];
+            else enemy.xp = Math.ceil((enemy.xp || 5) * 1.25);
+        }
+
+        const fortuneLvl = (game && typeof game.getPerkLevel === 'function') ? game.getPerkLevel('fortune_finder') : 0;
+        if (fortuneLvl > 0) {
+            enemy.loot = Math.floor(enemy.loot * (1 + (fortuneLvl * 0.1)));
+        }
+
+        const allowLegendary = opts.allowLegendary !== false;
+        if (allowLegendary && Math.random() < 0.05) {
+            enemy.isLegendary = true;
+            enemy.name = "Legendäre " + enemy.name;
+            enemy.hp *= 2;
+            enemy.maxHp = enemy.hp;
+            enemy.dmg = Math.floor(enemy.dmg * 1.5);
+            enemy.loot *= 3;
+            if (Array.isArray(enemy.xp)) enemy.xp = [enemy.xp[0] * 3, enemy.xp[1] * 3];
+        }
+
+        const fastIds = ['wildDog', 'cazador', 'nightstalker', 'deathclaw', 'yaoGuai'];
+        const slowIds = ['radRoach', 'moleRat', 'centaur', 'protectron', 'sentryBot'];
+        enemy.aggroRange = fastIds.includes(enemyId) ? 5 : (slowIds.includes(enemyId) ? 3 : 4);
+        enemy.movePeriod = fastIds.includes(enemyId) ? 1 : 2;
+        return enemy;
+    },
+
+    getTargetCount(game, sx, sy) {
+        const st = game && game.state;
+        if (!st || st.inCityHub || (st.dungeonLevel || 0) > 0) return 0;
+        if (this._isVaultSector(sx, sy)) return 2;
+        if (this._isMajorSafeHubSector(sx, sy)) return 2;
+        const lvl = Math.max(1, Number(st.lvl) || 1);
+        const danger = (typeof WorldGen !== 'undefined' && typeof WorldGen.getSectorDanger === 'function')
+            ? WorldGen.getSectorDanger(sx, sy)
+            : { tier: 'NIEDRIG' };
+        if (danger.tier === 'EXTREM') return lvl >= 8 ? 7 : 6;
+        if (danger.tier === 'HOCH') return lvl >= 7 ? 6 : 5;
+        if (danger.tier === 'MITTEL') return lvl >= 5 ? 5 : 4;
+        return lvl >= 3 ? 4 : 3;
+    },
+
+    _trimSectorCache(st) {
+        if (!st || !st.sectorMonsters || typeof st.sectorMonsters !== 'object') return;
+        const keys = Object.keys(st.sectorMonsters);
+        if (keys.length <= 24) return;
+        const cur = st.sector ? `${st.sector.x},${st.sector.y}` : '';
+        for (const k of keys) {
+            if (Object.keys(st.sectorMonsters).length <= 24) break;
+            if (k !== cur) delete st.sectorMonsters[k];
+        }
+    },
+
+    _makeMapEntry(enemy, x, y, underTile = '.') {
+        return {
+            ...enemy,
+            uid: enemy.uid || `cre_${this._uidSeq++}_${x}_${y}`,
+            x,
+            y,
+            underTile: underTile || '.',
+            rot: typeof enemy.rot === 'number' ? enemy.rot : ([0, Math.PI / 2, Math.PI, -Math.PI / 2][Math.floor(Math.random() * 4)]),
+            alerted: false
+        };
+    },
+
+    _isRoadAdjacent(map, x, y, mw, mh) {
+        for (let dy = -1; dy <= 1; dy++) {
+            for (let dx = -1; dx <= 1; dx++) {
+                const nx = x + dx, ny = y + dy;
+                if (nx < 0 || nx >= mw || ny < 0 || ny >= mh) continue;
+                const ch = map[ny] && map[ny][nx];
+                if (ch === '=' || ch === '+') return true;
+            }
+        }
+        return false;
+    },
+
+    syncOverworldSector(game, sx, sy) {
+        const st = game && game.state;
+        if (!st || st.inCityHub || (st.dungeonLevel || 0) > 0 || !Array.isArray(st.currentMap)) return [];
+        const map = st.currentMap;
+        const mh = map.length;
+        const mw = (map[0] && map[0].length) || 50;
+        const key = `${sx},${sy}`;
+        if (!st.sectorMonsters || typeof st.sectorMonsters !== 'object') st.sectorMonsters = {};
+        if (!st.sectorCreatureRespawns || typeof st.sectorCreatureRespawns !== 'object') st.sectorCreatureRespawns = {};
+
+        const px = st.player ? Number(st.player.x) : 25;
+        const py = st.player ? Number(st.player.y) : 25;
+        const walkable = new Set(['.', '"', '_', ';', ',', 'h']);
+        const nowMins = Number(st.worldMinutes) || 0;
+
+        const clearExistingM = () => {
+            for (let y = 0; y < mh; y++) {
+                const row = map[y];
+                if (!row) continue;
+                for (let x = 0; x < mw; x++) {
+                    if (row[x] === 'M') row[x] = '.';
+                }
+            }
+        };
+
+        if (Array.isArray(st.sectorMonsters[key])) {
+            const cached = st.sectorMonsters[key];
+            if (cached.length > 0) {
+                clearExistingM();
+                const restored = [];
+                for (const m of cached) {
+                    if (!m || !Number.isInteger(m.x) || !Number.isInteger(m.y)) continue;
+                    if (m.x < 1 || m.x >= mw - 1 || m.y < 1 || m.y >= mh - 1) continue;
+                    const curT = map[m.y] && map[m.y][m.x];
+                    if (m.x === px && m.y === py) continue;
+                    if (!walkable.has(curT) && curT !== '~' && curT !== '=') continue;
+                    const under = (curT && curT !== 'M') ? curT : (m.underTile || '.');
+                    map[m.y][m.x] = 'M';
+                    restored.push(this._makeMapEntry(m, m.x, m.y, under));
+                }
+                st.monsters = restored;
+                st.sectorMonsters[key] = restored;
+                return restored;
+            }
+            const respawnAt = Number(st.sectorCreatureRespawns[key]) || 0;
+            if (nowMins < respawnAt) {
+                clearExistingM();
+                st.monsters = [];
+                return [];
+            }
+        }
+
+        // Fresh sector spawn
+        const targetCount = this.getTargetCount(game, sx, sy);
+        if (targetCount <= 0) {
+            st.monsters = [];
+            st.sectorMonsters[key] = [];
+            return [];
+        }
+
+        const danger = (typeof WorldGen !== 'undefined' && typeof WorldGen.getSectorDanger === 'function')
+            ? WorldGen.getSectorDanger(sx, sy)
+            : { tier: 'NIEDRIG', maxLvl: 2 };
+        const isVault = this._isVaultSector(sx, sy);
+        const isCity = this._isMajorSafeHubSector(sx, sy);
+        const minCenterDist = isCity ? 16 : (isVault ? 12 : 0);
+        const avoidRoads = isVault || isCity || danger.tier === 'SICHER';
+        const campSameSector = st.camp && st.camp.sector &&
+            Number(st.camp.sector.x) === Number(sx) && Number(st.camp.sector.y) === Number(sy);
+
+        const candidates = [];
+        for (let y = 3; y < mh - 3; y++) {
+            const row = map[y];
+            if (!row) continue;
+            for (let x = 3; x < mw - 3; x++) {
+                const t = row[x];
+                if (!walkable.has(t) && t !== '~') continue;
+                if (t === '~' && (isVault || isCity)) continue;
+                if (Math.abs(x - px) + Math.abs(y - py) < 6) continue;
+                if (minCenterDist > 0 && this._safeZoneCenterDist(sx, sy, x, y) < minCenterDist) continue;
+                if (campSameSector && Math.abs(x - st.camp.x) + Math.abs(y - st.camp.y) < 6) continue;
+                if (avoidRoads && this._isRoadAdjacent(map, x, y, mw, mh)) continue;
+                candidates.push({ x, y, t });
+            }
+        }
+
+        // Deterministic-ish shuffle seeded per sector + worldSeed + rotation
+        let sRng = Math.abs(((sx + 13) * 73856093) ^ ((sy + 29) * 19349663) ^ ((st.worldSeed || 1) * 83492791) ^ (Math.floor(nowMins / 180) * 2654435761)) || 1337;
+        const nextRand = () => {
+            sRng = (sRng * 1664525 + 1013904223) >>> 0;
+            return sRng / 4294967296;
+        };
+        for (let i = candidates.length - 1; i > 0; i--) {
+            const j = Math.floor(nextRand() * (i + 1));
+            const tmp = candidates[i];
+            candidates[i] = candidates[j];
+            candidates[j] = tmp;
+        }
+
+        const spawned = [];
+        for (const cand of candidates) {
+            if (spawned.length >= targetCount) break;
+            if (spawned.some(m => Math.abs(m.x - cand.x) + Math.abs(m.y - cand.y) < 6)) continue;
+            const enemy = this.rollEnemy(game, { sx, sy, tile: cand.t });
+            if (!enemy) continue;
+            if (cand.t === '~' && enemy.id !== 'mirelurk' && enemy.id !== 'gulper') continue;
+            map[cand.y][cand.x] = 'M';
+            spawned.push(this._makeMapEntry(enemy, cand.x, cand.y, cand.t));
+        }
+
+        st.monsters = spawned;
+        st.sectorMonsters[key] = spawned;
+        delete st.sectorCreatureRespawns[key];
+        this._trimSectorCache(st);
+        return spawned;
+    },
+
+    syncDungeonCreatures(game) {
+        const st = game && game.state;
+        if (!st || !Array.isArray(st.currentMap)) return [];
+        const map = st.currentMap;
+        const mh = map.length;
+        const mw = (map[0] && map[0].length) || 50;
+        const list = [];
+        for (let y = 0; y < mh; y++) {
+            const row = map[y];
+            if (!row) continue;
+            for (let x = 0; x < mw; x++) {
+                if (row[x] !== 'M') continue;
+                const enemy = this.rollEnemy(game, { dungeonLevel: st.dungeonLevel || 1, zone: st.zone || '' });
+                if (enemy) list.push(this._makeMapEntry(enemy, x, y, '.'));
+            }
+        }
+        st.monsters = list;
+        return list;
+    },
+
+    clearEntryZone(st, px, py, radius = 4) {
+        if (!st || !Array.isArray(st.currentMap) || !Array.isArray(st.monsters)) return;
+        const map = st.currentMap;
+        const sx = st.sector ? st.sector.x : 0;
+        const sy = st.sector ? st.sector.y : 0;
+        const key = `${sx},${sy}`;
+        const kept = [];
+        for (const m of st.monsters) {
+            if (!m) continue;
+            if (Math.abs(m.x - px) + Math.abs(m.y - py) < radius) {
+                if (map[m.y] && map[m.y][m.x] === 'M') map[m.y][m.x] = m.underTile || '.';
+            } else {
+                kept.push(m);
+            }
+        }
+        st.monsters = kept;
+        if (!(st.dungeonLevel > 0) && st.sectorMonsters) st.sectorMonsters[key] = kept;
+    },
+
+    getAt(st, x, y) {
+        if (!st || !Array.isArray(st.monsters)) return null;
+        return st.monsters.find(m => m && m.x === x && m.y === y) || null;
+    },
+
+    removeAt(st, x, y) {
+        if (!st || !Array.isArray(st.monsters)) return null;
+        const idx = st.monsters.findIndex(m => m && m.x === x && m.y === y);
+        if (idx < 0) return null;
+        const removed = st.monsters[idx];
+        st.monsters.splice(idx, 1);
+        if (!(st.dungeonLevel > 0) && st.sector) {
+            const key = `${st.sector.x},${st.sector.y}`;
+            if (!st.sectorMonsters || typeof st.sectorMonsters !== 'object') st.sectorMonsters = {};
+            st.sectorMonsters[key] = st.monsters;
+            if (st.monsters.length === 0) {
+                if (!st.sectorCreatureRespawns || typeof st.sectorCreatureRespawns !== 'object') st.sectorCreatureRespawns = {};
+                st.sectorCreatureRespawns[key] = (Number(st.worldMinutes) || 0) + 180;
+            }
+        }
+        return removed;
+    },
+
+    _hasLos(game, map, x0, y0, x1, y1) {
+        if (game && typeof game.checkLineOfSight === 'function') {
+            return game.checkLineOfSight(x0, y0, x1, y1);
+        }
+        const blockers = new Set(['#', 'U', '|', 'F', 'T', '^']);
+        const steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
+        if (steps <= 1) return true;
+        for (let i = 1; i < steps; i++) {
+            const tx = Math.round(x0 + ((x1 - x0) * i) / steps);
+            const ty = Math.round(y0 + ((y1 - y0) * i) / steps);
+            const ch = map[ty] && map[ty][tx];
+            if (blockers.has(ch)) return false;
+        }
+        return true;
+    },
+
+    stepCreatures(game, mode = 'turn') {
+        if (typeof window !== 'undefined' && window.CoopWalkActionGuard?.isBlocked()) return false;
+        const st = game && game.state;
+        if (!st || st.inDialog || st.isGameOver || st.view !== 'map' || st.inCityHub || !Array.isArray(st.currentMap) || !st.player) {
+            return false;
+        }
+        if (typeof window !== 'undefined' && window.CoopSession && typeof window.CoopSession.isGuest === 'function' && window.CoopSession.isGuest()) {
+            return false;
+        }
+
+        const map = st.currentMap;
+        const mh = map.length;
+        const mw = (map[0] && map[0].length) || 50;
+        const px = Number(st.player.x);
+        const py = Number(st.player.y);
+        const inDungeon = (st.dungeonLevel || 0) > 0;
+        const sx = st.sector ? Number(st.sector.x) : 0;
+        const sy = st.sector ? Number(st.sector.y) : 0;
+        const isVault = !inDungeon && this._isVaultSector(sx, sy);
+        const isCity = !inDungeon && this._isMajorSafeHubSector(sx, sy);
+        const isSafeHub = isVault || isCity;
+        const walkable = new Set(['.', ',', '_', ';', '"', 'h']);
+        if (!isSafeHub && !inDungeon) walkable.add('=');
+
+        if (!Array.isArray(st.monsters)) st.monsters = [];
+        // Adopt orphan 'M' tiles (e.g., unit test placing 'M' manually)
+        const trackedKeys = new Set(st.monsters.map(m => `${m.x},${m.y}`));
+        for (let y = 1; y < mh - 1; y++) {
+            const row = map[y];
+            if (!row) continue;
+            for (let x = 1; x < mw - 1; x++) {
+                if (row[x] === 'M' && !trackedKeys.has(`${x},${y}`)) {
+                    const rolled = this.rollEnemy(game, { sx, sy, dungeonLevel: st.dungeonLevel || 0 });
+                    if (rolled) st.monsters.push(this._makeMapEntry(rolled, x, y, '.'));
+                }
+            }
+        }
+
+        const dirs = [
+            { dx: 0, dy: -1, rot: 0 },
+            { dx: 1, dy: 0, rot: Math.PI / 2 },
+            { dx: 0, dy: 1, rot: Math.PI },
+            { dx: -1, dy: 0, rot: -Math.PI / 2 }
+        ];
+        const isNight = !inDungeon && typeof window !== 'undefined' && window.WorldWeather &&
+            typeof window.WorldWeather.isNight === 'function' && window.WorldWeather.isNight(st);
+
+        const campSameSector = !inDungeon && st.camp && st.camp.sector &&
+            Number(st.camp.sector.x) === sx && Number(st.camp.sector.y) === sy;
+        const occupied = new Set();
+        for (const m of st.monsters) {
+            if (m) occupied.add(`${m.x},${m.y}`);
+        }
+
+        let anyMoved = false;
+        let attacker = null;
+        const tickNum = (st._livingTick || 0);
+
+        for (let i = 0; i < st.monsters.length; i++) {
+            const m = st.monsters[i];
+            if (!m || !map[m.y] || map[m.y][m.x] !== 'M') continue;
+
+            const dist = Math.abs(m.x - px) + Math.abs(m.y - py);
+            const aggroRange = Math.max(2, (Number(m.aggroRange) || 4) - (isNight && dist > 3 ? 1 : 0));
+            const seesPlayer = dist <= aggroRange && this._hasLos(game, map, m.x, m.y, px, py);
+            m.alerted = seesPlayer;
+
+            if (seesPlayer) {
+                const adx = px - m.x, ady = py - m.y;
+                if (Math.abs(adx) >= Math.abs(ady)) m.rot = adx >= 0 ? Math.PI / 2 : -Math.PI / 2;
+                else m.rot = ady >= 0 ? Math.PI : 0;
+            }
+
+            if (mode === 'turn') {
+                const period = seesPlayer ? 1 : Math.max(1, Number(m.movePeriod) || 2);
+                if (tickNum % period !== 0) continue;
+                if (!seesPlayer && dist > 18) continue;
+                if (!seesPlayer && Math.random() > 0.65) continue;
+            } else {
+                // Live patrol tick
+                if (dist > 16) continue;
+                if (seesPlayer && dist <= 1) continue; // Square up visibly right in front of idle player
+                if (!seesPlayer && Math.random() > 0.42) continue;
+                if (seesPlayer && Number(m.movePeriod) > 1 && Math.random() > 0.68) continue;
+            }
+
+            // Adjacent alerted creature attacks on player's turn!
+            if (mode === 'turn' && seesPlayer && dist === 1 && !attacker) {
+                attacker = m;
+                continue;
+            }
+
+            const isAquatic = (m.id === 'mirelurk' || m.id === 'gulper') && !inDungeon;
+            const validDirs = dirs.filter(d => {
+                const nx = m.x + d.dx, ny = m.y + d.dy;
+                if (nx <= 1 || nx >= mw - 2 || ny <= 1 || ny >= mh - 2) return false;
+                if (nx === px && ny === py) return false;
+                if (occupied.has(`${nx},${ny}`)) return false;
+                if (isVault && this._safeZoneCenterDist(sx, sy, nx, ny) < 11) return false;
+                if (isCity && this._safeZoneCenterDist(sx, sy, nx, ny) < 15) return false;
+                if (campSameSector && Math.abs(nx - st.camp.x) + Math.abs(ny - st.camp.y) <= 3) return false;
+                const nt = map[ny] && map[ny][nx];
+                if (walkable.has(nt)) return true;
+                if (isAquatic && nt === '~') return true;
+                return false;
+            });
+            if (validDirs.length === 0) continue;
+
+            let chosen = null;
+            if (seesPlayer) {
+                let bestD = dist;
+                const better = [];
+                for (const d of validDirs) {
+                    const nd = Math.abs((m.x + d.dx) - px) + Math.abs((m.y + d.dy) - py);
+                    if (nd < bestD) better.push({ d, nd });
+                }
+                if (better.length > 0) {
+                    better.sort((a, b) => a.nd - b.nd);
+                    chosen = better[0].d;
+                }
+            }
+            if (!chosen) {
+                // Smooth forward momentum when patrolling
+                const sameDir = validDirs.find(d => Math.abs(d.rot - (m.rot || 0)) < 0.1);
+                if (sameDir && Math.random() < 0.62) chosen = sameDir;
+                else chosen = validDirs[Math.floor(Math.random() * validDirs.length)];
+            }
+
+            const nx = m.x + chosen.dx;
+            const ny = m.y + chosen.dy;
+            const oldX = m.x, oldY = m.y;
+            const oldUnder = m.underTile || '.';
+            const nextUnder = map[ny][nx];
+
+            occupied.delete(`${oldX},${oldY}`);
+            occupied.add(`${nx},${ny}`);
+
+            map[oldY][oldX] = oldUnder;
+            map[ny][nx] = 'M';
+            m.prevX = oldX;
+            m.prevY = oldY;
+            m.x = nx;
+            m.y = ny;
+            m.underTile = nextUnder;
+            if (!seesPlayer) m.rot = chosen.rot;
+            anyMoved = true;
+        }
+
+        if (anyMoved) {
+            if (!inDungeon && st.sectorMonsters) {
+                st.sectorMonsters[`${sx},${sy}`] = st.monsters;
+            }
+            game._creatureAnimUntil = Date.now() + 450;
+        }
+
+        if (attacker && typeof game.startCombat === 'function') {
+            const ax = attacker.x, ay = attacker.y;
+            const restoreT = attacker.underTile || '.';
+            this.removeAt(st, ax, ay);
+            if (map[ay] && map[ay][ax] === 'M') map[ay][ax] = restoreT;
+            if (typeof UI !== 'undefined' && typeof UI.log === 'function') {
+                UI.log(`⚡ ${attacker.name} (LVL ${attacker.level || 1}) greift dich an!`, 'text-red-400 font-bold');
+            }
+            game.startCombat(attacker);
+            return true;
+        }
+
+        return anyMoved;
+    },
+
+    tickLive(game) {
+        if (!game || !game.state || game.state.inDialog || game.state.isGameOver || game.state.view !== 'map' || game.state.inCityHub) return false;
+        const now = Date.now();
+        if (game._lastCreatureLiveTick && now - game._lastCreatureLiveTick < 1350) return false;
+        game._lastCreatureLiveTick = now;
+        return this.stepCreatures(game, 'live');
+    }
+};
+if (typeof window !== 'undefined') window.SectorCreatures = SectorCreatures;
+
 Object.assign(Game, {
     reveal: function(px, py, radiusOverride = null) { if (window.CoopWalkActionGuard?.isBlocked()) return;
         if(!this.state) return; 
@@ -395,13 +1026,15 @@ Object.assign(Game, {
         }
 
         if (t === 'M') {
-            this.state.currentMap[ny][nx] = '.';
-            if (this.renderStaticMap) this.renderStaticMap();
+            const creature = SectorCreatures.removeAt(this.state, nx, ny);
+            const restoreTile = (creature && creature.underTile && creature.underTile !== 'M') ? creature.underTile : '.';
+            this.state.currentMap[ny][nx] = restoreTile;
+            if (restoreTile !== '.' && this.renderStaticMap) this.renderStaticMap();
             this.state.player.x = nx; this.state.player.y = ny;
             if(dx===1) this.state.player.rot=Math.PI/2; if(dx===-1) this.state.player.rot=-Math.PI/2;
             if(dy===1) this.state.player.rot=Math.PI; if(dy===-1) this.state.player.rot=0;
             this.reveal(nx, ny);
-            this.startCombat();
+            this.startCombat(creature || undefined);
             return;
         }
 
@@ -506,8 +1139,6 @@ Object.assign(Game, {
             }
         }
         
-        const encounterChance = (this.state.dungeonLevel || 0) > 0 ? 0.012 : 0.03;
-        if(Math.random() < encounterChance && !['=', '+', 'V', 'C', 'O', 'Z', 'E', 'v', 'X', 'B', 'N', 'W', '!'].includes(t) && typeof this.startCombat === 'function') { this.startCombat(); return; }
         if(typeof UI !== 'undefined' && UI.update) UI.update();
     },
 
@@ -522,11 +1153,14 @@ Object.assign(Game, {
         }
         
         this.state.sector = {x:sx, y:sy}; 
+        this.state.player.x = newPx; 
+        this.state.player.y = newPy;
         this.loadSector(sx, sy); 
         this.state.player.x = newPx; 
         this.state.player.y = newPy;
         
         this.ensureWalkableSpawn(); 
+        SectorCreatures.clearEntryZone(this.state, newPx, newPy, 4);
         this.reveal(newPx, newPy); 
         this.saveGame();
         if (window.SectorEvents && !(this.state.dungeonLevel > 0)) {
@@ -763,6 +1397,8 @@ Object.assign(Game, {
         // auswuerfelt.
         if(typeof this.baueRadWolken === 'function') this.baueRadWolken(bd);
 
+        SectorCreatures.syncOverworldSector(this, sx, sy);
+
         if(this.renderStaticMap) this.renderStaticMap(); 
         this.reveal(this.state.player.x, this.state.player.y);
     },
@@ -798,6 +1434,7 @@ Object.assign(Game, {
         const tierLabel=activeTier===3?' [STUFE III]':(activeTier===2?' [STUFE II]':'');
         const depthLabel=maxL>3?` (Ebene ${l}/${maxL})`:` (Ebene ${l})`;
         this.state.zone=`${dungeonNames[t]||'Dungeon'}${tierLabel}${depthLabel}`;
+        SectorCreatures.syncDungeonCreatures(this);
         this.state.explored={};this.reveal(this.state.player.x,this.state.player.y);
         if(this.renderStaticMap)this.renderStaticMap();
         if(typeof UI!=='undefined'){UI.update();if(l===1&&UI.log)UI.log(`${dungeonNames[t]||'Dungeon'}${tierLabel}: Triff Gegner (rot) im Gang oder suche den Abstieg ▼ bis Ebene ${maxL}!`,'text-yellow-400');}
@@ -1098,11 +1735,17 @@ Object.assign(Game, {
 
     tickLivingWorld: function() {
         if (window.CoopWalkActionGuard?.isBlocked()) return;
-        if (!this.state || (this.state.dungeonLevel || 0) > 0 || this.state.inDialog || !Array.isArray(this.state.currentMap)) return;
-        if (window.NpcDeparture && typeof window.NpcDeparture.stepAll === 'function') {
+        if (!this.state || this.state.inDialog || !Array.isArray(this.state.currentMap)) return;
+        const inDungeon = (this.state.dungeonLevel || 0) > 0;
+        if (!inDungeon && window.NpcDeparture && typeof window.NpcDeparture.stepAll === 'function') {
             window.NpcDeparture.stepAll();
         }
         this.state._livingTick = (this.state._livingTick || 0) + 1;
+
+        // Lebende Sektor- & Dungeon-Kreaturen bewegen sich selbstständig
+        SectorCreatures.stepCreatures(this, 'turn');
+        if (inDungeon) return;
+
         if (this.state._livingTick % 3 !== 0) return;
 
         const map = this.state.currentMap;
@@ -1121,12 +1764,11 @@ Object.assign(Game, {
         for (let y = 2; y < h - 2; y++) {
             for (let x = 2; x < w - 2; x++) {
                 const ch = map[y][x];
-                if (ch !== 'W' && ch !== 'N' && ch !== 'M') continue;
+                if (ch !== 'W' && ch !== 'N') continue;
                 if (departingSet.has(`${x},${y}`)) continue;
                 const dist = Math.abs(x - px) + Math.abs(y - py);
                 if (dist <= 2) continue;
-                if (ch === 'M' && (dist > 14 || Math.random() > 0.45)) continue;
-                if ((ch === 'W' || ch === 'N') && Math.random() > 0.65) continue;
+                if (Math.random() > 0.65) continue;
                 const [dx, dy] = dirs[Math.floor(Math.random() * dirs.length)];
                 const nx = x + dx, ny = y + dy;
                 if (nx <= 1 || nx >= w - 2 || ny <= 1 || ny >= h - 2) continue;

@@ -1025,10 +1025,12 @@ export function buildWandererGroup(coatColor = 0x0284c7, hatColor = 0x78350f) {
 
 export function buildMonsterGroup(x, y, enemyInfo = null) {
     const g = new THREE.Group();
-    const fallbacks = ['deathclaw', 'superMutant', 'radScorpion', 'raider', 'ghoul', 'mirelurk', 'protectron', 'cazador'];
+    const fallbacks = ['deathclaw', 'superMutant', 'radScorpion', 'raider', 'ghoul', 'mirelurk', 'protectron', 'cazador', 'yaoGuai', 'gecko', 'nightstalker', 'wildDog'];
     const arch = enemyInfo
         ? resolveEnemyArchId(enemyInfo)
         : fallbacks[Math.abs((x * 7 + y * 13) | 0) % fallbacks.length];
+    const isBoss = Boolean(enemyInfo && enemyInfo.isBoss);
+    const isLeg = Boolean(enemyInfo && enemyInfo.isLegendary);
 
     if (arch === 'deathclaw') {
         const skin = mkStd(0x7f1d1d, { roughness: 0.72 });
@@ -1036,6 +1038,7 @@ export function buildMonsterGroup(x, y, enemyInfo = null) {
         const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.12, 0.44, 8), skin);
         torso.position.set(0, 0.44, 0);
         torso.rotation.x = 0.25;
+        torso.castShadow = true;
         g.add(torso);
         const head = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, 0.22), skin);
         head.position.set(0, 0.72, -0.10);
@@ -1045,34 +1048,54 @@ export function buildMonsterGroup(x, y, enemyInfo = null) {
             h.position.set(sx * 0.10, 0.84, -0.02);
             h.rotation.set(-0.45, 0, sx * -0.45);
             g.add(h);
-            const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.034, 0.30, 6), skin);
-            arm.position.set(sx * 0.20, 0.42, -0.10);
+            const eye = new THREE.Mesh(new THREE.SphereGeometry(0.018, 5, 4), mkStd(0xfacc15, { emissive: 0xef4444, emissiveIntensity: 1.5 }));
+            eye.position.set(sx * 0.048, 0.74, -0.20);
+            g.add(eye);
+
+            const armG = new THREE.Group();
+            armG.position.set(sx * 0.19, 0.50, -0.04);
+            const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.034, 0.28, 6), skin);
+            arm.position.set(0, -0.10, -0.06);
             arm.rotation.x = 0.55;
-            g.add(arm);
-            const claw = new THREE.Mesh(new THREE.ConeGeometry(0.024, 0.16, 4), horn);
-            claw.position.set(sx * 0.20, 0.28, -0.22);
+            armG.add(arm);
+            const claw = new THREE.Mesh(new THREE.ConeGeometry(0.026, 0.17, 4), horn);
+            claw.position.set(0, -0.22, -0.18);
             claw.rotation.x = Math.PI / 2;
-            g.add(claw);
+            armG.add(claw);
+            g.add(armG);
+            if (sx < 0) g.userData.armL = armG;
+            else g.userData.armR = armG;
+
+            const legG = new THREE.Group();
+            legG.position.set(sx * 0.10, 0.28, 0.02);
             const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.04, 0.28, 6), skin);
-            leg.position.set(sx * 0.10, 0.14, 0.02);
-            g.add(leg);
+            leg.position.set(0, -0.14, 0);
+            leg.castShadow = true;
+            legG.add(leg);
+            g.add(legG);
+            if (sx < 0) g.userData.legL = legG;
+            else g.userData.legR = legG;
         }
         const tail = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.40, 6), skin);
         tail.position.set(0, 0.24, 0.24);
         tail.rotation.x = -1.1;
         g.add(tail);
+        g.userData.tail = tail;
     } else if (arch === 'radScorpion') {
         const shell = mkStd(0x78350f, { roughness: 0.42, metalness: 0.25 });
         const sting = mkStd(0xfacc15, { emissive: 0xca8a04, emissiveIntensity: 0.9 });
         const body = new THREE.Mesh(new THREE.SphereGeometry(0.20, 10, 8), shell);
         body.scale.set(1.1, 0.55, 1.3);
         body.position.y = 0.18;
+        body.castShadow = true;
         g.add(body);
         for (const sx of [-1, 1]) {
             const pincer = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 0.26), shell);
             pincer.position.set(sx * 0.18, 0.18, -0.22);
             pincer.rotation.y = sx * -0.25;
             g.add(pincer);
+            if (sx < 0) g.userData.armL = pincer;
+            else g.userData.armR = pincer;
             for (let i = 0; i < 3; i++) {
                 const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.012, 0.22, 4), shell);
                 leg.position.set(sx * 0.23, 0.12, -0.10 + i * 0.11);
@@ -1094,6 +1117,7 @@ export function buildMonsterGroup(x, y, enemyInfo = null) {
         const abd = new THREE.Mesh(new THREE.SphereGeometry(isCaz ? 0.11 : 0.17, 10, 8), isCaz ? bodyMat : glowMat);
         abd.scale.set(0.9, 0.9, 1.5);
         abd.position.set(0, 0.52, 0.14);
+        abd.castShadow = true;
         g.add(abd);
         const thorax = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), bodyMat);
         thorax.position.set(0, 0.54, -0.05);
@@ -1102,10 +1126,43 @@ export function buildMonsterGroup(x, y, enemyInfo = null) {
         head.position.set(0, 0.56, -0.17);
         g.add(head);
         for (const sx of [-1, 1]) {
-            const wing = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.015, 0.15), mkStd(isCaz ? 0xfb923c : 0xd9f99d, { transparent: true, opacity: 0.72, emissive: isCaz ? 0xea580c : 0x4d7c0f, emissiveIntensity: 0.5 }));
-            wing.position.set(sx * 0.20, 0.64, 0.02);
-            wing.rotation.set(0.15, sx * 0.28, sx * 0.22);
-            g.add(wing);
+            const wingPivot = new THREE.Group();
+            wingPivot.position.set(sx * 0.08, 0.62, -0.02);
+            const wing = new THREE.Mesh(
+                new THREE.BoxGeometry(0.32, 0.015, 0.15),
+                mkStd(isCaz ? 0xfb923c : 0xd9f99d, { transparent: true, opacity: 0.72, emissive: isCaz ? 0xea580c : 0x4d7c0f, emissiveIntensity: 0.5 })
+            );
+            wing.position.set(sx * 0.15, 0.02, 0.04);
+            wing.rotation.set(0.15, sx * 0.22, 0);
+            wingPivot.add(wing);
+            wingPivot.userData.baseRotZ = sx * 0.20;
+            wingPivot.rotation.z = sx * 0.20;
+            g.add(wingPivot);
+            if (sx < 0) g.userData.wingL = wingPivot;
+            else g.userData.wingR = wingPivot;
+        }
+    } else if (arch === 'radRoach') {
+        const carapace = mkStd(0x5c3a1e, { roughness: 0.45, metalness: 0.18 });
+        const belly = mkStd(0x291a0d, { roughness: 0.75 });
+        const body = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 7), carapace);
+        body.scale.set(1.05, 0.44, 1.48);
+        body.position.set(0, 0.12, 0.02);
+        body.castShadow = true;
+        g.add(body);
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.08, 7, 5), belly);
+        head.position.set(0, 0.11, -0.22);
+        g.add(head);
+        for (const sx of [-1, 1]) {
+            const feeler = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.01, 0.22, 4), mkStd(0x84cc16, { emissive: 0x39ff14, emissiveIntensity: 0.7 }));
+            feeler.rotation.set(-0.95, 0, sx * -0.35);
+            feeler.position.set(sx * 0.06, 0.18, -0.32);
+            g.add(feeler);
+            for (let i = 0; i < 3; i++) {
+                const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.010, 0.18, 4), belly);
+                leg.position.set(sx * 0.18, 0.08, -0.10 + i * 0.11);
+                leg.rotation.z = sx * 0.95;
+                g.add(leg);
+            }
         }
     } else if (arch === 'protectron' || arch === 'sentryBot') {
         const isSentry = arch === 'sentryBot';
@@ -1114,6 +1171,7 @@ export function buildMonsterGroup(x, y, enemyInfo = null) {
         const eyeMat = mkStd(eyeCol, { emissive: eyeCol, emissiveIntensity: 1.7 });
         const body = new THREE.Mesh(new THREE.CylinderGeometry(isSentry ? 0.22 : 0.16, isSentry ? 0.19 : 0.14, 0.38, 10), metal);
         body.position.y = 0.44;
+        body.castShadow = true;
         g.add(body);
         const dome = new THREE.Mesh(new THREE.SphereGeometry(isSentry ? 0.12 : 0.14, 10, 8), isSentry ? metal : mkStd(0x67e8f9, { transparent: true, opacity: 0.6, emissive: 0x22d3ee, emissiveIntensity: 0.8 }));
         dome.position.y = 0.68;
@@ -1122,12 +1180,29 @@ export function buildMonsterGroup(x, y, enemyInfo = null) {
         visor.position.set(0, isSentry ? 0.68 : 0.56, -0.15);
         g.add(visor);
         for (const sx of [-1, 1]) {
+            const armG = new THREE.Group();
+            armG.position.set(sx * (isSentry ? 0.28 : 0.21), 0.50, -0.02);
             const arm = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.26, 0.12), metal);
-            arm.position.set(sx * (isSentry ? 0.28 : 0.21), 0.44, -0.08);
-            g.add(arm);
+            arm.position.set(0, -0.08, -0.06);
+            armG.add(arm);
+            if (isSentry) {
+                const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.24, 6), mkStd(0x0f172a, { metalness: 0.8 }));
+                barrel.rotation.x = Math.PI / 2;
+                barrel.position.set(0, -0.12, -0.18);
+                armG.add(barrel);
+            }
+            g.add(armG);
+            if (sx < 0) g.userData.armL = armG;
+            else g.userData.armR = armG;
+
+            const legG = new THREE.Group();
+            legG.position.set(sx * 0.11, 0.26, 0);
             const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.26, 6), metal);
-            leg.position.set(sx * 0.11, 0.13, 0);
-            g.add(leg);
+            leg.position.set(0, -0.13, 0);
+            legG.add(leg);
+            g.add(legG);
+            if (sx < 0) g.userData.legL = legG;
+            else g.userData.legR = legG;
         }
     } else if (arch === 'mirelurk') {
         const shellMat = mkStd(0x713f12, { roughness: 0.65 });
@@ -1135,14 +1210,26 @@ export function buildMonsterGroup(x, y, enemyInfo = null) {
         const dome = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.65), shellMat);
         dome.scale.set(1.15, 0.9, 1.25);
         dome.position.set(0, 0.34, 0.04);
+        dome.castShadow = true;
         g.add(dome);
         for (const sx of [-1, 1]) {
+            const eye = new THREE.Mesh(new THREE.SphereGeometry(0.02, 5, 4), mkStd(0xfacc15, { emissive: 0xef4444, emissiveIntensity: 1.4 }));
+            eye.position.set(sx * 0.06, 0.29, -0.18);
+            g.add(eye);
             const claw = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.09, 0.22), clawMat);
             claw.position.set(sx * 0.22, 0.26, -0.18);
             g.add(claw);
+            if (sx < 0) g.userData.armL = claw;
+            else g.userData.armR = claw;
+
+            const legG = new THREE.Group();
+            legG.position.set(sx * 0.14, 0.22, 0);
             const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.025, 0.22, 5), clawMat);
-            leg.position.set(sx * 0.14, 0.11, 0);
-            g.add(leg);
+            leg.position.set(0, -0.11, 0);
+            legG.add(leg);
+            g.add(legG);
+            if (sx < 0) g.userData.legL = legG;
+            else g.userData.legR = legG;
         }
     } else if (arch === 'superMutant' || arch === 'raider' || arch === 'gunner' || arch === 'ghoul') {
         const isMut = arch === 'superMutant';
@@ -1153,6 +1240,7 @@ export function buildMonsterGroup(x, y, enemyInfo = null) {
         const sc = isMut ? 1.18 : 1.0;
         const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.17 * sc, 0.13 * sc, 0.34 * sc, 8), isGhoul ? skin : armor);
         torso.position.y = 0.44 * sc;
+        torso.castShadow = true;
         g.add(torso);
         const head = new THREE.Mesh(new THREE.SphereGeometry(0.11 * sc, 9, 7), skin);
         head.position.y = 0.70 * sc;
@@ -1167,39 +1255,152 @@ export function buildMonsterGroup(x, y, enemyInfo = null) {
             const eye = new THREE.Mesh(new THREE.SphereGeometry(0.02, 5, 4), mkStd(eyeCol, { emissive: eyeCol, emissiveIntensity: 1.5 }));
             eye.position.set(sx * 0.045, 0.71 * sc, -0.10 * sc);
             g.add(eye);
+
+            const armG = new THREE.Group();
+            armG.position.set(sx * 0.19 * sc, 0.56 * sc, 0);
+            const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.045 * sc, 0.036 * sc, 0.24 * sc, 6), isGhoul ? skin : armor);
+            arm.position.set(0, -0.11 * sc, -0.04);
+            arm.rotation.x = isGhoul ? 0.85 : 0.35;
+            armG.add(arm);
+            if (!isGhoul && sx > 0) {
+                const wpn = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.06, 0.28 * sc), mkStd(0x1f2937, { metalness: 0.7 }));
+                wpn.position.set(0, -0.20 * sc, -0.15);
+                armG.add(wpn);
+            }
+            g.add(armG);
+            if (sx < 0) g.userData.armL = armG;
+            else g.userData.armR = armG;
+
+            const legG = new THREE.Group();
+            legG.position.set(sx * 0.09 * sc, 0.26 * sc, 0);
             const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.05 * sc, 0.04 * sc, 0.26 * sc, 6), armor);
-            leg.position.set(sx * 0.09 * sc, 0.13 * sc, 0);
-            g.add(leg);
+            leg.position.set(0, -0.13 * sc, 0);
+            leg.castShadow = true;
+            legG.add(leg);
+            g.add(legG);
+            if (sx < 0) g.userData.legL = legG;
+            else g.userData.legR = legG;
+        }
+    } else if (arch === 'centaur') {
+        const flesh = mkStd(0x9f1239, { roughness: 0.65 });
+        const glow = mkStd(0x84cc16, { emissive: 0x39ff14, emissiveIntensity: 0.85 });
+        const torso = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), flesh);
+        torso.scale.set(1.1, 0.9, 1.3);
+        torso.position.y = 0.28;
+        torso.castShadow = true;
+        g.add(torso);
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), flesh);
+        head.position.set(0, 0.44, -0.16);
+        g.add(head);
+        const maw = new THREE.Mesh(new THREE.SphereGeometry(0.055, 6, 5), glow);
+        maw.position.set(0, 0.42, -0.25);
+        g.add(maw);
+        for (const sx of [-1, 1]) {
+            const tent = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.018, 0.34, 6), flesh);
+            tent.position.set(sx * 0.22, 0.30, -0.16);
+            tent.rotation.set(0.65, 0, sx * -0.4);
+            g.add(tent);
+            if (sx < 0) g.userData.armL = tent;
+            else g.userData.armR = tent;
+            const armLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.034, 0.22, 5), flesh);
+            armLeg.position.set(sx * 0.14, 0.11, -0.05);
+            g.add(armLeg);
         }
     } else {
-        // Bestien / Mutanten (Yao Guai, Gecko, Nightstalker, Gulper, Centaur, MoleRat, WildDog)
+        // Bestien & Mutanten (yaoGuai, nightstalker, gulper, gecko, moleRat, wildDog)
         const isYao = arch === 'yaoGuai';
+        const isNight = arch === 'nightstalker';
         const isGecko = arch === 'gecko';
         const isGulper = arch === 'gulper';
-        const isCentaur = arch === 'centaur';
-        const bodyCol = isYao ? 0x78350f : (isGecko ? 0xd97706 : (isGulper ? 0x15803d : (isCentaur ? 0xbe123c : 0x57534e)));
+        const isMole = arch === 'moleRat';
+        const isDog = arch === 'wildDog';
+        const bodyCol = isYao ? 0x5c2d16
+            : (isNight ? 0x312e81
+            : (isGecko ? 0xd97706
+            : (isGulper ? 0x15803d
+            : (isMole ? 0x9a6b56 : 0x57534e))));
         const mat = mkStd(bodyCol, { roughness: 0.75 });
-        const body = new THREE.Mesh(new THREE.SphereGeometry(isYao ? 0.22 : 0.16, 10, 8), mat);
-        body.scale.set(1.0, 0.85, 1.45);
-        body.position.y = 0.26;
+        const sc = isYao ? 1.24 : (isMole ? 0.85 : 1.0);
+
+        const body = new THREE.Mesh(new THREE.SphereGeometry(0.18 * sc, 10, 8), mat);
+        body.scale.set(isYao ? 1.15 : 0.95, 0.85, 1.48);
+        body.position.y = 0.26 * sc;
+        body.castShadow = true;
         g.add(body);
-        const head = new THREE.Mesh(new THREE.SphereGeometry(isGulper ? 0.14 : 0.11, 8, 6), mat);
-        head.position.set(0, 0.34, -0.22);
+
+        if (isYao) {
+            const hump = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), mat);
+            hump.position.set(0, 0.42, -0.08);
+            g.add(hump);
+        }
+
+        const head = new THREE.Mesh(new THREE.SphereGeometry((isGulper ? 0.15 : 0.11) * sc, 8, 6), mat);
+        head.position.set(0, 0.34 * sc, -0.23 * sc);
         g.add(head);
+
+        const snout = new THREE.Mesh(
+            new THREE.BoxGeometry(0.09 * sc, 0.07 * sc, 0.14 * sc),
+            isMole ? mkStd(0xe7a292, { roughness: 0.65 }) : mat
+        );
+        snout.position.set(0, 0.31 * sc, -0.34 * sc);
+        g.add(snout);
+
         if (isGecko) {
-            const frill = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.08, 0.04, 8), mkStd(0xf97316, { emissive: 0xea580c, emissiveIntensity: 0.6 }));
+            const frill = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.08, 0.04, 8), mkStd(0xf97316, { emissive: 0xea580c, emissiveIntensity: 0.65 }));
             frill.rotation.x = Math.PI / 2;
             frill.position.set(0, 0.34, -0.16);
             g.add(frill);
         }
-        for (const sx of [-1, 1]) {
-            const eye = new THREE.Mesh(new THREE.SphereGeometry(0.022, 5, 4), mkStd(0xfacc15, { emissive: 0xef4444, emissiveIntensity: 1.4 }));
-            eye.position.set(sx * 0.055, 0.37, -0.30);
-            g.add(eye);
-            const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.028, 0.20, 5), mat);
-            leg.position.set(sx * 0.11, 0.10, -0.06);
-            g.add(leg);
+        if (isGulper) {
+            const crest = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.12, 0.28), mkStd(0x84cc16, { emissive: 0x39ff14, emissiveIntensity: 0.7 }));
+            crest.position.set(0, 0.42, 0.04);
+            g.add(crest);
         }
+        if (isYao || isNight || isDog) {
+            for (const sx of [-1, 1]) {
+                const ear = new THREE.Mesh(
+                    isYao ? new THREE.SphereGeometry(0.045, 6, 5) : new THREE.ConeGeometry(0.032, 0.10, 4),
+                    mat
+                );
+                ear.position.set(sx * 0.08 * sc, 0.44 * sc, -0.21 * sc);
+                g.add(ear);
+            }
+        }
+        const eyeCol = isNight ? 0x22d3ee : (isGulper ? 0x39ff14 : 0xfacc15);
+        for (const sx of [-1, 1]) {
+            const eye = new THREE.Mesh(new THREE.SphereGeometry(0.022 * sc, 5, 4), mkStd(eyeCol, { emissive: eyeCol, emissiveIntensity: 1.5 }));
+            eye.position.set(sx * 0.055 * sc, 0.37 * sc, -0.32 * sc);
+            g.add(eye);
+
+            const legG = new THREE.Group();
+            legG.position.set(sx * 0.11 * sc, 0.20 * sc, -0.08 * sc);
+            const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.038 * sc, 0.028 * sc, 0.20 * sc, 5), mat);
+            leg.position.set(0, -0.10 * sc, 0);
+            legG.add(leg);
+            g.add(legG);
+            if (sx < 0) g.userData.legL = legG;
+            else g.userData.legR = legG;
+        }
+        const tail = new THREE.Mesh(
+            new THREE.ConeGeometry(isNight ? 0.045 : 0.032, isMole ? 0.22 : 0.30, 5),
+            isNight ? mkStd(0xfacc15, { emissive: 0xca8a04, emissiveIntensity: 0.5 }) : mat
+        );
+        tail.position.set(0, 0.26 * sc, 0.28 * sc);
+        tail.rotation.x = -1.0;
+        g.add(tail);
+        g.userData.tail = tail;
+    }
+
+    if (isBoss || isLeg) {
+        const crownCol = isBoss ? 0xfacc15 : 0xa855f7;
+        const halo = new THREE.Mesh(
+            new THREE.TorusGeometry(0.22, 0.024, 6, 16),
+            mkStd(crownCol, { emissive: crownCol, emissiveIntensity: 1.7 })
+        );
+        halo.rotation.x = Math.PI / 2;
+        halo.position.y = 1.05;
+        g.add(halo);
+        g.scale.setScalar(isBoss ? 1.22 : 1.10);
     }
 
     return g;

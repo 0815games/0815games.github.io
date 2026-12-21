@@ -573,6 +573,12 @@
             }
         },
 
+        triggerCompanionAttack: function(isCrit) {
+            if (this.isVats3dEnabled() && typeof window !== 'undefined' && window.World3DEngine && typeof window.World3DEngine.triggerCompanionAttack === 'function') {
+                window.World3DEngine.triggerCompanionAttack(Boolean(isCrit));
+            }
+        },
+
         getVatsCameraMode: function() {
             if (typeof window !== 'undefined' && window.World3DEngine && typeof window.World3DEngine.getVatsCameraMode === 'function') {
                 return window.World3DEngine.getVatsCameraMode();

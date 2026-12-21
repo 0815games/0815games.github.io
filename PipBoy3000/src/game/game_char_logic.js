@@ -141,118 +141,133 @@ Object.assign(Game, {
         return true;
     },
 
-    startCombat: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
-        let pool = []; 
-        let lvl = this.state.lvl; 
-        const dLvl = this.state.dungeonLevel || 0;
-        const dTier = dLvl > 0 ? (this.state.dungeonTier || 1) : 1;
-        const tierMult = dTier >= 3 ? 1.7 : (dTier === 2 ? 1.35 : 1);
-        let difficultyMult = (1 + (dLvl * 0.2)) * tierMult;
-        let biome = this.worldData[`${this.state.sector.x},${this.state.sector.y}`]?.biome || 'wasteland'; 
-        let zone = this.state.zone; 
-        
-        if(zone.includes("Supermarkt")) { pool = [this.monsters.raider, this.monsters.ghoul, this.monsters.wildDog, this.monsters.radRoach]; if(lvl >= 4) pool.push(this.monsters.protectron, this.monsters.superMutant); } 
-        else if (zone.includes("Höhle")) { pool = [this.monsters.moleRat, this.monsters.radScorpion, this.monsters.bloatfly, this.monsters.mirelurk, this.monsters.gecko]; if(lvl >= 5) pool.push(this.monsters.nightstalker, this.monsters.yaoGuai); if(lvl >= 6) pool.push(this.monsters.gulper); } 
-        else if (zone.includes("Militärbunker")) { pool = [this.monsters.superMutant, this.monsters.ghoul, this.monsters.raider, this.monsters.protectron]; if(lvl >= 6) pool.push(this.monsters.gunner, this.monsters.centaur); if(lvl >= 8) pool.push(this.monsters.sentryBot, this.monsters.deathclaw); }
-        else if (zone.includes("Funkturm")) { pool = [this.monsters.moleRat, this.monsters.raider, this.monsters.ghoul, this.monsters.protectron]; if(lvl >= 5) pool.push(this.monsters.superMutant, this.monsters.gunner); if(lvl >= 7) pool.push(this.monsters.sentryBot, this.monsters.deathclaw); }
-        else if (zone.includes("Raider-Lager")) { pool = [this.monsters.raider, this.monsters.wildDog, this.monsters.superMutant]; if(lvl >= 6) pool.push(this.monsters.gunner); }
-        else if (zone.includes("Geisterstadt")) { pool = [this.monsters.ghoul, this.monsters.centaur, this.monsters.superMutant, this.monsters.nightstalker, this.monsters.gulper, this.monsters.radScorpion]; if(lvl >= 7) pool.push(this.monsters.deathclaw); }
-        else if(biome === 'city') { pool = [this.monsters.raider, this.monsters.ghoul, this.monsters.wildDog]; if(lvl >= 5) pool.push(this.monsters.superMutant, this.monsters.gunner); if(lvl >= 6) pool.push(this.monsters.centaur); if(lvl >= 8) pool.push(this.monsters.deathclaw); } 
-        else if(biome === 'desert') { pool = [this.monsters.radScorpion, this.monsters.raider, this.monsters.moleRat, this.monsters.gecko]; if(lvl >= 5) pool.push(this.monsters.cazador); } 
-        else if(biome === 'jungle') { pool = [this.monsters.bloatfly, this.monsters.ghoul, this.monsters.wildDog]; if(lvl >= 4) pool.push(this.monsters.radScorpion, this.monsters.mirelurk, this.monsters.cazador); if(lvl >= 6) pool.push(this.monsters.gulper); } 
-        else if(biome === 'swamp') { pool = [this.monsters.bloatfly, this.monsters.moleRat, this.monsters.mirelurk]; if(lvl >= 5) pool.push(this.monsters.ghoul, this.monsters.gulper, this.monsters.cazador); if(lvl >= 7) pool.push(this.monsters.centaur); } 
-        else if(biome === 'forest' || biome === 'mountain') { pool = [this.monsters.wildDog, this.monsters.moleRat, this.monsters.radScorpion]; if(lvl >= 6) pool.push(this.monsters.yaoGuai, this.monsters.nightstalker); }
-        else { pool = [this.monsters.moleRat, this.monsters.radRoach, this.monsters.bloatfly, this.monsters.gecko]; if(lvl >= 2) pool.push(this.monsters.raider); if(lvl >= 3) pool.push(this.monsters.wildDog); if(lvl >= 5) pool.push(this.monsters.cazador); if(lvl >= 6) pool.push(this.monsters.yaoGuai, this.monsters.nightstalker); } 
-        
-        if(dLvl >= 3 && lvl >= 6 && Math.random() < 0.35) pool = [this.monsters.deathclaw];
-        else if(lvl >= 8 && Math.random() < 0.12) pool = [this.monsters.deathclaw]; 
-        const sx = this.state.sector ? this.state.sector.x : 5;
-        const sy = this.state.sector ? this.state.sector.y : 5;
-        const sectorDanger = (dLvl === 0 && typeof WorldGen !== 'undefined' && typeof WorldGen.getSectorDanger === 'function')
-            ? WorldGen.getSectorDanger(sx, sy)
-            : { minLvl: Math.max(1, dLvl * 2 - 1), maxLvl: Math.max(3, dLvl * 3 + 1), tier: dLvl >= 3 ? 'HOCH' : 'MITTEL' };
-        const isNight = (dLvl === 0 && window.WorldWeather && typeof window.WorldWeather.isNight === 'function')
-            ? window.WorldWeather.isNight(this.state) : false;
-
-        if (isNight) {
-            if (this.monsters.ghoul && sectorDanger.maxLvl >= 3) pool.push(this.monsters.ghoul);
-            if (lvl >= 4 && sectorDanger.maxLvl >= 5 && this.monsters.nightstalker) pool.push(this.monsters.nightstalker);
-            if (lvl >= 4 && sectorDanger.maxLvl >= 4 && this.monsters.radScorpion) pool.push(this.monsters.radScorpion);
-        }
-        pool = pool.filter(m => m && m.name);
-
-        // Gebietsabhängige Gegner-Filterung: Im Start- & Niedrig-Sektor spawnen
-        // keine Hochlevel-Monster (z. B. 95-HP-Mirelurk gegen Lvl-1-Spieler).
-        const maxAllowedMonsterLvl = dLvl > 0
-            ? Math.max(3, lvl + dLvl * 2)
-            : Math.max(2, sectorDanger.maxLvl || 2);
-        const areaPool = pool.filter(m => (m.minLvl || 1) <= maxAllowedMonsterLvl);
-        if (areaPool.length > 0) {
-            pool = areaPool;
-        } else {
-            const safeFallback = [this.monsters.radRoach, this.monsters.moleRat, this.monsters.wildDog, this.monsters.gecko]
-                .filter(m => m && (m.minLvl || 1) <= maxAllowedMonsterLvl);
-            pool = safeFallback.length > 0 ? safeFallback : [this.monsters.radRoach];
-        }
-
-        // In sicheren/niedrigen Sektoren für Lvl 1-2 Spieler Starter-Pool bevorzugen
-        if (dLvl === 0 && lvl <= 2 && sectorDanger.maxLvl <= 2) {
-            const starterPool = pool.filter(m => (m.minLvl || 1) <= 2);
-            if (starterPool.length > 0) pool = starterPool;
-        }
-        if(pool.length === 0) pool = [this.monsters.radRoach]; 
-
-        const template = pool[Math.floor(Math.random()*pool.length)]; 
-        const enemyId = Object.keys(this.monsters || {}).find(k => this.monsters[k] === template) || null;
-        let enemy = { ...template }; 
-        if (enemyId && !enemy.id) enemy.id = enemyId;
-        enemy.level = Math.max(sectorDanger.minLvl || 1, Math.min(sectorDanger.maxLvl || 10, template.minLvl || 1));
-        if (dLvl === 0 && zone.includes("Geisterstadt")) {
-            const ghostVariants = {
-                ghoul: "Leuchtender Nebel-Ghul",
-                centaur: "Verstrahlter Geister-Zentaur",
-                superMutant: "Nebel-Supermutant",
-                gulper: "Katakomben-Schlinger",
-                nightstalker: "Phantom-Nachtpirscher",
-                radScorpion: "Leucht-Skorpion",
-                deathclaw: "Geister-Alpha-Todeskralle"
+    startCombat: function(presetEnemy = null) { if (window.CoopWalkActionGuard?.isBlocked()) return;
+        let enemy = null;
+        if (presetEnemy && typeof presetEnemy === 'object' && presetEnemy.name) {
+            enemy = {
+                ...presetEnemy,
+                hp: Math.max(8, Number(presetEnemy.hp || presetEnemy.maxHp) || 12),
+                maxHp: Math.max(8, Number(presetEnemy.maxHp || presetEnemy.hp) || 12),
+                dmg: Math.max(2, Number(presetEnemy.dmg) || 4),
+                loot: Math.max(0, Number(presetEnemy.loot) || 5)
             };
-            if (ghostVariants[enemy.id]) {
-                enemy.name = ghostVariants[enemy.id];
-                enemy.isGhostMutant = true;
-                enemy.drops = [...(enemy.drops || []), { id: 'nuclear_mat', c: 0.35 }];
+            if (!enemy.id && this.monsters) {
+                enemy.id = Object.keys(this.monsters).find(k => this.monsters[k] && this.monsters[k].name === enemy.name) || 'radRoach';
             }
-        }
-        if (dLvl === 0) {
-            if (sectorDanger.tier === 'SICHER' || sectorDanger.tier === 'NIEDRIG') difficultyMult *= 0.88;
-            else if (sectorDanger.tier === 'EXTREM') difficultyMult *= 1.15;
-        }
-        if(isNaN(difficultyMult)) difficultyMult = 1;
-        enemy.hp = Math.max(8, Math.floor(enemy.hp * difficultyMult));
-        enemy.maxHp = enemy.hp;
-        enemy.dmg = Math.max(2, Math.floor(enemy.dmg * difficultyMult));
-        enemy.loot = Math.floor(enemy.loot * difficultyMult);
-        if (isNight) {
-            enemy.isNocturnal = true;
-            enemy.loot = Math.floor((enemy.loot || 10) * 1.25);
-            if (Array.isArray(enemy.xp)) enemy.xp = [Math.ceil(enemy.xp[0] * 1.25), Math.ceil(enemy.xp[1] * 1.25)];
-            else enemy.xp = Math.ceil((enemy.xp || 5) * 1.25);
+        } else if (typeof window !== 'undefined' && window.SectorCreatures && typeof window.SectorCreatures.rollEnemy === 'function') {
+            enemy = window.SectorCreatures.rollEnemy(this);
         }
 
-        const fortuneLvl = this.getPerkLevel('fortune_finder');
-        if(fortuneLvl > 0) {
-            enemy.loot = Math.floor(enemy.loot * (1 + (fortuneLvl * 0.1)));
-        }
+        if (!enemy) {
+            let pool = []; 
+            let lvl = this.state.lvl; 
+            const dLvl = this.state.dungeonLevel || 0;
+            const dTier = dLvl > 0 ? (this.state.dungeonTier || 1) : 1;
+            const tierMult = dTier >= 3 ? 1.7 : (dTier === 2 ? 1.35 : 1);
+            let difficultyMult = (1 + (dLvl * 0.2)) * tierMult;
+            let biome = this.worldData[`${this.state.sector.x},${this.state.sector.y}`]?.biome || 'wasteland'; 
+            let zone = this.state.zone; 
+            
+            if(zone.includes("Supermarkt")) { pool = [this.monsters.raider, this.monsters.ghoul, this.monsters.wildDog, this.monsters.radRoach]; if(lvl >= 4) pool.push(this.monsters.protectron, this.monsters.superMutant); } 
+            else if (zone.includes("Höhle")) { pool = [this.monsters.moleRat, this.monsters.radScorpion, this.monsters.bloatfly, this.monsters.mirelurk, this.monsters.gecko]; if(lvl >= 5) pool.push(this.monsters.nightstalker, this.monsters.yaoGuai); if(lvl >= 6) pool.push(this.monsters.gulper); } 
+            else if (zone.includes("Militärbunker")) { pool = [this.monsters.superMutant, this.monsters.ghoul, this.monsters.raider, this.monsters.protectron]; if(lvl >= 6) pool.push(this.monsters.gunner, this.monsters.centaur); if(lvl >= 8) pool.push(this.monsters.sentryBot, this.monsters.deathclaw); }
+            else if (zone.includes("Funkturm")) { pool = [this.monsters.moleRat, this.monsters.raider, this.monsters.ghoul, this.monsters.protectron]; if(lvl >= 5) pool.push(this.monsters.superMutant, this.monsters.gunner); if(lvl >= 7) pool.push(this.monsters.sentryBot, this.monsters.deathclaw); }
+            else if (zone.includes("Raider-Lager")) { pool = [this.monsters.raider, this.monsters.wildDog, this.monsters.superMutant]; if(lvl >= 6) pool.push(this.monsters.gunner); }
+            else if (zone.includes("Geisterstadt")) { pool = [this.monsters.ghoul, this.monsters.centaur, this.monsters.superMutant, this.monsters.nightstalker, this.monsters.gulper, this.monsters.radScorpion]; if(lvl >= 7) pool.push(this.monsters.deathclaw); }
+            else if(biome === 'city') { pool = [this.monsters.raider, this.monsters.ghoul, this.monsters.wildDog]; if(lvl >= 5) pool.push(this.monsters.superMutant, this.monsters.gunner); if(lvl >= 6) pool.push(this.monsters.centaur); if(lvl >= 8) pool.push(this.monsters.deathclaw); } 
+            else if(biome === 'desert') { pool = [this.monsters.radScorpion, this.monsters.raider, this.monsters.moleRat, this.monsters.gecko]; if(lvl >= 5) pool.push(this.monsters.cazador); } 
+            else if(biome === 'jungle') { pool = [this.monsters.bloatfly, this.monsters.ghoul, this.monsters.wildDog]; if(lvl >= 4) pool.push(this.monsters.radScorpion, this.monsters.mirelurk, this.monsters.cazador); if(lvl >= 6) pool.push(this.monsters.gulper); } 
+            else if(biome === 'swamp') { pool = [this.monsters.bloatfly, this.monsters.moleRat, this.monsters.mirelurk]; if(lvl >= 5) pool.push(this.monsters.ghoul, this.monsters.gulper, this.monsters.cazador); if(lvl >= 7) pool.push(this.monsters.centaur); } 
+            else if(biome === 'forest' || biome === 'mountain') { pool = [this.monsters.wildDog, this.monsters.moleRat, this.monsters.radScorpion]; if(lvl >= 6) pool.push(this.monsters.yaoGuai, this.monsters.nightstalker); }
+            else { pool = [this.monsters.moleRat, this.monsters.radRoach, this.monsters.bloatfly, this.monsters.gecko]; if(lvl >= 2) pool.push(this.monsters.raider); if(lvl >= 3) pool.push(this.monsters.wildDog); if(lvl >= 5) pool.push(this.monsters.cazador); if(lvl >= 6) pool.push(this.monsters.yaoGuai, this.monsters.nightstalker); } 
+            
+            if(dLvl >= 3 && lvl >= 6 && Math.random() < 0.35) pool = [this.monsters.deathclaw];
+            else if(lvl >= 8 && Math.random() < 0.12) pool = [this.monsters.deathclaw]; 
+            const sx = this.state.sector ? this.state.sector.x : 5;
+            const sy = this.state.sector ? this.state.sector.y : 5;
+            const sectorDanger = (dLvl === 0 && typeof WorldGen !== 'undefined' && typeof WorldGen.getSectorDanger === 'function')
+                ? WorldGen.getSectorDanger(sx, sy)
+                : { minLvl: Math.max(1, dLvl * 2 - 1), maxLvl: Math.max(3, dLvl * 3 + 1), tier: dLvl >= 3 ? 'HOCH' : 'MITTEL' };
+            const isNight = (dLvl === 0 && window.WorldWeather && typeof window.WorldWeather.isNight === 'function')
+                ? window.WorldWeather.isNight(this.state) : false;
 
-        const isLegendary = Math.random() < 0.05; 
-        if(isLegendary) { 
-            enemy.isLegendary = true; 
-            enemy.name = "Legendäre " + enemy.name; 
-            enemy.hp *= 2; 
-            enemy.maxHp = enemy.hp; 
-            enemy.dmg = Math.floor(enemy.dmg*1.5); 
-            enemy.loot *= 3; 
-            if(Array.isArray(enemy.xp)) enemy.xp = [enemy.xp[0]*3, enemy.xp[1]*3]; 
+            if (isNight) {
+                if (this.monsters.ghoul && sectorDanger.maxLvl >= 3) pool.push(this.monsters.ghoul);
+                if (lvl >= 4 && sectorDanger.maxLvl >= 5 && this.monsters.nightstalker) pool.push(this.monsters.nightstalker);
+                if (lvl >= 4 && sectorDanger.maxLvl >= 4 && this.monsters.radScorpion) pool.push(this.monsters.radScorpion);
+            }
+            pool = pool.filter(m => m && m.name);
+
+            const maxAllowedMonsterLvl = dLvl > 0
+                ? Math.max(3, lvl + dLvl * 2)
+                : Math.max(2, sectorDanger.maxLvl || 2);
+            const areaPool = pool.filter(m => (m.minLvl || 1) <= maxAllowedMonsterLvl);
+            if (areaPool.length > 0) {
+                pool = areaPool;
+            } else {
+                const safeFallback = [this.monsters.radRoach, this.monsters.moleRat, this.monsters.wildDog, this.monsters.gecko]
+                    .filter(m => m && (m.minLvl || 1) <= maxAllowedMonsterLvl);
+                pool = safeFallback.length > 0 ? safeFallback : [this.monsters.radRoach];
+            }
+
+            if (dLvl === 0 && lvl <= 2 && sectorDanger.maxLvl <= 2) {
+                const starterPool = pool.filter(m => (m.minLvl || 1) <= 2);
+                if (starterPool.length > 0) pool = starterPool;
+            }
+            if(pool.length === 0) pool = [this.monsters.radRoach]; 
+
+            const template = pool[Math.floor(Math.random()*pool.length)]; 
+            const enemyId = Object.keys(this.monsters || {}).find(k => this.monsters[k] === template) || null;
+            enemy = { ...template }; 
+            if (enemyId && !enemy.id) enemy.id = enemyId;
+            enemy.level = Math.max(sectorDanger.minLvl || 1, Math.min(sectorDanger.maxLvl || 10, template.minLvl || 1));
+            if (dLvl === 0 && zone.includes("Geisterstadt")) {
+                const ghostVariants = {
+                    ghoul: "Leuchtender Nebel-Ghul",
+                    centaur: "Verstrahlter Geister-Zentaur",
+                    superMutant: "Nebel-Supermutant",
+                    gulper: "Katakomben-Schlinger",
+                    nightstalker: "Phantom-Nachtpirscher",
+                    radScorpion: "Leucht-Skorpion",
+                    deathclaw: "Geister-Alpha-Todeskralle"
+                };
+                if (ghostVariants[enemy.id]) {
+                    enemy.name = ghostVariants[enemy.id];
+                    enemy.isGhostMutant = true;
+                    enemy.drops = [...(enemy.drops || []), { id: 'nuclear_mat', c: 0.35 }];
+                }
+            }
+            if (dLvl === 0) {
+                if (sectorDanger.tier === 'SICHER' || sectorDanger.tier === 'NIEDRIG') difficultyMult *= 0.88;
+                else if (sectorDanger.tier === 'EXTREM') difficultyMult *= 1.15;
+            }
+            if(isNaN(difficultyMult)) difficultyMult = 1;
+            enemy.hp = Math.max(8, Math.floor(enemy.hp * difficultyMult));
+            enemy.maxHp = enemy.hp;
+            enemy.dmg = Math.max(2, Math.floor(enemy.dmg * difficultyMult));
+            enemy.loot = Math.floor(enemy.loot * difficultyMult);
+            if (isNight) {
+                enemy.isNocturnal = true;
+                enemy.loot = Math.floor((enemy.loot || 10) * 1.25);
+                if (Array.isArray(enemy.xp)) enemy.xp = [Math.ceil(enemy.xp[0] * 1.25), Math.ceil(enemy.xp[1] * 1.25)];
+                else enemy.xp = Math.ceil((enemy.xp || 5) * 1.25);
+            }
+
+            const fortuneLvl = this.getPerkLevel('fortune_finder');
+            if(fortuneLvl > 0) {
+                enemy.loot = Math.floor(enemy.loot * (1 + (fortuneLvl * 0.1)));
+            }
+
+            const isLegendary = Math.random() < 0.05; 
+            if(isLegendary) { 
+                enemy.isLegendary = true; 
+                enemy.name = "Legendäre " + enemy.name; 
+                enemy.hp *= 2; 
+                enemy.maxHp = enemy.hp; 
+                enemy.dmg = Math.floor(enemy.dmg*1.5); 
+                enemy.loot *= 3; 
+                if(Array.isArray(enemy.xp)) enemy.xp = [enemy.xp[0]*3, enemy.xp[1]*3]; 
+            }
         }
         
         if(typeof Combat !== 'undefined') { Combat.start(enemy); } 
