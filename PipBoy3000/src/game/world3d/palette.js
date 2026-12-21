@@ -46,6 +46,16 @@ export function getBiomePalette(biome) {
     return BIOME_PALETTES[biome] || BIOME_PALETTES.wasteland;
 }
 
+export function blendHexColors(hexA, hexB, t) {
+    const k = Math.max(0, Math.min(1, Number(t) || 0));
+    const rA = (hexA >> 16) & 255, gA = (hexA >> 8) & 255, bA = hexA & 255;
+    const rB = (hexB >> 16) & 255, gB = (hexB >> 8) & 255, bB = hexB & 255;
+    const r = Math.round(rA + (rB - rA) * k);
+    const g = Math.round(gA + (gB - gA) * k);
+    const b = Math.round(bA + (bB - bA) * k);
+    return (r << 16) | (g << 8) | b;
+}
+
 export function isTileKnown(state, x, y, mw, mh, expGrid) {
     if (!state) return false;
     if (state.inCityHub) {
@@ -142,6 +152,9 @@ export function createSharedAssets() {
             coneLow: new THREE.ConeGeometry(0.54, 1.45, 6),
             coneTall: new THREE.ConeGeometry(0.42, 2.05, 6),
             trunk: new THREE.CylinderGeometry(0.08, 0.11, 0.48, 5),
+            deadTrunk: new THREE.CylinderGeometry(0.055, 0.095, 0.72, 5),
+            reedBlade: new THREE.ConeGeometry(0.035, 0.34, 4),
+            scrapWreck: new THREE.BoxGeometry(0.42, 0.19, 0.26),
             pineLow: new THREE.ConeGeometry(0.38, 0.72, 6),
             pineHigh: new THREE.ConeGeometry(0.28, 0.62, 6),
             canopyRound: new THREE.IcosahedronGeometry(0.42, 1),
@@ -158,15 +171,18 @@ export function createSharedAssets() {
                 color: 0x0e7490,
                 emissive: 0x083344,
                 emissiveIntensity: 0.45,
-                roughness: 0.25,
-                metalness: 0.15,
+                roughness: 0.22,
+                metalness: 0.18,
                 transparent: true,
-                opacity: 0.88
+                opacity: 0.86
             }),
             road: new THREE.MeshStandardMaterial({ color: 0x3b3f44, roughness: 0.95, flatShading: true }),
             bridge: new THREE.MeshStandardMaterial({ color: 0x784c35, roughness: 0.85, flatShading: true }),
             wall: new THREE.MeshStandardMaterial({ color: 0x5c636a, roughness: 0.9, flatShading: true }),
             trunk: new THREE.MeshStandardMaterial({ color: 0x5c3e28, roughness: 0.92, flatShading: true }),
+            deadWood: new THREE.MeshStandardMaterial({ color: 0x4b4238, roughness: 0.96, flatShading: true }),
+            reed: new THREE.MeshStandardMaterial({ color: 0x5c7c32, roughness: 0.88, flatShading: true }),
+            rust: new THREE.MeshStandardMaterial({ color: 0x6b3a24, roughness: 0.92, metalness: 0.28, flatShading: true }),
             snowCap: new THREE.MeshStandardMaterial({ color: 0xdbeafe, roughness: 0.65, flatShading: true }),
             fogTile: new THREE.MeshStandardMaterial({ color: 0x07120a, roughness: 1, flatShading: true }),
             pebble: new THREE.MeshStandardMaterial({ color: 0x6b7280, roughness: 0.9, flatShading: true }),

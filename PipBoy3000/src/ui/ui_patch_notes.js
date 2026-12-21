@@ -32,6 +32,17 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.30',
+    datum: '2026-11-24',
+    title: 'Saubere 2D/3D-Höhenlandschaft, Ödland-Atmosphäre & 3D-Lichtkegel-Fix',
+    punkte: [
+      '3D-Taschenlampenkegel-Fix (`src/game/world3d_engine.js`): Die Geometrie von `flashConeMesh` ist nach `rotateX(-Math.PI/2)` nun exakt nach vorn (`-Z`) ausgerichtet, sodass der Lichtkegel am Boden exakt in Blickrichtung des Spielers und des Spotlights strahlt statt rückwärts.',
+      'Gemeinsames kontinuierliches Höhenfeld (`src/game/game_terrain.js`): `TerrainSystem.buildHeightGrid()` und `sampleHeight()` berechnen aus der Karte ein gecachtes `51×51`-Eckpunkt-Höhenfeld mit bilinearer Interpolation für glatte Hänge zwischen Ebene, Hügel (`h`), Bergpass (`^`), Gipfel (`Y`) und eingetieften Flussbetten (`~`), während Städte & POIs plan verankert bleiben.',
+      'Geschlossenes 3D-Vertex-Terrain (`src/game/world3d_engine.js`, `src/game/world3d/palette.js`): Das 3D-Diorama rendert statt isolierter Klötze ein zusammenhängendes Low-Poly-Gelände mit steigungsabhängiger Fels-/Böschungsfärbung, versenkten Flussbetten sowie Steigungen folgenden Überlandstraßen (`=`); Figuren, Begleiter, Kreaturen und Pfadmarker gleiten stufenlos über Hänge.',
+      'Weicher 2D-Höhenlift & Kontrast „lebendig, aber auch tot zugleich“ (`game_render.js`, `world3d_engine.js`): Gleitender 2D-Lauf-Lift, Hügel-Geröllrampen und Senken-Nebel; in kargen Ödland-Zonen stehen verdorrte Baumgerippe und Rostschrott, während an Flussufern sattes Moos, Schilf und lebendige Bäume überdauern.'
+    ]
+  },
+  {
     version: '15.29',
     datum: '2026-11-24',
     title: 'Lebende 3D-Sektor-Kreaturen, Boss-Telegraph-Aura, Begleiter-Duell & taktische 3D-Minispiele',
@@ -217,7 +228,7 @@ window.GameData.RELEASED_PATCHES = [
     punkte: [
       'Kein Schwarzbild mehr nach Kampf-Reload (`src/game/game_core.js`, `src/ui/ui_render_core.js`, `src/game/game_combat.js`): Lädt ein Spielstand mit aktivem Kampf (`view === \'combat\'` und lebendem Gegner), stellt `Game.init()` den Kampf direkt im `#view-container` wieder her statt in `UI.isCombatLocked(\'map\')` hängen zu bleiben; defekte Kampfstände ohne Gegner oder bei gescheitertem Template-Load fallen sauber auf die Karte zurück.',
       'Leer-Container-Schutz in `UI.switchView` & Abbruch-Cleanup in `Combat.start`: Blockiert ein laufender Kampf den Wechsel zu einer anderen Ansicht bei leerem `#view-container`, wird automatisch die Kampf-Ansicht nachgeladen; schlägt der Kampf-Template-Aufruf fehl, wird der Kampf-Lock wieder zurückgesetzt.',
-      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.29`, `app.css?v=15.29`, `app.js?v=15.29` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
+      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.30`, `app.css?v=15.30`, `app.js?v=15.30` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
     ]
   },
   {

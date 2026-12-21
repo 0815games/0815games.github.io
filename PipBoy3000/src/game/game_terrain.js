@@ -312,5 +312,169 @@ window.TerrainSystem = {
             accent,
             pathD
         };
+    },
+
+    // --- Gemeinsames kontinuierliches Eckpunkt-Höhenfeld (2D & 3D) ---
+    _HEIGHT_BASE_MAP: {
+        Y: 1.56,
+        '^': 1.04,
+        h: 0.56,
+        '~': -0.34,
+        b: -0.22,
+        p: -0.22,
+        '+': -0.02
+    },
+    _FLAT_HEIGHT_TILES: new Set(['C', 'V', 'R', 'A', 'L', '#', 'H', 'G', 'S', 'D', 'F', 'T', 'E', 'v', 'B', 'X', '!', 'Z', '+', '=', 'O', 'U', 'u', 'K', 'J', 'I']),
+    _heightGridCache: { sig: '', mw: 0, mh: 0, gw: 0, gh: 0, grid: null },
+
+    _hashTerrainLayout: function(map, mw, mh, isDungeon) {
+        let h = isDungeon ? 2166136269 : 2166136261;
+        for (let y = 0; y < mh; y++) {
+            const row = map[y];
+            if (!row) continue;
+            for (let x = 0; x < mw; x++) {
+                let c = typeof row === 'string' ? row.charCodeAt(x) : String(row[x] || '.').charCodeAt(0);
+                // Dynamische Akteurs-Marker wie M/W/N sollen das statische Höhenfeld nicht verzerren
+                if (c === 77 || c === 87 || c === 78) c = 46;
+                h ^= c;
+                h = Math.imul(h, 16777619);
+            }
+        }
+        return `${mw}x${mh}:${isDungeon ? 1 : 0}:${(h >>> 0).toString(36)}`;
+    },
+
+    _rawTileElevation: function(ch, isDungeon) {
+        if (isDungeon) return 0;
+        if (ch && Object.prototype.hasOwnProperty.call(this._HEIGHT_BASE_MAP, ch)) {
+            return this._HEIGHT_BASE_MAP[ch];
+        }
+        return 0;
+    },
+
+    buildHeightGrid: function(state) {
+        if (!state || !Array.isArray(state.currentMap) || !state.currentMap.length) return null;
+        const map = state.currentMap;
+        const mh = map.length;
+        const mw = (map[0] && map[0].length) || 50;
+        const isDungeon = Boolean((state.dungeonLevel || 0) > 0 || state.inCityHub);
+        const sig = this._hashTerrainLayout(map, mw, mh, isDungeon);
+        const cache = this._heightGridCache;
+        if (cache.sig === sig && cache.grid) return cache;
+
+        const gw = mw + 1;
+        const gh = mh + 1;
+        const grid = new Float32Array(gw * gh);
+
+        if (!isDungeon) {
+            const tileBase = new Float32Array(mw * mh);
+            const tileFlat = new Uint8Array(mw * mh);
+            const flatSet = this._FLAT_HEIGHT_TILES;
+            for (let y = 0; y < mh; y++) {
+                const row = map[y];
+                for (let x = 0; x < mw; x++) {
+                    const ch = (row && row[x]) || '.';
+                    const idx = y * mw + x;
+                    let base = this._rawTileElevation(ch, false);
+                    // Straßen auf Hügeln übernehmen die benachbarte Hügelhöhe sanft
+                    if (ch === '=') {
+                        let hillNeighbors = 0;
+                        let nCnt = 0;
+                        for (let dy = -1; dy <= 1; dy++) {
+                            const nr = map[y + dy];
+                            if (!nr) continue;
+                            for (let dx = -1; dx <= 1; dx++) {
+                                if (dx === 0 && dy === 0) continue;
+                                const nc = nr[x + dx];
+                                if (nc === 'h') hillNeighbors++;
+                                nCnt++;
+                            }
+                        }
+                        if (hillNeighbors >= 3 && nCnt > 0) base = 0.52;
+                    }
+                    tileBase[idx] = base;
+                    if (flatSet.has(ch) && ch !== '=') tileFlat[idx] = 1;
+                }
+            }
+
+            // Eckpunkt-Höhe = geglättetes Mittel der bis zu 4 angrenzenden Kacheln;
+            // Gebäude-/POI-/Brücken-Anker pinnen ihre Ecken auf sauberes Niveau (kein Schweben),
+            // während Wasser-Senken stärker gewichtet werden, damit schmale Flussläufe sichtbar vertieft bleiben.
+            for (let vy = 0; vy < gh; vy++) {
+                for (let vx = 0; vx < gw; vx++) {
+                    let sum = 0;
+                    let wSum = 0;
+                    let hasFlat = false;
+                    let flatSum = 0;
+                    let flatCnt = 0;
+                    for (let dy = -1; dy <= 0; dy++) {
+                        const ty = vy + dy;
+                        if (ty < 0 || ty >= mh) continue;
+                        for (let dx = -1; dx <= 0; dx++) {
+                            const tx = vx + dx;
+                            if (tx < 0 || tx >= mw) continue;
+                            const idx = ty * mw + tx;
+                            const h = tileBase[idx];
+                            const wt = h < -0.15 ? 2.2 : 1;
+                            sum += h * wt;
+                            wSum += wt;
+                            if (tileFlat[idx]) {
+                                hasFlat = true;
+                                flatSum += h;
+                                flatCnt++;
+                            }
+                        }
+                    }
+                    grid[vy * gw + vx] = hasFlat
+                        ? (flatSum / Math.max(1, flatCnt))
+                        : (wSum > 0 ? sum / wSum : 0);
+                }
+            }
+        }
+
+        cache.sig = sig;
+        cache.mw = mw;
+        cache.mh = mh;
+        cache.gw = gw;
+        cache.gh = gh;
+        cache.grid = grid;
+        return cache;
+    },
+
+    sampleHeight: function(state, fx, fy) {
+        const cache = this.buildHeightGrid(state);
+        if (!cache || !cache.grid) return 0;
+        const { mw, mh, gw, grid } = cache;
+        const cx = Math.max(0, Math.min(mw - 0.0001, Number(fx) || 0));
+        const cy = Math.max(0, Math.min(mh - 0.0001, Number(fy) || 0));
+        const x0 = Math.floor(cx);
+        const y0 = Math.floor(cy);
+        const u = cx - x0;
+        const v = cy - y0;
+        const h00 = grid[y0 * gw + x0] || 0;
+        const h10 = grid[y0 * gw + (x0 + 1)] || 0;
+        const h01 = grid[(y0 + 1) * gw + x0] || 0;
+        const h11 = grid[(y0 + 1) * gw + (x0 + 1)] || 0;
+        return (h00 * (1 - u) + h10 * u) * (1 - v) + (h01 * (1 - u) + h11 * u) * v;
+    },
+
+    getTileHeightSummary: function(state, tx, ty) {
+        const cache = this.buildHeightGrid(state);
+        if (!cache || !cache.grid) return { h00: 0, h10: 0, h01: 0, h11: 0, center: 0, min: 0, max: 0, slope: 0 };
+        const { mw, mh, gw, grid } = cache;
+        const x = Math.max(0, Math.min(mw - 1, Math.floor(tx)));
+        const y = Math.max(0, Math.min(mh - 1, Math.floor(ty)));
+        const h00 = grid[y * gw + x] || 0;
+        const h10 = grid[y * gw + (x + 1)] || 0;
+        const h01 = grid[(y + 1) * gw + x] || 0;
+        const h11 = grid[(y + 1) * gw + (x + 1)] || 0;
+        const min = Math.min(h00, h10, h01, h11);
+        const max = Math.max(h00, h10, h01, h11);
+        return {
+            h00, h10, h01, h11,
+            center: (h00 + h10 + h01 + h11) * 0.25,
+            min,
+            max,
+            slope: max - min
+        };
     }
 };

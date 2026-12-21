@@ -10,6 +10,7 @@ import {
     pseudoRand,
     hashMapStrings,
     getBiomePalette,
+    blendHexColors,
     isTileKnown,
     getArmorColors,
     getWeaponStyle,
@@ -274,6 +275,22 @@ class World3DController {
         return 0;
     }
 
+    _sampleTerrainHeight(fx, fy, game) {
+        const st = game && game.state;
+        if (!st || (st.dungeonLevel || 0) > 0 || st.inCityHub) return 0;
+        if (typeof window !== 'undefined' && window.TerrainSystem && typeof window.TerrainSystem.sampleHeight === 'function') {
+            return window.TerrainSystem.sampleHeight(st, fx, fy);
+        }
+        const map = st.currentMap;
+        if (!Array.isArray(map)) return 0;
+        const mw = (game && game.MAP_W) || 50;
+        const mh = (game && game.MAP_H) || 50;
+        const tx = Math.max(0, Math.min(mw - 1, Math.floor(fx)));
+        const ty = Math.max(0, Math.min(mh - 1, Math.floor(fy)));
+        const ch = map[ty] ? map[ty][tx] : '.';
+        return this._getTileElevationY(ch, false);
+    }
+
     isMounted() {
         return Boolean(this.mounted && this.container && this.container.parentElement);
     }
@@ -422,8 +439,9 @@ class World3DController {
         flashlight.target = flashTarget;
         scene.add(flashlight);
 
-        // Sichtbarer 3D-Taschenlampenkegel am Boden, damit der Lichtkegel im Nacht-/Dungeon-Modus klar erkennbar ist
-        const flashConeGeo = new THREE.CircleGeometry(9.5, 22, -Math.PI / 2 - Math.PI / 4.2, Math.PI / 2.1);
+        // Sichtbarer 3D-Taschenlampenkegel am Boden, damit der Lichtkegel im Nacht-/Dungeon-Modus klar erkennbar ist.
+        // Nach rotateX(-PI/2) zeigt lokales +Y der XY-Ebene in Richtung -Z (Blickrichtung des Spielers bei rot = 0).
+        const flashConeGeo = new THREE.CircleGeometry(9.5, 22, Math.PI / 2 - Math.PI / 4.2, Math.PI / 2.1);
         flashConeGeo.rotateX(-Math.PI / 2);
         const flashConeMesh = new THREE.Mesh(
             flashConeGeo,
@@ -749,7 +767,7 @@ class World3DController {
             const ch = row && row[tile.x];
             const isDungeon = (Game.state?.dungeonLevel || 0) > 0;
             if (this.hoverRing) {
-                const hoverY = this._getTileElevationY(ch, isDungeon) + 0.06;
+                const hoverY = this._sampleTerrainHeight(tile.x + 0.5, tile.y + 0.5, Game) + 0.08;
                 this.hoverRing.position.set(tile.x - mw / 2 + 0.5, hoverY, tile.y - mh / 2 + 0.5);
                 if (this.hoverRing.material && this.hoverRing.material.color) {
                     const ringCol = ch === 'M' ? 0xef4444
@@ -905,8 +923,20 @@ class World3DController {
             ? window.ExploredCodec.decodeGrid(st.explored[expKey], mw * mh)
             : null;
 
-        const floorPos = [];
-        const hillPos = [];
+        const hasWaterNeighbor = (tx, ty) => {
+            for (let dy = -1; dy <= 1; dy++) {
+                const nr = map[ty + dy];
+                if (!nr) continue;
+                for (let dx = -1; dx <= 1; dx++) {
+                    if (dx === 0 && dy === 0) continue;
+                    const nc = nr[tx + dx];
+                    if (nc === '~' || nc === 'b' || nc === 'p') return true;
+                }
+            }
+            return false;
+        };
+
+        const terrainCells = [];
         const fogPos = [];
         const roadPos = [];
         const waterPos = [];
@@ -915,10 +945,19 @@ class World3DController {
         const rockLowPos = [];
         const rockHighPos = [];
         const treePos = [];
+        const deadTreePos = [];
+        const reedPos = [];
+        const wreckPos = [];
         const pebblePos = [];
         const bushPos = [];
         const poiList = [];
         const bugSpots = [];
+
+        const isDryWasteland = !isDungeon && !inCityHub && (biome === 'wasteland' || biome === 'city' || biome === 'mountain' || biome === 'desert');
+        const tsRef = (!isDungeon && !inCityHub && typeof window !== 'undefined' && window.TerrainSystem && typeof window.TerrainSystem.getTileHeightSummary === 'function')
+            ? window.TerrainSystem
+            : null;
+        if (tsRef && typeof tsRef.buildHeightGrid === 'function') tsRef.buildHeightGrid(st);
 
         for (let y = 0; y < mh; y++) {
             const row = map[y];
@@ -932,40 +971,70 @@ class World3DController {
                     continue;
                 }
                 const ch = row[x];
+                const hInfo = tsRef
+                    ? tsRef.getTileHeightSummary(st, x, y)
+                    : { h00: 0, h10: 0, h01: 0, h11: 0, center: 0, min: 0, max: 0, slope: 0 };
+                const tileY = hInfo.center;
+                const nearWater = !isDungeon && hasWaterNeighbor(x, y);
+                terrainCells.push({ x, y, wx, wz, ch, hInfo, nearWater });
+
                 if (ch === '~' || ch === 'b' || ch === 'p') {
-                    waterPos.push({ x: wx, z: wz, isDeep: ch === '~' });
-                    if (pseudoRand(x * 11, y * 13) > 0.91 && bugSpots.length < 18) {
-                        bugSpots.push({ x: wx, y: 0.35, z: wz, flyer: true });
+                    waterPos.push({ x: wx, z: wz, isDeep: ch === '~', y: Math.max(-0.08, tileY + 0.16) });
+                    if (pseudoRand(x * 11, y * 13) > 0.90 && bugSpots.length < 22) {
+                        bugSpots.push({ x: wx, y: 0.25, z: wz, flyer: true });
                     }
                     continue;
                 }
                 if (ch === '+') {
-                    waterPos.push({ x: wx, z: wz, isDeep: true });
-                    bridgePos.push({ x: wx, z: wz });
+                    waterPos.push({ x: wx, z: wz, isDeep: true, y: Math.max(-0.10, tileY - 0.08) });
+                    bridgePos.push({ x: wx, z: wz, y: Math.max(0.02, tileY + 0.04) });
                     continue;
                 }
                 if (ch === 'h' && !isDungeon) {
-                    hillPos.push({ x: wx, z: wz, tx: x, ty: y });
                     const rH = pseudoRand(x + 3, y + 7);
-                    if (rH > 0.84) pebblePos.push({ x: wx + (rH - 0.88) * 2.5, z: wz + (pseudoRand(y, x) - 0.5) * 0.4, y: 0.62, tx: x, ty: y });
+                    if (rH > 0.80) {
+                        pebblePos.push({
+                            x: wx + (rH - 0.88) * 2.5,
+                            z: wz + (pseudoRand(y, x) - 0.5) * 0.4,
+                            y: tileY + 0.05,
+                            tx: x,
+                            ty: y
+                        });
+                    }
                     continue;
                 }
-                floorPos.push({ x: wx, z: wz, tx: x, ty: y });
-                if (ch === '.' || ch === '"' || ch === '_') {
+                if (ch === '.' || ch === '"' || ch === '_' || ch === ',' || ch === ';') {
                     const rD = pseudoRand(x * 3 + 1, y * 5 + 2);
-                    if (rD > 0.88) pebblePos.push({ x: wx + (rD - 0.92) * 3, z: wz + (pseudoRand(y, x) - 0.5) * 0.5, y: 0.05, tx: x, ty: y });
-                    else if (rD < 0.09 && biome !== 'city' && !isDungeon) bushPos.push({ x: wx + (pseudoRand(x, y) - 0.5) * 0.45, z: wz + (rD - 0.04) * 4, y: 0.12, tx: x, ty: y });
-                    else if (rD > 0.48 && rD < 0.505 && bugSpots.length < 18) {
-                        bugSpots.push({ x: wx, y: 0.06, z: wz, flyer: biome === 'swamp' || biome === 'jungle' });
+                    if (nearWater && rD > 0.48 && rD < 0.72) {
+                        reedPos.push({ x: wx + (rD - 0.6) * 1.4, z: wz + (pseudoRand(y, x) - 0.5) * 0.55, y: tileY, tx: x, ty: y });
+                    }
+                    if (rD > 0.88) {
+                        pebblePos.push({ x: wx + (rD - 0.92) * 3, z: wz + (pseudoRand(y, x) - 0.5) * 0.5, y: tileY + 0.04, tx: x, ty: y });
+                    } else if (rD < 0.09 && biome !== 'city' && !isDungeon) {
+                        bushPos.push({ x: wx + (pseudoRand(x, y) - 0.5) * 0.45, z: wz + (rD - 0.04) * 4, y: tileY + 0.11, tx: x, ty: y });
+                    } else if (((nearWater && rD > 0.74 && rD < 0.80) || (rD > 0.48 && rD < 0.505)) && bugSpots.length < 22) {
+                        bugSpots.push({ x: wx, y: tileY + 0.10, z: wz, flyer: nearWater || biome === 'swamp' || biome === 'jungle' });
                     }
                 }
-                if (ch === '=') roadPos.push({ x: wx, z: wz, tx: x, ty: y });
-                else if (ch === '#' || (isDungeon && ch === '^')) wallPos.push({ x: wx, z: wz, tx: x, ty: y });
-                else if (ch === '^') rockLowPos.push({ x: wx, z: wz, tx: x, ty: y });
-                else if (ch === 'Y') rockHighPos.push({ x: wx, z: wz, tx: x, ty: y });
-                else if (ch === 't') treePos.push({ x: wx, z: wz, tx: x, ty: y });
-                else if (['V', 'C', 'O', 'Z', 'G', 'S', 'H', 'A', 'R', 'K', 'N', 'X', 'B', '!', 'v', 'E'].includes(ch)) {
-                    poiList.push({ ch, x: wx, z: wz, tx: x, ty: y });
+                if (ch === '=') {
+                    roadPos.push({ x: wx, z: wz, tx: x, ty: y, hInfo });
+                    if (!isDungeon && !inCityHub && ((x * 17 + y * 29) & 63) === 7) {
+                        wreckPos.push({ x: wx, z: wz, y: tileY, tx: x, ty: y });
+                    }
+                } else if (ch === '#' || (isDungeon && ch === '^')) {
+                    wallPos.push({ x: wx, z: wz, y: tileY, tx: x, ty: y });
+                } else if (ch === '^') {
+                    rockLowPos.push({ x: wx, z: wz, y: tileY, tx: x, ty: y });
+                } else if (ch === 'Y') {
+                    rockHighPos.push({ x: wx, z: wz, y: tileY, tx: x, ty: y });
+                } else if (ch === 't') {
+                    if (isDryWasteland && !nearWater && pseudoRand(x * 7 + 3, y * 11 + 5) < 0.36) {
+                        deadTreePos.push({ x: wx, z: wz, y: tileY, tx: x, ty: y });
+                    } else {
+                        treePos.push({ x: wx, z: wz, y: tileY, tx: x, ty: y });
+                    }
+                } else if (['V', 'C', 'O', 'Z', 'G', 'S', 'H', 'A', 'R', 'K', 'N', 'X', 'B', '!', 'v', 'E'].includes(ch)) {
+                    poiList.push({ ch, x: wx, z: wz, y: tileY, tx: x, ty: y });
                 }
             }
         }
@@ -988,40 +1057,90 @@ class World3DController {
             return mesh;
         };
 
-        // 1. Boden
-        if (floorPos.length) {
-            const floorMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: isDungeon ? 0.82 : 0.94, flatShading: true });
-            const floorMesh = new THREE.InstancedMesh(this._sharedGeo.box1, floorMat, floorPos.length);
-            floorMesh.receiveShadow = true;
-            for (let i = 0; i < floorPos.length; i++) {
-                const it = floorPos[i];
-                const r = pseudoRand(it.tx, it.ty);
-                dummy.position.set(it.x, -0.25, it.z);
-                dummy.scale.set(1, 0.5, 1);
-                dummy.rotation.set(0, 0, 0);
-                dummy.updateMatrix();
-                floorMesh.setMatrixAt(i, dummy.matrix);
-                if (dungeonTheme) {
-                    colorHelper.setHex(r > 0.5 ? dungeonTheme.floorA : dungeonTheme.floorB);
-                } else {
-                    colorHelper.setHex(r > 0.5 ? pal.floor : pal.floorAlt);
-                }
-                floorMesh.setColorAt(i, colorHelper);
+        // 1. Geschlossenes, nahtloses Low-Poly-Vertex-Terrain mit Steigungs-, Ufer- & Höhenfärbung
+        if (terrainCells.length) {
+            const quadCount = terrainCells.length;
+            const skirtBottom = -0.58;
+            const edgeSet = new Set(terrainCells.map(c => `${c.x},${c.y}`));
+            const sideSkirts = [];
+            for (const c of terrainCells) {
+                if (!edgeSet.has(`${c.x},${c.y - 1}`)) sideSkirts.push({ x0: c.wx - 0.5, z0: c.wz - 0.5, y0: c.hInfo.h00, x1: c.wx + 0.5, z1: c.wz - 0.5, y1: c.hInfo.h10 });
+                if (!edgeSet.has(`${c.x},${c.y + 1}`)) sideSkirts.push({ x0: c.wx + 0.5, z0: c.wz + 0.5, y0: c.hInfo.h11, x1: c.wx - 0.5, z1: c.wz + 0.5, y1: c.hInfo.h01 });
+                if (!edgeSet.has(`${c.x - 1},${c.y}`)) sideSkirts.push({ x0: c.wx - 0.5, z0: c.wz + 0.5, y0: c.hInfo.h01, x1: c.wx - 0.5, z1: c.wz - 0.5, y1: c.hInfo.h00 });
+                if (!edgeSet.has(`${c.x + 1},${c.y}`)) sideSkirts.push({ x0: c.wx + 0.5, z0: c.wz - 0.5, y0: c.hInfo.h10, x1: c.wx + 0.5, z1: c.wz + 0.5, y1: c.hInfo.h11 });
             }
-            floorMesh.instanceMatrix.needsUpdate = true;
-            floorMesh.instanceColor.needsUpdate = true;
-            this.floorMesh = floorMesh;
-            this.staticGroup.add(floorMesh);
-        }
 
-        // 2. Hügel-Plateaus (h)
-        if (hillPos.length) {
-            const hillMat = new THREE.MeshStandardMaterial({ color: pal.hill, roughness: 0.88, flatShading: true });
-            this.hillMesh = buildInstances(hillPos, this._sharedGeo.hillTop, hillMat, (it, d) => {
-                d.position.set(it.x, 0.28, it.z);
-                d.scale.set(1, 1, 1);
-                d.rotation.set(0, 0, 0);
-            }, true, true);
+            const totalTris = (quadCount + sideSkirts.length) * 2;
+            const posArr = new Float32Array(totalTris * 9);
+            const colArr = new Float32Array(totalTris * 9);
+            let ptr = 0;
+
+            const pushTri = (ax, ay, az, bx, by, bz, cx, cy, cz, r, g, b) => {
+                posArr[ptr] = ax; posArr[ptr + 1] = ay; posArr[ptr + 2] = az;
+                posArr[ptr + 3] = bx; posArr[ptr + 4] = by; posArr[ptr + 5] = bz;
+                posArr[ptr + 6] = cx; posArr[ptr + 7] = cy; posArr[ptr + 8] = cz;
+                colArr[ptr] = r; colArr[ptr + 1] = g; colArr[ptr + 2] = b;
+                colArr[ptr + 3] = r; colArr[ptr + 4] = g; colArr[ptr + 5] = b;
+                colArr[ptr + 6] = r; colArr[ptr + 7] = g; colArr[ptr + 8] = b;
+                ptr += 9;
+            };
+
+            const valleyTint = blendHexColors(pal.floor, 0x16221c, 0.35);
+            const mossTint = blendHexColors(pal.floor, 0x3b6e2f, 0.45);
+            const bedTint = blendHexColors(pal.plinth, 0x0b222a, 0.55);
+
+            for (const c of terrainCells) {
+                const { wx, wz, ch, hInfo, nearWater, x, y } = c;
+                const r = pseudoRand(x, y);
+                let hex;
+                if (dungeonTheme) {
+                    hex = r > 0.5 ? dungeonTheme.floorA : dungeonTheme.floorB;
+                } else if (ch === '~' || ch === 'b' || ch === 'p') {
+                    hex = bedTint;
+                } else if (ch === 'Y' || ch === '^') {
+                    hex = blendHexColors(pal.rock, pal.hill, 0.25);
+                } else if (hInfo.slope > 0.26) {
+                    // Steile Böschung zwischen zwei Höhenstufen: natürlicher Fels-/Geröllübergang
+                    hex = blendHexColors(pal.hill, pal.rock, Math.min(0.85, hInfo.slope * 1.15));
+                } else if (ch === 'h' || hInfo.center > 0.36) {
+                    hex = blendHexColors(pal.hill, r > 0.5 ? pal.floorAlt : pal.hill, 0.28);
+                } else if (nearWater) {
+                    // Lebendiges Moosufer entlang von Flüssen/Seen
+                    hex = blendHexColors(r > 0.5 ? pal.floor : pal.floorAlt, mossTint, 0.46);
+                } else if (hInfo.center < -0.05) {
+                    hex = valleyTint;
+                } else {
+                    hex = r > 0.5 ? pal.floor : pal.floorAlt;
+                }
+                colorHelper.setHex(hex);
+                const xL = wx - 0.5, xR = wx + 0.5;
+                const zT = wz - 0.5, zB = wz + 0.5;
+                pushTri(xL, hInfo.h00, zT, xL, hInfo.h01, zB, xR, hInfo.h11, zB, colorHelper.r, colorHelper.g, colorHelper.b);
+                pushTri(xL, hInfo.h00, zT, xR, hInfo.h11, zB, xR, hInfo.h10, zT, colorHelper.r, colorHelper.g, colorHelper.b);
+            }
+
+            colorHelper.setHex(pal.plinth || 0x2b241d);
+            for (const s of sideSkirts) {
+                pushTri(s.x0, s.y0, s.z0, s.x0, skirtBottom, s.z0, s.x1, skirtBottom, s.z1, colorHelper.r, colorHelper.g, colorHelper.b);
+                pushTri(s.x0, s.y0, s.z0, s.x1, skirtBottom, s.z1, s.x1, s.y1, s.z1, colorHelper.r, colorHelper.g, colorHelper.b);
+            }
+
+            const terrainGeo = new THREE.BufferGeometry();
+            terrainGeo.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
+            terrainGeo.setAttribute('color', new THREE.BufferAttribute(colArr, 3));
+            if (typeof terrainGeo.computeVertexNormals === 'function') terrainGeo.computeVertexNormals();
+            const floorMat = new THREE.MeshStandardMaterial({
+                color: 0xffffff,
+                vertexColors: true,
+                roughness: isDungeon ? 0.84 : 0.94,
+                flatShading: true
+            });
+            const floorMesh = new THREE.Mesh(terrainGeo, floorMat);
+            floorMesh.receiveShadow = true;
+            floorMesh.castShadow = !isDungeon;
+            this.floorMesh = floorMesh;
+            this.hillMesh = floorMesh;
+            this.staticGroup.add(floorMesh);
         }
 
         // 3. Nebel
@@ -1031,12 +1150,30 @@ class World3DController {
             d.rotation.set(0, 0, 0);
         }, false, false);
 
-        // 4. Straßen, Straßenlaternen/Schrott, Brücken, Deko-Steine & Büsche
-        buildInstances(roadPos, this._sharedGeo.roadFlat, this._sharedMat.road, (it, d) => {
-            d.position.set(it.x, 0.03, it.z);
-            d.scale.set(1, 1, 1);
-            d.rotation.set(0, 0, 0);
-        }, false, true);
+        // 4. Höhenfolgende Straßen, Straßenlaternen, Ödland-Schrott, Brücken, Deko-Steine & Büsche
+        if (roadPos.length) {
+            const roadPosArr = new Float32Array(roadPos.length * 18);
+            let rPtr = 0;
+            const rLift = 0.045;
+            const pushRoadTri = (ax, ay, az, bx, by, bz, cx, cy, cz) => {
+                roadPosArr[rPtr++] = ax; roadPosArr[rPtr++] = ay; roadPosArr[rPtr++] = az;
+                roadPosArr[rPtr++] = bx; roadPosArr[rPtr++] = by; roadPosArr[rPtr++] = bz;
+                roadPosArr[rPtr++] = cx; roadPosArr[rPtr++] = cy; roadPosArr[rPtr++] = cz;
+            };
+            for (const rp of roadPos) {
+                const h = rp.hInfo || { h00: 0, h10: 0, h01: 0, h11: 0 };
+                const xL = rp.x - 0.45, xR = rp.x + 0.45;
+                const zT = rp.z - 0.45, zB = rp.z + 0.45;
+                pushRoadTri(xL, h.h00 + rLift, zT, xL, h.h01 + rLift, zB, xR, h.h11 + rLift, zB);
+                pushRoadTri(xL, h.h00 + rLift, zT, xR, h.h11 + rLift, zB, xR, h.h10 + rLift, zT);
+            }
+            const roadGeo = new THREE.BufferGeometry();
+            roadGeo.setAttribute('position', new THREE.BufferAttribute(roadPosArr, 3));
+            if (typeof roadGeo.computeVertexNormals === 'function') roadGeo.computeVertexNormals();
+            const roadMesh = new THREE.Mesh(roadGeo, this._sharedMat.road);
+            roadMesh.receiveShadow = true;
+            this.staticGroup.add(roadMesh);
+        }
         if (!isDungeon && roadPos.length) {
             const poleMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.55, roughness: 0.45, flatShading: true });
             const lampMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 1.1 });
@@ -1049,14 +1186,22 @@ class World3DController {
                     const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.065, 6, 5), lampMat);
                     lamp.position.set(0.36, 1.06, 0.36);
                     post.add(pole, lamp);
-                    post.position.set(rp.x, 0, rp.z);
+                    const rpY = rp.hInfo ? rp.hInfo.center : 0;
+                    post.position.set(rp.x, rpY, rp.z);
                     this.staticGroup.add(post);
                 }
             }
         }
+        if (wreckPos.length) {
+            buildInstances(wreckPos, this._sharedGeo.scrapWreck, this._sharedMat.rust, (it, d) => {
+                d.position.set(it.x + 0.32, it.y + 0.09, it.z - 0.28);
+                d.scale.set(1, 1, 1);
+                d.rotation.set(0.08, pseudoRand(it.tx, it.ty) * Math.PI, -0.06);
+            }, true, true);
+        }
 
         buildInstances(bridgePos, this._sharedGeo.bridgeDeck, this._sharedMat.bridge, (it, d) => {
-            d.position.set(it.x, 0.02, it.z);
+            d.position.set(it.x, it.y ?? 0.02, it.z);
             d.scale.set(1, 1, 1);
             d.rotation.set(0, 0, 0);
         }, true, true);
@@ -1077,19 +1222,28 @@ class World3DController {
                 d.rotation.set(0, pseudoRand(it.ty, it.tx) * 3, 0);
             }, true, true);
         }
+        if (reedPos.length) {
+            buildInstances(reedPos, this._sharedGeo.reedBlade, this._sharedMat.reed, (it, d) => {
+                const s = 0.85 + pseudoRand(it.tx, it.ty) * 0.55;
+                d.position.set(it.x, it.y + 0.14 * s, it.z);
+                d.scale.set(s, s, s);
+                d.rotation.set((pseudoRand(it.tx, 3) - 0.5) * 0.25, pseudoRand(it.ty, it.tx) * Math.PI, 0);
+            }, true, true);
+        }
 
-        // 5. Wasser
+        // 5. Wasser (flachere Platte auf tieferem Flussbett für erkennbare Uferkante)
         if (waterPos.length) {
             const wm = new THREE.InstancedMesh(this._sharedGeo.waterTile, this._sharedMat.water, waterPos.length);
             wm.receiveShadow = true;
             for (let i = 0; i < waterPos.length; i++) {
                 const it = waterPos[i];
-                dummy.position.set(it.x, it.isDeep ? -0.22 : -0.18, it.z);
-                dummy.scale.set(1, 1, 1);
+                const wy = Number.isFinite(it.y) ? it.y : (it.isDeep ? -0.10 : -0.08);
+                dummy.position.set(it.x, wy, it.z);
+                dummy.scale.set(1, 0.45, 1);
                 dummy.rotation.set(0, 0, 0);
                 dummy.updateMatrix();
                 wm.setMatrixAt(i, dummy.matrix);
-                this.entityCache.animatedWaterBase.push({ i, x: it.x, z: it.z, baseY: it.isDeep ? -0.22 : -0.18 });
+                this.entityCache.animatedWaterBase.push({ i, x: it.x, z: it.z, baseY: wy });
             }
             wm.instanceMatrix.needsUpdate = true;
             this.waterMesh = wm;
@@ -1104,40 +1258,55 @@ class World3DController {
             const hVar = dungeonTheme
                 ? (dungeonTheme.wallHeight * (0.92 + pseudoRand(it.tx, it.ty) * 0.16))
                 : (0.8 + pseudoRand(it.tx, it.ty) * 0.65);
-            d.position.set(it.x, (1.35 * hVar) / 2, it.z);
+            d.position.set(it.x, it.y + (1.35 * hVar) / 2, it.z);
             d.scale.set(1, hVar, 1);
             d.rotation.set(0, 0, 0);
         }, true, true);
 
-        // 7. Begehbare Bergpässe (^) & Gipfel (Y) als gestufte Fels-Terrassen (Plateau oben für den Spieler)
+        // 7. Begehbare Bergpässe (^) & Gipfel (Y) auf dem erhöhten Terrain-Massiv
         const rockMat = new THREE.MeshStandardMaterial({ color: pal.rock, roughness: 0.9, flatShading: true });
         this.rockLowMesh = buildInstances(rockLowPos, this._sharedGeo.rockPass, rockMat, (it, d) => {
-            d.position.set(it.x, 0.52, it.z);
-            d.scale.set(1, 1, 1);
+            d.position.set(it.x, Math.max(0.52, it.y * 0.56 + 0.12), it.z);
+            d.scale.set(1, 0.92, 1);
             d.rotation.set(0, pseudoRand(it.ty, it.tx) * Math.PI, 0);
         }, true, true);
 
         this.rockHighMesh = buildInstances(rockHighPos, this._sharedGeo.rockPeak, rockMat, (it, d) => {
-            d.position.set(it.x, 0.77, it.z);
-            d.scale.set(1, 1, 1);
+            d.position.set(it.x, Math.max(0.77, it.y * 0.55 + 0.15), it.z);
+            d.scale.set(1, 0.94, 1);
             d.rotation.set(0, pseudoRand(it.ty, it.tx) * Math.PI, 0);
         }, true, true);
 
         if (rockHighPos.length) {
-            // Schneekappen-Kragen am Gipfelrand, damit das Plateau oben begehbar & sichtbar bleibt
             buildInstances(rockHighPos, this._sharedGeo.pineHigh, this._sharedMat.snowCap, (it, d) => {
-                d.position.set(it.x - 0.16, 1.62, it.z - 0.14);
+                d.position.set(it.x - 0.16, Math.max(1.62, it.y + 0.14), it.z - 0.14);
                 d.scale.set(0.55, 0.48, 0.55);
                 d.rotation.set(0, pseudoRand(it.ty, it.tx) * Math.PI, 0);
             }, false, true);
         }
 
-        // 8. Biomspezifische Low-Poly-Bäume
+        // 8a. Verdorrte, tote Bäume im trockenen Ödland („lebendig, aber auch tot zugleich“)
+        if (deadTreePos.length) {
+            buildInstances(deadTreePos, this._sharedGeo.deadTrunk, this._sharedMat.deadWood, (it, d) => {
+                const s = 0.85 + pseudoRand(it.tx, it.ty) * 0.45;
+                d.position.set(it.x, it.y + 0.34 * s, it.z);
+                d.scale.set(s, s, s);
+                d.rotation.set((pseudoRand(it.tx, 5) - 0.5) * 0.28, pseudoRand(it.tx, it.ty) * Math.PI, (pseudoRand(it.ty, 9) - 0.5) * 0.24);
+            }, true, true);
+            buildInstances(deadTreePos, this._sharedGeo.deadTrunk, this._sharedMat.deadWood, (it, d) => {
+                const ang = pseudoRand(it.ty, it.tx) * Math.PI * 2;
+                d.position.set(it.x + Math.sin(ang) * 0.11, it.y + 0.56, it.z + Math.cos(ang) * 0.11);
+                d.scale.set(0.52, 0.56, 0.52);
+                d.rotation.set(0.78, ang, 0.35);
+            }, true, true);
+        }
+
+        // 8b. Lebende biomspezifische Low-Poly-Bäume
         if (treePos.length) {
             const foliageMat = new THREE.MeshStandardMaterial({ color: pal.tree, roughness: 0.85, flatShading: true });
             if (biome === 'desert') {
                 buildInstances(treePos, this._sharedGeo.trunk, this._sharedMat.trunk, (it, d) => {
-                    d.position.set(it.x, 0.45, it.z);
+                    d.position.set(it.x, it.y + 0.45, it.z);
                     d.scale.set(0.8, 1.9, 0.8);
                     d.rotation.set(0.08, pseudoRand(it.tx, it.ty) * Math.PI, 0);
                 }, true, true);
@@ -1145,62 +1314,62 @@ class World3DController {
                     const ang = (f * Math.PI) / 2;
                     buildInstances(treePos, this._sharedGeo.palmLeaf, foliageMat, (it, d) => {
                         const baseRot = pseudoRand(it.tx, it.ty) * Math.PI + ang;
-                        d.position.set(it.x + Math.sin(baseRot) * 0.24, 0.92, it.z + Math.cos(baseRot) * 0.24);
+                        d.position.set(it.x + Math.sin(baseRot) * 0.24, it.y + 0.92, it.z + Math.cos(baseRot) * 0.24);
                         d.scale.set(1, 1, 0.4);
                         d.rotation.set(0.95, baseRot, 0);
                     }, true, true);
                 }
             } else if (biome === 'wasteland' || biome === 'city') {
                 buildInstances(treePos, this._sharedGeo.trunk, this._sharedMat.trunk, (it, d) => {
-                    d.position.set(it.x, 0.36, it.z);
+                    d.position.set(it.x, it.y + 0.36, it.z);
                     d.scale.set(1.1, 1.5, 1.1);
                     d.rotation.set(0.12, pseudoRand(it.tx, it.ty) * Math.PI, 0);
                 }, true, true);
                 buildInstances(treePos, this._sharedGeo.canopyRound, foliageMat, (it, d) => {
                     const s = 0.72 + pseudoRand(it.tx, it.ty) * 0.3;
-                    d.position.set(it.x, 0.85, it.z);
+                    d.position.set(it.x, it.y + 0.85, it.z);
                     d.scale.set(s, s * 0.7, s);
                     d.rotation.set(0, pseudoRand(it.tx, it.ty) * Math.PI, 0);
                 }, true, true);
             } else if (biome === 'jungle' || biome === 'swamp') {
                 buildInstances(treePos, this._sharedGeo.trunk, this._sharedMat.trunk, (it, d) => {
-                    d.position.set(it.x, 0.32, it.z);
+                    d.position.set(it.x, it.y + 0.32, it.z);
                     d.scale.set(1.2, 1.35, 1.2);
                     d.rotation.set(0, 0, 0);
                 }, true, true);
                 buildInstances(treePos, this._sharedGeo.canopyRound, foliageMat, (it, d) => {
                     const s = 1.0 + pseudoRand(it.tx, it.ty) * 0.3;
-                    d.position.set(it.x, 0.82, it.z);
+                    d.position.set(it.x, it.y + 0.82, it.z);
                     d.scale.set(s * 1.1, s * 0.8, s * 1.1);
                     d.rotation.set(0, pseudoRand(it.tx, it.ty) * Math.PI, 0);
                 }, true, true);
                 buildInstances(treePos, this._sharedGeo.canopyRound, foliageMat, (it, d) => {
                     const s = 0.68 + pseudoRand(it.ty, it.tx) * 0.25;
-                    d.position.set(it.x + 0.12, 1.15, it.z - 0.1);
+                    d.position.set(it.x + 0.12, it.y + 1.15, it.z - 0.1);
                     d.scale.set(s, s * 0.8, s);
                     d.rotation.set(0, 0, 0);
                 }, true, true);
             } else {
                 buildInstances(treePos, this._sharedGeo.trunk, this._sharedMat.trunk, (it, d) => {
-                    d.position.set(it.x, 0.24, it.z);
+                    d.position.set(it.x, it.y + 0.24, it.z);
                     d.scale.set(1, 1, 1);
                     d.rotation.set(0, 0, 0);
                 }, true, true);
                 buildInstances(treePos, this._sharedGeo.pineLow, foliageMat, (it, d) => {
                     const s = 0.9 + pseudoRand(it.tx, it.ty) * 0.35;
-                    d.position.set(it.x, 0.68, it.z);
+                    d.position.set(it.x, it.y + 0.68, it.z);
                     d.scale.set(s, s, s);
                     d.rotation.set(0, pseudoRand(it.tx, it.ty) * Math.PI, 0);
                 }, true, true);
                 buildInstances(treePos, this._sharedGeo.pineHigh, foliageMat, (it, d) => {
                     const s = 0.88 + pseudoRand(it.tx, it.ty) * 0.35;
-                    d.position.set(it.x, 1.08, it.z);
+                    d.position.set(it.x, it.y + 1.08, it.z);
                     d.scale.set(s, s, s);
                     d.rotation.set(0, pseudoRand(it.ty, it.tx) * Math.PI, 0);
                 }, true, true);
                 buildInstances(treePos, this._sharedGeo.pineHigh, foliageMat, (it, d) => {
                     const s = 0.62 + pseudoRand(it.tx, it.ty) * 0.2;
-                    d.position.set(it.x, 1.42, it.z);
+                    d.position.set(it.x, it.y + 1.42, it.z);
                     d.scale.set(s, s, s);
                     d.rotation.set(0, pseudoRand(it.tx, it.ty) * Math.PI, 0);
                 }, true, true);
@@ -1212,7 +1381,7 @@ class World3DController {
             const g = (isDungeon && ['v', 'E', 'X', 'B'].includes(p.ch))
                 ? buildDungeonPoiProp(p.ch, st.dungeonType)
                 : this._createPoiProp(p.ch);
-            g.position.set(p.x, 0, p.z);
+            g.position.set(p.x, p.y ?? 0, p.z);
             this.staticGroup.add(g);
         }
 
@@ -1234,7 +1403,7 @@ class World3DController {
                 if (ev.type === 'buried_cache' && ev.triggered) continue;
                 const wx = ev.x - mw / 2 + 0.5;
                 const wz = ev.y - mh / 2 + 0.5;
-                const baseH = (map[ev.y] && map[ev.y][ev.x] === 'h') ? 0.58 : 0;
+                const baseH = this._sampleTerrainHeight(ev.x + 0.5, ev.y + 0.5, game);
                 if (ev.type === 'radio_tower') {
                     const tower = new THREE.Group();
                     const mast = new THREE.Mesh(
@@ -1558,8 +1727,7 @@ class World3DController {
                 const m = monsters[i];
                 const mInfo = m.info;
                 const entry = this.entityCache.monsters[i];
-                const tileForElev = (mInfo && mInfo.underTile) || (map[m.y] && map[m.y][m.x]);
-                entry.baseY = this._getTileElevationY(tileForElev, isDungeon);
+                entry.baseY = this._sampleTerrainHeight(m.x + 0.5, m.y + 0.5, game);
                 entry.targetX = m.x - mw / 2 + 0.5;
                 entry.targetZ = m.y - mh / 2 + 0.5;
                 entry.x = entry.targetX;
@@ -1600,7 +1768,7 @@ class World3DController {
             halo.rotation.x = Math.PI / 2;
             halo.position.y = 1.05;
             pg.add(halo);
-            const hLift = this._getTileElevationY(map[coopPartner.y] && map[coopPartner.y][coopPartner.x], isDungeon);
+            const hLift = this._sampleTerrainHeight(coopPartner.x + 0.5, coopPartner.y + 0.5, game);
             pg.position.set(coopPartner.x - mw / 2 + 0.5, hLift, coopPartner.y - mh / 2 + 0.5);
             this.dynamicGroup.add(pg);
         }
@@ -1611,7 +1779,7 @@ class World3DController {
         ].filter(Boolean);
         for (const spec of pingSpecs) {
             const pGrp = new THREE.Group();
-            const hLift = this._getTileElevationY(map[spec.ping.y] && map[spec.ping.y][spec.ping.x], isDungeon);
+            const hLift = this._sampleTerrainHeight(spec.ping.x + 0.5, spec.ping.y + 0.5, game);
             const ring = new THREE.Mesh(
                 new THREE.RingGeometry(0.28, 0.42, 20),
                 new THREE.MeshBasicMaterial({ color: spec.col, side: THREE.DoubleSide, transparent: true, opacity: 0.9 })
@@ -1634,8 +1802,7 @@ class World3DController {
             const mInfo = m.info || (Array.isArray(st.monsters) ? st.monsters.find(e => e && e.x === m.x && e.y === m.y) : null);
             const uid = (mInfo && mInfo.uid) ? mInfo.uid : `m_${m.x}_${m.y}`;
             const mg = this._buildMonsterGroup(m.x, m.y, mInfo || m);
-            const tileForElev = (mInfo && mInfo.underTile) || (map[m.y] && map[m.y][m.x]);
-            const hLift = this._getTileElevationY(tileForElev, isDungeon);
+            const hLift = this._sampleTerrainHeight(m.x + 0.5, m.y + 0.5, game);
             const ringCol = (m.isBoss || (mInfo && (mInfo.isBoss || mInfo.isLegendary))) ? 0xfacc15 : 0xef4444;
             const threatRing = new THREE.Mesh(
                 new THREE.RingGeometry(0.30, 0.44, 18),
@@ -1683,7 +1850,7 @@ class World3DController {
 
         for (const w of wanderers) {
             const wg = this._buildWandererGroup();
-            const hLift = this._getTileElevationY(map[w.y] && map[w.y][w.x], isDungeon);
+            const hLift = this._sampleTerrainHeight(w.x + 0.5, w.y + 0.5, game);
             wg.position.set(w.x - mw / 2 + 0.5, hLift, w.y - mh / 2 + 0.5);
             this.dynamicGroup.add(wg);
         }
@@ -1707,7 +1874,7 @@ class World3DController {
             cg.add(flame);
             this.entityCache.campFlames.push(flame);
 
-            const hLift = this._getTileElevationY(map[st.camp.y] && map[st.camp.y][st.camp.x], isDungeon);
+            const hLift = this._sampleTerrainHeight(st.camp.x + 0.5, st.camp.y + 0.5, game);
             const cx = st.camp.x - mw / 2 + 0.5;
             const cz = st.camp.y - mh / 2 + 0.5;
             cg.position.set(cx, hLift, cz);
@@ -2029,7 +2196,9 @@ class World3DController {
                     const pt = path[i];
                     const row = map[pt.y];
                     const ch = row ? row[pt.x] : '.';
-                    const y = this._getTileElevationY(ch, isDungeon) + 0.18;
+                    const sampledY = this._sampleTerrainHeight(pt.x + 0.5, pt.y + 0.5, game);
+                    const rawTileY = this._getTileElevationY(ch, isDungeon);
+                    const y = Math.max(sampledY, rawTileY * 0.72) + 0.16;
                     const wx = pt.x - mw / 2 + 0.5;
                     const wz = pt.y - mh / 2 + 0.5;
                     const marker = new THREE.Mesh(dotGeo, dotMat);
@@ -2079,7 +2248,7 @@ class World3DController {
         const pxInt = Math.max(0, Math.min(mw - 1, Math.round(vx)));
         const pyInt = Math.max(0, Math.min(mh - 1, Math.round(vy)));
         const curTile = map[pyInt] ? map[pyInt][pxInt] : '.';
-        const playerLift = this._getTileElevationY(curTile, isDungeon);
+        const playerLift = this._sampleTerrainHeight(vx + 0.5, vy + 0.5, game);
         const isMoving = Math.abs(vx - st.player.x) > 0.02 || Math.abs(vy - st.player.y) > 0.02
             || (this.lastPlayerPos.x !== null && (Math.abs(this.lastPlayerPos.x - vx) > 0.03 || Math.abs(this.lastPlayerPos.y - vy) > 0.03));
         this.lastPlayerPos.x = vx;
@@ -2090,9 +2259,7 @@ class World3DController {
         if (this.targetPulseRing) {
             const tp = this.targetPulseState;
             if (tp && timeMs < tp.until && (Math.abs(tp.x - st.player.x) + Math.abs(tp.y - st.player.y) > 0)) {
-                const tpRow = map[tp.y];
-                const tpCh = tpRow && tpRow[tp.x];
-                const tpLift = this._getTileElevationY(tpCh, isDungeon) + 0.08;
+                const tpLift = this._sampleTerrainHeight(tp.x + 0.5, tp.y + 0.5, game) + 0.08;
                 this.targetPulseRing.position.set(tp.x - mw / 2 + 0.5, tpLift, tp.y - mh / 2 + 0.5);
                 const leftFrac = Math.max(0, (tp.until - timeMs) / 2000);
                 const pulseScale = 0.8 + Math.sin(timeMs * 0.015) * 0.25;
@@ -2164,7 +2331,8 @@ class World3DController {
         if (this.entityCache.companions.length) {
             const c = this.entityCache.companions[0];
             const hoverY = c.userData.isBot ? Math.sin(timeMs * 0.005) * 0.08 : 0;
-            c.position.set(wx - 0.55, playerLift + hoverY, wz + 0.45);
+            const compLift = this._sampleTerrainHeight(vx - 0.05, vy + 0.95, game);
+            c.position.set(wx - 0.55, compLift + hoverY, wz + 0.45);
             c.rotation.y = -(st.player.rot || 0);
             if (c.userData.tail) {
                 c.userData.tail.rotation.y = Math.sin(timeMs * 0.016) * 0.45;
@@ -2180,7 +2348,7 @@ class World3DController {
                 const flashOn = this.flashlight.intensity > 0.05;
                 this.flashConeMesh.visible = flashOn;
                 if (flashOn) {
-                    this.flashConeMesh.position.set(wx, playerLift + 0.06, wz);
+                    this.flashConeMesh.position.set(wx, playerLift + 0.12, wz);
                     this.flashConeMesh.rotation.y = -pRot;
                 }
             }
@@ -2189,9 +2357,9 @@ class World3DController {
         if (this.waterMesh && this.entityCache.animatedWaterBase.length) {
             const d = new THREE.Object3D();
             for (const w of this.entityCache.animatedWaterBase) {
-                const wave = Math.sin(timeMs * 0.0028 + w.x * 0.7 + w.z * 0.5) * 0.035;
+                const wave = Math.sin(timeMs * 0.0028 + w.x * 0.7 + w.z * 0.5) * 0.025;
                 d.position.set(w.x, w.baseY + wave, w.z);
-                d.scale.set(1, 1, 1);
+                d.scale.set(1, 0.45, 1);
                 d.updateMatrix();
                 this.waterMesh.setMatrixAt(w.i, d.matrix);
             }
@@ -2224,9 +2392,10 @@ class World3DController {
             if (!Number.isFinite(mo.curY)) mo.curY = mo.baseY;
             mo.curX += (tx - mo.curX) * 0.18;
             mo.curZ += (tz - mo.curZ) * 0.18;
-            mo.curY += (mo.baseY - mo.curY) * 0.18;
             if (Math.abs(tx - mo.curX) < 0.01) mo.curX = tx;
             if (Math.abs(tz - mo.curZ) < 0.01) mo.curZ = tz;
+            const liveGroundY = this._sampleTerrainHeight(mo.curX + mw / 2, mo.curZ + mh / 2, game);
+            mo.curY += (liveGroundY - mo.curY) * 0.25;
             if (mo.uid) this._monsterVisualPos.set(mo.uid, { x: mo.curX, z: mo.curZ });
 
             const dx = wx - mo.curX;
