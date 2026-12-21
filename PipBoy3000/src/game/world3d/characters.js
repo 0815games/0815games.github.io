@@ -141,6 +141,20 @@ function buildWeaponGroup(state) {
             bat.rotation.x = -Math.PI / 2.8;
             bat.position.set(0, 0.11, -0.14);
             weaponGroup.add(bat);
+        } else if (wId.includes('shish') || wId.includes('flame')) {
+            const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.10, 6), mkStd(0xb91c1c, { roughness: 0.5 }));
+            tank.position.set(0.028, 0.02, -0.02);
+            weaponGroup.add(tank);
+            const blade = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.30, 0.052), mkStd(0xf97316, { emissive: 0xea580c, emissiveIntensity: 1.4, metalness: 0.5 }));
+            blade.rotation.x = -Math.PI / 3.2;
+            blade.position.set(0, 0.14, -0.12);
+            weaponGroup.add(blade);
+        } else if (wId.includes('ripper') || wId.includes('saw')) {
+            const motor = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.075, 0.12), mkStd(0xb91c1c, { metalness: 0.45 }));
+            motor.position.set(0, 0.04, -0.05);
+            const bar = new THREE.Mesh(new THREE.BoxGeometry(0.020, 0.055, 0.24), mkStd(0xd4d4d8, { metalness: 0.8, roughness: 0.25 }));
+            bar.position.set(0, 0.06, -0.18);
+            weaponGroup.add(motor, bar);
         } else {
             const blade = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.26, 0.048), mkStd(0xd4d4d8, { metalness: 0.85, roughness: 0.22 }));
             blade.rotation.x = -Math.PI / 3.2;
@@ -148,19 +162,30 @@ function buildWeaponGroup(state) {
             weaponGroup.add(blade);
         }
     } else if (style.kind === 'heavy') {
-        const body = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.12, 0.34), gunMat);
-        body.position.set(0, 0.02, -0.14);
-        const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.12, 8), brassMat);
-        drum.rotation.z = Math.PI / 2;
-        drum.position.set(0, -0.06, 0.04);
-        body.add(drum);
-        weaponGroup.add(body);
-        for (let i = 0; i < 3; i++) {
-            const ang = (i * Math.PI * 2) / 3;
-            const b = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.30, 5), mkStd(0x94a3b8, { metalness: 0.8, roughness: 0.25 }));
-            b.rotation.x = Math.PI / 2;
-            b.position.set(Math.cos(ang) * 0.028, 0.02 + Math.sin(ang) * 0.028, -0.36);
-            weaponGroup.add(b);
+        if (wId.includes('launcher') || wId.includes('fatman') || wId.includes('missile')) {
+            const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.56, 8), mkStd(0x3f6212, { metalness: 0.4, roughness: 0.5 }));
+            tube.rotation.x = Math.PI / 2;
+            tube.position.set(0, 0.08, -0.16);
+            const ring = new THREE.Mesh(new THREE.TorusGeometry(0.072, 0.016, 6, 12), brassMat);
+            ring.position.set(0, 0.08, -0.43);
+            const warhead = new THREE.Mesh(new THREE.SphereGeometry(0.048, 8, 6), glowMat);
+            warhead.position.set(0, 0.08, -0.44);
+            weaponGroup.add(tube, ring, warhead);
+        } else {
+            const body = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.12, 0.34), gunMat);
+            body.position.set(0, 0.02, -0.14);
+            const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.12, 8), brassMat);
+            drum.rotation.z = Math.PI / 2;
+            drum.position.set(0, -0.06, 0.04);
+            body.add(drum);
+            weaponGroup.add(body);
+            for (let i = 0; i < 3; i++) {
+                const ang = (i * Math.PI * 2) / 3;
+                const b = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.30, 5), mkStd(0x94a3b8, { metalness: 0.8, roughness: 0.25 }));
+                b.rotation.x = Math.PI / 2;
+                b.position.set(Math.cos(ang) * 0.028, 0.02 + Math.sin(ang) * 0.028, -0.36);
+                weaponGroup.add(b);
+            }
         }
     } else if (style.kind === 'flame') {
         const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.24, 8), mkStd(0xb91c1c, { roughness: 0.5 }));
@@ -175,29 +200,41 @@ function buildWeaponGroup(state) {
         pilot.position.set(0, 0.05, -0.41);
         weaponGroup.add(pilot);
     } else if (style.kind === 'pistol') {
-        const grip = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.072, 0.042), gripMat);
-        grip.position.set(0, -0.022, 0.015);
-        grip.rotation.x = 0.24;
-        weaponGroup.add(grip);
-        const magFoot = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.016, 0.046), brassMat);
-        magFoot.position.set(0, -0.058, 0.022);
-        weaponGroup.add(magFoot);
-        const guard = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.028, 0.044), gunMat);
-        guard.position.set(0, -0.002, -0.032);
-        weaponGroup.add(guard);
-        const slide = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.052, 0.175), gunMat);
-        slide.position.set(0, 0.036, -0.068);
-        weaponGroup.add(slide);
-        const muzzle = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.016, 0.055, 8), brassMat);
-        muzzle.rotation.x = Math.PI / 2;
-        muzzle.position.set(0, 0.040, -0.172);
-        weaponGroup.add(muzzle);
-        const sight = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.014, 0.022), glowMat);
-        sight.position.set(0, 0.066, -0.135);
-        weaponGroup.add(sight);
+        if (wId.includes('bow')) {
+            const stave = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.016, 6, 14, Math.PI * 0.85), gripMat);
+            stave.rotation.set(0, Math.PI / 2, -Math.PI * 0.42);
+            stave.position.set(0, 0.04, -0.10);
+            const arrow = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.34, 5), brassMat);
+            arrow.rotation.x = Math.PI / 2;
+            arrow.position.set(0, 0.04, -0.16);
+            weaponGroup.add(stave, arrow);
+        } else {
+            const grip = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.072, 0.042), gripMat);
+            grip.position.set(0, -0.022, 0.015);
+            grip.rotation.x = 0.24;
+            weaponGroup.add(grip);
+            const magFoot = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.016, 0.046), brassMat);
+            magFoot.position.set(0, -0.058, 0.022);
+            weaponGroup.add(magFoot);
+            const guard = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.028, 0.044), gunMat);
+            guard.position.set(0, -0.002, -0.032);
+            weaponGroup.add(guard);
+            const slide = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.052, 0.175), gunMat);
+            slide.position.set(0, 0.036, -0.068);
+            weaponGroup.add(slide);
+            const muzzle = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.016, 0.055, 8), brassMat);
+            muzzle.rotation.x = Math.PI / 2;
+            muzzle.position.set(0, 0.040, -0.172);
+            weaponGroup.add(muzzle);
+            const sight = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.014, 0.022), glowMat);
+            sight.position.set(0, 0.066, -0.135);
+            weaponGroup.add(sight);
+        }
     } else {
+        const isShotgun = wId.includes('shotgun') || wId.includes('scatter');
+        const isSniper = wId.includes('sniper') || wId.includes('gauss') || wId.includes('rail');
         const isLong = style.kind === 'rifle' || (style.kind === 'energy' && (wId.includes('rifle') || wId.includes('gauss') || wId.includes('laser')));
-        const len = isLong ? 0.42 : 0.23;
+        const len = isSniper ? 0.54 : (isLong ? 0.42 : 0.23);
         const grip = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.075, 0.044), gripMat);
         grip.position.set(0, -0.02, 0.02);
         grip.rotation.x = 0.2;
@@ -206,21 +243,31 @@ function buildWeaponGroup(state) {
             const stock = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.068, 0.14), gripMat);
             stock.position.set(0, 0.02, 0.07);
             weaponGroup.add(stock);
-            const handguard = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.046, 0.14), gripMat);
+            const handguard = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.046, 0.14), isShotgun ? brassMat : gripMat);
             handguard.position.set(0, 0.024, -0.22);
             weaponGroup.add(handguard);
         }
         const receiver = new THREE.Mesh(new THREE.BoxGeometry(0.046, 0.072, len * 0.55), gunMat);
         receiver.position.set(0, 0.036, -len * 0.22);
         weaponGroup.add(receiver);
-        const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.019, len * 0.65, 8), gunMat);
-        barrel.rotation.x = Math.PI / 2;
-        barrel.position.set(0, 0.048, -len * 0.62);
-        weaponGroup.add(barrel);
-        if (isLong) {
-            const scope = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.13, 6), brassMat);
+        if (isShotgun) {
+            // Schrotflinte: Doppel-Lauf + Unterrohr-Magazin
+            for (const py of [0.054, 0.022]) {
+                const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, len * 0.68, 8), gunMat);
+                bar.rotation.x = Math.PI / 2;
+                bar.position.set(0, py, -len * 0.62);
+                weaponGroup.add(bar);
+            }
+        } else {
+            const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.019, len * 0.65, 8), gunMat);
+            barrel.rotation.x = Math.PI / 2;
+            barrel.position.set(0, 0.048, -len * 0.62);
+            weaponGroup.add(barrel);
+        }
+        if (isSniper || (isLong && !isShotgun)) {
+            const scope = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, isSniper ? 0.18 : 0.13, 6), brassMat);
             scope.rotation.x = Math.PI / 2;
-            scope.position.set(0, 0.095, -0.10);
+            scope.position.set(0, 0.095, -0.11);
             weaponGroup.add(scope);
         }
         if (style.glow) {
@@ -404,7 +451,7 @@ export function buildPlayerGroup(state) {
     }
 
     // 4. Rucksack / Fusionspack (kontextabhängig je back-Slot oder Power-Armor)
-    if (isPower) {
+    if (isPower || backId.includes('jet')) {
         const powerPack = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.26, 0.14), mkStd(0x64748b, { metalness: 0.6, roughness: 0.35 }));
         powerPack.position.set(0, 0.50, 0.175);
         g.add(powerPack);
@@ -416,10 +463,18 @@ export function buildPlayerGroup(state) {
             vent.position.set(sx * 0.09, 0.64, 0.18);
             vent.rotation.x = 0.28;
             g.add(vent);
+            if (backId.includes('jet')) {
+                const nozzle = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.09, 6), mkStd(0x38bdf8, { emissive: 0x0ea5e9, emissiveIntensity: 1.7 }));
+                nozzle.position.set(sx * 0.09, 0.34, 0.19);
+                nozzle.rotation.x = Math.PI;
+                g.add(nozzle);
+            }
         }
     } else {
         const bpCol = backId.includes('military') || backId.includes('expedition') ? 0x365314
-            : (backId.includes('metal') ? 0x64748b : 0x78350f);
+            : (backId.includes('stealth') ? 0x1e293b
+            : (backId.includes('medic') ? 0xe2e8f0
+            : (backId.includes('metal') ? 0x64748b : 0x78350f)));
         const bpScale = backId.includes('expedition') || backId.includes('cargo') ? 1.25 : 1.0;
         const pack = new THREE.Mesh(new THREE.BoxGeometry(0.20 * bpScale, 0.22 * bpScale, 0.11 * bpScale), mkStd(bpCol, { roughness: 0.82 }));
         pack.position.set(0, 0.48, 0.165);
@@ -429,6 +484,18 @@ export function buildPlayerGroup(state) {
         roll.rotation.z = Math.PI / 2;
         roll.position.set(0, 0.60, 0.165);
         g.add(roll);
+        if (backId.includes('medic')) {
+            const cMat = mkStd(0xef4444, { emissive: 0xef4444, emissiveIntensity: 1.1 });
+            const c1 = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.028, 0.02), cMat);
+            c1.position.set(0, 0.48, 0.225);
+            const c2 = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.09, 0.02), cMat);
+            c2.position.set(0, 0.48, 0.225);
+            g.add(c1, c2);
+        } else if (backId.includes('stealth')) {
+            const prism = new THREE.Mesh(new THREE.OctahedronGeometry(0.042, 0), mkStd(0xa855f7, { emissive: 0xa855f7, emissiveIntensity: 1.6 }));
+            prism.position.set(0, 0.50, 0.23);
+            g.add(prism);
+        }
         if (backId.includes('expedition') || backId.includes('military')) {
             const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.008, 0.26, 4), mkStd(0x94a3b8, { metalness: 0.7 }));
             ant.position.set(0.08, 0.72, 0.18);
@@ -1185,13 +1252,21 @@ export function buildMonsterGroup(x, y, enemyInfo = null) {
                 g.add(leg);
             }
         }
-        const tailBase = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.26, 6), shell);
-        tailBase.position.set(0, 0.34, 0.20);
-        tailBase.rotation.x = -0.5;
-        g.add(tailBase);
-        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), sting);
-        bulb.position.set(0, 0.50, 0.06);
-        g.add(bulb);
+        const tailGroup = new THREE.Group();
+        for (const [ty, tz, r] of [[0.24, 0.20, 0.045], [0.36, 0.25, 0.042], [0.47, 0.20, 0.038], [0.53, 0.11, 0.036]]) {
+            const seg = new THREE.Mesh(new THREE.SphereGeometry(r, 7, 5), shell);
+            seg.position.set(0, ty, tz);
+            tailGroup.add(seg);
+        }
+        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.062, 8, 6), sting);
+        bulb.position.set(0, 0.54, 0.02);
+        tailGroup.add(bulb);
+        const barb = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.13, 5), mkStd(0x18181b, { roughness: 0.3 }));
+        barb.rotation.x = -Math.PI / 1.85;
+        barb.position.set(0, 0.50, -0.06);
+        tailGroup.add(barb);
+        g.add(tailGroup);
+        g.userData.tail = tailGroup;
     } else if (arch === 'cazador' || arch === 'bloatfly') {
         const isCaz = arch === 'cazador';
         const bodyMat = mkStd(isCaz ? 0x18181b : 0x3f6212, { roughness: 0.55 });
@@ -1231,6 +1306,14 @@ export function buildMonsterGroup(x, y, enemyInfo = null) {
         body.position.set(0, 0.12, 0.02);
         body.castShadow = true;
         g.add(body);
+        const wingCoverMat = mkStd(0xa16207, { transparent: true, opacity: 0.84, roughness: 0.42 });
+        for (const sx of [-1, 1]) {
+            const elytron = new THREE.Mesh(new THREE.SphereGeometry(0.11, 7, 5), wingCoverMat);
+            elytron.scale.set(0.62, 0.22, 1.55);
+            elytron.position.set(sx * 0.065, 0.17, 0.06);
+            elytron.rotation.y = sx * -0.14;
+            g.add(elytron);
+        }
         const head = new THREE.Mesh(new THREE.SphereGeometry(0.08, 7, 5), belly);
         head.position.set(0, 0.11, -0.22);
         g.add(head);
@@ -1453,24 +1536,56 @@ export function buildMonsterGroup(x, y, enemyInfo = null) {
             const eye = new THREE.Mesh(new THREE.SphereGeometry(0.022 * sc, 5, 4), mkStd(eyeCol, { emissive: eyeCol, emissiveIntensity: 1.5 }));
             eye.position.set(sx * 0.055 * sc, 0.37 * sc, -0.32 * sc);
             g.add(eye);
-
+            if (isNight) {
+                const fang = new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.055, 4), mkStd(0xfef3c7));
+                fang.rotation.x = Math.PI;
+                fang.position.set(sx * 0.030, 0.26, -0.39);
+                g.add(fang);
+            }
+        }
+        // Echte 4-Bein-Pivots (quadLegs) + Pfoten/Krallen für flüssigen Sektor-Laufzyklus
+        const quadLegs = [];
+        for (const [lx, lz, front] of [[-0.11, -0.10, true], [0.11, -0.10, true], [-0.11, 0.11, false], [0.11, 0.11, false]]) {
             const legG = new THREE.Group();
-            legG.position.set(sx * 0.11 * sc, 0.20 * sc, -0.08 * sc);
+            legG.position.set(lx * sc, 0.20 * sc, lz * sc);
             const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.038 * sc, 0.028 * sc, 0.20 * sc, 5), mat);
             leg.position.set(0, -0.10 * sc, 0);
+            leg.castShadow = true;
             legG.add(leg);
+            const paw = new THREE.Mesh(
+                new THREE.BoxGeometry(0.062 * sc, 0.028 * sc, 0.078 * sc),
+                isYao ? mkStd(0x1c1917, { roughness: 0.7 }) : mat
+            );
+            paw.position.set(0, -0.195 * sc, -0.018 * sc);
+            legG.add(paw);
             g.add(legG);
-            if (sx < 0) g.userData.legL = legG;
-            else g.userData.legR = legG;
+            quadLegs.push({ pivot: legG, phase: (lx < 0 ? 0 : Math.PI) + (front ? 0 : Math.PI * 0.7) });
         }
-        const tail = new THREE.Mesh(
-            new THREE.ConeGeometry(isNight ? 0.045 : 0.032, isMole ? 0.22 : 0.30, 5),
-            isNight ? mkStd(0xfacc15, { emissive: 0xca8a04, emissiveIntensity: 0.5 }) : mat
-        );
-        tail.position.set(0, 0.26 * sc, 0.28 * sc);
-        tail.rotation.x = -1.0;
-        g.add(tail);
-        g.userData.tail = tail;
+        g.userData.quadLegs = quadLegs;
+        g.userData.legL = quadLegs[0].pivot;
+        g.userData.legR = quadLegs[1].pivot;
+
+        if (isNight) {
+            const rattleGroup = new THREE.Group();
+            rattleGroup.position.set(0, 0.26, 0.26);
+            const rattleMat = mkStd(0xfacc15, { emissive: 0xca8a04, emissiveIntensity: 0.75 });
+            for (let k = 0; k < 3; k++) {
+                const seg = new THREE.Mesh(new THREE.SphereGeometry(0.038 - k * 0.007, 6, 5), rattleMat);
+                seg.position.set(0, 0.05 + k * 0.04, 0.06 + k * 0.05);
+                rattleGroup.add(seg);
+            }
+            g.add(rattleGroup);
+            g.userData.tail = rattleGroup;
+        } else {
+            const tail = new THREE.Mesh(
+                new THREE.ConeGeometry(0.032, isMole ? 0.22 : 0.30, 5),
+                mat
+            );
+            tail.position.set(0, 0.26 * sc, 0.28 * sc);
+            tail.rotation.x = -1.0;
+            g.add(tail);
+            g.userData.tail = tail;
+        }
     }
 
     if (isBoss || isLeg) {

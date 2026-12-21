@@ -1520,13 +1520,28 @@ export function buildTownWalkableProps(staticGroup, entityCache, gameState, mw =
             lock.position.set(0.45, 0.65, 0.74);
             g.add(pallet, crateA, crateB, topCrate, lock);
         } else if (st.kind === 'spring') {
+            const stoneRim = new THREE.Mesh(
+                new THREE.CylinderGeometry(1.05, 1.15, 0.24, 12),
+                sandWallMat
+            );
+            stoneRim.position.y = 0.12;
+            const poolWater = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.86, 0.86, 0.12, 12),
+                new THREE.MeshStandardMaterial({ color: 0x0ea5e9, emissive: 0x0284c7, emissiveIntensity: 0.9, roughness: 0.2 })
+            );
+            poolWater.position.y = 0.20;
             const poolRing = new THREE.Mesh(
-                new THREE.TorusGeometry(0.85, 0.14, 6, 14),
-                new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x06b6d4, emissiveIntensity: 1.15 })
+                new THREE.TorusGeometry(0.85, 0.08, 6, 14),
+                new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x06b6d4, emissiveIntensity: 1.25 })
             );
             poolRing.rotation.x = Math.PI / 2;
-            poolRing.position.y = 0.12;
-            g.add(poolRing);
+            poolRing.position.y = 0.25;
+            const mistCrystal = new THREE.Mesh(
+                new THREE.OctahedronGeometry(0.18, 0),
+                new THREE.MeshStandardMaterial({ color: 0x7dd3fc, emissive: 0x38bdf8, emissiveIntensity: 1.6 })
+            );
+            mistCrystal.position.y = 0.65;
+            g.add(stoneRim, poolWater, poolRing, mistCrystal);
         } else if (st.kind === 'ghost_reactor') {
             const base = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.9, 1.2, 8), darkMetalMat);
             base.position.y = 0.6;
@@ -1535,17 +1550,42 @@ export function buildTownWalkableProps(staticGroup, entityCache, gameState, mw =
                 new THREE.MeshStandardMaterial({ color: 0x4ade80, emissive: 0x39ff14, emissiveIntensity: 1.75 })
             );
             core.position.y = 1.65;
-            g.add(base, core);
+            const topCap = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.35, 0.45, 8), steelMat);
+            topCap.position.y = 3.05;
+            const collar = new THREE.Mesh(
+                new THREE.TorusGeometry(1.05, 0.10, 6, 14),
+                new THREE.MeshStandardMaterial({ color: 0x39ff14, emissive: 0x39ff14, emissiveIntensity: 1.5 })
+            );
+            collar.rotation.x = Math.PI / 2;
+            collar.position.y = 2.1;
+            for (let f = 0; f < 4; f++) {
+                const ang = (f * Math.PI) / 2;
+                const fin = new THREE.Mesh(new THREE.BoxGeometry(0.24, 2.1, 0.48), steelMat);
+                fin.position.set(Math.cos(ang) * 1.15, 1.85, Math.sin(ang) * 1.15);
+                fin.rotation.y = -ang;
+                g.add(fin);
+            }
+            g.add(base, core, topCap, collar);
         } else if (st.kind === 'ghost_terminal') {
             const consoleMesh = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.9, 1.4), darkMetalMat);
             consoleMesh.position.y = 0.95;
+            const desk = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.22, 1.35), steelMat);
+            desk.position.set(1.05, 0.82, 0);
+            desk.rotation.z = -0.25;
             const screen = new THREE.Mesh(
                 new THREE.BoxGeometry(1.1, 0.65, 0.1),
                 new THREE.MeshStandardMaterial({ color: 0xc084fc, emissive: 0xa855f7, emissiveIntensity: 1.5 })
             );
-            screen.position.set(0.92, 1.25, 0);
+            screen.position.set(0.92, 1.32, 0);
             screen.rotation.y = Math.PI / 2;
-            g.add(consoleMesh, screen);
+            const led = new THREE.Mesh(
+                new THREE.BoxGeometry(0.10, 0.12, 0.18),
+                new THREE.MeshStandardMaterial({ color: 0x39ff14, emissive: 0x39ff14, emissiveIntensity: 1.7 })
+            );
+            led.position.set(0.95, 1.75, 0.42);
+            const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.95, 5), steelMat);
+            ant.position.set(-0.55, 2.35, -0.45);
+            g.add(consoleMesh, desk, screen, led, ant);
         } else if (st.kind === 'ghost_locker') {
             const bank = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.1, 2.6), steelMat);
             bank.position.y = 1.05;

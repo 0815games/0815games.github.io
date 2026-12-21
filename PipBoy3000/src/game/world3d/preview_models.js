@@ -1335,10 +1335,17 @@ export function buildCookingPotPreviewContent(root, cookMethod = 'grill') {
     ring.position.y = -0.43;
     g.add(ring);
 
-    // Holzscheite + Glut
+    // 6er-Steinkreis + gekreuzte Holzscheite + 2-Schicht-Flamme
+    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x57534e, roughness: 0.92, flatShading: true });
+    for (let s = 0; s < 6; s++) {
+        const a = (s * Math.PI * 2) / 6;
+        const stn = new THREE.Mesh(new THREE.DodecahedronGeometry(0.085, 0), stoneMat);
+        stn.position.set(Math.cos(a) * 0.36, -0.40, Math.sin(a) * 0.36);
+        g.add(stn);
+    }
     const logMat = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.92, flatShading: true });
     for (let i = 0; i < 4; i++) {
-        const log = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.62, 6), logMat);
+        const log = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 0.56, 6), logMat);
         log.rotation.z = Math.PI / 2;
         log.rotation.y = (i * Math.PI) / 4;
         log.position.y = -0.36;
@@ -1346,52 +1353,116 @@ export function buildCookingPotPreviewContent(root, cookMethod = 'grill') {
     }
 
     const flame = new THREE.Mesh(
-        new THREE.ConeGeometry(0.24, 0.44, 6),
-        new THREE.MeshStandardMaterial({ color: flameCol, emissive: flameCol, emissiveIntensity: 1.8, transparent: true, opacity: 0.9 })
+        new THREE.ConeGeometry(0.22, 0.42, 6),
+        new THREE.MeshStandardMaterial({ color: flameCol, emissive: flameCol, emissiveIntensity: 1.85, transparent: true, opacity: 0.88 })
     );
-    flame.position.y = -0.12;
+    flame.position.y = -0.14;
+    const flameCore = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.11, 0),
+        new THREE.MeshStandardMaterial({
+            color: method === 'chemistry' ? 0xbef264 : 0xfef08a,
+            emissive: method === 'chemistry' ? 0x84cc16 : 0xfacc15,
+            emissiveIntensity: 2.1
+        })
+    );
+    flameCore.position.y = -0.06;
+    flame.add(flameCore);
     g.add(flame);
+
+    const ironMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.65, roughness: 0.38, flatShading: true });
 
     if (method === 'chemistry') {
         const stand = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.26, 0.30, 0.08, 12),
-            new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.7, roughness: 0.3 })
+            new THREE.CylinderGeometry(0.28, 0.32, 0.07, 12),
+            new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.72, roughness: 0.3 })
         );
-        stand.position.y = 0.08;
+        stand.position.y = 0.06;
         g.add(stand);
-        const flask = new THREE.Mesh(
-            new THREE.SphereGeometry(0.24, 12, 10),
-            new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x06b6d4, emissiveIntensity: 1.1, roughness: 0.2 })
+        const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.64, 6), ironMat);
+        rod.position.set(-0.24, 0.34, 0);
+        g.add(rod);
+        const flaskMain = new THREE.Mesh(
+            new THREE.SphereGeometry(0.22, 12, 10),
+            new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x06b6d4, emissiveIntensity: 1.15, roughness: 0.18, transparent: true, opacity: 0.9 })
         );
-        flask.position.y = 0.32;
-        g.add(flask);
+        flaskMain.position.set(0, 0.28, 0);
+        const neck = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.06, 0.08, 0.18, 8),
+            new THREE.MeshStandardMaterial({ color: 0xbae6fd, roughness: 0.2, transparent: true, opacity: 0.75 })
+        );
+        neck.position.set(0, 0.50, 0);
+        const sideFlask = new THREE.Mesh(
+            new THREE.ConeGeometry(0.14, 0.26, 8),
+            new THREE.MeshStandardMaterial({ color: 0x4ade80, emissive: 0x39ff14, emissiveIntensity: 1.25, roughness: 0.2 })
+        );
+        sideFlask.position.set(0.28, 0.22, 0.08);
+        const tube = new THREE.Mesh(
+            new THREE.TorusGeometry(0.16, 0.018, 6, 12, Math.PI),
+            new THREE.MeshStandardMaterial({ color: 0x86efac, emissive: 0x22c55e, emissiveIntensity: 0.8 })
+        );
+        tube.position.set(0.14, 0.54, 0.04);
+        g.add(flaskMain, neck, sideFlask, tube);
     } else if (method === 'kettle' || method === 'smoker') {
+        for (let t = 0; t < 3; t++) {
+            const a = (t * Math.PI * 2) / 3;
+            const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.024, 0.62, 5), ironMat);
+            leg.position.set(Math.cos(a) * 0.36, -0.08, Math.sin(a) * 0.36);
+            leg.rotation.set(Math.sin(a) * 0.22, 0, -Math.cos(a) * 0.22);
+            g.add(leg);
+        }
         const pot = new THREE.Mesh(
             new THREE.CylinderGeometry(0.36, 0.28, 0.36, 12),
-            new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.6, roughness: 0.4, flatShading: true })
+            ironMat
         );
         pot.position.y = 0.22;
         g.add(pot);
+        for (const sx of [-1, 1]) {
+            const handle = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.018, 5, 10, Math.PI), ironMat);
+            handle.position.set(sx * 0.34, 0.26, 0);
+            handle.rotation.z = sx * -Math.PI / 2;
+            g.add(handle);
+        }
         const lid = new THREE.Mesh(
             new THREE.CylinderGeometry(0.24, 0.37, 0.12, 12),
             new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.65, roughness: 0.35 })
         );
         lid.position.y = 0.44;
-        g.add(lid);
+        const knob = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.6 }));
+        knob.position.y = 0.54;
+        g.add(lid, knob);
     } else {
-        // Grillrost + Steak
+        // Dreibein-Grillrost + gegrilltes Steak mit Bratstreifen
+        for (let t = 0; t < 3; t++) {
+            const a = (t * Math.PI * 2) / 3;
+            const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, 0.56, 5), ironMat);
+            leg.position.set(Math.cos(a) * 0.40, -0.14, Math.sin(a) * 0.40);
+            leg.rotation.set(Math.sin(a) * 0.15, 0, -Math.cos(a) * 0.15);
+            g.add(leg);
+        }
         const grate = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.46, 0.46, 0.04, 14),
+            new THREE.CylinderGeometry(0.46, 0.46, 0.036, 14),
             new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.7, roughness: 0.35 })
         );
         grate.position.y = 0.08;
         g.add(grate);
+        for (const gz of [-0.20, -0.07, 0.07, 0.20]) {
+            const bar = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.022, 0.024), ironMat);
+            bar.position.set(0, 0.105, gz);
+            g.add(bar);
+        }
         const steak = new THREE.Mesh(
             new THREE.DodecahedronGeometry(0.22, 0),
             new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.72, flatShading: true })
         );
-        steak.scale.set(1.25, 0.52, 0.92);
-        steak.position.y = 0.18;
+        steak.scale.set(1.28, 0.50, 0.92);
+        steak.position.y = 0.19;
+        const searMat = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.9 });
+        for (const sx of [-0.09, 0.04]) {
+            const sear = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.02, 0.24), searMat);
+            sear.position.set(sx, 0.26, 0);
+            sear.rotation.y = 0.35;
+            g.add(sear);
+        }
         g.add(steak);
     }
 
@@ -1449,48 +1520,91 @@ export function buildCaravanPreviewContent(root) {
     const g = new THREE.Group();
 
     const plinth = new THREE.Mesh(
-        new THREE.CylinderGeometry(1.05, 1.2, 0.16, 14),
+        new THREE.CylinderGeometry(1.18, 1.32, 0.16, 16),
         new THREE.MeshStandardMaterial({ color: 0x4b3a26, roughness: 0.92, flatShading: true })
     );
     plinth.position.y = -0.45;
     g.add(plinth);
 
+    const trailRing = new THREE.Mesh(
+        new THREE.TorusGeometry(1.14, 0.024, 8, 28),
+        new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xd97706, emissiveIntensity: 1.35 })
+    );
+    trailRing.rotation.x = Math.PI / 2;
+    trailRing.position.y = -0.35;
+    g.add(trailRing);
+
     const cart = new THREE.Mesh(
-        new THREE.BoxGeometry(0.95, 0.44, 0.62),
+        new THREE.BoxGeometry(0.88, 0.38, 0.56),
         new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.85, flatShading: true })
     );
-    cart.position.set(-0.22, -0.02, -0.15);
+    cart.position.set(-0.34, -0.06, -0.14);
     g.add(cart);
 
     const tarp = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.34, 0.34, 0.92, 6, 1, false, 0, Math.PI),
+        new THREE.CylinderGeometry(0.30, 0.30, 0.84, 6, 1, false, 0, Math.PI),
         new THREE.MeshStandardMaterial({ color: 0xe7e5e4, roughness: 0.9, flatShading: true })
     );
     tarp.rotation.z = Math.PI / 2;
-    tarp.position.set(-0.22, 0.20, -0.15);
+    tarp.position.set(-0.34, 0.14, -0.14);
     g.add(tarp);
 
-    for (const [wx, wz] of [[-0.55, 0.19], [0.12, 0.19], [-0.55, -0.49], [0.12, -0.49]]) {
+    for (const [wx, wz] of [[-0.64, 0.17], [-0.04, 0.17], [-0.64, -0.45], [-0.04, -0.45]]) {
         const wheel = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.18, 0.18, 0.06, 10),
+            new THREE.CylinderGeometry(0.16, 0.16, 0.055, 10),
             new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.85 })
         );
         wheel.rotation.x = Math.PI / 2;
-        wheel.position.set(wx, -0.19, wz);
+        wheel.position.set(wx, -0.21, wz);
         g.add(wheel);
     }
 
-    const lantern = new THREE.Mesh(
-        new THREE.OctahedronGeometry(0.09, 0),
-        new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xfacc15, emissiveIntensity: 1.8 })
+    // Deichsel + zweiköpfiges Zug-Brahmin mit Packtaschen
+    const yoke = new THREE.Mesh(
+        new THREE.BoxGeometry(0.32, 0.04, 0.05),
+        new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.88 })
     );
-    lantern.position.set(0.32, 0.25, 0.14);
+    yoke.position.set(0.20, -0.12, -0.14);
+    g.add(yoke);
+
+    const brahmin = new THREE.Group();
+    const hideMat = new THREE.MeshStandardMaterial({ color: 0x7c4a32, roughness: 0.88, flatShading: true });
+    const packMat = new THREE.MeshStandardMaterial({ color: 0xa16207, roughness: 0.85, flatShading: true });
+    const hornMat = new THREE.MeshStandardMaterial({ color: 0xe7e5e4, roughness: 0.6, flatShading: true });
+    const bBody = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.24, 0.26), hideMat);
+    bBody.position.set(0, 0.26, 0);
+    const saddle = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, 0.34), packMat);
+    saddle.position.set(-0.02, 0.30, 0);
+    brahmin.add(bBody, saddle);
+    for (const [lx, lz] of [[-0.14, -0.09], [0.14, -0.09], [-0.14, 0.09], [0.14, 0.09]]) {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.18, 0.06), hideMat);
+        leg.position.set(lx, 0.09, lz);
+        brahmin.add(leg);
+    }
+    for (const hz of [-0.09, 0.09]) {
+        const head = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, 0.11), hideMat);
+        head.position.set(0.27, 0.30, hz);
+        const hornL = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.08, 4), hornMat);
+        hornL.position.set(0.28, 0.38, hz - 0.04);
+        const hornR = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.08, 4), hornMat);
+        hornR.position.set(0.28, 0.38, hz + 0.04);
+        brahmin.add(head, hornL, hornR);
+    }
+    brahmin.position.set(0.48, -0.37, -0.14);
+    brahmin.rotation.y = -0.22;
+    g.add(brahmin);
+
+    const lantern = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.085, 0),
+        new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xfacc15, emissiveIntensity: 1.85 })
+    );
+    lantern.position.set(0.14, 0.22, 0.14);
     g.add(lantern);
 
     const trader = buildWandererGroup(0xd97706, 0x451a03);
-    trader.position.set(0.45, -0.37, 0.22);
+    trader.position.set(0.24, -0.37, 0.38);
     trader.rotation.y = Math.PI - 0.35;
-    trader.scale.setScalar(0.75);
+    trader.scale.setScalar(0.74);
     g.add(trader);
     tryAttachOptionalGlb('poi:caravan', g, { targetHeight: 1.25, baseY: -0.37 });
 
@@ -1519,69 +1633,143 @@ export function buildWorldPoiPreviewContent(root, poiKind = 'chest') {
     scanRing.position.y = -0.35;
     g.add(scanRing);
 
+    let flameMesh = null;
+
     if (kind === 'terminal') {
-        const stand = new THREE.Mesh(
-            new THREE.BoxGeometry(0.45, 0.65, 0.42),
-            new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.55, roughness: 0.45, flatShading: true })
+        const metalMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.58, roughness: 0.42, flatShading: true });
+        const stand = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.62, 0.44), metalMat);
+        stand.position.y = -0.06;
+        const deck = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.10, 0.32), metalMat);
+        deck.position.set(0, 0.22, 0.22);
+        deck.rotation.x = 0.28;
+        const keys = new THREE.Mesh(
+            new THREE.BoxGeometry(0.46, 0.04, 0.18),
+            new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6 })
         );
-        stand.position.y = -0.05;
+        keys.position.set(0, 0.26, 0.24);
+        keys.rotation.x = 0.28;
         const head = new THREE.Mesh(
-            new THREE.BoxGeometry(0.56, 0.42, 0.44),
+            new THREE.BoxGeometry(0.58, 0.44, 0.46),
             new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.45, roughness: 0.45, flatShading: true })
         );
-        head.position.set(0, 0.46, 0.02);
+        head.position.set(0, 0.48, 0.02);
         const crtTex = createTerminalCrtTexture();
         const crt = new THREE.Mesh(
-            new THREE.BoxGeometry(0.42, 0.28, 0.04),
+            new THREE.BoxGeometry(0.44, 0.29, 0.04),
             new THREE.MeshStandardMaterial({
                 color: crtTex ? 0xffffff : 0x39ff14,
                 map: crtTex || null,
                 emissive: 0x39ff14,
                 emissiveMap: crtTex || null,
-                emissiveIntensity: 1.5
+                emissiveIntensity: 1.55
             })
         );
-        crt.position.set(0, 0.46, 0.24);
-        g.add(stand, head, crt);
+        crt.position.set(0, 0.48, 0.25);
+        const led = new THREE.Mesh(
+            new THREE.BoxGeometry(0.06, 0.04, 0.04),
+            new THREE.MeshStandardMaterial({ color: 0x39ff14, emissive: 0x39ff14, emissiveIntensity: 1.8 })
+        );
+        led.position.set(0.20, 0.28, 0.24);
+        const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.02, 0.30, 6), metalMat);
+        ant.position.set(-0.22, 0.84, -0.10);
+        g.add(stand, deck, keys, head, crt, led, ant);
     } else if (kind === 'water') {
         const rim = new THREE.Mesh(
-            new THREE.TorusGeometry(0.62, 0.14, 8, 16),
+            new THREE.CylinderGeometry(0.46, 0.52, 0.34, 10),
             new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9, flatShading: true })
         );
-        rim.rotation.x = Math.PI / 2;
-        rim.position.y = -0.18;
+        rim.position.y = -0.20;
         const pool = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.56, 0.56, 0.16, 16),
-            new THREE.MeshStandardMaterial({ color: 0x0284c7, emissive: 0x38bdf8, emissiveIntensity: 1.1, transparent: true, opacity: 0.88 })
+            new THREE.CylinderGeometry(0.36, 0.36, 0.08, 12),
+            new THREE.MeshStandardMaterial({ color: 0x0ea5e9, emissive: 0x0284c7, emissiveIntensity: 0.95, roughness: 0.22 })
         );
-        pool.position.y = -0.22;
-        const drop = new THREE.Mesh(
-            new THREE.OctahedronGeometry(0.16, 0),
-            new THREE.MeshStandardMaterial({ color: 0x7dd3fc, emissive: 0x38bdf8, emissiveIntensity: 1.6 })
+        pool.position.y = -0.06;
+        const postMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.85, flatShading: true });
+        for (const sx of [-1, 1]) {
+            const post = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.68, 0.08), postMat);
+            post.position.set(sx * 0.34, 0.16, 0);
+            g.add(post);
+        }
+        const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.78, 6), postMat);
+        axle.rotation.z = Math.PI / 2;
+        axle.position.y = 0.28;
+        const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.24, 5), new THREE.MeshStandardMaterial({ color: 0xd6d3d1 }));
+        rope.position.y = 0.14;
+        const bucket = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.09, 0.07, 0.14, 8),
+            new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.85, flatShading: true })
         );
-        drop.position.y = 0.35;
-        g.add(rim, pool, drop);
+        bucket.position.y = 0.02;
+        const cap = new THREE.Mesh(
+            new THREE.ConeGeometry(0.58, 0.36, 4),
+            new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.85, flatShading: true })
+        );
+        cap.rotation.y = Math.PI / 4;
+        cap.position.y = 0.62;
+        g.add(rim, pool, axle, rope, bucket, cap);
     } else if (kind === 'camp') {
         const tent = new THREE.Mesh(
-            new THREE.ConeGeometry(0.62, 0.72, 4),
+            new THREE.ConeGeometry(0.56, 0.68, 4),
             new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.88, flatShading: true })
         );
         tent.rotation.y = Math.PI / 4;
-        tent.position.set(-0.2, -0.02, -0.1);
-        const flame = new THREE.Mesh(
-            new THREE.OctahedronGeometry(0.16, 0),
-            new THREE.MeshStandardMaterial({ color: 0xfb923c, emissive: 0xf97316, emissiveIntensity: 2.0 })
+        tent.position.set(-0.22, -0.02, -0.14);
+        const entry = new THREE.Mesh(
+            new THREE.ConeGeometry(0.22, 0.40, 3),
+            new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.95 })
         );
-        flame.position.set(0.38, -0.14, 0.28);
-        g.add(tent, flame);
+        entry.position.set(-0.22, -0.16, 0.12);
+        const bedroll = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.075, 0.075, 0.36, 7),
+            new THREE.MeshStandardMaterial({ color: 0x3f6212, roughness: 0.9 })
+        );
+        bedroll.rotation.z = Math.PI / 2;
+        bedroll.position.set(-0.22, -0.30, 0.32);
+        const crate = new THREE.Mesh(
+            new THREE.BoxGeometry(0.28, 0.22, 0.22),
+            new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.82, flatShading: true })
+        );
+        crate.position.set(-0.56, -0.26, 0.18);
+        crate.rotation.y = 0.3;
+        const fx = 0.36, fz = 0.22;
+        const stoneMat = new THREE.MeshStandardMaterial({ color: 0x57534e, roughness: 0.92, flatShading: true });
+        for (let s = 0; s < 6; s++) {
+            const a = (s * Math.PI * 2) / 6;
+            const stn = new THREE.Mesh(new THREE.DodecahedronGeometry(0.06, 0), stoneMat);
+            stn.position.set(fx + Math.cos(a) * 0.18, -0.33, fz + Math.sin(a) * 0.18);
+            g.add(stn);
+        }
+        const flame = new THREE.Mesh(
+            new THREE.ConeGeometry(0.14, 0.30, 6),
+            new THREE.MeshStandardMaterial({ color: 0xfb923c, emissive: 0xf97316, emissiveIntensity: 1.95, transparent: true, opacity: 0.9 })
+        );
+        flame.position.set(fx, -0.20, fz);
+        const flameCore = new THREE.Mesh(
+            new THREE.OctahedronGeometry(0.075, 0),
+            new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 2.15 })
+        );
+        flameCore.position.y = -0.04;
+        flame.add(flameCore);
+        flameMesh = flame;
+        g.add(tent, entry, bedroll, crate, flame);
     } else if (kind === 'wanderer') {
         const fig = buildWandererGroup(0x0284c7, 0x1e293b);
-        fig.position.y = -0.37;
+        fig.position.set(-0.10, -0.37, 0);
         fig.rotation.y = Math.PI;
-        fig.scale.setScalar(1.05);
-        g.add(fig);
+        fig.scale.setScalar(1.02);
+        const post = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.035, 0.042, 0.72, 6),
+            new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.88 })
+        );
+        post.position.set(0.48, -0.01, -0.10);
+        const sign = new THREE.Mesh(
+            new THREE.BoxGeometry(0.30, 0.10, 0.04),
+            new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.8 })
+        );
+        sign.position.set(0.54, 0.24, -0.10);
+        sign.rotation.y = -0.3;
+        g.add(fig, post, sign);
     } else {
-        // Schatz-/Schrottkiste mit goldenem Glimmen
         const box = new THREE.Mesh(
             new THREE.BoxGeometry(0.92, 0.48, 0.62),
             new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.78, flatShading: true })
@@ -1592,20 +1780,36 @@ export function buildWorldPoiPreviewContent(root, poiKind = 'chest') {
             new THREE.MeshStandardMaterial({ color: 0xca8a04, metalness: 0.7, roughness: 0.3 })
         );
         band.position.y = 0.05;
+        const clasp = new THREE.Mesh(
+            new THREE.BoxGeometry(0.16, 0.14, 0.06),
+            new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.75, roughness: 0.25 })
+        );
+        clasp.position.set(0, 0.03, 0.33);
         const lid = new THREE.Mesh(
             new THREE.BoxGeometry(0.94, 0.14, 0.64),
             new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.72, flatShading: true })
         );
-        lid.position.set(0, 0.25, -0.18);
-        lid.rotation.x = -0.45;
+        lid.position.set(0, 0.26, -0.18);
+        lid.rotation.x = -0.52;
+        const capsStack = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.11, 0.11, 0.10, 8),
+            new THREE.MeshStandardMaterial({ color: 0xef4444, metalness: 0.5, roughness: 0.35 })
+        );
+        capsStack.position.set(-0.18, 0.14, 0.06);
+        const bottle = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.06, 0.08, 0.22, 8),
+            new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x0ea5e9, emissiveIntensity: 1.2 })
+        );
+        bottle.position.set(0.18, 0.18, 0.04);
+        bottle.rotation.z = -0.25;
         const glow = new THREE.Mesh(
-            new THREE.OctahedronGeometry(0.14, 0),
+            new THREE.OctahedronGeometry(0.13, 0),
             new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xfacc15, emissiveIntensity: 2.0 })
         );
-        glow.position.y = 0.35;
-        g.add(box, band, lid, glow);
+        glow.position.y = 0.42;
+        g.add(box, band, clasp, lid, capsStack, bottle, glow);
     }
 
     root.add(g);
-    return { kind: `poi_${kind}`, itemMesh: g, scanRing };
+    return { kind: `poi_${kind}`, itemMesh: g, scanRing, ...(flameMesh ? { flame: flameMesh } : {}) };
 }

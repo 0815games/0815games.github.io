@@ -2001,14 +2001,70 @@ class World3DController {
             this.entityCache.towerLights.push({ mesh: flare, baseY: 1.08, phase: 1.3 });
             return g;
         }
-        if (ch === 'v' || ch === 'E') {
-            const col = ch === 'E' ? 0x22d3ee : 0xa855f7;
-            const m = new THREE.Mesh(
-                this._sharedGeo.beacon,
-                new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 1.0, flatShading: true })
+        if (ch === 'v') {
+            // 3D-Bunkerluke / Abstiegsleiter in tiefere Ebene
+            const rim = new THREE.Mesh(
+                new THREE.TorusGeometry(0.42, 0.08, 6, 12),
+                new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.48, roughness: 0.55, flatShading: true })
             );
-            m.position.y = 0.55;
-            g.add(m);
+            rim.rotation.x = Math.PI / 2;
+            rim.position.y = 0.08;
+            const shaft = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.34, 0.34, 0.08, 12),
+                new THREE.MeshStandardMaterial({ color: 0x090d16, emissive: 0x7e22ce, emissiveIntensity: 0.8 })
+            );
+            shaft.position.y = 0.05;
+            const railMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.65, roughness: 0.35 });
+            for (const rx of [-0.14, 0.14]) {
+                const rail = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.66, 0.05), railMat);
+                rail.position.set(rx, 0.34, -0.08);
+                rail.rotation.x = 0.22;
+                g.add(rail);
+            }
+            for (const ry of [0.16, 0.30, 0.44, 0.58]) {
+                const rung = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.038, 0.042), railMat);
+                rung.position.set(0, ry, -0.08 - (ry - 0.34) * 0.22);
+                g.add(rung);
+            }
+            const downOrb = new THREE.Mesh(
+                this._sharedGeo.beacon,
+                new THREE.MeshStandardMaterial({ color: 0xc084fc, emissive: 0xa855f7, emissiveIntensity: 1.5 })
+            );
+            downOrb.scale.setScalar(0.32);
+            downOrb.position.set(0, 0.78, 0);
+            g.add(rim, shaft, downOrb);
+            this.entityCache.towerLights.push({ mesh: downOrb, baseY: 0.78, phase: 0.4 });
+            return g;
+        }
+        if (ch === 'E') {
+            // 3D-Vault-Aufzug / Ausgangsportal mit Warnschwelle & Cyan-Signalboje
+            const steelMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.55, roughness: 0.45, flatShading: true });
+            const base = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.10, 0.66), steelMat);
+            base.position.y = 0.05;
+            const pillarL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.88, 0.28), steelMat);
+            pillarL.position.set(-0.30, 0.48, 0);
+            const pillarR = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.88, 0.28), steelMat);
+            pillarR.position.set(0.30, 0.48, 0);
+            const topBar = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.18, 0.32), steelMat);
+            topBar.position.set(0, 0.96, 0);
+            const portalField = new THREE.Mesh(
+                new THREE.BoxGeometry(0.42, 0.76, 0.08),
+                new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x22d3ee, emissiveIntensity: 1.35, transparent: true, opacity: 0.82 })
+            );
+            portalField.position.set(0, 0.48, 0);
+            const warnBand = new THREE.Mesh(
+                new THREE.BoxGeometry(0.76, 0.06, 0.12),
+                new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xca8a04, emissiveIntensity: 0.6 })
+            );
+            warnBand.position.set(0, 0.11, 0.28);
+            const exitOrb = new THREE.Mesh(
+                this._sharedGeo.beacon,
+                new THREE.MeshStandardMaterial({ color: 0x7dd3fc, emissive: 0x22d3ee, emissiveIntensity: 1.7 })
+            );
+            exitOrb.scale.setScalar(0.36);
+            exitOrb.position.set(0, 1.24, 0);
+            g.add(base, pillarL, pillarR, topBar, portalField, warnBand, exitOrb);
+            this.entityCache.towerLights.push({ mesh: exitOrb, baseY: 1.24, phase: 1.7 });
             return g;
         }
         if (ch === 'b') {
@@ -3512,7 +3568,13 @@ class World3DController {
             mo.group.rotation.y = targetYaw;
             const stride = (isMoving || alert) ? Math.sin(timeMs * (alert ? 0.018 : 0.011) + mo.phase) : 0;
             const ud = mo.group.userData;
-            if (ud.legL && ud.legR) {
+            if (Array.isArray(ud.quadLegs) && ud.quadLegs.length > 0) {
+                const amp = (isMoving || alert) ? (alert ? 0.56 : 0.42) : 0.06;
+                const spd = isMoving ? (alert ? 0.019 : 0.013) : 0.0045;
+                for (const ql of ud.quadLegs) {
+                    if (ql?.pivot) ql.pivot.rotation.x = Math.sin(timeMs * spd + mo.phase + (ql.phase || 0)) * amp;
+                }
+            } else if (ud.legL && ud.legR) {
                 ud.legL.rotation.x = stride * 0.52;
                 ud.legR.rotation.x = -stride * 0.52;
             }
@@ -5618,7 +5680,28 @@ class World3DController {
             this._clearGroup(v.beamGroup);
             const targetPt = this._resolveVatsPartFocusPoint(partKey || v.focusedPart) || new THREE.Vector3(0, 0.1, 0);
             const isDuel = v.cameraMode === 'duel';
-            const muzzle = isDuel ? new THREE.Vector3(-0.64, -0.18, 0.78) : new THREE.Vector3(targetPt.x, targetPt.y, targetPt.z + 2.1);
+            const weaponPt = (isDuel && v.duelPlayerGroup?.userData?.weaponGroup)
+                ? this._getMeshWorldPoint(v.duelPlayerGroup.userData.weaponGroup)
+                : null;
+            const muzzle = isDuel
+                ? (weaponPt ? weaponPt.clone().add(new THREE.Vector3(0.08, 0.02, -0.08)) : new THREE.Vector3(-0.64, -0.18, 0.78))
+                : new THREE.Vector3(targetPt.x, targetPt.y, targetPt.z + 2.1);
+            if (isDuel && kind !== 'melee' && v.fxGroup) {
+                const flashCol = kind === 'plasma' ? 0x39ff14
+                    : (kind === 'emp' ? 0x22d3ee
+                    : (kind === 'flame' ? 0xf97316
+                    : (kind === 'laser' ? 0xef4444 : 0xfacc15)));
+                const muzzleFlash = new THREE.Mesh(
+                    new THREE.OctahedronGeometry(outcome === 'crit' ? 0.12 : 0.085, 0),
+                    new THREE.MeshBasicMaterial({ color: flashCol, transparent: true, opacity: 0.94 })
+                );
+                muzzleFlash.position.copy(muzzle);
+                muzzleFlash.userData.isMuzzleFlash = true;
+                v.fxGroup.add(muzzleFlash);
+                setTimeout(() => {
+                    if (v.fxGroup && muzzleFlash.parent === v.fxGroup) v.fxGroup.remove(muzzleFlash);
+                }, 130);
+            }
             const spanVec = targetPt.clone().sub(muzzle);
             const spanLen = Math.max(0.4, spanVec.length());
             const midPt = muzzle.clone().addScaledVector(spanVec, 0.5);
@@ -5773,13 +5856,15 @@ class World3DController {
                 v.enemyGroup.rotation.z = 0.22;
                 v.enemyGroup.rotation.y = isDuel ? -0.58 : 0;
             } else {
+                const crippleCount = liveEnemy?.crippledParts ? Object.keys(liveEnemy.crippledParts).filter((k) => liveEnemy.crippledParts[k]).length : 0;
+                const limpTilt = crippleCount > 0 ? Math.sin(timeMs * 0.0055) * Math.min(0.14, 0.05 * crippleCount) : 0;
                 v.enemyGroup.position.set(
                     baseEx + shakeX + teleShake - enemyAtk * 0.34,
                     Math.sin(timeMs * 0.003) * 0.03 + enemyAtk * 0.06,
                     baseEz + enemyAtk * 0.38
                 );
                 v.enemyGroup.rotation.x = 0;
-                v.enemyGroup.rotation.z = 0;
+                v.enemyGroup.rotation.z = limpTilt;
                 v.enemyGroup.rotation.y = isDuel ? -0.58 : 0;
             }
             if (v.telegraphRing) {
@@ -5809,24 +5894,51 @@ class World3DController {
         if (v.duelPlayerGroup) {
             v.duelPlayerGroup.visible = isDuel;
             if (isDuel) {
-                const pRush = (v.playerAction?.kind === 'melee') ? playerAtk * 0.42 : playerAtk * 0.12;
+                const isMelee = v.playerAction?.kind === 'melee';
+                const pRush = isMelee ? playerAtk * 0.42 : playerAtk * 0.12;
                 v.duelPlayerGroup.position.set(
                     -0.92 + pRush - enemyAtk * 0.06,
                     -0.82 + Math.sin(timeMs * 0.0035) * 0.018,
                     1.05 - pRush + enemyAtk * 0.06
                 );
+                const pud = v.duelPlayerGroup.userData || {};
+                if (pud.armR) {
+                    pud.armR.rotation.x = isMelee
+                        ? (-0.42 - playerAtk * 1.15)
+                        : (-0.36 - playerAtk * 0.32 + Math.sin(timeMs * 0.003) * 0.03);
+                }
+                if (pud.armL) {
+                    pud.armL.rotation.x = isMelee ? (playerAtk * 0.55) : (0.12 - playerAtk * 0.18);
+                }
+                if (isMelee && pud.legL && pud.legR) {
+                    pud.legL.rotation.x = playerAtk * 0.35;
+                    pud.legR.rotation.x = -playerAtk * 0.35;
+                }
             }
         }
         if (v.duelCompanionGroup) {
             v.duelCompanionGroup.visible = isDuel;
             if (isDuel) {
-                const cRush = v.companionAttackUntil > timeMs
-                    ? Math.sin(((v.companionAttackUntil - timeMs) / 360) * Math.PI) * 0.55
+                const cFrac = v.companionAttackUntil > timeMs
+                    ? Math.sin(((v.companionAttackUntil - timeMs) / 360) * Math.PI)
                     : 0;
-                const cHover = v.duelCompanionGroup.userData?.isBot ? Math.sin(timeMs * 0.005) * 0.07 : 0;
+                const cRush = cFrac * 0.55;
+                const cud = v.duelCompanionGroup.userData || {};
+                const cHover = cud.isBot ? Math.sin(timeMs * 0.005) * 0.07 : 0;
                 v.duelCompanionGroup.position.set(-1.38 + cRush, -0.82 + cHover + cRush * 0.14, 1.18 - cRush * 0.65);
-                if (v.duelCompanionGroup.userData?.tail) {
-                    v.duelCompanionGroup.userData.tail.rotation.y = Math.sin(timeMs * 0.015) * 0.4;
+                if (cud.tail) {
+                    cud.tail.rotation.y = Math.sin(timeMs * 0.015) * 0.4;
+                }
+                if (Array.isArray(cud.quadLegs)) {
+                    const cAmp = cFrac > 0.05 ? 0.65 : 0.07;
+                    for (const ql of cud.quadLegs) {
+                        if (ql?.pivot) ql.pivot.rotation.x = Math.sin(timeMs * (cFrac > 0.05 ? 0.025 : 0.004) + (ql.phase || 0)) * cAmp;
+                    }
+                } else if (cud.legL && cud.legR) {
+                    const stride = cFrac > 0.05 ? Math.sin(timeMs * 0.024) * 0.55 : 0;
+                    cud.legL.rotation.x = stride;
+                    cud.legR.rotation.x = -stride;
+                    if (cud.armR) cud.armR.rotation.x = -0.35 - cFrac * 0.42;
                 }
             }
         }
