@@ -20,7 +20,55 @@
 
 # CHANGELOG
 
-## v15.29 (Lebende 3D-Sektor-Kreaturen, Boss-Telegraph-Aura, Begleiter-Duell & taktische 3D-Minispiele, 2026-11-24)
+## v15.38 (3D-Vorschau komplettiert: Spezialwaffen, Bauteile, lebendige Wanderer & Begleiter-Laufzyklus, 2026-11-24)
+- **3D-Waffen- & Rüstungsvorschau (`preview_models.js`, `palette.js`)**: Eigene 3D-Modelle für `chainsaw`/`ripper`, `power_fist`, `deathclaw_gauntlet`, `knuckles`, `combat_axe`, `pipe_wrench`, `tire_iron`, `shishkebab`, `plasma_blade`, `shotgun`/`riot_shotgun`, `cryo_pistol`, `gatling_laser`, `plasma_caster`, `cap_baseball`, `helmet_mining`, `ranger_helmet`, `ranger_coat` & `hazmat_suit`.
+- **Bauteile, Chems & Taktik-Granaten (`preview_models.js`, `palette.js`)**: `stealth_boy`, `emp_grenade`/`flash_grenade`, `ultracite`, `gold_circuit`/`circuit` (mit `createCircuitBoardTexture`), `deathclaw_hand`, `legendary_part`, `bone`, `gunpowder`, `duct_tape` und Metallbarren.
+- **Lebendige 3D-NPCs & Weltkarte (`world3d_engine.js`, `characters.js`)**: Animierte Sektor-Wanderer (`entityCache.wanderers`), Begleiter-Laufzyklus (`Rex`, `Boone`, `ED-E`) sowie pulsierende POI-Ringe & Nord-Marker auf dem Welthologramm.
+
+## v15.37 (3D-Feinschliff: Würfelaugen, Vault-101-Tor-Emblem, Warnschraffur & biom-eigene V.A.T.S.-Arenen, 2026-11-24)
+- **3D-Minispiele (`minigame_scenes.js`, `palette.js`)**: `dice` mit echten 6-seitigen Würfelaugen-Texturen & Holzrahmen, `defusal` mit Warnschraffur, rotem Timer-Display & Klemmenleisten, `safecracker` mit Skalen-Walzen & Stahlbolzen.
+- **Vault-101-Diorama & Überlandstraßen (`scenes_diorama.js`, `world3d_engine.js`)**: `101`-Nabe-Emblem + Warnschwelle am Vault-Tor sowie instanziierte Telegrafenmasten entlang der Straßen (`=`).
+- **V.A.T.S.-Biom-Kulissen (`world3d_engine.js`)**: Sumpf-Pilzcluster, zweiarmiger Wüstenkaktus + Schädel sowie Bewehrungsstahl in Stadt-/Dungeon-Arenen.
+
+## v15.36 (3D-Ausbau Block 2 (Prio 2): Prozedurale CanvasTexturen, CRT-Terminals, Rad-Sporen & Instancing, 2026-11-24)
+- **Prozedurale Oberflächen & CRT-Screens (`world3d/palette.js`, `minigame_scenes.js`, `preview_models.js`)**: `createProceduralTexture` & `createTerminalCrtTexture` statten Asphalt (`road`), Ruinen (`wall`), Wasser (`water` inkl. Kaustik-Scroll), Holz (`bridge`/`trunk`), Rost (`rust`) sowie 3D-Terminals mit echten Strukturen/Scanlines aus.
+- **Rad-Wolken & Animation (`world3d_engine.js`)**: Sektor-Strahlungswolken auf Terrainhöhe mit Verstrahlungs-Bodenring & 3 rotierenden Leuchtsporen; Avatar-Idle-Atmung & Beacon-Flackern.
+- **Performance-Instancing (`world3d_engine.js`)**: Straßen-Ausleger-Laternen gebündelt über `InstancedMesh` (`roadLampItems`).
+
+## v15.35 (3D-Ausbau Block 1 (Prio 1): Rusty Springs, Medkit, Biom-Flora, Dungeon-5-Themes & Rüstungs-Slots, 2026-11-24)
+- **POIs `C`, `P`, `D`, `H`, `A`, `R` (`src/game/world3d_engine.js`)**: Eigenes Rusty-Springs-Wahrzeichen (`C`) mit Wellblech-Halle & Wasserturm, Sanitätsstation (`P`) mit rotem Leuchtkreuz sowie detailliertere Eingänge/Bunker/Lager (`D`, `H`, `A`, `R`).
+- **Biom-Flora & Dungeons (`palette.js`, `world3d_engine.js`, `dungeon_props.js`)**: Saguaro-Kakteen (`desert`), Stelzwurzeln + leuchtende Pilze (`swamp`), Stadt-Hydranten (`city`) sowie eigene Requisiten für alle 5 Dungeon-Themes (`cave`, `raider`, `military`, `tower`, `market`).
+- **Charaktere & Stadt-Boss (`characters.js`, `scenes_diorama.js`)**: Dediziertes Einhand-`pistol`-Mesh, `metal`/`combat`-Brustpanzer, Unterarm-Schienen, verfeinerte Stadt-Stationen (`ghost_locker`, `ghost_meds`, `companions`, `supply_crate`, `ghost_ruin`) und eigenes Reaktor-Wächter-Bossmodell im `ghost_boss`-Diorama.
+
+## v15.34 (Noch mehr 3D-Details: Oase Neu-Arroyo, Stahl-Zitadelle, Zug-Brahmin & Ruinen-Fenster, 2026-11-24)
+- **3D-Wahrzeichen `O`, `Z` & `N` (`src/game/world3d_engine.js`)**: Oase Neu-Arroyo mit Kuppelbau, Vorbau, Steinrand ums Becken, 5-Wedel-Palme & Laterne; Stahl-Zitadelle mit Zinnen, Kuppeltürmen, Warntor, Banner & animierter Dach-Radarschüssel; Karawane mit zweiköpfigem Zug-Brahmin vor der Deichsel.
+- **Umgebungs- & Ereignisdetails (`world3d_engine.js`, `world3d/palette.js`)**: Straßen-Leitpfosten (`milestone`), Seerosenblätter (`lilyPad`) auf Wasser, Ruinen-Fensterdurchbrüche (`ruinWindow`), Funkmast-Schaltkasten + Ringe sowie Versteck-Erdhügel mit Spaten.
+
+## v15.33 (3D-Live-Screenshot, Click-Sektorwechsel, Wasser-Blockierung & feinere 3D-POIs, 2026-11-24)
+- **3D-Live-Screenshot (`src/ui/ui_bug_report.js`, `src/game/world3d_engine.js`)**: `collectSameOriginCss()` filtert nicht-`data:` `url(...)`-Regeln für Safari-`<foreignObject>`; `#game-canvas` wird bei aktivem `#world3d-canvas` ausgeblendet und nicht mehr darübergezeichnet; frischer 3D-Render mit realer Tageszeit/Wetter.
+- **Click-Sektorwechsel (`src/ui/ui_input.js`, `src/game/world3d_engine.js`)**: Klicks hinter den Sektorrand oder erneuter Klick auf das eigene Randfeld wechseln direkt per Auto-Walk in den Nachbarsektor.
+- **Geerdeter 3D-Diorama-Rand (`src/game/world3d_engine.js`)**: Schwebende Himmel-Inseln (`islets`) entfernt und durch geerdete Ecksäulen auf der Sockelkante ersetzt.
+- **Tiefes Wasser (`~`) gesperrt (`src/game/game_map.js`, `src/ui/ui_input.js`)**: `~` ist in der Oberwelt nun blockiert (Brücken `+` bleiben begehbar; `ensureWalkableSpawn()` legt bei Flussblockaden eine `+`-Brücke).
+- **3D-POI-Details (`src/game/world3d_engine.js`)**: Erweiterte Geometrie für `V`, `b`, `S`, `K`, `G` und `X`/`B`.
+
+## v15.32 (Mehr 3D-Detailgenauigkeit: Brückengeländer, Ruinen-Trümmer, Feldlager & V.A.T.S.-Kulisse, 2026-11-24)
+- **3D-Straßen, Laternen & Brücken (`src/game/world3d_engine.js`, `world3d/palette.js`)**: Mittelstreifen (`roadStripe`), mehrteilige Rostwracks, Ausleger-Straßenlaternen mit Lampenschirm sowie echte 3D-Brücken (`+`) mit Querbohlen, Eckpfosten und Geländer.
+- **Ruinen-Trümmer, Berggrate & Flora**: Zerfallene Zinnen & Bewehrungseisen auf `#`-Ruinen, Schulterfelsen (`rockSpur`) & zweistufige Schneekappen auf `^`/`Y`, 3-fach verzweigte tote Bäume, mehrteilige Kronen, 6-Wedel-Palmen & Rohrkolben (`cattailHead`).
+- **3D-Feldlager (`campHere`) & V.A.T.S.-Arena**: A-Frame-Zelt, Schlafmatte, Truhe, Steinkreis, gekreuzte Scheite, Koch-Dreibein mit Kessel & 2-Schicht-Flamme; Ölfaß/Straßenschild, Kaktus & Sandsäcke in der V.A.T.S.-Arena.
+
+## v15.31 (Individuelle 3D-POI-Wahrzeichen, Taktik-Alarm & Biom-Laufspuren, 2026-11-24)
+- **Unverwechselbare 3D-POI-Wahrzeichen (`src/game/world3d_engine.js`)**: `S` (Supermarkt), `H` (Höhlenmaul), `A` (Militärbunker), `R` (Raider-Lager), `K` (Funkturm), `G` (Geisterstadt-Ruine), `O` (Oasen-Kuppel), `Z` (Stahl-Zitadelle), `b` (Steinbrunnen) und `!` (Signal-Abwurfkapsel) besitzen eigene 3D-Architektur samt `DoorSecurity`-Statuslampen (rot = verriegelt, grün = offen).
+- **3D-Sektor-Rand-Wegweiser (`src/game/world3d_engine.js`)**: Straßen-Ausgänge an Sektorgrenzen (`N/O/S/W`) erhalten 3D-Wegweiser mit Leuchtboje.
+- **Taktische Aufklärung & Alarm-Badge (`src/game/world3d_engine.js`, `src/ui/ui_input.js`)**: Alarmierte Kreaturen zeigen ein hüpfendes 3D-`!`-Abzeichen; nachts deckt erst der 3D-Lichtkegel unentdeckte Gegner-Pips auf, und `_describeMapTile` nennt Monster-Name, Level, Boss-Rang, `ALARMIERT` sowie den `DoorSecurity`-Status.
+- **Biom-Laufspuren & Wasser-Waten (`src/game/world3d_engine.js`, `src/game/game_render.js`)**: 3D-Wasserspritzer (`~`/`b`/`p`), 2D-Wellenringe in `drawPlayer` und biom- sowie straßenabhängiger Schrittstaub.
+
+## v15.30 (Saubere 2D/3D-Höhenlandschaft, Ödland-Atmosphäre & 3D-Lichtkegel-Fix, 2026-11-24)
+- **3D-Taschenlampen-Lichtkegel-Fix (`src/game/world3d_engine.js`)**: `flashConeGeo` zeigt nach `rotateX(-Math.PI/2)` nun nach vorn (`-Z`) statt 180° rückwärts (`+Z`), sodass Bodenkegel, Spielerblick und SpotLight exakt übereinstimmen.
+- **Gemeinsames Höhenfeld (`src/game/game_terrain.js`)**: `TerrainSystem.buildHeightGrid()` & `sampleHeight()` erzeugen eine `51×51`-Eckpunkt-Matrix mit bilinearer Interpolation für glatte Böschungen, eingetiefte Flussbetten und flache POI-/Stadt-Anker.
+- **Geschlossenes 3D-Vertex-Terrain (`src/game/world3d_engine.js`, `world3d/palette.js`)**: Lückenloses Low-Poly-Mesh mit Steigungs-/Höhen-Vertexfarben, dem Terrain folgenden Straßen (`=`) sowie stufenloser Höhen-Interpolation für Spieler, Begleiter, Kreaturen und Props.
+- **2D-Höhenpolitur & „Lebendig & Tot“-Kontrast (`src/game/game_render.js`, `world3d_engine.js`)**: Gleitender 2D-Lauf-Lift, Hügel-Rampen, Senken-Bodennebel, verdorrte Baumgerippe und Rostschrott in kargen Zonen vs. Moos, Uferschilf und lebendige Bäume direkt am Wasser.
+
+## v15.29 (Lebende 3D-Sektor-Kreaturen, Boss-Telegraph-Aura & Minispiele, 2026-11-24)
 - **Lebende Sektor-Kreaturen in 2D & 3D (`src/game/game_map.js`, `game_char_logic.js`, `game_core.js`, `game_render.js`, `game_radar.js`, `world3d/characters.js`, `world3d_engine.js`)**: `window.SectorCreatures` verwaltet patrouillierende Oberwelt- & Dungeon-Kreaturen inkl. Taschenlampen-Lichtkegel und LoS-Radar; in 3D erhalten alle 19 Kreaturen-Archetypen eigene Anatomien (`radRoach`, `wildDog`, `moleRat`, `nightstalker`, `yaoGuai`, `gulper`, `centaur`, `gecko` etc.), Gelenk-Animationen (`legL`/`legR`/`armL`/`armR`/`tail`/`wingL`/`wingR`), Boss-/Legendär-Halos sowie saubere Laufrichtungs-Rotation (`-mo.rot`).
 - **3D-Boss-Telegraph & Begleiter-Nachsetzen (`src/game/world3d_engine.js`, `world3d_bridge.js`, `game_combat.js`)**: Aufgeladene Boss-Angriffe (`BossTelegraph`) umgeben den Gegner mit einem pulsierenden cyan/orange/roten 3D-Ring (`telegraphRing`); `CompanionSystem.performFollowUp` löst über `World3D.triggerCompanionAttack(isCrit)` einen sichtbaren Begleiter-Ausfallschritt samt Tracer und Funken im 3D-Duell aus.
 - **Direkt klickbare 3D-Minispiele (`src/game/world3d/minigame_scenes.js`, `src/game/world3d_engine.js`)**: `defusal` (`cutWire`) und `lockpicking` (`testLock` & `rotatePin`) reagieren direkt auf 3D-Raycasting-Klicks.
@@ -116,7 +164,7 @@
 ## v15.12 (Kampf-Reload-Rettung, Cache-Busting & CRT-Monitor-Politur, 2026-11-24)
 - **Kampf-Reload-Schwarzbild behoben (`src/game/game_core.js`, `src/ui/ui_render_core.js`, `src/game/game_combat.js`)**: `Game.init()` prüft beim Laden gespeicherte aktive Kämpfe (`view === 'combat'` mit lebendem Gegner) und stellt die Kampfansicht samt V.A.T.S.-Zustand wieder her, statt `UI.switchView('map')` in `UI.isCombatLocked('map')` mit leerem/schwarzem `#view-container` zu blockieren; verwaiste oder fehlgeschlagene Kampf-Saves setzen sauber auf `'map'` zurück.
 - **`UI.switchView` & `Combat.start` abgesichert**: Bei leerem `#view-container` während aktiver Kampfsperre lenkt `UI.switchView` auf `'combat'` um und liefert explizite `true`/`false`-Rückgaben; `Combat.start` räumt bei fehlgeschlagenem View-Wechsel `Game.state.view`/`enemy` sowie `Combat.enemy` wieder auf.
-- **Cache-Busting (`15.12`) & Firebase-Rules-Test-Pfad**: Version `15.12` erzwingt frische `style.css?v=15.29`/`sw.js`-Caches (Behebung von gestylten CRT-Header-Restcaches auf iOS Safari) und `firebase/rules-test/guest-save-integration.test.mjs` verweist korrigiert auf `../../src/coop/coop_guards.js`.
+- **Cache-Busting (`15.12`) & Firebase-Rules-Test-Pfad**: Version `15.12` erzwingt frische `style.css?v=15.38`/`sw.js`-Caches (Behebung von gestylten CRT-Header-Restcaches auf iOS Safari) und `firebase/rules-test/guest-save-integration.test.mjs` verweist korrigiert auf `../../src/coop/coop_guards.js`.
 
 ## v15.11 (Aufgeräumtes Karten-HUD, Radar-Weltkarte, 60-FPS-Schleife, Mobil-V.A.T.S., Weltkarten-Buttons & Perk-Scrollschutz, 2026-11-24)
 - **Sektor-HUD rechts am Radar & Radar-Tap (`src/ui/ui_render_core.js`, `src/game/game_render.js`, `src/ui/ui_input.js`, `shell/style.css`)**: `.sector-hud-top` (`#val-sector-display` + `#nav-pfeil`) sitzt kompakt unter dem Sektor-Radar oben rechts und gibt die obere Bildschirmmitte frei; ein Klick/Tap aufs Radar (`UI._isClientInRadar`) öffnet direkt die Weltkarte (`UI.switchView('worldmap')`).

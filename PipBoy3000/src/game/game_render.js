@@ -124,10 +124,32 @@ function _isHighElevationTile(t) {
     return t === 'h' || t === '^' || t === 'Y';
 }
 
+function _hasAdjacentWater2D(map, x, y) {
+    if (!Array.isArray(map)) return false;
+    for (let dy = -1; dy <= 1; dy++) {
+        const row = map[y + dy];
+        if (!row) continue;
+        for (let dx = -1; dx <= 1; dx++) {
+            if (dx === 0 && dy === 0) continue;
+            const ch = row[x + dx];
+            if (ch === '~' || ch === 'b' || ch === 'p') return true;
+        }
+    }
+    return false;
+}
+
 function _getHillLiftPx(game, tx, ty) {
-    if (!game || !game.state || (game.state.dungeonLevel || 0) > 0 || !Array.isArray(game.state.currentMap)) return 0;
-    const x = Math.round(Number(tx));
-    const y = Math.round(Number(ty));
+    if (!game || !game.state || (game.state.dungeonLevel || 0) > 0 || game.state.inCityHub || !Array.isArray(game.state.currentMap)) return 0;
+    const fx = Number(tx);
+    const fy = Number(ty);
+    if (!Number.isFinite(fx) || !Number.isFinite(fy)) return 0;
+    const isFrac = Math.abs(fx - Math.round(fx)) > 0.02 || Math.abs(fy - Math.round(fy)) > 0.02;
+    if (isFrac && typeof window !== 'undefined' && window.TerrainSystem && typeof window.TerrainSystem.sampleHeight === 'function') {
+        const h = window.TerrainSystem.sampleHeight(game.state, fx + 0.5, fy + 0.5);
+        return Math.max(-13, Math.min(4, -h * 7.5));
+    }
+    const x = Math.round(fx);
+    const y = Math.round(fy);
     const row = game.state.currentMap[y];
     if (!row) return 0;
     let ch = row[x];
@@ -245,11 +267,17 @@ function _drawHillPlateauEdges(ctx, x, y, map, ts, mw, mh, biomeCtx, game) {
         ctx.fillRect(px, py + ts - 6, ts, 4);
         ctx.fillStyle = slopeDark;
         ctx.fillRect(px, py + ts - 2, ts, 2);
-        // Kleine Felsrippen auf der Böschung
+        // Kleine Felsrippen & Trittstufen auf der Böschung
         ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
         ctx.fillRect(px + 4, py + ts - 5, 2, 3);
         ctx.fillRect(px + Math.round(ts * 0.48), py + ts - 5, 2, 3);
         ctx.fillRect(px + ts - 7, py + ts - 5, 2, 3);
+        if (map[y + 1]?.[x] === '=') {
+            // Begehbare Geröll-Rampe, wo eine Straße auf einen Hügel steigt
+            ctx.fillStyle = 'rgba(148, 163, 184, 0.38)';
+            ctx.fillRect(px + ts * 0.25, py + ts - 6, ts * 0.5, 2);
+            ctx.fillRect(px + ts * 0.22, py + ts - 3, ts * 0.56, 2);
+        }
     }
 
     // Westkante (leicht sonnig)
@@ -1074,6 +1102,25 @@ Object.assign(Game, {
                 ctx.fillRect(px + rand2 * (ts - 4), py + rand * (ts - 4), 2, 2);
             }
         }
+
+        // Lebendige Ufer-Nische: Moos & kleines Schilf direkt neben Wasser (~)
+        const map = this.state && Array.isArray(this.state.currentMap) ? this.state.currentMap : null;
+        if (map && _hasAdjacentWater2D(map, x, y) && ['.', '"', '_', ';', ','].includes(type)) {
+            ctx.fillStyle = 'rgba(54, 118, 50, 0.24)';
+            ctx.fillRect(px + 1, py + 1, ts - 2, ts - 2);
+            if (rand > 0.42) {
+                ctx.strokeStyle = '#65a30d';
+                ctx.lineWidth = 1.1;
+                const rx = px + 5 + rand2 * (ts - 12);
+                const ry = py + ts - 3;
+                ctx.beginPath();
+                ctx.moveTo(rx, ry);
+                ctx.lineTo(rx - 2, ry - 7);
+                ctx.moveTo(rx + 3, ry);
+                ctx.lineTo(rx + 4, ry - 8);
+                ctx.stroke();
+            }
+        }
     },
 
     drawWaterSource: function(ctx, x, y, type) {
@@ -1143,12 +1190,12 @@ Object.assign(Game, {
             ctx.lineTo(px + ts * 0.65, py + ts * 0.78);
             ctx.stroke();
         }
-        if (rand > 0.92) {
+        if (rand > 0.89) {
             // Kleiner Straßenrand-Schrott (Autoreifen / verrostetes Fassstück)
             ctx.fillStyle = "#18181b";
             ctx.beginPath(); ctx.arc(px + ts * 0.8, py + ts * 0.22, 3.2, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = "#52525b";
-            ctx.beginPath(); ctx.arc(px + ts * 0.8, py + ts * 0.22, 1.4, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = "#7c2d12";
+            ctx.beginPath(); ctx.arc(px + ts * 0.8, py + ts * 0.22, 1.6, 0, Math.PI * 2); ctx.fill();
         }
         const biome = this.state?.currentBiome || 'wasteland';
         if (biome === 'desert' && rand > 0.56) {
@@ -1390,6 +1437,34 @@ Object.assign(Game, {
         const sway = Math.sin(time / 1000 + x) * 2;
         const biome = biomeOverride || this.state?.currentBiome || 'wasteland';
         const isOasis = !!(this.state?.zone && this.state.zone.includes('Arroyo'));
+        const map = this.state && Array.isArray(this.state.currentMap) ? this.state.currentMap : null;
+        const nearWater = _hasAdjacentWater2D(map, x, y);
+        const isDryBiome = (biome === 'wasteland' || biome === 'city' || biome === 'mountain' || biome === 'desert');
+        const isDeadTree = !nearWater && !isOasis && isDryBiome && this.pseudoRand(x * 7 + 3, y * 11 + 5) < 0.36;
+
+        if (isDeadTree) {
+            // Verdorrtes, totes Baumgerippe im Ödland (Kontrast zur lebendigen Umgebung)
+            ctx.fillStyle = "rgba(0,0,0,0.34)";
+            ctx.beginPath(); ctx.ellipse(px + ts * 0.56, py + ts - 3, ts * 0.34, ts * 0.13, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = "#574c41";
+            ctx.lineWidth = 2.4;
+            ctx.beginPath();
+            ctx.moveTo(px + ts * 0.5, py + ts - 4);
+            ctx.lineTo(px + ts * 0.48, py + ts * 0.38);
+            ctx.lineTo(px + ts * 0.34, py + ts * 0.20);
+            ctx.moveTo(px + ts * 0.48, py + ts * 0.46);
+            ctx.lineTo(px + ts * 0.68, py + ts * 0.28);
+            ctx.moveTo(px + ts * 0.49, py + ts * 0.60);
+            ctx.lineTo(px + ts * 0.30, py + ts * 0.48);
+            ctx.stroke();
+            ctx.strokeStyle = "#3b322a";
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.moveTo(px + ts * 0.68, py + ts * 0.28);
+            ctx.lineTo(px + ts * 0.74, py + ts * 0.18);
+            ctx.stroke();
+            return;
+        }
 
         if (biome === 'desert') {
             // Wüsten-Kaktus / Dornengestrüpp mit 2.5D-Schlagschatten
@@ -2406,7 +2481,7 @@ Object.assign(Game, {
             }
         }
 
-        // Animierte Fluss-Glanzwellen auf sichtbaren Wasserfeldern
+        // Animierte Fluss-Glanzwellen & leiser Bodennebel in Senken
         if (_animationsEnabled()) {
             ctx.save();
             ctx.fillStyle = 'rgba(186, 230, 253, 0.24)';
@@ -2417,6 +2492,16 @@ Object.assign(Game, {
                 const wx = vt.x * this.TILE + 4 + phase * (this.TILE - 14);
                 const wy = vt.y * this.TILE + 7 + ((vt.x + vt.y) % 3) * 6;
                 ctx.fillRect(wx, wy, 7, 1.5);
+            }
+            if (!(this.state.dungeonLevel > 0)) {
+                ctx.fillStyle = 'rgba(203, 213, 225, 0.08)';
+                for (let i = 0; i < visibleTiles.length; i++) {
+                    const vt = visibleTiles[i];
+                    if (vt.t === '~' || vt.t === ';' || (this.state.currentBiome === 'swamp' && ((vt.x + vt.y) & 3) === 0)) {
+                        const drift = Math.sin(time / 1800 + vt.x * 0.7 + vt.y) * 5;
+                        ctx.fillRect(vt.x * this.TILE + 2 + drift, vt.y * this.TILE + this.TILE * 0.55, this.TILE - 6, 3);
+                    }
+                }
             }
             ctx.restore();
         }
@@ -3053,6 +3138,19 @@ Object.assign(Game, {
 
         ctx.save();
         ctx.translate(px, py + stepBob);
+        const pTileX = Math.max(0, Math.min((this.MAP_W || 50) - 1, Math.round(vx)));
+        const pTileY = Math.max(0, Math.min((this.MAP_H || 50) - 1, Math.round(vy)));
+        const pCurTile = this.state?.currentMap?.[pTileY]?.[pTileX];
+        if (!(this.state?.dungeonLevel > 0) && (pCurTile === '~' || pCurTile === 'b' || pCurTile === 'p')) {
+            const wPhase = (time % 900) / 900;
+            const r1 = 8 + wPhase * (isMoving ? 11 : 6);
+            const r2 = 6 + ((wPhase + 0.5) % 1) * (isMoving ? 10 : 5);
+            ctx.strokeStyle = `rgba(56, 189, 248, ${((1 - wPhase) * 0.55).toFixed(2)})`;
+            ctx.lineWidth = 1.3;
+            ctx.beginPath(); ctx.arc(0, 2, r1, 0, Math.PI * 2); ctx.stroke();
+            ctx.strokeStyle = `rgba(186, 230, 253, ${((1 - ((wPhase + 0.5) % 1)) * 0.45).toFixed(2)})`;
+            ctx.beginPath(); ctx.arc(0, 2, r2, 0, Math.PI * 2); ctx.stroke();
+        }
         ctx.rotate((this.state.player.rot || 0) - Math.PI / 2);
 
         // Dezenter Ortungs-Ring

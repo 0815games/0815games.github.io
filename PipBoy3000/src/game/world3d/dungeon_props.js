@@ -222,7 +222,12 @@ export function buildDungeonInteriorDetails(staticGroup, entityCache, st, mw, mh
                 );
                 crystal.scale.set(0.85, 1.55, 0.85);
                 crystal.position.y = 1.08;
-                g.add(crystal);
+                const stalagmite = new THREE.Mesh(
+                    new THREE.ConeGeometry(0.18, 0.56, 5),
+                    new THREE.MeshStandardMaterial({ color: 0x4b5563, roughness: 0.92, flatShading: true })
+                );
+                stalagmite.position.set(0.22, 0.28, 0.16);
+                g.add(crystal, stalagmite);
                 entityCache.dungeonPulses.push({ mesh: crystal, baseY: 1.08, phase: x + y });
             } else if (dtype === 'raider') {
                 const barrel = new THREE.Mesh(
@@ -236,8 +241,68 @@ export function buildDungeonInteriorDetails(staticGroup, entityCache, st, mw, mh
                     new THREE.MeshStandardMaterial({ color: 0xfb923c, emissive: 0xf97316, emissiveIntensity: 1.9 })
                 );
                 flame.position.y = 1.48;
-                g.add(flame);
+                const spike = new THREE.Mesh(
+                    new THREE.ConeGeometry(0.06, 0.48, 4),
+                    new THREE.MeshStandardMaterial({ color: 0x44403c, metalness: 0.4, roughness: 0.7, flatShading: true })
+                );
+                spike.position.set(0.26, 0.24, 0.18);
+                spike.rotation.z = -0.25;
+                g.add(flame, spike);
                 entityCache.dungeonFlames.push({ mesh: flame, baseY: 1.48, phase: x * 0.7 + y });
+            } else if (dtype === 'military') {
+                const locker = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.38, 0.82, 0.26),
+                    new THREE.MeshStandardMaterial({ color: 0x365314, roughness: 0.75, flatShading: true })
+                );
+                locker.position.set(0.18, 0.41, 0.14);
+                const sandbag = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.42, 0.18, 0.22),
+                    new THREE.MeshStandardMaterial({ color: 0xa16207, roughness: 0.92, flatShading: true })
+                );
+                sandbag.position.set(-0.18, 0.09, 0.20);
+                const beacon = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.24, 0.12, 0.24),
+                    new THREE.MeshStandardMaterial({ color: theme.wallAccent, emissive: theme.wallAccent, emissiveIntensity: 1.4 })
+                );
+                beacon.position.y = theme.wallHeight * 1.15 + 0.08;
+                g.add(locker, sandbag, beacon);
+                entityCache.dungeonPulses.push({ mesh: beacon, baseY: beacon.position.y, phase: x + y });
+            } else if (dtype === 'tower') {
+                const rack = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.36, 0.96, 0.30),
+                    new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.55, roughness: 0.4, flatShading: true })
+                );
+                rack.position.set(0.16, 0.48, 0.14);
+                const led = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.22, 0.08, 0.06),
+                    new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x38bdf8, emissiveIntensity: 1.6 })
+                );
+                led.position.set(0.16, 0.72, 0.30);
+                const beacon = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.24, 0.12, 0.24),
+                    new THREE.MeshStandardMaterial({ color: theme.wallAccent, emissive: theme.wallAccent, emissiveIntensity: 1.4 })
+                );
+                beacon.position.y = theme.wallHeight * 1.15 + 0.08;
+                g.add(rack, led, beacon);
+                entityCache.dungeonPulses.push({ mesh: beacon, baseY: beacon.position.y, phase: x + y });
+            } else if (dtype === 'market') {
+                const shelf = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.52, 0.72, 0.22),
+                    new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.35, roughness: 0.7, flatShading: true })
+                );
+                shelf.position.set(0.12, 0.36, 0.18);
+                const boxA = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.18, 0.16, 0.16),
+                    new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.85, flatShading: true })
+                );
+                boxA.position.set(0.04, 0.80, 0.18);
+                const neon = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.42, 0.08, 0.10),
+                    new THREE.MeshStandardMaterial({ color: theme.wallAccent, emissive: theme.wallAccent, emissiveIntensity: 1.5 })
+                );
+                neon.position.y = theme.wallHeight * 1.15 + 0.06;
+                g.add(shelf, boxA, neon);
+                entityCache.dungeonPulses.push({ mesh: neon, baseY: neon.position.y, phase: x + y });
             } else {
                 const beacon = new THREE.Mesh(
                     new THREE.BoxGeometry(0.24, 0.12, 0.24),

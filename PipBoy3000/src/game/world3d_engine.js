@@ -10,6 +10,7 @@ import {
     pseudoRand,
     hashMapStrings,
     getBiomePalette,
+    blendHexColors,
     isTileKnown,
     getArmorColors,
     getWeaponStyle,
@@ -274,6 +275,22 @@ class World3DController {
         return 0;
     }
 
+    _sampleTerrainHeight(fx, fy, game) {
+        const st = game && game.state;
+        if (!st || (st.dungeonLevel || 0) > 0 || st.inCityHub) return 0;
+        if (typeof window !== 'undefined' && window.TerrainSystem && typeof window.TerrainSystem.sampleHeight === 'function') {
+            return window.TerrainSystem.sampleHeight(st, fx, fy);
+        }
+        const map = st.currentMap;
+        if (!Array.isArray(map)) return 0;
+        const mw = (game && game.MAP_W) || 50;
+        const mh = (game && game.MAP_H) || 50;
+        const tx = Math.max(0, Math.min(mw - 1, Math.floor(fx)));
+        const ty = Math.max(0, Math.min(mh - 1, Math.floor(fy)));
+        const ch = map[ty] ? map[ty][tx] : '.';
+        return this._getTileElevationY(ch, false);
+    }
+
     isMounted() {
         return Boolean(this.mounted && this.container && this.container.parentElement);
     }
@@ -391,6 +408,8 @@ class World3DController {
         stage.appendChild(hint);
 
         mapView.insertBefore(stage, mapView.firstChild);
+        const gameCanvas = mapView.querySelector('#game-canvas');
+        if (gameCanvas) gameCanvas.classList.add('hidden');
 
         const scene = new THREE.Scene();
         scene.background = new THREE.Color(0x16241d);
@@ -422,8 +441,9 @@ class World3DController {
         flashlight.target = flashTarget;
         scene.add(flashlight);
 
-        // Sichtbarer 3D-Taschenlampenkegel am Boden, damit der Lichtkegel im Nacht-/Dungeon-Modus klar erkennbar ist
-        const flashConeGeo = new THREE.CircleGeometry(9.5, 22, -Math.PI / 2 - Math.PI / 4.2, Math.PI / 2.1);
+        // Sichtbarer 3D-Taschenlampenkegel am Boden, damit der Lichtkegel im Nacht-/Dungeon-Modus klar erkennbar ist.
+        // Nach rotateX(-PI/2) zeigt lokales +Y der XY-Ebene in Richtung -Z (Blickrichtung des Spielers bei rot = 0).
+        const flashConeGeo = new THREE.CircleGeometry(9.5, 22, Math.PI / 2 - Math.PI / 4.2, Math.PI / 2.1);
         flashConeGeo.rotateX(-Math.PI / 2);
         const flashConeMesh = new THREE.Mesh(
             flashConeGeo,
@@ -581,6 +601,8 @@ class World3DController {
         if (this.container && this.container.id === 'world3d-stage' && this.container.parentElement) {
             this.container.parentElement.removeChild(this.container);
         }
+        const gameCanvas = typeof document !== 'undefined' ? document.getElementById('game-canvas') : null;
+        if (gameCanvas) gameCanvas.classList.remove('hidden');
         this.container = null;
         this.scene = null;
         this.camera = null;
@@ -675,8 +697,20 @@ class World3DController {
         if (!this.raycaster.ray.intersectPlane(this.groundPlane, hit)) return null;
         const tx = Math.floor(hit.x + mw / 2);
         const ty = Math.floor(hit.z + mh / 2);
-        if (tx < 0 || tx >= mw || ty < 0 || ty >= mh) return null;
-        return { x: tx, y: ty };
+        if (tx >= 0 && tx < mw && ty >= 0 && ty < mh) return { x: tx, y: ty };
+
+        const inDungeon = (Game.state?.dungeonLevel || 0) > 0;
+        const inCityHub = Boolean(typeof window !== 'undefined' && window.TownHub && window.TownHub.isActive(Game.state));
+        if (!inDungeon && !inCityHub && tx >= -14 && tx < mw + 14 && ty >= -14 && ty < mh + 14) {
+            const cx = Math.max(0, Math.min(mw - 1, tx));
+            const cy = Math.max(0, Math.min(mh - 1, ty));
+            const overX = tx < 0 ? tx : (tx >= mw ? tx - (mw - 1) : 0);
+            const overY = ty < 0 ? ty : (ty >= mh ? ty - (mh - 1) : 0);
+            const exitDx = Math.abs(overX) >= Math.abs(overY) ? (overX < 0 ? -1 : 1) : 0;
+            const exitDy = exitDx !== 0 ? 0 : (overY < 0 ? -1 : 1);
+            return { x: cx, y: cy, exitDx, exitDy, isBorderExit: true };
+        }
+        return null;
     }
 
     // Bug-Fix 4: Saubere Multi-Touch-Pinch- & Drag-Verwaltung
@@ -749,18 +783,23 @@ class World3DController {
             const ch = row && row[tile.x];
             const isDungeon = (Game.state?.dungeonLevel || 0) > 0;
             if (this.hoverRing) {
-                const hoverY = this._getTileElevationY(ch, isDungeon) + 0.06;
+                const hoverY = this._sampleTerrainHeight(tile.x + 0.5, tile.y + 0.5, Game) + 0.08;
                 this.hoverRing.position.set(tile.x - mw / 2 + 0.5, hoverY, tile.y - mh / 2 + 0.5);
                 if (this.hoverRing.material && this.hoverRing.material.color) {
-                    const ringCol = ch === 'M' ? 0xef4444
+                    const ringCol = tile.isBorderExit ? 0x22d3ee
+                        : (ch === 'M' ? 0xef4444
                         : (ch === 'D' ? 0xf97316
                         : (['C', 'N', 'W', 'U', 'V', 'O', 'R', 'T', 'B', 'K', 'A', 'L', 'I', 'J', 'Z', 'G', 'H', 'X', '!', 'v', 'E'].includes(ch) ? 0xfacc15
-                        : (ch === '~' ? 0x38bdf8 : ((ch === '#' || ch === 'Y') ? 0x94a3b8 : 0x39ff14))));
+                        : (ch === '~' ? 0x38bdf8 : ((ch === '#' || ch === 'Y') ? 0x94a3b8 : 0x39ff14)))));
                     this.hoverRing.material.color.setHex(ringCol);
                 }
                 this.hoverRing.visible = true;
             }
-            if (typeof UI !== 'undefined' && typeof UI._describeMapTile === 'function') {
+            if (tile.isBorderExit && tipEl) {
+                const dirLabel = tile.exitDx > 0 ? 'Ost' : (tile.exitDx < 0 ? 'West' : (tile.exitDy > 0 ? 'Süd' : 'Nord'));
+                tipEl.textContent = `🚪 Sektor verlassen (${dirLabel})`;
+                tipEl.classList.remove('hidden');
+            } else if (typeof UI !== 'undefined' && typeof UI._describeMapTile === 'function') {
                 const info = UI._describeMapTile(tile.x, tile.y);
                 if (info && info.label && tipEl) {
                     tipEl.textContent = info.label;
@@ -786,7 +825,7 @@ class World3DController {
                 const tile = this._screenToMapTile(e.clientX, e.clientY);
                 if (tile) {
                     this.targetPulseState = { x: tile.x, y: tile.y, until: Date.now() + 2000 };
-                    UI._startSectorAutoWalk(tile.x, tile.y);
+                    UI._startSectorAutoWalk(tile.x, tile.y, tile.isBorderExit ? { exitDx: tile.exitDx, exitDy: tile.exitDy } : undefined);
                 }
             }
         };
@@ -823,8 +862,11 @@ class World3DController {
         const evs = (!inCityHub && typeof window !== 'undefined' && window.TerrainSystem && !(st.dungeonLevel > 0))
             ? window.TerrainSystem.getSectorEvents(st).map(e => `${e.type}:${e.x},${e.y}:${e.triggered ? 1 : 0}`).join('|')
             : '';
+        const doorSig = (!inCityHub && !(st.dungeonLevel > 0) && st.unlockedDoors)
+            ? ['market', 'military', 'tower', 'raider'].map(dt => st.unlockedDoors[`${sec}_${dt}`] ? '1' : '0').join('')
+            : '';
         const mapHash = hashMapStrings(st.currentMap);
-        return `${inCityHub}|${sec}|${st.dungeonLevel || 0}|${st.dungeonType || ''}|${st.currentBiome || ''}|${expSig}|${mapHash}|${evs}`;
+        return `${inCityHub}|${sec}|${st.dungeonLevel || 0}|${st.dungeonType || ''}|${st.currentBiome || ''}|${expSig}|${mapHash}|${evs}|${doorSig}`;
     }
 
     _buildStaticTerrain(game) {
@@ -869,34 +911,22 @@ class World3DController {
         plinthCore.position.set(0, -3.5, 0);
         this.staticGroup.add(plinthCore);
 
+        // Keine schwebenden Deko-Inseln am Himmel — geerdete Diorama-Ecksäulen direkt auf der Sockelkante
         if (!isDungeon) {
-            const islets = [
-                { x: -34, y: 2.2, z: -26, s: 2.6 },
-                { x: 35, y: 3.4, z: -22, s: 2.1 },
-                { x: 32, y: 1.6, z: 29, s: 1.9 }
+            const borderCairnMat = new THREE.MeshStandardMaterial({ color: pal.plinth, roughness: 0.94, flatShading: true });
+            const beaconCairnMat = new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x0891b2, emissiveIntensity: 0.7, flatShading: true });
+            const corners = [
+                [-mw * 0.5 - 0.15, -mh * 0.5 - 0.15],
+                [mw * 0.5 + 0.15, -mh * 0.5 - 0.15],
+                [-mw * 0.5 - 0.15, mh * 0.5 + 0.15],
+                [mw * 0.5 + 0.15, mh * 0.5 + 0.15]
             ];
-            for (const il of islets) {
-                const g = new THREE.Group();
-                const rock = new THREE.Mesh(
-                    new THREE.ConeGeometry(il.s, il.s * 1.4, 6),
-                    new THREE.MeshStandardMaterial({ color: pal.plinth, roughness: 0.95, flatShading: true })
-                );
-                rock.rotation.x = Math.PI;
-                g.add(rock);
-                const cap = new THREE.Mesh(
-                    new THREE.CylinderGeometry(il.s * 0.98, il.s * 0.98, 0.4, 6),
-                    new THREE.MeshStandardMaterial({ color: pal.hill, roughness: 0.9, flatShading: true })
-                );
-                cap.position.y = il.s * 0.7;
-                g.add(cap);
-                const miniTree = new THREE.Mesh(
-                    this._sharedGeo.pineLow,
-                    new THREE.MeshStandardMaterial({ color: pal.tree, roughness: 0.85, flatShading: true })
-                );
-                miniTree.position.y = il.s * 1.15;
-                g.add(miniTree);
-                g.position.set(il.x, il.y, il.z);
-                this.staticGroup.add(g);
+            for (const [cx, cz] of corners) {
+                const post = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 0.72, 6), borderCairnMat);
+                post.position.set(cx, -0.18, cz);
+                const cap = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, 0.14), beaconCairnMat);
+                cap.position.set(cx, 0.22, cz);
+                this.staticGroup.add(post, cap);
             }
         }
 
@@ -905,8 +935,20 @@ class World3DController {
             ? window.ExploredCodec.decodeGrid(st.explored[expKey], mw * mh)
             : null;
 
-        const floorPos = [];
-        const hillPos = [];
+        const hasWaterNeighbor = (tx, ty) => {
+            for (let dy = -1; dy <= 1; dy++) {
+                const nr = map[ty + dy];
+                if (!nr) continue;
+                for (let dx = -1; dx <= 1; dx++) {
+                    if (dx === 0 && dy === 0) continue;
+                    const nc = nr[tx + dx];
+                    if (nc === '~' || nc === 'b' || nc === 'p') return true;
+                }
+            }
+            return false;
+        };
+
+        const terrainCells = [];
         const fogPos = [];
         const roadPos = [];
         const waterPos = [];
@@ -915,10 +957,19 @@ class World3DController {
         const rockLowPos = [];
         const rockHighPos = [];
         const treePos = [];
+        const deadTreePos = [];
+        const reedPos = [];
+        const wreckPos = [];
         const pebblePos = [];
         const bushPos = [];
         const poiList = [];
         const bugSpots = [];
+
+        const isDryWasteland = !isDungeon && !inCityHub && (biome === 'wasteland' || biome === 'city' || biome === 'mountain' || biome === 'desert');
+        const tsRef = (!isDungeon && !inCityHub && typeof window !== 'undefined' && window.TerrainSystem && typeof window.TerrainSystem.getTileHeightSummary === 'function')
+            ? window.TerrainSystem
+            : null;
+        if (tsRef && typeof tsRef.buildHeightGrid === 'function') tsRef.buildHeightGrid(st);
 
         for (let y = 0; y < mh; y++) {
             const row = map[y];
@@ -932,40 +983,74 @@ class World3DController {
                     continue;
                 }
                 const ch = row[x];
+                const hInfo = tsRef
+                    ? tsRef.getTileHeightSummary(st, x, y)
+                    : { h00: 0, h10: 0, h01: 0, h11: 0, center: 0, min: 0, max: 0, slope: 0 };
+                const tileY = hInfo.center;
+                const nearWater = !isDungeon && hasWaterNeighbor(x, y);
+                terrainCells.push({ x, y, wx, wz, ch, hInfo, nearWater });
+
                 if (ch === '~' || ch === 'b' || ch === 'p') {
-                    waterPos.push({ x: wx, z: wz, isDeep: ch === '~' });
-                    if (pseudoRand(x * 11, y * 13) > 0.91 && bugSpots.length < 18) {
-                        bugSpots.push({ x: wx, y: 0.35, z: wz, flyer: true });
+                    waterPos.push({ x: wx, z: wz, isDeep: ch === '~', y: Math.max(-0.08, tileY + 0.16) });
+                    if (ch === 'b') {
+                        poiList.push({ ch: 'b', x: wx, z: wz, y: Math.max(0, tileY + 0.08), tx: x, ty: y });
+                    }
+                    if (pseudoRand(x * 11, y * 13) > 0.90 && bugSpots.length < 22) {
+                        bugSpots.push({ x: wx, y: 0.25, z: wz, flyer: true });
                     }
                     continue;
                 }
                 if (ch === '+') {
-                    waterPos.push({ x: wx, z: wz, isDeep: true });
-                    bridgePos.push({ x: wx, z: wz });
+                    waterPos.push({ x: wx, z: wz, isDeep: true, y: Math.max(-0.10, tileY - 0.08) });
+                    const ewBridge = (map[y]?.[x - 1] === '+' || map[y]?.[x + 1] === '+' || map[y]?.[x - 1] === '=' || map[y]?.[x + 1] === '=');
+                    bridgePos.push({ x: wx, z: wz, y: Math.max(0.02, tileY + 0.04), tx: x, ty: y, ew: ewBridge });
                     continue;
                 }
                 if (ch === 'h' && !isDungeon) {
-                    hillPos.push({ x: wx, z: wz, tx: x, ty: y });
                     const rH = pseudoRand(x + 3, y + 7);
-                    if (rH > 0.84) pebblePos.push({ x: wx + (rH - 0.88) * 2.5, z: wz + (pseudoRand(y, x) - 0.5) * 0.4, y: 0.62, tx: x, ty: y });
+                    if (rH > 0.80) {
+                        pebblePos.push({
+                            x: wx + (rH - 0.88) * 2.5,
+                            z: wz + (pseudoRand(y, x) - 0.5) * 0.4,
+                            y: tileY + 0.05,
+                            tx: x,
+                            ty: y
+                        });
+                    }
                     continue;
                 }
-                floorPos.push({ x: wx, z: wz, tx: x, ty: y });
-                if (ch === '.' || ch === '"' || ch === '_') {
+                if (ch === '.' || ch === '"' || ch === '_' || ch === ',' || ch === ';') {
                     const rD = pseudoRand(x * 3 + 1, y * 5 + 2);
-                    if (rD > 0.88) pebblePos.push({ x: wx + (rD - 0.92) * 3, z: wz + (pseudoRand(y, x) - 0.5) * 0.5, y: 0.05, tx: x, ty: y });
-                    else if (rD < 0.09 && biome !== 'city' && !isDungeon) bushPos.push({ x: wx + (pseudoRand(x, y) - 0.5) * 0.45, z: wz + (rD - 0.04) * 4, y: 0.12, tx: x, ty: y });
-                    else if (rD > 0.48 && rD < 0.505 && bugSpots.length < 18) {
-                        bugSpots.push({ x: wx, y: 0.06, z: wz, flyer: biome === 'swamp' || biome === 'jungle' });
+                    if (nearWater && rD > 0.48 && rD < 0.72) {
+                        reedPos.push({ x: wx + (rD - 0.6) * 1.4, z: wz + (pseudoRand(y, x) - 0.5) * 0.55, y: tileY, tx: x, ty: y });
+                    }
+                    if (rD > 0.88) {
+                        pebblePos.push({ x: wx + (rD - 0.92) * 3, z: wz + (pseudoRand(y, x) - 0.5) * 0.5, y: tileY + 0.04, tx: x, ty: y });
+                    } else if (rD < 0.09 && biome !== 'city' && !isDungeon) {
+                        bushPos.push({ x: wx + (pseudoRand(x, y) - 0.5) * 0.45, z: wz + (rD - 0.04) * 4, y: tileY + 0.11, tx: x, ty: y });
+                    } else if (((nearWater && rD > 0.74 && rD < 0.80) || (rD > 0.48 && rD < 0.505)) && bugSpots.length < 22) {
+                        bugSpots.push({ x: wx, y: tileY + 0.10, z: wz, flyer: nearWater || biome === 'swamp' || biome === 'jungle' });
                     }
                 }
-                if (ch === '=') roadPos.push({ x: wx, z: wz, tx: x, ty: y });
-                else if (ch === '#' || (isDungeon && ch === '^')) wallPos.push({ x: wx, z: wz, tx: x, ty: y });
-                else if (ch === '^') rockLowPos.push({ x: wx, z: wz, tx: x, ty: y });
-                else if (ch === 'Y') rockHighPos.push({ x: wx, z: wz, tx: x, ty: y });
-                else if (ch === 't') treePos.push({ x: wx, z: wz, tx: x, ty: y });
-                else if (['V', 'C', 'O', 'Z', 'G', 'S', 'H', 'A', 'R', 'K', 'N', 'X', 'B', '!', 'v', 'E'].includes(ch)) {
-                    poiList.push({ ch, x: wx, z: wz, tx: x, ty: y });
+                if (ch === '=') {
+                    roadPos.push({ x: wx, z: wz, tx: x, ty: y, hInfo });
+                    if (!isDungeon && !inCityHub && ((x * 17 + y * 29) & 63) === 7) {
+                        wreckPos.push({ x: wx, z: wz, y: tileY, tx: x, ty: y });
+                    }
+                } else if (ch === '#' || (isDungeon && ch === '^')) {
+                    wallPos.push({ x: wx, z: wz, y: tileY, tx: x, ty: y });
+                } else if (ch === '^') {
+                    rockLowPos.push({ x: wx, z: wz, y: tileY, tx: x, ty: y });
+                } else if (ch === 'Y') {
+                    rockHighPos.push({ x: wx, z: wz, y: tileY, tx: x, ty: y });
+                } else if (ch === 't') {
+                    if (isDryWasteland && !nearWater && pseudoRand(x * 7 + 3, y * 11 + 5) < 0.36) {
+                        deadTreePos.push({ x: wx, z: wz, y: tileY, tx: x, ty: y });
+                    } else {
+                        treePos.push({ x: wx, z: wz, y: tileY, tx: x, ty: y });
+                    }
+                } else if (['V', 'C', 'O', 'Z', 'G', 'S', 'H', 'A', 'R', 'K', 'N', 'X', 'B', '!', 'P', 'v', 'E'].includes(ch)) {
+                    poiList.push({ ch, x: wx, z: wz, y: tileY, tx: x, ty: y });
                 }
             }
         }
@@ -988,40 +1073,90 @@ class World3DController {
             return mesh;
         };
 
-        // 1. Boden
-        if (floorPos.length) {
-            const floorMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: isDungeon ? 0.82 : 0.94, flatShading: true });
-            const floorMesh = new THREE.InstancedMesh(this._sharedGeo.box1, floorMat, floorPos.length);
-            floorMesh.receiveShadow = true;
-            for (let i = 0; i < floorPos.length; i++) {
-                const it = floorPos[i];
-                const r = pseudoRand(it.tx, it.ty);
-                dummy.position.set(it.x, -0.25, it.z);
-                dummy.scale.set(1, 0.5, 1);
-                dummy.rotation.set(0, 0, 0);
-                dummy.updateMatrix();
-                floorMesh.setMatrixAt(i, dummy.matrix);
-                if (dungeonTheme) {
-                    colorHelper.setHex(r > 0.5 ? dungeonTheme.floorA : dungeonTheme.floorB);
-                } else {
-                    colorHelper.setHex(r > 0.5 ? pal.floor : pal.floorAlt);
-                }
-                floorMesh.setColorAt(i, colorHelper);
+        // 1. Geschlossenes, nahtloses Low-Poly-Vertex-Terrain mit Steigungs-, Ufer- & Höhenfärbung
+        if (terrainCells.length) {
+            const quadCount = terrainCells.length;
+            const skirtBottom = -0.58;
+            const edgeSet = new Set(terrainCells.map(c => `${c.x},${c.y}`));
+            const sideSkirts = [];
+            for (const c of terrainCells) {
+                if (!edgeSet.has(`${c.x},${c.y - 1}`)) sideSkirts.push({ x0: c.wx - 0.5, z0: c.wz - 0.5, y0: c.hInfo.h00, x1: c.wx + 0.5, z1: c.wz - 0.5, y1: c.hInfo.h10 });
+                if (!edgeSet.has(`${c.x},${c.y + 1}`)) sideSkirts.push({ x0: c.wx + 0.5, z0: c.wz + 0.5, y0: c.hInfo.h11, x1: c.wx - 0.5, z1: c.wz + 0.5, y1: c.hInfo.h01 });
+                if (!edgeSet.has(`${c.x - 1},${c.y}`)) sideSkirts.push({ x0: c.wx - 0.5, z0: c.wz + 0.5, y0: c.hInfo.h01, x1: c.wx - 0.5, z1: c.wz - 0.5, y1: c.hInfo.h00 });
+                if (!edgeSet.has(`${c.x + 1},${c.y}`)) sideSkirts.push({ x0: c.wx + 0.5, z0: c.wz - 0.5, y0: c.hInfo.h10, x1: c.wx + 0.5, z1: c.wz + 0.5, y1: c.hInfo.h11 });
             }
-            floorMesh.instanceMatrix.needsUpdate = true;
-            floorMesh.instanceColor.needsUpdate = true;
-            this.floorMesh = floorMesh;
-            this.staticGroup.add(floorMesh);
-        }
 
-        // 2. Hügel-Plateaus (h)
-        if (hillPos.length) {
-            const hillMat = new THREE.MeshStandardMaterial({ color: pal.hill, roughness: 0.88, flatShading: true });
-            this.hillMesh = buildInstances(hillPos, this._sharedGeo.hillTop, hillMat, (it, d) => {
-                d.position.set(it.x, 0.28, it.z);
-                d.scale.set(1, 1, 1);
-                d.rotation.set(0, 0, 0);
-            }, true, true);
+            const totalTris = (quadCount + sideSkirts.length) * 2;
+            const posArr = new Float32Array(totalTris * 9);
+            const colArr = new Float32Array(totalTris * 9);
+            let ptr = 0;
+
+            const pushTri = (ax, ay, az, bx, by, bz, cx, cy, cz, r, g, b) => {
+                posArr[ptr] = ax; posArr[ptr + 1] = ay; posArr[ptr + 2] = az;
+                posArr[ptr + 3] = bx; posArr[ptr + 4] = by; posArr[ptr + 5] = bz;
+                posArr[ptr + 6] = cx; posArr[ptr + 7] = cy; posArr[ptr + 8] = cz;
+                colArr[ptr] = r; colArr[ptr + 1] = g; colArr[ptr + 2] = b;
+                colArr[ptr + 3] = r; colArr[ptr + 4] = g; colArr[ptr + 5] = b;
+                colArr[ptr + 6] = r; colArr[ptr + 7] = g; colArr[ptr + 8] = b;
+                ptr += 9;
+            };
+
+            const valleyTint = blendHexColors(pal.floor, 0x16221c, 0.35);
+            const mossTint = blendHexColors(pal.floor, 0x3b6e2f, 0.45);
+            const bedTint = blendHexColors(pal.plinth, 0x0b222a, 0.55);
+
+            for (const c of terrainCells) {
+                const { wx, wz, ch, hInfo, nearWater, x, y } = c;
+                const r = pseudoRand(x, y);
+                let hex;
+                if (dungeonTheme) {
+                    hex = r > 0.5 ? dungeonTheme.floorA : dungeonTheme.floorB;
+                } else if (ch === '~' || ch === 'b' || ch === 'p') {
+                    hex = bedTint;
+                } else if (ch === 'Y' || ch === '^') {
+                    hex = blendHexColors(pal.rock, pal.hill, 0.25);
+                } else if (hInfo.slope > 0.26) {
+                    // Steile Böschung zwischen zwei Höhenstufen: natürlicher Fels-/Geröllübergang
+                    hex = blendHexColors(pal.hill, pal.rock, Math.min(0.85, hInfo.slope * 1.15));
+                } else if (ch === 'h' || hInfo.center > 0.36) {
+                    hex = blendHexColors(pal.hill, r > 0.5 ? pal.floorAlt : pal.hill, 0.28);
+                } else if (nearWater) {
+                    // Lebendiges Moosufer entlang von Flüssen/Seen
+                    hex = blendHexColors(r > 0.5 ? pal.floor : pal.floorAlt, mossTint, 0.46);
+                } else if (hInfo.center < -0.05) {
+                    hex = valleyTint;
+                } else {
+                    hex = r > 0.5 ? pal.floor : pal.floorAlt;
+                }
+                colorHelper.setHex(hex);
+                const xL = wx - 0.5, xR = wx + 0.5;
+                const zT = wz - 0.5, zB = wz + 0.5;
+                pushTri(xL, hInfo.h00, zT, xL, hInfo.h01, zB, xR, hInfo.h11, zB, colorHelper.r, colorHelper.g, colorHelper.b);
+                pushTri(xL, hInfo.h00, zT, xR, hInfo.h11, zB, xR, hInfo.h10, zT, colorHelper.r, colorHelper.g, colorHelper.b);
+            }
+
+            colorHelper.setHex(pal.plinth || 0x2b241d);
+            for (const s of sideSkirts) {
+                pushTri(s.x0, s.y0, s.z0, s.x0, skirtBottom, s.z0, s.x1, skirtBottom, s.z1, colorHelper.r, colorHelper.g, colorHelper.b);
+                pushTri(s.x0, s.y0, s.z0, s.x1, skirtBottom, s.z1, s.x1, s.y1, s.z1, colorHelper.r, colorHelper.g, colorHelper.b);
+            }
+
+            const terrainGeo = new THREE.BufferGeometry();
+            terrainGeo.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
+            terrainGeo.setAttribute('color', new THREE.BufferAttribute(colArr, 3));
+            if (typeof terrainGeo.computeVertexNormals === 'function') terrainGeo.computeVertexNormals();
+            const floorMat = new THREE.MeshStandardMaterial({
+                color: 0xffffff,
+                vertexColors: true,
+                roughness: isDungeon ? 0.84 : 0.94,
+                flatShading: true
+            });
+            const floorMesh = new THREE.Mesh(terrainGeo, floorMat);
+            floorMesh.receiveShadow = true;
+            floorMesh.castShadow = !isDungeon;
+            this.floorMesh = floorMesh;
+            this.hillMesh = floorMesh;
+            this.staticGroup.add(floorMesh);
         }
 
         // 3. Nebel
@@ -1031,35 +1166,162 @@ class World3DController {
             d.rotation.set(0, 0, 0);
         }, false, false);
 
-        // 4. Straßen, Straßenlaternen/Schrott, Brücken, Deko-Steine & Büsche
-        buildInstances(roadPos, this._sharedGeo.roadFlat, this._sharedMat.road, (it, d) => {
-            d.position.set(it.x, 0.03, it.z);
-            d.scale.set(1, 1, 1);
-            d.rotation.set(0, 0, 0);
-        }, false, true);
-        if (!isDungeon && roadPos.length) {
-            const poleMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.55, roughness: 0.45, flatShading: true });
-            const lampMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 1.1 });
+        // 4. Höhenfolgende Straßen, Straßenlaternen, Ödland-Schrott, Brücken, Deko-Steine & Büsche
+        if (roadPos.length) {
+            const roadPosArr = new Float32Array(roadPos.length * 18);
+            let rPtr = 0;
+            const rLift = 0.045;
+            const pushRoadTri = (ax, ay, az, bx, by, bz, cx, cy, cz) => {
+                roadPosArr[rPtr++] = ax; roadPosArr[rPtr++] = ay; roadPosArr[rPtr++] = az;
+                roadPosArr[rPtr++] = bx; roadPosArr[rPtr++] = by; roadPosArr[rPtr++] = bz;
+                roadPosArr[rPtr++] = cx; roadPosArr[rPtr++] = cy; roadPosArr[rPtr++] = cz;
+            };
             for (const rp of roadPos) {
-                if (((rp.tx * 13 + rp.ty * 7) & 31) === 3) {
-                    const post = new THREE.Group();
-                    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 1.05, 5), poleMat);
-                    pole.position.set(0.36, 0.52, 0.36);
-                    pole.castShadow = true;
-                    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.065, 6, 5), lampMat);
-                    lamp.position.set(0.36, 1.06, 0.36);
-                    post.add(pole, lamp);
-                    post.position.set(rp.x, 0, rp.z);
-                    this.staticGroup.add(post);
+                const h = rp.hInfo || { h00: 0, h10: 0, h01: 0, h11: 0 };
+                const xL = rp.x - 0.45, xR = rp.x + 0.45;
+                const zT = rp.z - 0.45, zB = rp.z + 0.45;
+                pushRoadTri(xL, h.h00 + rLift, zT, xL, h.h01 + rLift, zB, xR, h.h11 + rLift, zB);
+                pushRoadTri(xL, h.h00 + rLift, zT, xR, h.h11 + rLift, zB, xR, h.h10 + rLift, zT);
+            }
+            const roadGeo = new THREE.BufferGeometry();
+            roadGeo.setAttribute('position', new THREE.BufferAttribute(roadPosArr, 3));
+            if (typeof roadGeo.computeVertexNormals === 'function') roadGeo.computeVertexNormals();
+            const roadMesh = new THREE.Mesh(roadGeo, this._sharedMat.road);
+            roadMesh.receiveShadow = true;
+            this.staticGroup.add(roadMesh);
+
+            if (!isDungeon && !inCityHub) {
+                const roadSet = new Set(roadPos.map(rp => `${rp.tx},${rp.ty}`));
+                const stripeItems = roadPos.filter(rp => ((rp.tx + rp.ty) & 1) === 0);
+                if (stripeItems.length) {
+                    buildInstances(stripeItems, this._sharedGeo.roadStripe, this._sharedMat.roadStripe, (it, d) => {
+                        const ew = roadSet.has(`${it.tx - 1},${it.ty}`) || roadSet.has(`${it.tx + 1},${it.ty}`);
+                        const ns = roadSet.has(`${it.tx},${it.ty - 1}`) || roadSet.has(`${it.tx},${it.ty + 1}`);
+                        const hC = it.hInfo ? it.hInfo.center : 0;
+                        d.position.set(it.x, hC + 0.056, it.z);
+                        d.scale.set(1, 1, 1);
+                        d.rotation.set(0, (ew && !ns) ? Math.PI / 2 : 0, 0);
+                    }, false, true);
+                }
+                const milestoneItems = roadPos.filter(rp => ((rp.tx * 7 + rp.ty * 11) & 15) === 5);
+                if (milestoneItems.length) {
+                    buildInstances(milestoneItems, this._sharedGeo.milestone, this._sharedMat.milestone, (it, d) => {
+                        const ew = roadSet.has(`${it.tx - 1},${it.ty}`) || roadSet.has(`${it.tx + 1},${it.ty}`);
+                        const ns = roadSet.has(`${it.tx},${it.ty - 1}`) || roadSet.has(`${it.tx},${it.ty + 1}`);
+                        const hC = it.hInfo ? it.hInfo.center : 0;
+                        d.position.set(it.x + (ew && !ns ? 0 : -0.44), hC + 0.14, it.z + (ew && !ns ? -0.44 : 0));
+                        d.scale.set(1, 1, 1);
+                        d.rotation.set(0, (ew && !ns) ? Math.PI / 2 : 0, 0);
+                    }, true, true);
                 }
             }
         }
+        if (!isDungeon && roadPos.length) {
+            const roadLampItems = roadPos.filter((rp) => ((rp.tx * 13 + rp.ty * 7) & 31) === 3);
+            if (roadLampItems.length) {
+                const poleMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.55, roughness: 0.45, flatShading: true });
+                const hoodMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.65, roughness: 0.4, flatShading: true });
+                const lampMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 1.25 });
+                const poleGeo = new THREE.CylinderGeometry(0.03, 0.045, 1.12, 6);
+                const armGeo = new THREE.BoxGeometry(0.28, 0.04, 0.04);
+                const hoodGeo = new THREE.ConeGeometry(0.11, 0.08, 6);
+                const bulbGeo = new THREE.SphereGeometry(0.06, 6, 5);
+                buildInstances(roadLampItems, poleGeo, poleMat, (rp, d) => {
+                    const rpY = rp.hInfo ? rp.hInfo.center : 0;
+                    d.position.set(rp.x + 0.36, rpY + 0.56, rp.z + 0.36);
+                    d.scale.set(1, 1, 1);
+                    d.rotation.set(0, 0, 0);
+                }, true, true);
+                buildInstances(roadLampItems, armGeo, poleMat, (rp, d) => {
+                    const rpY = rp.hInfo ? rp.hInfo.center : 0;
+                    d.position.set(rp.x + 0.24, rpY + 1.10, rp.z + 0.36);
+                    d.scale.set(1, 1, 1);
+                    d.rotation.set(0, 0, 0);
+                }, false, true);
+                buildInstances(roadLampItems, hoodGeo, hoodMat, (rp, d) => {
+                    const rpY = rp.hInfo ? rp.hInfo.center : 0;
+                    d.position.set(rp.x + 0.14, rpY + 1.07, rp.z + 0.36);
+                    d.scale.set(1, 1, 1);
+                    d.rotation.set(0, 0, 0);
+                }, false, true);
+                buildInstances(roadLampItems, bulbGeo, lampMat, (rp, d) => {
+                    const rpY = rp.hInfo ? rp.hInfo.center : 0;
+                    d.position.set(rp.x + 0.14, rpY + 1.01, rp.z + 0.36);
+                    d.scale.set(1, 1, 1);
+                    d.rotation.set(0, 0, 0);
+                }, false, false);
+            }
+            if (biome === 'city') {
+                const hydrants = roadPos.filter((rp) => ((rp.tx * 19 + rp.ty * 23) & 31) === 11);
+                if (hydrants.length) {
+                    buildInstances(hydrants, this._sharedGeo.hydrantBody, this._sharedMat.hydrantMat, (it, d) => {
+                        const hC = it.hInfo ? it.hInfo.center : 0;
+                        d.position.set(it.x - 0.38, hC + 0.17, it.z + 0.38);
+                        d.scale.set(1, 1, 1);
+                        d.rotation.set(0, 0, 0);
+                    }, true, true);
+                }
+            } else if (!inCityHub) {
+                const utilityPoles = roadPos.filter((rp) => ((rp.tx * 29 + rp.ty * 17) & 63) === 21);
+                if (utilityPoles.length) {
+                    const crossGeo = new THREE.BoxGeometry(0.46, 0.05, 0.05);
+                    buildInstances(utilityPoles, this._sharedGeo.deadTrunk, this._sharedMat.deadWood, (rp, d) => {
+                        const hC = rp.hInfo ? rp.hInfo.center : 0;
+                        d.position.set(rp.x - 0.42, hC + 0.68, rp.z - 0.42);
+                        d.scale.set(0.85, 1.85, 0.85);
+                        d.rotation.set(0.06, 0, -0.08);
+                    }, true, true);
+                    buildInstances(utilityPoles, crossGeo, this._sharedMat.deadWood, (rp, d) => {
+                        const hC = rp.hInfo ? rp.hInfo.center : 0;
+                        d.position.set(rp.x - 0.46, hC + 1.24, rp.z - 0.42);
+                        d.scale.set(1, 1, 1);
+                        d.rotation.set(0, ((rp.tx + rp.ty) & 1) ? Math.PI / 2 : 0, -0.08);
+                    }, true, true);
+                }
+            }
+        }
+        if (wreckPos.length) {
+            buildInstances(wreckPos, this._sharedGeo.scrapWreck, this._sharedMat.rust, (it, d) => {
+                d.position.set(it.x + 0.32, it.y + 0.09, it.z - 0.28);
+                d.scale.set(1.05, 1, 1);
+                d.rotation.set(0.08, pseudoRand(it.tx, it.ty) * Math.PI, -0.06);
+            }, true, true);
+            buildInstances(wreckPos, this._sharedGeo.scrapWreck, this._sharedMat.wall, (it, d) => {
+                d.position.set(it.x + 0.30, it.y + 0.21, it.z - 0.26);
+                d.scale.set(0.55, 0.65, 0.72);
+                d.rotation.set(0.14, pseudoRand(it.tx, it.ty) * Math.PI + 0.2, -0.10);
+            }, true, true);
+        }
 
         buildInstances(bridgePos, this._sharedGeo.bridgeDeck, this._sharedMat.bridge, (it, d) => {
-            d.position.set(it.x, 0.02, it.z);
+            d.position.set(it.x, it.y ?? 0.02, it.z);
             d.scale.set(1, 1, 1);
-            d.rotation.set(0, 0, 0);
+            d.rotation.set(0, it.ew ? Math.PI / 2 : 0, 0);
         }, true, true);
+        if (bridgePos.length) {
+            for (const zOff of [-0.30, 0, 0.30]) {
+                buildInstances(bridgePos, this._sharedGeo.bridgePlank, this._sharedMat.bridgeRail, (it, d) => {
+                    const rot = it.ew ? Math.PI / 2 : 0;
+                    d.position.set(it.x + (it.ew ? zOff : 0), (it.y ?? 0.02) + 0.08, it.z + (it.ew ? 0 : zOff));
+                    d.scale.set(1, 1, 1);
+                    d.rotation.set(0, rot, 0);
+                }, false, true);
+            }
+            for (const sOff of [-0.40, 0.40]) {
+                buildInstances(bridgePos, this._sharedGeo.bridgeRail, this._sharedMat.bridgeRail, (it, d) => {
+                    d.position.set(it.x + (it.ew ? 0 : sOff), (it.y ?? 0.02) + 0.26, it.z + (it.ew ? sOff : 0));
+                    d.scale.set(1, 1, 1);
+                    d.rotation.set(0, it.ew ? Math.PI / 2 : 0, 0);
+                }, true, true);
+            }
+            for (const [px, pz] of [[-0.40, -0.40], [0.40, -0.40], [-0.40, 0.40], [0.40, 0.40]]) {
+                buildInstances(bridgePos, this._sharedGeo.bridgePost, this._sharedMat.bridgeRail, (it, d) => {
+                    d.position.set(it.x + px, (it.y ?? 0.02) + 0.16, it.z + pz);
+                    d.scale.set(1, 1, 1);
+                    d.rotation.set(0, 0, 0);
+                }, true, true);
+            }
+        }
 
         buildInstances(pebblePos, this._sharedGeo.pebble, this._sharedMat.pebble, (it, d) => {
             const s = 0.7 + pseudoRand(it.tx, it.ty) * 0.7;
@@ -1077,26 +1339,59 @@ class World3DController {
                 d.rotation.set(0, pseudoRand(it.ty, it.tx) * 3, 0);
             }, true, true);
         }
+        if (reedPos.length) {
+            buildInstances(reedPos, this._sharedGeo.reedBlade, this._sharedMat.reed, (it, d) => {
+                const s = 0.85 + pseudoRand(it.tx, it.ty) * 0.55;
+                d.position.set(it.x, it.y + 0.14 * s, it.z);
+                d.scale.set(s, s, s);
+                d.rotation.set((pseudoRand(it.tx, 3) - 0.5) * 0.25, pseudoRand(it.ty, it.tx) * Math.PI, 0);
+            }, true, true);
+            const cattails = reedPos.filter(it => pseudoRand(it.tx * 5, it.ty * 3) > 0.45);
+            if (cattails.length) {
+                buildInstances(cattails, this._sharedGeo.cattailHead, this._sharedMat.cattail, (it, d) => {
+                    const s = 0.85 + pseudoRand(it.tx, it.ty) * 0.55;
+                    d.position.set(it.x, it.y + 0.29 * s, it.z);
+                    d.scale.set(1, 1, 1);
+                    d.rotation.set((pseudoRand(it.tx, 3) - 0.5) * 0.2, pseudoRand(it.ty, it.tx) * Math.PI, 0);
+                }, false, true);
+            }
+        }
 
-        // 5. Wasser
+        // 5. Wasser (flachere Platte auf tieferem Flussbett für erkennbare Uferkante)
         if (waterPos.length) {
             const wm = new THREE.InstancedMesh(this._sharedGeo.waterTile, this._sharedMat.water, waterPos.length);
             wm.receiveShadow = true;
             for (let i = 0; i < waterPos.length; i++) {
                 const it = waterPos[i];
-                dummy.position.set(it.x, it.isDeep ? -0.22 : -0.18, it.z);
-                dummy.scale.set(1, 1, 1);
+                const wy = Number.isFinite(it.y) ? it.y : (it.isDeep ? -0.10 : -0.08);
+                dummy.position.set(it.x, wy, it.z);
+                dummy.scale.set(1, 0.45, 1);
                 dummy.rotation.set(0, 0, 0);
                 dummy.updateMatrix();
                 wm.setMatrixAt(i, dummy.matrix);
-                this.entityCache.animatedWaterBase.push({ i, x: it.x, z: it.z, baseY: it.isDeep ? -0.22 : -0.18 });
+                this.entityCache.animatedWaterBase.push({ i, x: it.x, z: it.z, baseY: wy });
             }
             wm.instanceMatrix.needsUpdate = true;
             this.waterMesh = wm;
             this.staticGroup.add(wm);
+
+            if (!isDungeon) {
+                const lilyItems = waterPos.filter((it, idx) => it.isDeep && ((idx + Math.round(it.x * 5 + it.z * 3)) & 3) === 0);
+                if (lilyItems.length) {
+                    buildInstances(lilyItems, this._sharedGeo.lilyPad, this._sharedMat.lilyPad, (it, d) => {
+                        const wy = Number.isFinite(it.y) ? it.y : -0.10;
+                        const ox = (pseudoRand(Math.round(it.x + 30), Math.round(it.z + 30)) - 0.5) * 0.44;
+                        const oz = (pseudoRand(Math.round(it.z + 40), Math.round(it.x + 10)) - 0.5) * 0.44;
+                        d.position.set(it.x + ox, wy + 0.06, it.z + oz);
+                        const s = 0.78 + pseudoRand(Math.round(it.x + 7), Math.round(it.z + 9)) * 0.45;
+                        d.scale.set(s, 1, s);
+                        d.rotation.set(0, pseudoRand(Math.round(it.x), Math.round(it.z)) * Math.PI, 0);
+                    }, false, true);
+                }
+            }
         }
 
-        // 6. Ruinen-/Dungeon-Mauern (#)
+        // 6. Ruinen-/Dungeon-Mauern (#) mit Fensterdurchbrüchen, Trümmer-Zinnen & Bewehrung
         const wallMat = dungeonTheme
             ? new THREE.MeshStandardMaterial({ color: dungeonTheme.wallCol, roughness: 0.78, flatShading: true })
             : this._sharedMat.wall;
@@ -1104,103 +1399,234 @@ class World3DController {
             const hVar = dungeonTheme
                 ? (dungeonTheme.wallHeight * (0.92 + pseudoRand(it.tx, it.ty) * 0.16))
                 : (0.8 + pseudoRand(it.tx, it.ty) * 0.65);
-            d.position.set(it.x, (1.35 * hVar) / 2, it.z);
+            d.position.set(it.x, it.y + (1.35 * hVar) / 2, it.z);
             d.scale.set(1, hVar, 1);
             d.rotation.set(0, 0, 0);
         }, true, true);
+        if (!dungeonTheme && wallPos.length) {
+            const windowWalls = wallPos.filter(it => ((it.tx + it.ty) & 1) === 0);
+            if (windowWalls.length) {
+                buildInstances(windowWalls, this._sharedGeo.ruinWindow, this._sharedMat.ruinWindow, (it, d) => {
+                    const hVar = 0.8 + pseudoRand(it.tx, it.ty) * 0.65;
+                    d.position.set(it.x, it.y + 1.35 * hVar * 0.52, it.z);
+                    d.scale.set(1, 1, 1);
+                    d.rotation.set(0, ((it.tx + it.ty) & 2) ? Math.PI / 2 : 0, 0);
+                }, false, false);
+            }
+            const ruinedWalls = wallPos.filter(it => pseudoRand(it.tx * 7, it.ty * 11) > 0.35);
+            if (ruinedWalls.length) {
+                buildInstances(ruinedWalls, this._sharedGeo.ruinSlab, this._sharedMat.pebble, (it, d) => {
+                    const hVar = 0.8 + pseudoRand(it.tx, it.ty) * 0.65;
+                    const ox = (pseudoRand(it.tx, 2) - 0.5) * 0.48;
+                    const oz = (pseudoRand(it.ty, 5) - 0.5) * 0.48;
+                    d.position.set(it.x + ox, it.y + 1.35 * hVar + 0.04, it.z + oz);
+                    d.scale.set(1.2, 0.75, 1.0);
+                    d.rotation.set(pseudoRand(it.tx, 1), pseudoRand(it.ty, 3) * Math.PI, 0.2);
+                }, true, true);
+                buildInstances(ruinedWalls, this._sharedGeo.rebarRod, this._sharedMat.rust, (it, d) => {
+                    const hVar = 0.8 + pseudoRand(it.tx, it.ty) * 0.65;
+                    const ox = (pseudoRand(it.ty, 4) - 0.5) * 0.5;
+                    const oz = (pseudoRand(it.tx, 8) - 0.5) * 0.5;
+                    d.position.set(it.x + ox, it.y + 1.35 * hVar + 0.16, it.z + oz);
+                    d.scale.set(1, 1, 1);
+                    d.rotation.set((pseudoRand(it.tx, 9) - 0.5) * 0.45, 0, (pseudoRand(it.ty, 6) - 0.5) * 0.45);
+                }, true, false);
+            }
+        }
 
-        // 7. Begehbare Bergpässe (^) & Gipfel (Y) als gestufte Fels-Terrassen (Plateau oben für den Spieler)
+        // 7. Zerklüftete Bergpässe (^) & Gipfel (Y) mit Schulterfelsen & Schneekragen
         const rockMat = new THREE.MeshStandardMaterial({ color: pal.rock, roughness: 0.9, flatShading: true });
         this.rockLowMesh = buildInstances(rockLowPos, this._sharedGeo.rockPass, rockMat, (it, d) => {
-            d.position.set(it.x, 0.52, it.z);
-            d.scale.set(1, 1, 1);
+            d.position.set(it.x, Math.max(0.52, it.y * 0.56 + 0.12), it.z);
+            d.scale.set(1, 0.92, 1);
             d.rotation.set(0, pseudoRand(it.ty, it.tx) * Math.PI, 0);
         }, true, true);
+        if (rockLowPos.length) {
+            buildInstances(rockLowPos, this._sharedGeo.rockSpur, rockMat, (it, d) => {
+                const ang = pseudoRand(it.tx, it.ty) * Math.PI * 2;
+                d.position.set(it.x + Math.cos(ang) * 0.26, Math.max(0.45, it.y * 0.55 + 0.14), it.z + Math.sin(ang) * 0.26);
+                d.scale.set(0.85, 0.85, 0.85);
+                d.rotation.set(0.15, ang, -0.18);
+            }, true, true);
+        }
 
         this.rockHighMesh = buildInstances(rockHighPos, this._sharedGeo.rockPeak, rockMat, (it, d) => {
-            d.position.set(it.x, 0.77, it.z);
-            d.scale.set(1, 1, 1);
+            d.position.set(it.x, Math.max(0.77, it.y * 0.55 + 0.15), it.z);
+            d.scale.set(1, 0.94, 1);
             d.rotation.set(0, pseudoRand(it.ty, it.tx) * Math.PI, 0);
         }, true, true);
 
         if (rockHighPos.length) {
-            // Schneekappen-Kragen am Gipfelrand, damit das Plateau oben begehbar & sichtbar bleibt
+            buildInstances(rockHighPos, this._sharedGeo.rockSpur, rockMat, (it, d) => {
+                const ang = pseudoRand(it.ty, it.tx) * Math.PI * 2;
+                d.position.set(it.x + Math.cos(ang) * 0.30, Math.max(0.72, it.y * 0.56 + 0.24), it.z + Math.sin(ang) * 0.30);
+                d.scale.set(1.05, 1.18, 1.05);
+                d.rotation.set(0.12, ang, -0.15);
+            }, true, true);
             buildInstances(rockHighPos, this._sharedGeo.pineHigh, this._sharedMat.snowCap, (it, d) => {
-                d.position.set(it.x - 0.16, 1.62, it.z - 0.14);
+                d.position.set(it.x - 0.16, Math.max(1.62, it.y + 0.14), it.z - 0.14);
                 d.scale.set(0.55, 0.48, 0.55);
                 d.rotation.set(0, pseudoRand(it.ty, it.tx) * Math.PI, 0);
             }, false, true);
+            buildInstances(rockHighPos, this._sharedGeo.pineLow, this._sharedMat.snowCap, (it, d) => {
+                d.position.set(it.x + 0.08, Math.max(1.42, it.y - 0.02), it.z + 0.06);
+                d.scale.set(0.72, 0.36, 0.72);
+                d.rotation.set(0, pseudoRand(it.tx, it.ty) * Math.PI, 0);
+            }, false, true);
         }
 
-        // 8. Biomspezifische Low-Poly-Bäume
+        // 8a. Verzweigte, verdorrte tote Bäume im trockenen Ödland („lebendig, aber auch tot zugleich“)
+        if (deadTreePos.length) {
+            buildInstances(deadTreePos, this._sharedGeo.pebble, this._sharedMat.deadWood, (it, d) => {
+                d.position.set(it.x, it.y + 0.04, it.z);
+                d.scale.set(1.5, 0.55, 1.5);
+                d.rotation.set(0, pseudoRand(it.tx, it.ty) * Math.PI, 0);
+            }, true, true);
+            buildInstances(deadTreePos, this._sharedGeo.deadTrunk, this._sharedMat.deadWood, (it, d) => {
+                const s = 0.85 + pseudoRand(it.tx, it.ty) * 0.45;
+                d.position.set(it.x, it.y + 0.34 * s, it.z);
+                d.scale.set(s, s, s);
+                d.rotation.set((pseudoRand(it.tx, 5) - 0.5) * 0.28, pseudoRand(it.tx, it.ty) * Math.PI, (pseudoRand(it.ty, 9) - 0.5) * 0.24);
+            }, true, true);
+            for (let bIdx = 0; bIdx < 3; bIdx++) {
+                buildInstances(deadTreePos, this._sharedGeo.deadTrunk, this._sharedMat.deadWood, (it, d) => {
+                    const ang = pseudoRand(it.ty, it.tx) * Math.PI * 2 + (bIdx * Math.PI * 2) / 3;
+                    const hOff = 0.48 + bIdx * 0.07;
+                    d.position.set(it.x + Math.sin(ang) * 0.13, it.y + hOff, it.z + Math.cos(ang) * 0.13);
+                    d.scale.set(0.45, 0.52 - bIdx * 0.06, 0.45);
+                    d.rotation.set(0.76 + bIdx * 0.08, ang, 0.32);
+                }, true, true);
+            }
+        }
+
+        // 8b. Lebende biomspezifische Low-Poly-Bäume
         if (treePos.length) {
             const foliageMat = new THREE.MeshStandardMaterial({ color: pal.tree, roughness: 0.85, flatShading: true });
             if (biome === 'desert') {
-                buildInstances(treePos, this._sharedGeo.trunk, this._sharedMat.trunk, (it, d) => {
-                    d.position.set(it.x, 0.45, it.z);
-                    d.scale.set(0.8, 1.9, 0.8);
-                    d.rotation.set(0.08, pseudoRand(it.tx, it.ty) * Math.PI, 0);
-                }, true, true);
-                for (let f = 0; f < 4; f++) {
-                    const ang = (f * Math.PI) / 2;
-                    buildInstances(treePos, this._sharedGeo.palmLeaf, foliageMat, (it, d) => {
-                        const baseRot = pseudoRand(it.tx, it.ty) * Math.PI + ang;
-                        d.position.set(it.x + Math.sin(baseRot) * 0.24, 0.92, it.z + Math.cos(baseRot) * 0.24);
-                        d.scale.set(1, 1, 0.4);
-                        d.rotation.set(0.95, baseRot, 0);
+                const cactusTrees = treePos.filter((it) => pseudoRand(it.tx * 11, it.ty * 7) < 0.65);
+                const palmTrees = treePos.filter((it) => pseudoRand(it.tx * 11, it.ty * 7) >= 0.65);
+                if (cactusTrees.length) {
+                    buildInstances(cactusTrees, this._sharedGeo.cactusTrunk, this._sharedMat.cactusMat, (it, d) => {
+                        const s = 0.85 + pseudoRand(it.tx, it.ty) * 0.45;
+                        d.position.set(it.x, it.y + 0.45 * s, it.z);
+                        d.scale.set(s, s, s);
+                        d.rotation.set(0, pseudoRand(it.tx, it.ty) * Math.PI, 0);
                     }, true, true);
+                    for (const sx of [-1, 1]) {
+                        buildInstances(cactusTrees, this._sharedGeo.cactusArm, this._sharedMat.cactusMat, (it, d) => {
+                            const s = 0.85 + pseudoRand(it.tx, it.ty) * 0.45;
+                            const rotY = pseudoRand(it.tx, it.ty) * Math.PI;
+                            const hOff = sx < 0 ? 0.56 : 0.42;
+                            d.position.set(it.x + Math.cos(rotY) * sx * 0.16 * s, it.y + hOff * s, it.z - Math.sin(rotY) * sx * 0.16 * s);
+                            d.scale.set(s, s, s);
+                            d.rotation.set(0, rotY, sx * 0.48);
+                        }, true, true);
+                    }
+                }
+                if (palmTrees.length) {
+                    buildInstances(palmTrees, this._sharedGeo.trunk, this._sharedMat.trunk, (it, d) => {
+                        d.position.set(it.x, it.y + 0.45, it.z);
+                        d.scale.set(0.8, 1.9, 0.8);
+                        d.rotation.set(0.08, pseudoRand(it.tx, it.ty) * Math.PI, 0);
+                    }, true, true);
+                    for (let f = 0; f < 6; f++) {
+                        const ang = (f * Math.PI) / 3;
+                        buildInstances(palmTrees, this._sharedGeo.palmLeaf, foliageMat, (it, d) => {
+                            const baseRot = pseudoRand(it.tx, it.ty) * Math.PI + ang;
+                            d.position.set(it.x + Math.sin(baseRot) * 0.25, it.y + 0.92, it.z + Math.cos(baseRot) * 0.25);
+                            d.scale.set(1, 1, 0.4);
+                            d.rotation.set(0.95, baseRot, 0);
+                        }, true, true);
+                    }
                 }
             } else if (biome === 'wasteland' || biome === 'city') {
                 buildInstances(treePos, this._sharedGeo.trunk, this._sharedMat.trunk, (it, d) => {
-                    d.position.set(it.x, 0.36, it.z);
+                    d.position.set(it.x, it.y + 0.36, it.z);
                     d.scale.set(1.1, 1.5, 1.1);
                     d.rotation.set(0.12, pseudoRand(it.tx, it.ty) * Math.PI, 0);
                 }, true, true);
                 buildInstances(treePos, this._sharedGeo.canopyRound, foliageMat, (it, d) => {
                     const s = 0.72 + pseudoRand(it.tx, it.ty) * 0.3;
-                    d.position.set(it.x, 0.85, it.z);
+                    d.position.set(it.x, it.y + 0.85, it.z);
                     d.scale.set(s, s * 0.7, s);
                     d.rotation.set(0, pseudoRand(it.tx, it.ty) * Math.PI, 0);
                 }, true, true);
+                buildInstances(treePos, this._sharedGeo.canopyRound, foliageMat, (it, d) => {
+                    const ang = pseudoRand(it.ty, it.tx) * Math.PI * 2;
+                    const s = 0.48 + pseudoRand(it.tx, 3) * 0.22;
+                    d.position.set(it.x + Math.cos(ang) * 0.18, it.y + 0.74, it.z + Math.sin(ang) * 0.18);
+                    d.scale.set(s, s * 0.72, s);
+                    d.rotation.set(0, ang, 0);
+                }, true, true);
+                buildInstances(treePos, this._sharedGeo.canopyRound, foliageMat, (it, d) => {
+                    const ang = pseudoRand(it.ty, it.tx) * Math.PI * 2 + 2.4;
+                    const s = 0.42 + pseudoRand(it.ty, 7) * 0.18;
+                    d.position.set(it.x + Math.cos(ang) * 0.16, it.y + 1.02, it.z + Math.sin(ang) * 0.16);
+                    d.scale.set(s, s * 0.75, s);
+                    d.rotation.set(0, ang, 0);
+                }, true, true);
             } else if (biome === 'jungle' || biome === 'swamp') {
                 buildInstances(treePos, this._sharedGeo.trunk, this._sharedMat.trunk, (it, d) => {
-                    d.position.set(it.x, 0.32, it.z);
+                    d.position.set(it.x, it.y + 0.32, it.z);
                     d.scale.set(1.2, 1.35, 1.2);
                     d.rotation.set(0, 0, 0);
                 }, true, true);
                 buildInstances(treePos, this._sharedGeo.canopyRound, foliageMat, (it, d) => {
                     const s = 1.0 + pseudoRand(it.tx, it.ty) * 0.3;
-                    d.position.set(it.x, 0.82, it.z);
+                    d.position.set(it.x, it.y + 0.82, it.z);
                     d.scale.set(s * 1.1, s * 0.8, s * 1.1);
                     d.rotation.set(0, pseudoRand(it.tx, it.ty) * Math.PI, 0);
                 }, true, true);
                 buildInstances(treePos, this._sharedGeo.canopyRound, foliageMat, (it, d) => {
                     const s = 0.68 + pseudoRand(it.ty, it.tx) * 0.25;
-                    d.position.set(it.x + 0.12, 1.15, it.z - 0.1);
+                    d.position.set(it.x + 0.12, it.y + 1.15, it.z - 0.1);
                     d.scale.set(s, s * 0.8, s);
                     d.rotation.set(0, 0, 0);
                 }, true, true);
+                if (biome === 'swamp') {
+                    // Stelzwurzeln & leuchtende Sumpf-Pilze unter den Bäumen
+                    for (const sx of [-1, 1]) {
+                        buildInstances(treePos, this._sharedGeo.deadTrunk, this._sharedMat.trunk, (it, d) => {
+                            d.position.set(it.x + sx * 0.16, it.y + 0.16, it.z + sx * 0.08);
+                            d.scale.set(0.38, 0.42, 0.38);
+                            d.rotation.set(0.12, 0, sx * -0.45);
+                        }, true, true);
+                    }
+                    const shroomSpots = treePos.filter((it) => pseudoRand(it.tx * 5, it.ty * 9) > 0.45);
+                    if (shroomSpots.length) {
+                        buildInstances(shroomSpots, this._sharedGeo.shroomStem, this._sharedMat.milestone, (it, d) => {
+                            d.position.set(it.x - 0.24, it.y + 0.12, it.z + 0.24);
+                            d.scale.set(1, 1, 1);
+                            d.rotation.set(0, 0, 0);
+                        }, false, true);
+                        buildInstances(shroomSpots, this._sharedGeo.shroomCap, this._sharedMat.shroomMat, (it, d) => {
+                            d.position.set(it.x - 0.24, it.y + 0.26, it.z + 0.24);
+                            d.scale.set(1, 1, 1);
+                            d.rotation.set(0, pseudoRand(it.tx, it.ty) * Math.PI, 0);
+                        }, false, true);
+                    }
+                }
             } else {
                 buildInstances(treePos, this._sharedGeo.trunk, this._sharedMat.trunk, (it, d) => {
-                    d.position.set(it.x, 0.24, it.z);
+                    d.position.set(it.x, it.y + 0.24, it.z);
                     d.scale.set(1, 1, 1);
                     d.rotation.set(0, 0, 0);
                 }, true, true);
                 buildInstances(treePos, this._sharedGeo.pineLow, foliageMat, (it, d) => {
                     const s = 0.9 + pseudoRand(it.tx, it.ty) * 0.35;
-                    d.position.set(it.x, 0.68, it.z);
+                    d.position.set(it.x, it.y + 0.68, it.z);
                     d.scale.set(s, s, s);
                     d.rotation.set(0, pseudoRand(it.tx, it.ty) * Math.PI, 0);
                 }, true, true);
                 buildInstances(treePos, this._sharedGeo.pineHigh, foliageMat, (it, d) => {
                     const s = 0.88 + pseudoRand(it.tx, it.ty) * 0.35;
-                    d.position.set(it.x, 1.08, it.z);
+                    d.position.set(it.x, it.y + 1.08, it.z);
                     d.scale.set(s, s, s);
                     d.rotation.set(0, pseudoRand(it.ty, it.tx) * Math.PI, 0);
                 }, true, true);
                 buildInstances(treePos, this._sharedGeo.pineHigh, foliageMat, (it, d) => {
                     const s = 0.62 + pseudoRand(it.tx, it.ty) * 0.2;
-                    d.position.set(it.x, 1.42, it.z);
+                    d.position.set(it.x, it.y + 1.42, it.z);
                     d.scale.set(s, s, s);
                     d.rotation.set(0, pseudoRand(it.tx, it.ty) * Math.PI, 0);
                 }, true, true);
@@ -1211,9 +1637,43 @@ class World3DController {
         for (const p of poiList) {
             const g = (isDungeon && ['v', 'E', 'X', 'B'].includes(p.ch))
                 ? buildDungeonPoiProp(p.ch, st.dungeonType)
-                : this._createPoiProp(p.ch);
-            g.position.set(p.x, 0, p.z);
+                : this._createPoiProp(p.ch, st);
+            g.position.set(p.x, p.y ?? 0, p.z);
             this.staticGroup.add(g);
+        }
+
+        // 9b. 3D-Sektor-Rand-Wegweiser (N/O/S/W) an erkundeten Straßen-Ausgängen
+        if (!isDungeon && !inCityHub && roadPos.length) {
+            const edgeSeen = { N: false, S: false, W: false, E: false };
+            const postMat = new THREE.MeshStandardMaterial({ color: 0x57534e, roughness: 0.85, flatShading: true });
+            const plankMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.82, flatShading: true });
+            const signBeaconMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xf59e0b, emissiveIntensity: 1.25 });
+            for (const rp of roadPos) {
+                let edgeDir = '';
+                let yaw = 0;
+                if (rp.ty === 0 && !edgeSeen.N) { edgeDir = 'N'; yaw = 0; }
+                else if (rp.ty === mh - 1 && !edgeSeen.S) { edgeDir = 'S'; yaw = Math.PI; }
+                else if (rp.tx === 0 && !edgeSeen.W) { edgeDir = 'W'; yaw = Math.PI / 2; }
+                else if (rp.tx === mw - 1 && !edgeSeen.E) { edgeDir = 'E'; yaw = -Math.PI / 2; }
+                if (!edgeDir) continue;
+                edgeSeen[edgeDir] = true;
+                const sign = new THREE.Group();
+                const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.95, 5), postMat);
+                pole.position.set(0.36, 0.47, 0.36);
+                pole.castShadow = true;
+                const plank = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 0.46), plankMat);
+                plank.position.set(0.36, 0.78, 0.24);
+                plank.rotation.y = yaw;
+                plank.castShadow = true;
+                const tip = new THREE.Mesh(this._sharedGeo.beacon, signBeaconMat);
+                tip.scale.setScalar(0.35);
+                tip.position.set(0.36, 1.02, 0.36);
+                sign.add(pole, plank, tip);
+                const rpY = rp.hInfo ? rp.hInfo.center : 0;
+                sign.position.set(rp.x, rpY, rp.z);
+                this.staticGroup.add(sign);
+                this.entityCache.towerLights.push({ mesh: tip, baseY: 1.02, phase: rp.tx + rp.ty });
+            }
         }
 
         // 10b. Begehbare 3D-Stadt-Gebäude, Eingangs-Marker & Wahrzeichen (Phase 1A+)
@@ -1234,16 +1694,30 @@ class World3DController {
                 if (ev.type === 'buried_cache' && ev.triggered) continue;
                 const wx = ev.x - mw / 2 + 0.5;
                 const wz = ev.y - mh / 2 + 0.5;
-                const baseH = (map[ev.y] && map[ev.y][ev.x] === 'h') ? 0.58 : 0;
+                const baseH = this._sampleTerrainHeight(ev.x + 0.5, ev.y + 0.5, game);
                 if (ev.type === 'radio_tower') {
                     const tower = new THREE.Group();
+                    const mastMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.4, roughness: 0.5, flatShading: true });
                     const mast = new THREE.Mesh(
                         new THREE.CylinderGeometry(0.05, 0.14, 2.2, 6),
-                        new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.4, roughness: 0.5, flatShading: true })
+                        mastMat
                     );
                     mast.position.y = 1.1;
                     mast.castShadow = true;
                     tower.add(mast);
+
+                    for (const ry of [0.75, 1.30, 1.85]) {
+                        const ring = new THREE.Mesh(new THREE.BoxGeometry(0.28 - ry * 0.06, 0.04, 0.28 - ry * 0.06), mastMat);
+                        ring.position.y = ry;
+                        tower.add(ring);
+                    }
+                    const ctrlBox = new THREE.Mesh(
+                        new THREE.BoxGeometry(0.30, 0.34, 0.24),
+                        new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.7, metalness: 0.35, flatShading: true })
+                    );
+                    ctrlBox.position.set(0.20, 0.17, 0.16);
+                    ctrlBox.castShadow = true;
+                    tower.add(ctrlBox);
 
                     const dish = new THREE.Mesh(
                         new THREE.BoxGeometry(0.6, 0.08, 0.14),
@@ -1270,6 +1744,14 @@ class World3DController {
                     this.staticGroup.add(tower);
                 } else if (ev.type === 'buried_cache') {
                     const cache = new THREE.Group();
+                    const moundMat = new THREE.MeshStandardMaterial({ color: 0x574231, roughness: 0.95, flatShading: true });
+                    for (let m = 0; m < 4; m++) {
+                        const ang = (m * Math.PI) / 2 + 0.4;
+                        const dirt = new THREE.Mesh(this._sharedGeo.pebble, moundMat);
+                        dirt.scale.set(1.4, 0.7, 1.4);
+                        dirt.position.set(Math.cos(ang) * 0.24, 0.05, Math.sin(ang) * 0.24);
+                        cache.add(dirt);
+                    }
                     const crate = new THREE.Mesh(
                         this._sharedGeo.crate,
                         new THREE.MeshStandardMaterial({ color: 0xa16207, emissive: 0x422006, emissiveIntensity: 0.4, roughness: 0.8, flatShading: true })
@@ -1278,6 +1760,19 @@ class World3DController {
                     crate.rotation.y = 0.35;
                     crate.castShadow = true;
                     cache.add(crate);
+                    const shovelHandle = new THREE.Mesh(
+                        new THREE.CylinderGeometry(0.018, 0.018, 0.56, 5),
+                        new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.88 })
+                    );
+                    shovelHandle.position.set(-0.26, 0.34, 0.16);
+                    shovelHandle.rotation.set(0.25, 0, 0.38);
+                    const shovelBlade = new THREE.Mesh(
+                        new THREE.BoxGeometry(0.12, 0.14, 0.02),
+                        new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.55, flatShading: true })
+                    );
+                    shovelBlade.position.set(-0.34, 0.12, 0.12);
+                    shovelBlade.rotation.set(0.25, 0, 0.38);
+                    cache.add(shovelHandle, shovelBlade);
                     const gem = new THREE.Mesh(
                         this._sharedGeo.beacon,
                         new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xfacc15, emissiveIntensity: 1.1 })
@@ -1329,10 +1824,24 @@ class World3DController {
         }
     }
 
-    _createPoiProp(ch) {
+    _createPoiProp(ch, st = null) {
         const g = new THREE.Group();
+        const doorLocked = (dtype) => {
+            if (!st || typeof window === 'undefined' || !window.DoorSecurity || typeof window.DoorSecurity.isUnlocked !== 'function') return false;
+            return !window.DoorSecurity.isUnlocked(st, dtype);
+        };
+        const addDoorStatusLamp = (x, y, z, locked) => {
+            const col = locked ? 0xef4444 : 0x39ff14;
+            const lamp = new THREE.Mesh(
+                new THREE.BoxGeometry(0.14, 0.08, 0.08),
+                new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 1.5 })
+            );
+            lamp.position.set(x, y, z);
+            g.add(lamp);
+        };
+
         if (ch === 'D') {
-            // 3D-Dungeon-Eingang mit Steinportal & orange leuchtendem Portal-Scanner-Ring
+            // 3D-Dungeon-Eingang mit Steinportal, Stahltürträger, Treppenstufen & Scanner-Ring
             const frameMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.78, flatShading: true });
             const archL = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.95, 0.36), frameMat);
             archL.position.set(-0.34, 0.48, 0);
@@ -1340,6 +1849,15 @@ class World3DController {
             archR.position.set(0.34, 0.48, 0);
             const lintel = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.24, 0.42), frameMat);
             lintel.position.set(0, 1.0, 0);
+            const crossBeam = new THREE.Mesh(
+                new THREE.BoxGeometry(0.92, 0.08, 0.12),
+                new THREE.MeshStandardMaterial({ color: 0xb45309, metalness: 0.45, roughness: 0.6 })
+            );
+            crossBeam.position.set(0, 0.86, 0.20);
+            const stepA = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.08, 0.22), frameMat);
+            stepA.position.set(0, 0.04, 0.26);
+            const stepB = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.14, 0.16), frameMat);
+            stepB.position.set(0, 0.07, 0.10);
             const voidCore = new THREE.Mesh(
                 new THREE.BoxGeometry(0.46, 0.78, 0.14),
                 new THREE.MeshStandardMaterial({ color: 0x0f172a, emissive: 0xf97316, emissiveIntensity: 0.75 })
@@ -1351,7 +1869,37 @@ class World3DController {
             );
             portalRing.rotation.x = Math.PI / 2;
             portalRing.position.y = 0.05;
-            g.add(archL, archR, lintel, voidCore, portalRing);
+            g.add(archL, archR, lintel, crossBeam, stepA, stepB, voidCore, portalRing);
+            return g;
+        }
+        if (ch === 'P') {
+            // 3D-Sanitätsstation / Erste-Hilfe-Podest mit rotem Kreuz & Notfall-LED
+            const plinth = new THREE.Mesh(
+                new THREE.BoxGeometry(0.58, 0.14, 0.52),
+                new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.45, roughness: 0.55, flatShading: true })
+            );
+            plinth.position.y = 0.07;
+            const medBox = new THREE.Mesh(
+                new THREE.BoxGeometry(0.50, 0.34, 0.36),
+                new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.55, flatShading: true })
+            );
+            medBox.position.y = 0.31;
+            medBox.castShadow = true;
+            const handle = new THREE.Mesh(
+                new THREE.BoxGeometry(0.22, 0.06, 0.08),
+                new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.6 })
+            );
+            handle.position.y = 0.51;
+            const crossMat = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 1.35 });
+            const c1 = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.07, 0.38), crossMat);
+            c1.position.y = 0.32;
+            const c2 = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.22, 0.38), crossMat);
+            c2.position.y = 0.32;
+            const statusOrb = new THREE.Mesh(this._sharedGeo.beacon, crossMat);
+            statusOrb.scale.setScalar(0.28);
+            statusOrb.position.set(0.20, 0.56, 0);
+            g.add(plinth, medBox, handle, c1, c2, statusOrb);
+            this.entityCache.towerLights.push({ mesh: statusOrb, baseY: 0.56, phase: 0.9 });
             return g;
         }
         if (ch === 'V') {
@@ -1362,19 +1910,39 @@ class World3DController {
             bunker.position.y = 0.48;
             bunker.castShadow = true;
             g.add(bunker);
+            const roofRim = new THREE.Mesh(
+                new THREE.BoxGeometry(1.04, 0.10, 1.04),
+                new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.72, metalness: 0.3, flatShading: true })
+            );
+            roofRim.position.y = 0.97;
+            const vent = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.10, 0.12, 0.28, 6),
+                new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.45, flatShading: true })
+            );
+            vent.position.set(-0.26, 1.14, -0.22);
+            const ramp = new THREE.Mesh(
+                new THREE.BoxGeometry(0.72, 0.08, 0.34),
+                new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.85, flatShading: true })
+            );
+            ramp.position.set(0, 0.04, 0.56);
             const gear = new THREE.Mesh(
                 new THREE.CylinderGeometry(0.38, 0.38, 0.14, 10),
                 new THREE.MeshStandardMaterial({ color: 0xeab308, emissive: 0x713f12, emissiveIntensity: 0.5, roughness: 0.4, flatShading: true })
             );
             gear.rotation.x = Math.PI / 2;
             gear.position.set(0, 0.5, 0.46);
-            g.add(gear);
+            const gearHub = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.14, 0.14, 0.18, 8),
+                new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, flatShading: true })
+            );
+            gearHub.rotation.x = Math.PI / 2;
+            gearHub.position.set(0, 0.5, 0.48);
             const lamp = new THREE.Mesh(
                 new THREE.BoxGeometry(0.24, 0.08, 0.08),
                 new THREE.MeshStandardMaterial({ color: 0x39ff14, emissive: 0x39ff14, emissiveIntensity: 1.4 })
             );
             lamp.position.set(0, 0.92, 0.44);
-            g.add(lamp);
+            g.add(roofRim, vent, ramp, gear, gearHub, lamp);
             return g;
         }
         if (ch === 'X' || ch === 'B') {
@@ -1385,17 +1953,56 @@ class World3DController {
             );
             c.position.y = 0.22;
             c.castShadow = true;
-            g.add(c);
+            const lid = new THREE.Mesh(
+                new THREE.BoxGeometry(0.56, 0.07, 0.48),
+                new THREE.MeshStandardMaterial({ color: ch === 'B' ? 0xd97706 : 0x78350f, roughness: 0.68, flatShading: true })
+            );
+            lid.position.y = 0.44;
+            const strapMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.55, roughness: 0.45, flatShading: true });
+            const strapL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.46, 0.47), strapMat);
+            strapL.position.set(-0.18, 0.24, 0);
+            const strapR = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.46, 0.47), strapMat);
+            strapR.position.set(0.18, 0.24, 0);
             const clasp = new THREE.Mesh(
                 new THREE.BoxGeometry(0.16, 0.10, 0.46),
                 new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xca8a04, emissiveIntensity: 0.75, metalness: 0.6 })
             );
             clasp.position.y = 0.28;
-            g.add(clasp);
+            g.add(c, lid, strapL, strapR, clasp);
             return g;
         }
-        if (ch === '!' || ch === 'v' || ch === 'E') {
-            const col = ch === 'E' ? 0x22d3ee : (ch === 'v' ? 0xa855f7 : 0xfacc15);
+        if (ch === '!') {
+            // 3D-Abwurfkapsel / Ödland-Signalboje mit Blinkfackel
+            const pod = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.24, 0.30, 0.56, 6),
+                new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.72, metalness: 0.25, flatShading: true })
+            );
+            pod.position.y = 0.28;
+            pod.rotation.z = 0.14;
+            pod.castShadow = true;
+            const stripe = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.26, 0.28, 0.12, 6),
+                new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xca8a04, emissiveIntensity: 0.5, flatShading: true })
+            );
+            stripe.position.y = 0.38;
+            stripe.rotation.z = 0.14;
+            const ant = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.02, 0.025, 0.65, 5),
+                new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.5 })
+            );
+            ant.position.set(0.10, 0.72, 0);
+            const flare = new THREE.Mesh(
+                this._sharedGeo.beacon,
+                new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xf97316, emissiveIntensity: 1.4, flatShading: true })
+            );
+            flare.scale.setScalar(0.55);
+            flare.position.set(0.10, 1.08, 0);
+            g.add(pod, stripe, ant, flare);
+            this.entityCache.towerLights.push({ mesh: flare, baseY: 1.08, phase: 1.3 });
+            return g;
+        }
+        if (ch === 'v' || ch === 'E') {
+            const col = ch === 'E' ? 0x22d3ee : 0xa855f7;
             const m = new THREE.Mesh(
                 this._sharedGeo.beacon,
                 new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 1.0, flatShading: true })
@@ -1404,8 +2011,370 @@ class World3DController {
             g.add(m);
             return g;
         }
+        if (ch === 'b') {
+            // 3D-Steinbrunnen mit Holzgestell, Kurbel, Hänge-Eimer, Wasseroberfläche & kleinem Dach
+            const rim = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.34, 0.38, 0.28, 8),
+                new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9, flatShading: true })
+            );
+            rim.position.y = 0.14;
+            rim.castShadow = true;
+            const wellWater = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.26, 0.26, 0.04, 8),
+                new THREE.MeshStandardMaterial({ color: 0x0ea5e9, emissive: 0x0369a1, emissiveIntensity: 0.65, roughness: 0.25 })
+            );
+            wellWater.position.y = 0.22;
+            const postMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.85, flatShading: true });
+            const pL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.54, 0.06), postMat);
+            pL.position.set(-0.26, 0.42, 0);
+            const pR = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.54, 0.06), postMat);
+            pR.position.set(0.26, 0.42, 0);
+            const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.58, 6), postMat);
+            axle.rotation.z = Math.PI / 2;
+            axle.position.y = 0.52;
+            const rope = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.012, 0.012, 0.22, 4),
+                new THREE.MeshStandardMaterial({ color: 0xd6d3d1, roughness: 0.95 })
+            );
+            rope.position.y = 0.40;
+            const bucket = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.07, 0.055, 0.11, 6),
+                new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.85, flatShading: true })
+            );
+            bucket.position.y = 0.29;
+            const cap = new THREE.Mesh(
+                new THREE.ConeGeometry(0.46, 0.28, 4),
+                new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.85, flatShading: true })
+            );
+            cap.rotation.y = Math.PI / 4;
+            cap.position.y = 0.78;
+            cap.castShadow = true;
+            g.add(rim, wellWater, pL, pR, axle, rope, bucket, cap);
+            return g;
+        }
+        if (ch === 'S') {
+            // Super-Duper-Mart: Flachdach, Klimagerät, Vordach, Schaufenster, grünes Dachschild & Rolltor-Status
+            const body = new THREE.Mesh(
+                new THREE.BoxGeometry(1.06, 0.78, 0.90),
+                new THREE.MeshStandardMaterial({ color: 0x1e3a2f, roughness: 0.82, flatShading: true })
+            );
+            body.position.y = 0.39;
+            body.castShadow = true;
+            const roof = new THREE.Mesh(
+                new THREE.BoxGeometry(1.12, 0.12, 0.96),
+                new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.85, flatShading: true })
+            );
+            roof.position.y = 0.84;
+            const acUnit = new THREE.Mesh(
+                new THREE.BoxGeometry(0.32, 0.18, 0.28),
+                new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.75, metalness: 0.3, flatShading: true })
+            );
+            acUnit.position.set(-0.24, 0.98, -0.14);
+            const awning = new THREE.Mesh(
+                new THREE.BoxGeometry(0.84, 0.06, 0.26),
+                new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.85, flatShading: true })
+            );
+            awning.rotation.x = 0.22;
+            awning.position.set(0, 0.56, 0.52);
+            const sign = new THREE.Mesh(
+                new THREE.BoxGeometry(0.76, 0.22, 0.08),
+                new THREE.MeshStandardMaterial({ color: 0x16a34a, emissive: 0x39ff14, emissiveIntensity: 0.85 })
+            );
+            sign.position.set(0, 1.00, 0.44);
+            const glass = new THREE.Mesh(
+                new THREE.BoxGeometry(0.68, 0.34, 0.05),
+                new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.45, roughness: 0.3 })
+            );
+            glass.position.set(0, 0.34, 0.45);
+            g.add(body, roof, acUnit, awning, sign, glass);
+            addDoorStatusLamp(0.34, 0.62, 0.46, doorLocked('market'));
+            return g;
+        }
+        if (ch === 'H') {
+            // 3D-Höhlenmaul: Felsbogen, Holz-Stollenstütze, Loren-Schienen & flackernde Höhlenlaterne
+            const rockMat = new THREE.MeshStandardMaterial({ color: 0x374151, roughness: 0.92, flatShading: true });
+            const timberMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.88, flatShading: true });
+            const mound = new THREE.Mesh(new THREE.DodecahedronGeometry(0.62, 0), rockMat);
+            mound.scale.set(1.05, 0.88, 0.92);
+            mound.position.set(0, 0.46, -0.06);
+            mound.castShadow = true;
+            const jawL = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.68, 5), rockMat);
+            jawL.position.set(-0.34, 0.34, 0.24);
+            const jawR = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.62, 5), rockMat);
+            jawR.position.set(0.34, 0.31, 0.24);
+            const beamL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.56, 0.08), timberMat);
+            beamL.position.set(-0.22, 0.28, 0.40);
+            const beamR = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.56, 0.08), timberMat);
+            beamR.position.set(0.22, 0.28, 0.40);
+            const crossTimber = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.08, 0.10), timberMat);
+            crossTimber.position.set(0, 0.56, 0.40);
+            for (const rx of [-0.11, 0.11]) {
+                const rail = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.03, 0.03, 0.38),
+                    new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.55 })
+                );
+                rail.position.set(rx, 0.02, 0.46);
+                g.add(rail);
+            }
+            const caveVoid = new THREE.Mesh(
+                new THREE.BoxGeometry(0.42, 0.50, 0.16),
+                new THREE.MeshStandardMaterial({ color: 0x030712, emissive: 0x451a03, emissiveIntensity: 0.45 })
+            );
+            caveVoid.position.set(0, 0.26, 0.34);
+            const lantern = new THREE.Mesh(
+                this._sharedGeo.beacon,
+                new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xf59e0b, emissiveIntensity: 1.25 })
+            );
+            lantern.scale.setScalar(0.32);
+            lantern.position.set(-0.22, 0.66, 0.42);
+            g.add(mound, jawL, jawR, beamL, beamR, crossTimber, caveVoid, lantern);
+            return g;
+        }
+        if (ch === 'A') {
+            // 3D-Militärbunker: Stahlbeton, Panzerschott, Sandsackwall, Funkmast & Schleusen-Statusleuchte
+            const concreteMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.88, flatShading: true });
+            const sandbagMat = new THREE.MeshStandardMaterial({ color: 0xa16207, roughness: 0.92, flatShading: true });
+            const bunker = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.72, 0.68, 4), concreteMat);
+            bunker.rotation.y = Math.PI / 4;
+            bunker.position.y = 0.34;
+            bunker.castShadow = true;
+            const door = new THREE.Mesh(
+                new THREE.BoxGeometry(0.42, 0.46, 0.10),
+                new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.55, roughness: 0.5 })
+            );
+            door.position.set(0, 0.24, 0.46);
+            for (const sx of [-0.34, 0.34]) {
+                const bag = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.16, 0.18), sandbagMat);
+                bag.position.set(sx, 0.08, 0.48);
+                g.add(bag);
+            }
+            const dish = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.18, 0.04, 0.16, 6),
+                new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.45 })
+            );
+            dish.rotation.x = 0.45;
+            dish.position.set(-0.18, 0.78, -0.10);
+            const whip = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.015, 0.02, 0.48, 4),
+                new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.6 })
+            );
+            whip.position.set(0.22, 0.90, -0.16);
+            g.add(bunker, door, dish, whip);
+            addDoorStatusLamp(0, 0.56, 0.48, doorLocked('military'));
+            return g;
+        }
+        if (ch === 'R') {
+            // 3D-Raider-Lager: Schrott-Barrikade, Stachelpfähle, Reifenstapel, Rauchrohr, Feuertonne & Banner
+            const scrapMat = new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.88, flatShading: true });
+            const wall = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.56, 0.68), scrapMat);
+            wall.position.y = 0.28;
+            wall.castShadow = true;
+            const spikeMat = new THREE.MeshStandardMaterial({ color: 0x44403c, metalness: 0.35, roughness: 0.7, flatShading: true });
+            for (const sx of [-0.36, 0.36]) {
+                const sp = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.58, 4), spikeMat);
+                sp.position.set(sx, 0.62, 0.32);
+                sp.rotation.x = 0.25;
+                g.add(sp);
+            }
+            const wireBar = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.04, 0.04), spikeMat);
+            wireBar.position.set(0, 0.66, 0.34);
+            const tire = new THREE.Mesh(
+                new THREE.TorusGeometry(0.14, 0.055, 6, 10),
+                new THREE.MeshStandardMaterial({ color: 0x1c1917, roughness: 0.95 })
+            );
+            tire.rotation.x = Math.PI / 2;
+            tire.position.set(-0.34, 0.08, 0.42);
+            const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.44, 6), spikeMat);
+            pipe.position.set(0.24, 0.74, -0.16);
+            const banner = new THREE.Mesh(
+                new THREE.BoxGeometry(0.06, 0.96, 0.06),
+                spikeMat
+            );
+            banner.position.set(-0.26, 0.72, -0.16);
+            const flag = new THREE.Mesh(
+                new THREE.BoxGeometry(0.36, 0.26, 0.04),
+                new THREE.MeshStandardMaterial({ color: 0xb91c1c, emissive: 0x7f1d1d, emissiveIntensity: 0.45 })
+            );
+            flag.position.set(-0.08, 1.04, -0.16);
+            const barrelGlow = new THREE.Mesh(
+                this._sharedGeo.beacon,
+                new THREE.MeshStandardMaterial({ color: 0xfb923c, emissive: 0xf97316, emissiveIntensity: 1.5 })
+            );
+            barrelGlow.scale.setScalar(0.38);
+            barrelGlow.position.set(0.34, 0.32, 0.40);
+            g.add(wall, wireBar, tire, pipe, banner, flag, barrelGlow);
+            addDoorStatusLamp(0, 0.62, 0.36, doorLocked('raider'));
+            return g;
+        }
+        if (ch === 'K') {
+            // 3D-Funkturm (Dungeon): hoher Stahlgitter-Mast mit Verstrebungen, Parabolschüssel & Flugwarnleuchte
+            const steelMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.45, roughness: 0.55, flatShading: true });
+            const shack = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.42, 0.76), steelMat);
+            shack.position.y = 0.21;
+            shack.castShadow = true;
+            const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.22, 1.95, 4), steelMat);
+            mast.rotation.y = Math.PI / 4;
+            mast.position.y = 1.18;
+            mast.castShadow = true;
+            for (const ry of [0.85, 1.38, 1.85]) {
+                const collar = new THREE.Mesh(new THREE.BoxGeometry(0.34 - ry * 0.08, 0.05, 0.34 - ry * 0.08), steelMat);
+                collar.position.y = ry;
+                g.add(collar);
+            }
+            const dish = new THREE.Mesh(
+                new THREE.BoxGeometry(0.56, 0.10, 0.14),
+                new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.5 })
+            );
+            dish.position.set(0, 1.62, 0.12);
+            const microDrum = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.11, 0.11, 0.14, 8),
+                new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.5, flatShading: true })
+            );
+            microDrum.rotation.x = Math.PI / 2;
+            microDrum.position.set(0.12, 1.36, 0.14);
+            const warn = new THREE.Mesh(
+                this._sharedGeo.beacon,
+                new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 1.6 })
+            );
+            warn.scale.setScalar(0.45);
+            warn.position.y = 2.24;
+            g.add(shack, mast, dish, microDrum, warn);
+            this.entityCache.towerLights.push({ mesh: warn, baseY: 2.24, phase: 2.1 });
+            addDoorStatusLamp(0, 0.36, 0.40, doorLocked('tower'));
+            return g;
+        }
+        if (ch === 'G') {
+            // 3D-Geisterstadt: verfallene Ruine mit schiefem Dach, vernagelten Brettern, Schornstein & grünem Rad-Glimmen
+            const ruinMat = new THREE.MeshStandardMaterial({ color: 0x3f3f46, roughness: 0.92, flatShading: true });
+            const base = new THREE.Mesh(new THREE.BoxGeometry(0.90, 0.88, 0.86), ruinMat);
+            base.position.y = 0.44;
+            base.castShadow = true;
+            const slantRoof = new THREE.Mesh(
+                new THREE.ConeGeometry(0.68, 0.52, 4),
+                new THREE.MeshStandardMaterial({ color: 0x27272a, roughness: 0.92, flatShading: true })
+            );
+            slantRoof.rotation.set(0.18, Math.PI / 4, -0.16);
+            slantRoof.position.set(0.04, 1.08, 0);
+            slantRoof.castShadow = true;
+            const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.46, 0.18), ruinMat);
+            chimney.position.set(-0.26, 1.06, -0.20);
+            const plankMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.9, flatShading: true });
+            const plankA = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.05, 0.05), plankMat);
+            plankA.rotation.z = 0.26;
+            plankA.position.set(0.20, 0.52, 0.44);
+            const plankB = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.05, 0.05), plankMat);
+            plankB.rotation.z = -0.22;
+            plankB.position.set(0.20, 0.42, 0.44);
+            const radWin = new THREE.Mesh(
+                new THREE.BoxGeometry(0.22, 0.22, 0.05),
+                new THREE.MeshStandardMaterial({ color: 0x84cc16, emissive: 0x39ff14, emissiveIntensity: 1.1 })
+            );
+            radWin.position.set(-0.18, 0.50, 0.44);
+            g.add(base, slantRoof, chimney, plankA, plankB, radWin);
+            return g;
+        }
+        if (ch === 'O') {
+            // 3D-Oase Neu-Arroyo: Sandstein-Kuppel mit Vorbau, Ufermauer ums Wasserbecken, gekrümmte Palme mit 5 Wedeln & Marktlaterne
+            const adobeMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.85, flatShading: true });
+            const trimMat = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.88, flatShading: true });
+            const dome = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.52, 0.72, 7), adobeMat);
+            dome.position.set(-0.08, 0.36, -0.06);
+            dome.castShadow = true;
+            const roofCap = new THREE.Mesh(new THREE.SphereGeometry(0.32, 7, 5, 0, Math.PI * 2, 0, Math.PI * 0.5), trimMat);
+            roofCap.position.set(-0.08, 0.70, -0.06);
+            const porch = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.34, 0.24), trimMat);
+            porch.position.set(-0.08, 0.17, 0.38);
+            const poolRim = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.46, 0.48, 0.08, 8),
+                new THREE.MeshStandardMaterial({ color: 0x78716c, roughness: 0.92, flatShading: true })
+            );
+            poolRim.position.set(0.18, 0.04, 0.22);
+            const pool = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.39, 0.41, 0.12, 8),
+                new THREE.MeshStandardMaterial({ color: 0x06b6d4, emissive: 0x0891b2, emissiveIntensity: 0.8, roughness: 0.25 })
+            );
+            pool.position.set(0.18, 0.08, 0.22);
+            const palmTrunk = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.055, 0.08, 0.92, 5),
+                this._sharedMat.trunk
+            );
+            palmTrunk.position.set(-0.34, 0.46, 0.26);
+            palmTrunk.rotation.z = 0.14;
+            palmTrunk.castShadow = true;
+            const palmLeafMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.82, flatShading: true });
+            for (let f = 0; f < 5; f++) {
+                const ang = (f * Math.PI * 2) / 5;
+                const frond = new THREE.Mesh(this._sharedGeo.palmLeaf, palmLeafMat);
+                frond.scale.set(0.65, 0.75, 0.65);
+                frond.position.set(-0.40 + Math.cos(ang) * 0.18, 0.92, 0.26 + Math.sin(ang) * 0.18);
+                frond.rotation.set(0.95, -ang, 0);
+                g.add(frond);
+            }
+            const lantern = new THREE.Mesh(
+                this._sharedGeo.beacon,
+                new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xfacc15, emissiveIntensity: 1.3 })
+            );
+            lantern.scale.setScalar(0.30);
+            lantern.position.set(0.08, 0.42, 0.46);
+            g.add(dome, roofCap, porch, poolRim, pool, palmTrunk, lantern);
+            return g;
+        }
+        if (ch === 'Z') {
+            // 3D-Stahl-Zitadelle: gepanzerte Doppel-Bastion mit Zinnen, Kuppeltürmen, Warntor, Banner & Dreh-Radar
+            const steelMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.4, roughness: 0.55, flatShading: true });
+            const darkSteel = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.5, roughness: 0.5, flatShading: true });
+            const keep = new THREE.Mesh(new THREE.BoxGeometry(0.96, 1.02, 0.92), steelMat);
+            keep.position.y = 0.51;
+            keep.castShadow = true;
+            for (const [mx, mz] of [[-0.36, -0.40], [0, -0.40], [0.36, -0.40], [-0.36, 0.40], [0.36, 0.40]]) {
+                const merlon = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 0.14), darkSteel);
+                merlon.position.set(mx, 1.09, mz);
+                g.add(merlon);
+            }
+            for (const bx of [-0.38, 0.38]) {
+                const turret = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.20, 1.24, 6), steelMat);
+                turret.position.set(bx, 0.62, 0.32);
+                turret.castShadow = true;
+                const cap = new THREE.Mesh(new THREE.ConeGeometry(0.21, 0.22, 6), darkSteel);
+                cap.position.set(bx, 1.34, 0.32);
+                g.add(turret, cap);
+            }
+            const gate = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.44, 0.08), darkSteel);
+            gate.position.set(0, 0.22, 0.46);
+            const warnBar = new THREE.Mesh(
+                new THREE.BoxGeometry(0.40, 0.07, 0.09),
+                new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xca8a04, emissiveIntensity: 0.55 })
+            );
+            warnBar.position.set(0, 0.48, 0.46);
+            const flagPole = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.65, 5), darkSteel);
+            flagPole.position.set(-0.32, 1.34, -0.22);
+            const banner = new THREE.Mesh(
+                new THREE.BoxGeometry(0.28, 0.18, 0.03),
+                new THREE.MeshStandardMaterial({ color: 0x2563eb, emissive: 0x1d4ed8, emissiveIntensity: 0.5 })
+            );
+            banner.position.set(-0.18, 1.56, -0.22);
+            const radarDish = new THREE.Group();
+            const dishPlate = new THREE.Mesh(
+                new THREE.BoxGeometry(0.34, 0.08, 0.16),
+                new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.55 })
+            );
+            dishPlate.rotation.x = 0.45;
+            radarDish.add(dishPlate);
+            radarDish.position.set(0.24, 1.18, -0.18);
+            if (this.entityCache && Array.isArray(this.entityCache.cityRadars)) {
+                this.entityCache.cityRadars.push(radarDish);
+            }
+            const core = new THREE.Mesh(
+                this._sharedGeo.beacon,
+                new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 1.5 })
+            );
+            core.scale.setScalar(0.48);
+            core.position.y = 1.24;
+            g.add(keep, gate, warnBar, flagPole, banner, radarDish, core);
+            return g;
+        }
         if (ch === 'N') {
-            // Phase 2A: Fahrender 3D-Karawanen-Planwagen + Händler + Laterne
+            // Phase 2A+: Fahrender 3D-Karawanen-Planwagen + zweiköpfiges Zug-Brahmin + Händler + Laterne
             const cart = new THREE.Mesh(
                 new THREE.BoxGeometry(0.84, 0.36, 0.54),
                 new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.85, flatShading: true })
@@ -1430,6 +2399,40 @@ class World3DController {
                 wheel.position.set(wx, 0.15, wz);
                 g.add(wheel);
             }
+            // Deichsel + zweiköpfiges 3D-Brahmin mit Packtaschen
+            const yoke = new THREE.Mesh(
+                new THREE.BoxGeometry(0.32, 0.04, 0.05),
+                new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.88 })
+            );
+            yoke.position.set(0.42, 0.24, -0.08);
+            const brahmin = new THREE.Group();
+            const hideMat = new THREE.MeshStandardMaterial({ color: 0x7c4a32, roughness: 0.88, flatShading: true });
+            const packMat = new THREE.MeshStandardMaterial({ color: 0xa16207, roughness: 0.85, flatShading: true });
+            const hornMat = new THREE.MeshStandardMaterial({ color: 0xe7e5e4, roughness: 0.6, flatShading: true });
+            const body = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.24, 0.26), hideMat);
+            body.position.set(0, 0.26, 0);
+            body.castShadow = true;
+            const saddle = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, 0.34), packMat);
+            saddle.position.set(-0.02, 0.30, 0);
+            brahmin.add(body, saddle);
+            for (const [lx, lz] of [[-0.14, -0.09], [0.14, -0.09], [-0.14, 0.09], [0.14, 0.09]]) {
+                const leg = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.18, 0.06), hideMat);
+                leg.position.set(lx, 0.09, lz);
+                brahmin.add(leg);
+            }
+            for (const hz of [-0.09, 0.09]) {
+                const head = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, 0.11), hideMat);
+                head.position.set(0.27, 0.30, hz);
+                const hornL = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.08, 4), hornMat);
+                hornL.position.set(0.28, 0.38, hz - 0.04);
+                const hornR = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.08, 4), hornMat);
+                hornR.position.set(0.28, 0.38, hz + 0.04);
+                brahmin.add(head, hornL, hornR);
+            }
+            brahmin.position.set(0.62, 0, -0.08);
+            brahmin.rotation.y = -0.18;
+            g.add(yoke, brahmin);
+
             const lantern = new THREE.Mesh(
                 new THREE.OctahedronGeometry(0.08, 0),
                 new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xfacc15, emissiveIntensity: 1.8 })
@@ -1442,6 +2445,40 @@ class World3DController {
             trader.scale.setScalar(0.86);
             g.add(trader);
             tryAttachOptionalGlb('poi:caravan', g, { targetHeight: 1.45, baseY: 0 });
+            return g;
+        }
+        if (ch === 'C') {
+            // 3D-Rusty Springs: Wellblech-Torbogen, Marktdach, Wasserturm auf 4 Stahlbeinen & warme Stadtlaterne
+            const rustMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.85, flatShading: true });
+            const sheetMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.45, roughness: 0.55, flatShading: true });
+            const hall = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.68, 0.66), rustMat);
+            hall.position.set(-0.10, 0.34, -0.06);
+            hall.castShadow = true;
+            const roof = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.10, 0.78), sheetMat);
+            roof.position.set(-0.10, 0.72, -0.06);
+            const awning = new THREE.Mesh(
+                new THREE.BoxGeometry(0.56, 0.06, 0.26),
+                new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.85 })
+            );
+            awning.rotation.x = 0.24;
+            awning.position.set(-0.10, 0.48, 0.36);
+            for (const [lx, lz] of [[0.20, 0.12], [0.42, 0.12], [0.20, 0.34], [0.42, 0.34]]) {
+                const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.03, 0.76, 5), sheetMat);
+                leg.position.set(lx, 0.38, lz);
+                g.add(leg);
+            }
+            const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.20, 0.32, 8), rustMat);
+            tank.position.set(0.31, 0.88, 0.23);
+            tank.castShadow = true;
+            const tankCap = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.16, 8), sheetMat);
+            tankCap.position.set(0.31, 1.12, 0.23);
+            const townLantern = new THREE.Mesh(
+                this._sharedGeo.beacon,
+                new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xfacc15, emissiveIntensity: 1.45 })
+            );
+            townLantern.scale.setScalar(0.34);
+            townLantern.position.set(-0.34, 0.56, 0.38);
+            g.add(hall, roof, awning, tank, tankCap, townLantern);
             return g;
         }
         const cityCol = ch === 'O' ? 0x0ea5e9 : (ch === 'Z' ? 0x94a3b8 : 0x64748b);
@@ -1558,8 +2595,7 @@ class World3DController {
                 const m = monsters[i];
                 const mInfo = m.info;
                 const entry = this.entityCache.monsters[i];
-                const tileForElev = (mInfo && mInfo.underTile) || (map[m.y] && map[m.y][m.x]);
-                entry.baseY = this._getTileElevationY(tileForElev, isDungeon);
+                entry.baseY = this._sampleTerrainHeight(m.x + 0.5, m.y + 0.5, game);
                 entry.targetX = m.x - mw / 2 + 0.5;
                 entry.targetZ = m.y - mh / 2 + 0.5;
                 entry.x = entry.targetX;
@@ -1578,6 +2614,7 @@ class World3DController {
         this.entityCache.radOrbs = [];
         this.entityCache.campFlames = [];
         this.entityCache.monsters = [];
+        this.entityCache.wanderers = [];
         this.entityCache.coopPings = [];
 
         this.playerGroup = this._buildPlayerGroup(st);
@@ -1600,7 +2637,7 @@ class World3DController {
             halo.rotation.x = Math.PI / 2;
             halo.position.y = 1.05;
             pg.add(halo);
-            const hLift = this._getTileElevationY(map[coopPartner.y] && map[coopPartner.y][coopPartner.x], isDungeon);
+            const hLift = this._sampleTerrainHeight(coopPartner.x + 0.5, coopPartner.y + 0.5, game);
             pg.position.set(coopPartner.x - mw / 2 + 0.5, hLift, coopPartner.y - mh / 2 + 0.5);
             this.dynamicGroup.add(pg);
         }
@@ -1611,7 +2648,7 @@ class World3DController {
         ].filter(Boolean);
         for (const spec of pingSpecs) {
             const pGrp = new THREE.Group();
-            const hLift = this._getTileElevationY(map[spec.ping.y] && map[spec.ping.y][spec.ping.x], isDungeon);
+            const hLift = this._sampleTerrainHeight(spec.ping.x + 0.5, spec.ping.y + 0.5, game);
             const ring = new THREE.Mesh(
                 new THREE.RingGeometry(0.28, 0.42, 20),
                 new THREE.MeshBasicMaterial({ color: spec.col, side: THREE.DoubleSide, transparent: true, opacity: 0.9 })
@@ -1634,8 +2671,7 @@ class World3DController {
             const mInfo = m.info || (Array.isArray(st.monsters) ? st.monsters.find(e => e && e.x === m.x && e.y === m.y) : null);
             const uid = (mInfo && mInfo.uid) ? mInfo.uid : `m_${m.x}_${m.y}`;
             const mg = this._buildMonsterGroup(m.x, m.y, mInfo || m);
-            const tileForElev = (mInfo && mInfo.underTile) || (map[m.y] && map[m.y][m.x]);
-            const hLift = this._getTileElevationY(tileForElev, isDungeon);
+            const hLift = this._sampleTerrainHeight(m.x + 0.5, m.y + 0.5, game);
             const ringCol = (m.isBoss || (mInfo && (mInfo.isBoss || mInfo.isLegendary))) ? 0xfacc15 : 0xef4444;
             const threatRing = new THREE.Mesh(
                 new THREE.RingGeometry(0.30, 0.44, 18),
@@ -1655,6 +2691,20 @@ class World3DController {
             sightPip.renderOrder = 10;
             mg.add(sightPip);
 
+            // Taktisches 3D-Alarm-Ausrufezeichen (!) bei alarmierten Kreaturen
+            const alertBadge = new THREE.Group();
+            const alertCol = (m.isBoss || (mInfo && (mInfo.isBoss || mInfo.isLegendary))) ? 0xfacc15 : 0xf97316;
+            const alertMat = new THREE.MeshBasicMaterial({ color: alertCol, transparent: true, opacity: 0.95, depthTest: false });
+            const alertBar = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.28, 0.08), alertMat);
+            alertBar.position.y = 0.22;
+            const alertDot = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.08), alertMat);
+            alertDot.position.y = 0.02;
+            alertBadge.add(alertBar, alertDot);
+            alertBadge.position.y = 1.48;
+            alertBadge.renderOrder = 11;
+            alertBadge.visible = Boolean(mInfo && mInfo.alerted);
+            mg.add(alertBadge);
+
             const targetX = m.x - mw / 2 + 0.5;
             const targetZ = m.y - mh / 2 + 0.5;
             const prevV = this._monsterVisualPos.get(uid);
@@ -1667,6 +2717,7 @@ class World3DController {
                 group: mg,
                 threatRing,
                 sightPip,
+                alertBadge,
                 baseY: hLift,
                 curY: hLift,
                 curX,
@@ -1683,31 +2734,101 @@ class World3DController {
 
         for (const w of wanderers) {
             const wg = this._buildWandererGroup();
-            const hLift = this._getTileElevationY(map[w.y] && map[w.y][w.x], isDungeon);
-            wg.position.set(w.x - mw / 2 + 0.5, hLift, w.y - mh / 2 + 0.5);
+            const hLift = this._sampleTerrainHeight(w.x + 0.5, w.y + 0.5, game);
+            const wxW = w.x - mw / 2 + 0.5;
+            const wzW = w.y - mh / 2 + 0.5;
+            wg.position.set(wxW, hLift, wzW);
             this.dynamicGroup.add(wg);
+            this.entityCache.wanderers.push({
+                group: wg,
+                x: wxW,
+                z: wzW,
+                baseY: hLift,
+                phase: w.x * 1.7 + w.y * 0.9
+            });
         }
 
         if (campHere) {
             const cg = new THREE.Group();
-            const tent = new THREE.Mesh(
-                new THREE.ConeGeometry(0.55, 0.65, 4),
-                new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.85, flatShading: true })
-            );
+            const tentMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.85, flatShading: true });
+            const canvasMat = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.88, flatShading: true });
+            const tent = new THREE.Mesh(new THREE.ConeGeometry(0.56, 0.68, 4), canvasMat);
             tent.rotation.y = Math.PI / 4;
-            tent.position.y = 0.33;
+            tent.position.set(-0.08, 0.34, -0.06);
             tent.castShadow = true;
-            cg.add(tent);
+            const ridge = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.72, 5), tentMat);
+            ridge.position.set(-0.08, 0.42, -0.06);
+            const entry = new THREE.Mesh(
+                new THREE.ConeGeometry(0.22, 0.42, 3),
+                new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.95 })
+            );
+            entry.position.set(-0.08, 0.21, 0.19);
+            const bedroll = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.075, 0.075, 0.36, 7),
+                new THREE.MeshStandardMaterial({ color: 0x3f6212, roughness: 0.9 })
+            );
+            bedroll.rotation.z = Math.PI / 2;
+            bedroll.position.set(-0.08, 0.075, 0.32);
+
+            const crate = new THREE.Mesh(
+                new THREE.BoxGeometry(0.32, 0.24, 0.24),
+                new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.82, flatShading: true })
+            );
+            crate.position.set(-0.46, 0.12, 0.18);
+            crate.rotation.y = 0.28;
+            crate.castShadow = true;
+            const crateBand = new THREE.Mesh(
+                new THREE.BoxGeometry(0.06, 0.25, 0.25),
+                new THREE.MeshStandardMaterial({ color: 0xeab308, metalness: 0.55, roughness: 0.4 })
+            );
+            crateBand.position.copy(crate.position);
+            crateBand.rotation.y = 0.28;
+
+            // Steinkreis-Lagerfeuer + gekreuzte Holzscheite + Koch-Dreibein + 2-Schicht-Flamme
+            const stoneMat = new THREE.MeshStandardMaterial({ color: 0x57534e, roughness: 0.92, flatShading: true });
+            const fx = 0.42, fz = 0.36;
+            for (let s = 0; s < 6; s++) {
+                const a = (s * Math.PI * 2) / 6;
+                const stn = new THREE.Mesh(new THREE.DodecahedronGeometry(0.065, 0), stoneMat);
+                stn.position.set(fx + Math.cos(a) * 0.18, 0.04, fz + Math.sin(a) * 0.18);
+                cg.add(stn);
+            }
+            const logMat = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.95 });
+            for (const rY of [0.55, -0.55]) {
+                const lg = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.036, 0.28, 5), logMat);
+                lg.rotation.set(Math.PI / 2, 0, rY);
+                lg.position.set(fx, 0.05, fz);
+                cg.add(lg);
+            }
+            const tripodMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.5 });
+            for (let t = 0; t < 3; t++) {
+                const a = (t * Math.PI * 2) / 3 + 0.3;
+                const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.018, 0.52, 5), tripodMat);
+                leg.position.set(fx + Math.cos(a) * 0.11, 0.24, fz + Math.sin(a) * 0.11);
+                leg.rotation.set(Math.sin(a) * 0.38, 0, -Math.cos(a) * 0.38);
+                cg.add(leg);
+            }
+            const pot = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.09, 0.07, 0.11, 8),
+                new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, roughness: 0.45 })
+            );
+            pot.position.set(fx, 0.32, fz);
 
             const flame = new THREE.Mesh(
-                new THREE.OctahedronGeometry(0.16, 0),
-                new THREE.MeshStandardMaterial({ color: 0xfb923c, emissive: 0xf97316, emissiveIntensity: 1.8 })
+                new THREE.OctahedronGeometry(0.14, 0),
+                new THREE.MeshStandardMaterial({ color: 0xfb923c, emissive: 0xf97316, emissiveIntensity: 1.85 })
             );
-            flame.position.set(0.42, 0.22, 0.36);
-            cg.add(flame);
+            flame.position.set(fx, 0.18, fz);
+            const flameCore = new THREE.Mesh(
+                new THREE.OctahedronGeometry(0.08, 0),
+                new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 2.1 })
+            );
+            flameCore.position.set(0, -0.02, 0);
+            flame.add(flameCore);
+            cg.add(tent, ridge, entry, bedroll, crate, crateBand, pot, flame);
             this.entityCache.campFlames.push(flame);
 
-            const hLift = this._getTileElevationY(map[st.camp.y] && map[st.camp.y][st.camp.x], isDungeon);
+            const hLift = this._sampleTerrainHeight(st.camp.x + 0.5, st.camp.y + 0.5, game);
             const cx = st.camp.x - mw / 2 + 0.5;
             const cz = st.camp.y - mh / 2 + 0.5;
             cg.position.set(cx, hLift, cz);
@@ -1722,6 +2843,12 @@ class World3DController {
 
         for (const cl of clouds) {
             const r = Math.max(1.2, Number(cl.radius) || 2.5);
+            const hLift = this._sampleTerrainHeight(cl.x + 0.5, cl.y + 0.5, game);
+            const cx = cl.x - mw / 2 + 0.5;
+            const cz = cl.y - mh / 2 + 0.5;
+            const cloudGrp = new THREE.Group();
+            cloudGrp.position.set(cx, hLift, cz);
+
             const orb = new THREE.Mesh(
                 this._sharedGeo.orb,
                 new THREE.MeshStandardMaterial({
@@ -1729,15 +2856,34 @@ class World3DController {
                     emissive: 0x39ff14,
                     emissiveIntensity: 0.75,
                     transparent: true,
-                    opacity: 0.26,
+                    opacity: 0.24,
                     roughness: 0.2,
                     depthWrite: false
                 })
             );
             orb.scale.set(r * 1.5, r * 0.75, r * 1.5);
-            orb.position.set(cl.x - mw / 2 + 0.5, 0.45, cl.y - mh / 2 + 0.5);
-            this.dynamicGroup.add(orb);
-            this.entityCache.radOrbs.push({ mesh: orb, baseScale: r, phase: cl.x + cl.y });
+            orb.position.y = 0.45;
+            cloudGrp.add(orb);
+
+            const ring = new THREE.Mesh(
+                new THREE.RingGeometry(Math.max(0.4, r * 0.65), r * 0.85, 24),
+                new THREE.MeshBasicMaterial({ color: 0x39ff14, side: THREE.DoubleSide, transparent: true, opacity: 0.34, depthWrite: false })
+            );
+            ring.rotation.x = -Math.PI / 2;
+            ring.position.y = 0.06;
+            cloudGrp.add(ring);
+
+            const spores = [];
+            const sporeMat = new THREE.MeshStandardMaterial({ color: 0xbef264, emissive: 0x39ff14, emissiveIntensity: 1.7 });
+            for (let sp = 0; sp < 3; sp++) {
+                const sm = new THREE.Mesh(this._sharedGeo.beacon, sporeMat);
+                sm.scale.setScalar(0.32);
+                cloudGrp.add(sm);
+                spores.push(sm);
+            }
+
+            this.dynamicGroup.add(cloudGrp);
+            this.entityCache.radOrbs.push({ mesh: orb, ring, spores, baseScale: r, phase: cl.x + cl.y });
         }
     }
 
@@ -1804,24 +2950,52 @@ class World3DController {
         }
     }
 
-    _updateStepDust(wx, lift, wz, moved) {
+    _updateStepDust(wx, lift, wz, moved, tileCh = '.', biome = 'wasteland') {
         if (!this.fxGroup) return;
         const particlesOn = !(typeof window !== 'undefined' && window.PipSettings && !window.PipSettings.get('particles'));
-        if (moved && particlesOn && this.entityCache.stepDust.length < 14) {
+        if (moved && particlesOn && this.entityCache.stepDust.length < 16) {
+            const isWater = tileCh === '~' || tileCh === 'b' || tileCh === 'p';
+            const b = String(biome || '').toLowerCase();
+            let col = 0x8c7a61;
+            let op = 0.48;
+            let vy = 0.014;
+            let spread = 0.25;
+            if (isWater) {
+                col = 0x7dd3fc;
+                op = 0.72;
+                vy = 0.024;
+                spread = 0.42;
+            } else if (tileCh === '=') {
+                col = 0x94a3b8;
+                op = 0.45;
+            } else if (b.includes('snow') || b.includes('frost') || b.includes('arctic') || b.includes('ice')) {
+                col = 0xe2e8f0;
+                op = 0.65;
+            } else if (b.includes('desert')) {
+                col = 0xd6b88d;
+                op = 0.58;
+            } else if (b.includes('swamp') || b.includes('glow')) {
+                col = 0x84cc16;
+                op = 0.56;
+            } else if (b.includes('volcan') || b.includes('ash')) {
+                col = 0xf97316;
+                op = 0.62;
+                vy = 0.018;
+            }
             const puff = new THREE.Mesh(
-                new THREE.DodecahedronGeometry(0.08, 0),
-                new THREE.MeshBasicMaterial({ color: 0xa3e635, transparent: true, opacity: 0.55 })
+                new THREE.DodecahedronGeometry(isWater ? 0.065 : 0.08, 0),
+                new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op })
             );
-            puff.position.set(wx + (Math.random() - 0.5) * 0.25, lift + 0.08, wz + (Math.random() - 0.5) * 0.25);
+            puff.position.set(wx + (Math.random() - 0.5) * spread, lift + 0.08, wz + (Math.random() - 0.5) * spread);
             this.fxGroup.add(puff);
-            this.entityCache.stepDust.push({ mesh: puff, life: 1.0 });
+            this.entityCache.stepDust.push({ mesh: puff, life: 1.0, vy, baseOp: op });
         }
         for (let i = this.entityCache.stepDust.length - 1; i >= 0; i--) {
             const d = this.entityCache.stepDust[i];
             d.life -= 0.06;
-            d.mesh.position.y += 0.014;
+            d.mesh.position.y += d.vy || 0.014;
             d.mesh.scale.setScalar(1 + (1 - d.life) * 0.8);
-            if (d.mesh.material) d.mesh.material.opacity = Math.max(0, d.life * 0.55);
+            if (d.mesh.material) d.mesh.material.opacity = Math.max(0, d.life * (d.baseOp || 0.55));
             if (d.life <= 0) {
                 this.fxGroup.remove(d.mesh);
                 this.entityCache.stepDust.splice(i, 1);
@@ -2029,7 +3203,9 @@ class World3DController {
                     const pt = path[i];
                     const row = map[pt.y];
                     const ch = row ? row[pt.x] : '.';
-                    const y = this._getTileElevationY(ch, isDungeon) + 0.18;
+                    const sampledY = this._sampleTerrainHeight(pt.x + 0.5, pt.y + 0.5, game);
+                    const rawTileY = this._getTileElevationY(ch, isDungeon);
+                    const y = Math.max(sampledY, rawTileY * 0.72) + 0.16;
                     const wx = pt.x - mw / 2 + 0.5;
                     const wz = pt.y - mh / 2 + 0.5;
                     const marker = new THREE.Mesh(dotGeo, dotMat);
@@ -2079,20 +3255,18 @@ class World3DController {
         const pxInt = Math.max(0, Math.min(mw - 1, Math.round(vx)));
         const pyInt = Math.max(0, Math.min(mh - 1, Math.round(vy)));
         const curTile = map[pyInt] ? map[pyInt][pxInt] : '.';
-        const playerLift = this._getTileElevationY(curTile, isDungeon);
+        const playerLift = this._sampleTerrainHeight(vx + 0.5, vy + 0.5, game);
         const isMoving = Math.abs(vx - st.player.x) > 0.02 || Math.abs(vy - st.player.y) > 0.02
             || (this.lastPlayerPos.x !== null && (Math.abs(this.lastPlayerPos.x - vx) > 0.03 || Math.abs(this.lastPlayerPos.y - vy) > 0.03));
         this.lastPlayerPos.x = vx;
         this.lastPlayerPos.y = vy;
-        this._updateStepDust(wx, playerLift, wz, isMoving);
+        this._updateStepDust(wx, playerLift, wz, isMoving, curTile, st.currentBiome);
         this._updateAmbientSparks(timeMs);
 
         if (this.targetPulseRing) {
             const tp = this.targetPulseState;
             if (tp && timeMs < tp.until && (Math.abs(tp.x - st.player.x) + Math.abs(tp.y - st.player.y) > 0)) {
-                const tpRow = map[tp.y];
-                const tpCh = tpRow && tpRow[tp.x];
-                const tpLift = this._getTileElevationY(tpCh, isDungeon) + 0.08;
+                const tpLift = this._sampleTerrainHeight(tp.x + 0.5, tp.y + 0.5, game) + 0.08;
                 this.targetPulseRing.position.set(tp.x - mw / 2 + 0.5, tpLift, tp.y - mh / 2 + 0.5);
                 const leftFrac = Math.max(0, (tp.until - timeMs) / 2000);
                 const pulseScale = 0.8 + Math.sin(timeMs * 0.015) * 0.25;
@@ -2155,19 +3329,67 @@ class World3DController {
                 this.playerGroup.userData.legR.rotation.x = -swing;
             }
             if (this.playerGroup.userData.armL && this.playerGroup.userData.armR) {
-                const armSwing = isMoving ? Math.sin(timeMs * 0.02) * 0.32 : 0;
-                this.playerGroup.userData.armL.rotation.x = -armSwing;
-                this.playerGroup.userData.armR.rotation.x = armSwing * 0.5;
+                const armSwing = isMoving ? Math.sin(timeMs * 0.02) * 0.32 : Math.sin(timeMs * 0.0028) * 0.04;
+                this.playerGroup.userData.armL.rotation.x = isMoving ? -armSwing : (-0.08 + armSwing);
+                this.playerGroup.userData.armR.rotation.x = isMoving ? (armSwing * 0.5) : (-0.05 - armSwing * 0.6);
             }
         }
 
         if (this.entityCache.companions.length) {
             const c = this.entityCache.companions[0];
-            const hoverY = c.userData.isBot ? Math.sin(timeMs * 0.005) * 0.08 : 0;
-            c.position.set(wx - 0.55, playerLift + hoverY, wz + 0.45);
+            const hoverY = c.userData.isBot
+                ? Math.sin(timeMs * 0.005) * 0.08
+                : (isMoving ? Math.abs(Math.sin(timeMs * 0.015 + 0.8)) * 0.05 : Math.sin(timeMs * 0.003 + 0.5) * 0.012);
+            const compLift = this._sampleTerrainHeight(vx - 0.05, vy + 0.95, game);
+            c.position.set(wx - 0.55, compLift + hoverY, wz + 0.45);
             c.rotation.y = -(st.player.rot || 0);
+            if (c.userData.isBot) {
+                c.rotation.x = isMoving ? -0.14 : Math.sin(timeMs * 0.0025) * 0.04;
+                if (c.userData.thruster) {
+                    const ts = 0.92 + Math.sin(timeMs * 0.018) * 0.14;
+                    c.userData.thruster.scale.set(ts, ts, 1);
+                }
+            } else {
+                c.rotation.x = 0;
+                if (c.userData.legL && c.userData.legR) {
+                    const cSwing = isMoving ? Math.sin(timeMs * 0.02 + 0.7) * 0.50 : 0;
+                    c.userData.legL.rotation.x = cSwing;
+                    c.userData.legR.rotation.x = -cSwing;
+                }
+                if (c.userData.armL && c.userData.armR) {
+                    const ca = isMoving ? Math.sin(timeMs * 0.02 + 0.7) * 0.18 : Math.sin(timeMs * 0.0026) * 0.035;
+                    c.userData.armL.rotation.x = ca;
+                    c.userData.armR.rotation.x = -ca * 0.6;
+                }
+                if (Array.isArray(c.userData.quadLegs)) {
+                    const trotAmp = isMoving ? 0.46 : 0;
+                    for (const ql of c.userData.quadLegs) {
+                        ql.pivot.rotation.x = Math.sin(timeMs * 0.022 + ql.phase) * trotAmp;
+                    }
+                }
+            }
             if (c.userData.tail) {
-                c.userData.tail.rotation.y = Math.sin(timeMs * 0.016) * 0.45;
+                c.userData.tail.rotation.y = Math.sin(timeMs * (isMoving ? 0.022 : 0.014)) * 0.45;
+            }
+        }
+
+        if (Array.isArray(this.entityCache.wanderers) && this.entityCache.wanderers.length) {
+            for (const wa of this.entityCache.wanderers) {
+                const dx = wx - wa.x;
+                const dz = wz - wa.z;
+                const dSq = dx * dx + dz * dz;
+                const breath = Math.sin(timeMs * 0.0026 + wa.phase) * 0.015;
+                wa.group.position.y = wa.baseY + breath;
+                wa.group.rotation.y = dSq < 25
+                    ? Math.atan2(-dx, -dz)
+                    : Math.sin(timeMs * 0.0007 + wa.phase) * 0.65;
+                const ud = wa.group.userData;
+                if (ud.armL) ud.armL.rotation.x = Math.sin(timeMs * 0.0022 + wa.phase) * 0.06;
+                if (ud.armR) ud.armR.rotation.x = -Math.sin(timeMs * 0.0022 + wa.phase) * 0.05;
+                if (ud.head) ud.head.rotation.y = Math.sin(timeMs * 0.0014 + wa.phase) * (dSq < 25 ? 0.08 : 0.25);
+                if (ud.lantern && ud.lantern.material && typeof ud.lantern.material.emissiveIntensity === 'number') {
+                    ud.lantern.material.emissiveIntensity = 1.3 + Math.sin(timeMs * 0.007 + wa.phase) * 0.35;
+                }
             }
         }
 
@@ -2180,7 +3402,7 @@ class World3DController {
                 const flashOn = this.flashlight.intensity > 0.05;
                 this.flashConeMesh.visible = flashOn;
                 if (flashOn) {
-                    this.flashConeMesh.position.set(wx, playerLift + 0.06, wz);
+                    this.flashConeMesh.position.set(wx, playerLift + 0.12, wz);
                     this.flashConeMesh.rotation.y = -pRot;
                 }
             }
@@ -2189,22 +3411,41 @@ class World3DController {
         if (this.waterMesh && this.entityCache.animatedWaterBase.length) {
             const d = new THREE.Object3D();
             for (const w of this.entityCache.animatedWaterBase) {
-                const wave = Math.sin(timeMs * 0.0028 + w.x * 0.7 + w.z * 0.5) * 0.035;
+                const wave = Math.sin(timeMs * 0.0028 + w.x * 0.7 + w.z * 0.5) * 0.025;
                 d.position.set(w.x, w.baseY + wave, w.z);
-                d.scale.set(1, 1, 1);
+                d.scale.set(1, 0.45, 1);
                 d.updateMatrix();
                 this.waterMesh.setMatrixAt(w.i, d.matrix);
             }
             this.waterMesh.instanceMatrix.needsUpdate = true;
+            if (this._sharedMat?.water?.map?.offset) {
+                this._sharedMat.water.map.offset.x = (timeMs * 0.00018) % 1;
+                this._sharedMat.water.map.offset.y = (timeMs * 0.00011) % 1;
+            }
         }
         for (const tl of this.entityCache.towerLights) {
             tl.mesh.rotation.y = timeMs * 0.002 + tl.phase;
             tl.mesh.position.y = tl.baseY + Math.sin(timeMs * 0.004 + tl.phase) * 0.06;
+            if (tl.mesh.material && typeof tl.mesh.material.emissiveIntensity === 'number') {
+                tl.mesh.material.emissiveIntensity = 1.15 + Math.sin(timeMs * 0.009 + tl.phase * 2.3) * 0.45;
+            }
         }
         for (const ro of this.entityCache.radOrbs) {
             const s = 1 + Math.sin(timeMs * 0.0025 + ro.phase) * 0.08;
             ro.mesh.scale.set(ro.baseScale * 1.5 * s, ro.baseScale * 0.75 * s, ro.baseScale * 1.5 * s);
             ro.mesh.rotation.y = timeMs * 0.0005;
+            if (ro.ring) {
+                const rs = 1 + Math.sin(timeMs * 0.003 + ro.phase) * 0.06;
+                ro.ring.scale.set(rs, rs, 1);
+            }
+            if (Array.isArray(ro.spores)) {
+                ro.spores.forEach((sm, idx) => {
+                    const ang = timeMs * 0.0018 + ro.phase + (idx * Math.PI * 2) / ro.spores.length;
+                    const rad = ro.baseScale * 0.55;
+                    sm.position.set(Math.cos(ang) * rad, 0.48 + Math.sin(timeMs * 0.004 + idx * 1.7) * 0.22, Math.sin(ang) * rad);
+                    sm.rotation.y = ang * 1.5;
+                });
+            }
         }
         for (const fl of this.entityCache.campFlames) {
             fl.scale.setScalar(0.85 + Math.sin(timeMs * 0.015) * 0.25);
@@ -2224,9 +3465,10 @@ class World3DController {
             if (!Number.isFinite(mo.curY)) mo.curY = mo.baseY;
             mo.curX += (tx - mo.curX) * 0.18;
             mo.curZ += (tz - mo.curZ) * 0.18;
-            mo.curY += (mo.baseY - mo.curY) * 0.18;
             if (Math.abs(tx - mo.curX) < 0.01) mo.curX = tx;
             if (Math.abs(tz - mo.curZ) < 0.01) mo.curZ = tz;
+            const liveGroundY = this._sampleTerrainHeight(mo.curX + mw / 2, mo.curZ + mh / 2, game);
+            mo.curY += (liveGroundY - mo.curY) * 0.25;
             if (mo.uid) this._monsterVisualPos.set(mo.uid, { x: mo.curX, z: mo.curZ });
 
             const dx = wx - mo.curX;
@@ -2249,11 +3491,20 @@ class World3DController {
                 if (mo.threatRing.material) mo.threatRing.material.opacity = (alert || inBeam) ? 0.9 : 0.5;
             }
             if (mo.sightPip) {
-                mo.sightPip.visible = alert || inBeam || distSq < 49;
+                const darkMask = !isDungeon && this._lastDarkness > 0.35;
+                mo.sightPip.visible = alert || inBeam || (!darkMask && distSq < 49);
                 mo.sightPip.rotation.y = timeMs * (alert ? 0.009 : 0.004) + mo.phase;
                 mo.sightPip.position.y = 1.30 + Math.sin(timeMs * (alert ? 0.011 : 0.006) + mo.phase) * (alert ? 0.11 : 0.07);
                 const ps = alert ? (1.15 + Math.sin(timeMs * 0.015 + mo.phase) * 0.2) : 0.85;
                 mo.sightPip.scale.setScalar(ps);
+            }
+            if (mo.alertBadge) {
+                const showAlert = Boolean(mo.alerted);
+                mo.alertBadge.visible = showAlert;
+                if (showAlert) {
+                    mo.alertBadge.position.y = 1.50 + Math.abs(Math.sin(timeMs * 0.014 + mo.phase)) * 0.16;
+                    mo.alertBadge.rotation.y = timeMs * 0.006 + mo.phase;
+                }
             }
             const targetYaw = (alert || distSq < 25)
                 ? Math.atan2(-dx, -dz)
@@ -2717,6 +3968,7 @@ class World3DController {
         h.weatherBands = [];
         h.playerBeacon = null;
         h.caravanPin = null;
+        h.northBeacon = null;
 
         const st = game.state;
         const ww = game.WORLD_W || 10;
@@ -2824,7 +4076,10 @@ class World3DController {
                 new THREE.MeshStandardMaterial({ color: cp.col, emissive: cp.col, emissiveIntensity: cp.isNorth ? 1.5 : 0.9, flatShading: true })
             );
             beacon.position.set(cp.x, cp.isNorth ? 0.12 : -0.25, cp.z);
-            if (cp.isNorth) beacon.rotation.x = -Math.PI / 2;
+            if (cp.isNorth) {
+                beacon.rotation.x = -Math.PI / 2;
+                h.northBeacon = beacon;
+            }
             h.terrainGroup.add(beacon);
         }
 
@@ -2874,7 +4129,14 @@ class World3DController {
                 );
                 stem.position.set(pos.x, pos.y + 0.5, pos.z);
                 h.markerGroup.add(stem);
-                h.poiMeshes.push({ mesh: pin, baseY: pos.y + 1.1 });
+                const halo = new THREE.Mesh(
+                    new THREE.RingGeometry(0.42, 0.56, 16),
+                    new THREE.MeshBasicMaterial({ color: pinCol, side: THREE.DoubleSide, transparent: true, opacity: 0.45 })
+                );
+                halo.rotation.x = -Math.PI / 2;
+                halo.position.set(pos.x, pos.y + 0.08, pos.z);
+                h.markerGroup.add(halo);
+                h.poiMeshes.push({ mesh: pin, halo, baseY: pos.y + 1.1 });
             }
         }
 
@@ -3066,10 +4328,17 @@ class World3DController {
         if (h.caravanPin) {
             h.caravanPin.rotation.y = -timeMs * 0.003;
         }
+        if (h.northBeacon && h.northBeacon.material && typeof h.northBeacon.material.emissiveIntensity === 'number') {
+            h.northBeacon.material.emissiveIntensity = 1.25 + Math.sin(timeMs * 0.0045) * 0.45;
+        }
         for (let i = 0; i < h.poiMeshes.length; i++) {
             const p = h.poiMeshes[i];
             p.mesh.rotation.y = timeMs * 0.0018 + i;
             p.mesh.position.y = p.baseY + Math.sin(timeMs * 0.003 + i) * 0.08;
+            if (p.halo) {
+                const hs = 0.92 + Math.sin(timeMs * 0.0035 + i) * 0.14;
+                p.halo.scale.set(hs, hs, 1);
+            }
         }
         for (const rc of h.radCloudMeshes) {
             const s = 1 + Math.sin(timeMs * 0.0035 + rc.phase) * 0.16;
@@ -3135,11 +4404,16 @@ class World3DController {
         }
         if (inDunVats || biome === 'city') {
             const pillarMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.78, flatShading: true });
+            const rebarMat = new THREE.MeshStandardMaterial({ color: 0x7c2d12, metalness: 0.4, roughness: 0.7 });
             for (const [px, pz] of [[-1.55, -0.55], [1.55, -0.55]]) {
                 const col = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.35, 0.24), pillarMat);
                 col.userData.arenaProp = 'city';
                 col.position.set(px, -0.25, pz);
-                stageGroup.add(col);
+                const rebar = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.32, 5), rebarMat);
+                rebar.userData.arenaProp = 'city';
+                rebar.position.set(px + 0.05, 0.50, pz);
+                rebar.rotation.z = 0.22;
+                stageGroup.add(col, rebar);
             }
         } else if (biome === 'forest' || biome === 'jungle' || biome === 'swamp') {
             const trunkMat = new THREE.MeshStandardMaterial({ color: 0x573b26, roughness: 0.9, flatShading: true });
@@ -3153,6 +4427,66 @@ class World3DController {
                 crown.position.set(tx, 0.15, tz);
                 stageGroup.add(trunk, crown);
             }
+            if (biome === 'swamp') {
+                const shroomMat = new THREE.MeshStandardMaterial({ color: 0x84cc16, emissive: 0x39ff14, emissiveIntensity: 0.85, flatShading: true });
+                for (const [sx, sz] of [[-1.22, -0.42], [1.18, -0.48]]) {
+                    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.12, 6), shroomMat);
+                    cap.userData.arenaProp = 'swamp';
+                    cap.position.set(sx, -0.74, sz);
+                    stageGroup.add(cap);
+                }
+            }
+        } else if (biome === 'desert') {
+            const cactusMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.85, flatShading: true });
+            const cac = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.92, 6), cactusMat);
+            cac.userData.arenaProp = 'desert';
+            cac.position.set(-1.52, -0.44, -0.62);
+            const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.34, 6), cactusMat);
+            arm.userData.arenaProp = 'desert';
+            arm.position.set(-1.36, -0.36, -0.62);
+            arm.rotation.z = -0.7;
+            const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.30, 6), cactusMat);
+            armL.userData.arenaProp = 'desert';
+            armL.position.set(-1.66, -0.46, -0.62);
+            armL.rotation.z = 0.65;
+            const skull = new THREE.Mesh(
+                new THREE.DodecahedronGeometry(0.14, 0),
+                new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.88, flatShading: true })
+            );
+            skull.userData.arenaProp = 'desert';
+            skull.position.set(1.38, -0.78, -0.50);
+            stageGroup.add(cac, arm, armL, skull);
+        } else {
+            // Ödland / Gebirge: verrostetes Ölfaß, schiefes Straßenschild & taktische Sandsäcke
+            const drum = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.18, 0.18, 0.46, 8),
+                new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.75, metalness: 0.35, flatShading: true })
+            );
+            drum.userData.arenaProp = 'wasteland';
+            drum.position.set(-1.50, -0.68, -0.60);
+            const signPost = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.03, 0.035, 1.02, 5),
+                new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.5 })
+            );
+            signPost.userData.arenaProp = 'wasteland';
+            signPost.position.set(1.50, -0.42, -0.62);
+            signPost.rotation.z = 0.16;
+            const signPlate = new THREE.Mesh(
+                new THREE.BoxGeometry(0.34, 0.24, 0.03),
+                new THREE.MeshStandardMaterial({ color: 0xca8a04, roughness: 0.7, flatShading: true })
+            );
+            signPlate.userData.arenaProp = 'wasteland';
+            signPlate.position.set(1.44, 0.02, -0.62);
+            signPlate.rotation.set(0, -0.35, 0.16);
+            stageGroup.add(drum, signPost, signPlate);
+        }
+        const bagMat = new THREE.MeshStandardMaterial({ color: 0x78716c, roughness: 0.95, flatShading: true });
+        for (const [bx, bz, ry] of [[-1.32, 0.36, 0.4], [1.32, 0.36, -0.4]]) {
+            const bag = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.16, 0.20), bagMat);
+            bag.userData.arenaProp = 'cover';
+            bag.position.set(bx, -0.84, bz);
+            bag.rotation.y = ry;
+            stageGroup.add(bag);
         }
     }
 

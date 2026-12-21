@@ -796,8 +796,20 @@ Object.assign(UI, {
         const ty = Math.floor(wy / ts);
         const mw = Game.MAP_W || 50;
         const mh = Game.MAP_H || 50;
-        if (tx < 0 || tx >= mw || ty < 0 || ty >= mh) return null;
-        return { x: tx, y: ty };
+        if (tx >= 0 && tx < mw && ty >= 0 && ty < mh) return { x: tx, y: ty };
+
+        const inDungeon = (Game.state.dungeonLevel || 0) > 0;
+        const inCityHub = Boolean(typeof window !== 'undefined' && window.TownHub && window.TownHub.isActive(Game.state));
+        if (!inDungeon && !inCityHub && tx >= -4 && tx < mw + 4 && ty >= -4 && ty < mh + 4) {
+            const cx = Math.max(0, Math.min(mw - 1, tx));
+            const cy = Math.max(0, Math.min(mh - 1, ty));
+            const overX = tx < 0 ? tx : (tx >= mw ? tx - (mw - 1) : 0);
+            const overY = ty < 0 ? ty : (ty >= mh ? ty - (mh - 1) : 0);
+            const exitDx = Math.abs(overX) >= Math.abs(overY) ? (overX < 0 ? -1 : 1) : 0;
+            const exitDy = exitDx !== 0 ? 0 : (overY < 0 ? -1 : 1);
+            return { x: cx, y: cy, exitDx, exitDy, isBorderExit: true };
+        }
+        return null;
     },
 
     _describeMapTile: function(tx, ty) {
@@ -846,6 +858,20 @@ Object.assign(UI, {
             Game.state.camp.x === tx && Game.state.camp.y === ty) {
             return { label: '⛺ Eigenes Lager', interactive: true };
         }
+        if (t === 'M') {
+            const mInfo = Array.isArray(Game.state.monsters)
+                ? Game.state.monsters.find(m => m && m.x === tx && m.y === ty)
+                : null;
+            if (mInfo) {
+                const icon = (mInfo.isBoss || mInfo.isLegendary) ? '👑' : '⚠️';
+                const lv = mInfo.level ? ` · Lv.${mInfo.level}` : '';
+                const tag = mInfo.isBoss ? ' (BOSS)' : (mInfo.isLegendary ? ' (LEGENDÄR)' : '');
+                const alertTxt = mInfo.alerted ? ' · 🔥 ALARMIERT' : '';
+                return { label: `${icon} ${mInfo.name || 'Gegner'}${lv}${tag}${alertTxt}`, interactive: true };
+            }
+            return { label: '⚠️ Gegner', interactive: true };
+        }
+        const doorDungeonMap = { S: 'market', A: 'military', R: 'raider', K: 'tower' };
         const labels = {
             V: '☢️ Vault 101',
             C: '🏙️ Stadt / Siedlung',
@@ -867,12 +893,25 @@ Object.assign(UI, {
             b: '💧 Brunnen',
             p: '💧 Pfütze'
         };
-        if (labels[t]) return { label: labels[t], interactive: true };
+        if (labels[t]) {
+            let lbl = labels[t];
+            if (doorDungeonMap[t] && typeof window !== 'undefined' && window.DoorSecurity && typeof window.DoorSecurity.isUnlocked === 'function') {
+                const unlocked = window.DoorSecurity.isUnlocked(Game.state, doorDungeonMap[t]);
+                lbl += unlocked ? ' · 🔓 Offen' : ' · 🔒 Verriegelt';
+            }
+            return { label: lbl, interactive: true };
+        }
         if (!(Game.state.dungeonLevel > 0)) {
             if (t === 'h') return { label: '▲ Anhöhe (+2 Sicht · +10% V.A.T.S.)', interactive: false };
             if (t === '^') return { label: '⛰️ Bergpass (+3 Sicht · +14% V.A.T.S.)', interactive: false };
             if (t === 'Y') return { label: '🏔️ Gipfel (+4 Sicht · +18% V.A.T.S.)', interactive: false };
-            if (t === '~') return { label: '〰️ Furt / Senke (begehbar)', interactive: false };
+            if (t === '~') return { label: '🌊 Tiefes Wasser (unpassierbar · Brücke + nutzen)', interactive: false };
+            const inCityHub = Boolean(typeof window !== 'undefined' && window.TownHub && window.TownHub.isActive(Game.state));
+            const mw = Game.MAP_W || 50;
+            const mh = Game.MAP_H || 50;
+            if (!inCityHub && px === tx && py === ty && (tx === 0 || tx === mw - 1 || ty === 0 || ty === mh - 1)) {
+                return { label: '🚪 Erneut klicken: Sektor verlassen', interactive: true };
+            }
         }
         return { label: null, interactive: false };
     },
@@ -888,7 +927,7 @@ Object.assign(UI, {
         const inCityHub = Boolean(typeof window !== 'undefined' && window.TownHub && window.TownHub.isActive(Game.state));
         const blocked = inDungeon
             ? new Set(['#', '^', 'Y', 't', '~'])
-            : (inCityHub ? new Set(['#', 't', '~']) : new Set(['#', 't']));
+            : new Set(['#', 't', '~']);
         const stopOnTile = inCityHub
             ? new Set(['W', 'E'])
             : new Set(['X', 'M', 'W', 'V', 'C', 'O', 'Z', 'G', 'S', 'H', 'A', 'R', 'K', 'N', 'v', 'E', 'b', 'p', '!']);
@@ -943,16 +982,69 @@ Object.assign(UI, {
         return path.length ? path : null;
     },
 
-    _startSectorAutoWalk: function(tx, ty) {
+    _startSectorAutoWalk: function(tx, ty, opts = {}) {
         if (window.CoopInputGuard && window.CoopInputGuard.isLocked()) return false;
         if (!Game || !Game.state || Game.state.view !== 'map' || Game.state.inDialog || Game.state.isGameOver) return false;
         if (typeof this.istBlockierendesOverlayOffen === 'function' && this.istBlockierendesOverlayOffen()) return false;
         const px = Game.state.player ? Game.state.player.x : 0;
         const py = Game.state.player ? Game.state.player.y : 0;
+        const mw = Game.MAP_W || 50;
+        const mh = Game.MAP_H || 50;
+        const inDungeon = (Game.state.dungeonLevel || 0) > 0;
+        const inCityHub = Boolean(typeof window !== 'undefined' && window.TownHub && window.TownHub.isActive(Game.state));
 
-        let goalX = tx;
-        let goalY = ty;
-        if (typeof window !== 'undefined' && window.TownHub && window.TownHub.isActive(Game.state)) {
+        let goalX = Math.max(0, Math.min(mw - 1, tx));
+        let goalY = Math.max(0, Math.min(mh - 1, ty));
+        let exitDx = 0;
+        let exitDy = 0;
+
+        if (!inDungeon && !inCityHub) {
+            if (opts && (opts.exitDx || opts.exitDy)) {
+                exitDx = opts.exitDx || 0;
+                exitDy = opts.exitDy || 0;
+            } else if (tx < 0 || tx >= mw || ty < 0 || ty >= mh) {
+                const overX = tx < 0 ? tx : (tx >= mw ? tx - (mw - 1) : 0);
+                const overY = ty < 0 ? ty : (ty >= mh ? ty - (mh - 1) : 0);
+                exitDx = Math.abs(overX) >= Math.abs(overY) ? (overX < 0 ? -1 : 1) : 0;
+                exitDy = exitDx !== 0 ? 0 : (overY < 0 ? -1 : 1);
+            } else if (px === goalX && py === goalY && (goalX === 0 || goalX === mw - 1 || goalY === 0 || goalY === mh - 1)) {
+                const tileInfo = typeof this._describeMapTile === 'function' ? this._describeMapTile(goalX, goalY) : null;
+                const nonBorderExitInteractive = tileInfo && tileInfo.interactive && !String(tileInfo.label || '').includes('Sektor verlassen');
+                if (!nonBorderExitInteractive) {
+                    const rot = Game.state.player ? (Game.state.player.rot || 0) : 0;
+                    const fx = Math.sin(rot);
+                    const fy = -Math.cos(rot);
+                    if ((goalX === 0 || goalX === mw - 1) && (goalY === 0 || goalY === mh - 1)) {
+                        const candDx = goalX === 0 ? -1 : 1;
+                        const candDy = goalY === 0 ? -1 : 1;
+                        if (Math.abs(fx) >= Math.abs(fy)) exitDx = candDx;
+                        else exitDy = candDy;
+                    } else if (goalX === 0) exitDx = -1;
+                    else if (goalX === mw - 1) exitDx = 1;
+                    else if (goalY === 0) exitDy = -1;
+                    else if (goalY === mh - 1) exitDy = 1;
+                }
+            }
+
+            // Wenn Klick außerhalb des Rands auf ein blockiertes Randfeld fiel, bis zu ±2 Felder ausweichen
+            if ((exitDx !== 0 || exitDy !== 0) && Game.state.currentMap) {
+                const blockedEdge = new Set(['#', 't', '~']);
+                const map = Game.state.currentMap;
+                if (blockedEdge.has(map[goalY]?.[goalX])) {
+                    for (const off of [1, -1, 2, -2]) {
+                        const cx = exitDx !== 0 ? goalX : Math.max(0, Math.min(mw - 1, goalX + off));
+                        const cy = exitDy !== 0 ? goalY : Math.max(0, Math.min(mh - 1, goalY + off));
+                        if (!blockedEdge.has(map[cy]?.[cx])) {
+                            goalX = cx;
+                            goalY = cy;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+
+        if (inCityHub) {
             const clickedSt = window.TownHub.getStationAt(Game.state, tx, ty);
             if (clickedSt) {
                 if (px === clickedSt.x && py === clickedSt.y) {
@@ -967,8 +1059,19 @@ Object.assign(UI, {
             }
         }
 
+        if (px === goalX && py === goalY && (exitDx !== 0 || exitDy !== 0)) {
+            this.cancelSectorAutoWalk();
+            const coopWalking = window.CoopSession && typeof window.CoopSession.isWalking === 'function' && window.CoopSession.isWalking();
+            if (coopWalking) window.CoopSession.move(exitDx, exitDy);
+            else Game.move(exitDx, exitDy);
+            return true;
+        }
+
         const path = this._findSectorPath(px, py, goalX, goalY);
         if (!path || !path.length) return false;
+        if (!inDungeon && !inCityHub && (exitDx !== 0 || exitDy !== 0)) {
+            path.push({ x: goalX + exitDx, y: goalY + exitDy, isBorderExit: true });
+        }
 
         this.cancelSectorAutoWalk();
         if (typeof window !== 'undefined') window.__pipMapPath = path.slice();
@@ -1088,7 +1191,7 @@ Object.assign(UI, {
                 return;
             }
             const tile = this._clientToMapTile(e.clientX, e.clientY);
-            if (tile) this._startSectorAutoWalk(tile.x, tile.y);
+            if (tile) this._startSectorAutoWalk(tile.x, tile.y, tile.isBorderExit ? { exitDx: tile.exitDx, exitDy: tile.exitDy } : undefined);
         });
     },
     
@@ -1176,7 +1279,7 @@ Object.assign(UI, {
         if (isQuickCanvasTap) {
             this._skipNextCanvasClick = true;
             const tile = this._clientToMapTile(touch.clientX, touch.clientY);
-            if (tile) this._startSectorAutoWalk(tile.x, tile.y);
+            if (tile) this._startSectorAutoWalk(tile.x, tile.y, tile.isBorderExit ? { exitDx: tile.exitDx, exitDy: tile.exitDy } : undefined);
         }
     },
 

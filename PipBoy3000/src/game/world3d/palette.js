@@ -46,6 +46,16 @@ export function getBiomePalette(biome) {
     return BIOME_PALETTES[biome] || BIOME_PALETTES.wasteland;
 }
 
+export function blendHexColors(hexA, hexB, t) {
+    const k = Math.max(0, Math.min(1, Number(t) || 0));
+    const rA = (hexA >> 16) & 255, gA = (hexA >> 8) & 255, bA = hexA & 255;
+    const rB = (hexB >> 16) & 255, gB = (hexB >> 8) & 255, bB = hexB & 255;
+    const r = Math.round(rA + (rB - rA) * k);
+    const g = Math.round(gA + (gB - gA) * k);
+    const b = Math.round(bA + (bB - bA) * k);
+    return (r << 16) | (g << 8) | b;
+}
+
 export function isTileKnown(state, x, y, mw, mh, expGrid) {
     if (!state) return false;
     if (state.inCityHub) {
@@ -128,20 +138,234 @@ export function resolveEnemyArchId(enemy) {
     return 'raider';
 }
 
+export function createProceduralTexture(drawFn, w = 64, h = 64, repeatX = 1, repeatY = 1) {
+    if (typeof document === 'undefined' || typeof drawFn !== 'function') return null;
+    if (typeof navigator !== 'undefined' && /jsdom/i.test(String(navigator.userAgent || ''))) return null;
+    try {
+        const cvs = document.createElement('canvas');
+        cvs.width = w;
+        cvs.height = h;
+        const ctx = cvs.getContext ? cvs.getContext('2d') : null;
+        if (!ctx) return null;
+        drawFn(ctx, w, h);
+        const tex = new THREE.CanvasTexture(cvs);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        if (repeatX !== 1 || repeatY !== 1) tex.repeat.set(repeatX, repeatY);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.needsUpdate = true;
+        return tex;
+    } catch (_e) {
+        return null;
+    }
+}
+
+export function createTerminalCrtTexture() {
+    return createProceduralTexture((ctx, w, h) => {
+        ctx.fillStyle = '#031509';
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = '#166534';
+        ctx.fillRect(0, 0, w, 10);
+        ctx.fillStyle = '#39ff14';
+        ctx.fillRect(4, 3, w * 0.55, 4);
+        for (let y = 14; y < h - 4; y += 6) {
+            const len = 14 + ((y * 17) % (w - 22));
+            ctx.fillStyle = (y % 12 === 2) ? '#86efac' : '#22c55e';
+            ctx.fillRect(5, y, len, 2);
+            if (y % 18 === 2) {
+                ctx.fillStyle = '#15803d';
+                ctx.fillRect(w - 18, y, 12, 2);
+            }
+        }
+        ctx.fillStyle = 'rgba(0,0,0,0.28)';
+        for (let y = 0; y < h; y += 2) ctx.fillRect(0, y, w, 1);
+    }, 64, 64, 1, 1);
+}
+
+export function createDicePipTexture(pips = 1) {
+    return createProceduralTexture((ctx, w, h) => {
+        ctx.fillStyle = '#fef3c7';
+        ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = '#d97706';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(2, 2, w - 4, h - 4);
+        const coords = {
+            1: [[0.5, 0.5]],
+            2: [[0.28, 0.28], [0.72, 0.72]],
+            3: [[0.26, 0.26], [0.5, 0.5], [0.74, 0.74]],
+            4: [[0.28, 0.28], [0.72, 0.28], [0.28, 0.72], [0.72, 0.72]],
+            5: [[0.26, 0.26], [0.74, 0.26], [0.5, 0.5], [0.26, 0.74], [0.74, 0.74]],
+            6: [[0.28, 0.24], [0.72, 0.24], [0.28, 0.5], [0.72, 0.5], [0.28, 0.76], [0.72, 0.76]]
+        }[Math.max(1, Math.min(6, pips))] || [[0.5, 0.5]];
+        ctx.fillStyle = pips === 1 ? '#b91c1c' : '#1c1917';
+        for (const [px, py] of coords) {
+            ctx.beginPath();
+            ctx.arc(px * w, py * h, w * 0.1, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    }, 64, 64, 1, 1);
+}
+
+export function createVaultNumberTexture(label = '101') {
+    return createProceduralTexture((ctx, w, h) => {
+        ctx.fillStyle = '#1d4ed8';
+        ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(w / 2, h / 2, w * 0.42, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = '#facc15';
+        ctx.font = 'bold 22px monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(label || '101'), w / 2, h / 2 + 1);
+    }, 64, 64, 1, 1);
+}
+
+export function createHazardStripeTexture() {
+    return createProceduralTexture((ctx, w, h) => {
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = '#18181b';
+        for (let i = -h; i < w + h; i += 16) {
+            ctx.beginPath();
+            ctx.moveTo(i, 0);
+            ctx.lineTo(i + 8, 0);
+            ctx.lineTo(i - h + 8, h);
+            ctx.lineTo(i - h, h);
+            ctx.closePath();
+            ctx.fill();
+        }
+    }, 64, 64, 1, 1);
+}
+
+export function createDialScaleTexture() {
+    return createProceduralTexture((ctx, w, h) => {
+        ctx.fillStyle = '#92400e';
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = '#fef3c7';
+        for (let x = 3; x < w; x += 6) {
+            const tall = ((x - 3) % 12 === 0);
+            ctx.fillRect(x, tall ? 4 : 12, 2, tall ? h - 8 : h - 24);
+        }
+    }, 64, 64, 1, 1);
+}
+
+export function createCircuitBoardTexture(isGold = false) {
+    return createProceduralTexture((ctx, w, h) => {
+        ctx.fillStyle = isGold ? '#0f172a' : '#14532d';
+        ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = isGold ? '#facc15' : '#4ade80';
+        ctx.lineWidth = 2;
+        for (let i = 8; i < w; i += 14) {
+            ctx.beginPath();
+            ctx.moveTo(4, i);
+            ctx.lineTo(w - 14, i);
+            ctx.lineTo(w - 6, Math.min(h - 4, i + 8));
+            ctx.stroke();
+        }
+        ctx.fillStyle = isGold ? '#eab308' : '#d97706';
+        for (let x = 10; x < w - 8; x += 16) {
+            ctx.fillRect(x, 6, 4, 4);
+            ctx.fillRect(x, h - 10, 4, 4);
+        }
+    }, 64, 64, 1, 1);
+}
+
 export function createSharedAssets() {
+    const roadTex = createProceduralTexture((ctx, w, h) => {
+        ctx.fillStyle = '#3b3f44';
+        ctx.fillRect(0, 0, w, h);
+        for (let i = 0; i < 160; i++) {
+            const x = (i * 29) % w;
+            const y = (i * 47) % h;
+            ctx.fillStyle = (i & 1) ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.14)';
+            ctx.fillRect(x, y, 2, 2);
+        }
+        ctx.strokeStyle = 'rgba(15,23,42,0.45)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(8, 12); ctx.lineTo(28, 30); ctx.lineTo(44, 24);
+        ctx.moveTo(18, 48); ctx.lineTo(42, 54);
+        ctx.stroke();
+    }, 64, 64, 1, 1);
+
+    const wallTex = createProceduralTexture((ctx, w, h) => {
+        ctx.fillStyle = '#5c636a';
+        ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = 'rgba(15,23,42,0.32)';
+        ctx.lineWidth = 1;
+        for (let y = 0; y < h; y += 16) {
+            ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+            const off = (y % 32 === 0) ? 0 : 16;
+            for (let x = off; x < w; x += 32) {
+                ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 16); ctx.stroke();
+            }
+        }
+        for (let i = 0; i < 90; i++) {
+            ctx.fillStyle = (i & 1) ? 'rgba(0,0,0,0.10)' : 'rgba(255,255,255,0.05)';
+            ctx.fillRect((i * 23) % w, (i * 41) % h, 3, 2);
+        }
+    }, 64, 64, 1, 1);
+
+    const waterTex = createProceduralTexture((ctx, w, h) => {
+        ctx.fillStyle = '#0e7490';
+        ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = 'rgba(125,211,252,0.35)';
+        ctx.lineWidth = 1.5;
+        for (let y = 8; y < h; y += 16) {
+            ctx.beginPath();
+            ctx.moveTo(0, y);
+            ctx.quadraticCurveTo(w * 0.25, y - 5, w * 0.5, y);
+            ctx.quadraticCurveTo(w * 0.75, y + 5, w, y);
+            ctx.stroke();
+        }
+    }, 64, 64, 1, 1);
+
+    const woodTex = createProceduralTexture((ctx, w, h) => {
+        ctx.fillStyle = '#784c35';
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = 'rgba(30,15,5,0.22)';
+        for (let y = 4; y < h; y += 8) ctx.fillRect(0, y, w, 2);
+    }, 64, 64, 1, 1);
+
+    const rustTex = createProceduralTexture((ctx, w, h) => {
+        ctx.fillStyle = '#6b3a24';
+        ctx.fillRect(0, 0, w, h);
+        for (let i = 0; i < 40; i++) {
+            ctx.fillStyle = (i & 1) ? 'rgba(180,83,9,0.28)' : 'rgba(28,25,23,0.25)';
+            ctx.fillRect((i * 19) % w, (i * 31) % h, 6, 4);
+        }
+    }, 64, 64, 1, 1);
+
     return {
         geo: {
             box1: new THREE.BoxGeometry(0.98, 1, 0.98),
             hillTop: new THREE.BoxGeometry(0.99, 0.62, 0.99),
             roadFlat: new THREE.BoxGeometry(0.94, 0.08, 0.94),
             waterTile: new THREE.BoxGeometry(1.0, 0.24, 1.0),
-            bridgeDeck: new THREE.BoxGeometry(0.88, 0.16, 0.96),
+            bridgeDeck: new THREE.BoxGeometry(0.88, 0.14, 0.96),
+            bridgePost: new THREE.BoxGeometry(0.10, 0.38, 0.10),
+            bridgeRail: new THREE.BoxGeometry(0.07, 0.07, 0.96),
+            bridgePlank: new THREE.BoxGeometry(0.86, 0.04, 0.18),
+            roadStripe: new THREE.BoxGeometry(0.09, 0.024, 0.36),
+            milestone: new THREE.BoxGeometry(0.10, 0.24, 0.08),
+            lilyPad: new THREE.CylinderGeometry(0.14, 0.14, 0.025, 6),
             wallBlock: new THREE.BoxGeometry(0.92, 1.35, 0.92),
+            ruinWindow: new THREE.BoxGeometry(0.32, 0.24, 0.94),
+            ruinSlab: new THREE.DodecahedronGeometry(0.20, 0),
+            rebarRod: new THREE.CylinderGeometry(0.016, 0.016, 0.38, 5),
             rockPass: new THREE.CylinderGeometry(0.45, 0.56, 1.04, 6),
             rockPeak: new THREE.CylinderGeometry(0.38, 0.54, 1.54, 6),
+            rockSpur: new THREE.ConeGeometry(0.30, 0.88, 5),
             coneLow: new THREE.ConeGeometry(0.54, 1.45, 6),
             coneTall: new THREE.ConeGeometry(0.42, 2.05, 6),
             trunk: new THREE.CylinderGeometry(0.08, 0.11, 0.48, 5),
+            deadTrunk: new THREE.CylinderGeometry(0.055, 0.095, 0.72, 5),
+            reedBlade: new THREE.ConeGeometry(0.035, 0.34, 4),
+            cattailHead: new THREE.CylinderGeometry(0.032, 0.032, 0.12, 5),
+            scrapWreck: new THREE.BoxGeometry(0.42, 0.19, 0.26),
             pineLow: new THREE.ConeGeometry(0.38, 0.72, 6),
             pineHigh: new THREE.ConeGeometry(0.28, 0.62, 6),
             canopyRound: new THREE.IcosahedronGeometry(0.42, 1),
@@ -151,25 +375,43 @@ export function createSharedAssets() {
             orb: new THREE.IcosahedronGeometry(0.5, 1),
             beacon: new THREE.OctahedronGeometry(0.22, 0),
             crate: new THREE.BoxGeometry(0.46, 0.36, 0.46),
-            ring: new THREE.RingGeometry(0.38, 0.48, 24)
+            ring: new THREE.RingGeometry(0.38, 0.48, 24),
+            cactusTrunk: new THREE.CylinderGeometry(0.10, 0.12, 0.94, 7),
+            cactusArm: new THREE.CylinderGeometry(0.06, 0.068, 0.36, 6),
+            shroomStem: new THREE.CylinderGeometry(0.032, 0.048, 0.24, 6),
+            shroomCap: new THREE.ConeGeometry(0.18, 0.14, 7),
+            hydrantBody: new THREE.CylinderGeometry(0.075, 0.09, 0.34, 7)
         },
         mat: {
             water: new THREE.MeshStandardMaterial({
                 color: 0x0e7490,
+                map: waterTex,
                 emissive: 0x083344,
                 emissiveIntensity: 0.45,
-                roughness: 0.25,
-                metalness: 0.15,
+                roughness: 0.22,
+                metalness: 0.18,
                 transparent: true,
-                opacity: 0.88
+                opacity: 0.86
             }),
-            road: new THREE.MeshStandardMaterial({ color: 0x3b3f44, roughness: 0.95, flatShading: true }),
-            bridge: new THREE.MeshStandardMaterial({ color: 0x784c35, roughness: 0.85, flatShading: true }),
-            wall: new THREE.MeshStandardMaterial({ color: 0x5c636a, roughness: 0.9, flatShading: true }),
-            trunk: new THREE.MeshStandardMaterial({ color: 0x5c3e28, roughness: 0.92, flatShading: true }),
+            road: new THREE.MeshStandardMaterial({ color: 0x3b3f44, map: roadTex, roughness: 0.95, flatShading: true }),
+            roadStripe: new THREE.MeshStandardMaterial({ color: 0xca8a04, roughness: 0.85, flatShading: true }),
+            milestone: new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.85, flatShading: true }),
+            lilyPad: new THREE.MeshStandardMaterial({ color: 0x2e6f34, roughness: 0.88, flatShading: true }),
+            bridge: new THREE.MeshStandardMaterial({ color: 0x784c35, map: woodTex, roughness: 0.85, flatShading: true }),
+            bridgeRail: new THREE.MeshStandardMaterial({ color: 0x5c3621, map: woodTex, roughness: 0.88, flatShading: true }),
+            wall: new THREE.MeshStandardMaterial({ color: 0x5c636a, map: wallTex, roughness: 0.9, flatShading: true }),
+            ruinWindow: new THREE.MeshStandardMaterial({ color: 0x0c1317, roughness: 0.96, flatShading: true }),
+            trunk: new THREE.MeshStandardMaterial({ color: 0x5c3e28, map: woodTex, roughness: 0.92, flatShading: true }),
+            deadWood: new THREE.MeshStandardMaterial({ color: 0x4b4238, roughness: 0.96, flatShading: true }),
+            reed: new THREE.MeshStandardMaterial({ color: 0x5c7c32, roughness: 0.88, flatShading: true }),
+            cattail: new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.92, flatShading: true }),
+            rust: new THREE.MeshStandardMaterial({ color: 0x6b3a24, map: rustTex, roughness: 0.92, metalness: 0.28, flatShading: true }),
             snowCap: new THREE.MeshStandardMaterial({ color: 0xdbeafe, roughness: 0.65, flatShading: true }),
             fogTile: new THREE.MeshStandardMaterial({ color: 0x07120a, roughness: 1, flatShading: true }),
             pebble: new THREE.MeshStandardMaterial({ color: 0x6b7280, roughness: 0.9, flatShading: true }),
+            cactusMat: new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.85, flatShading: true }),
+            shroomMat: new THREE.MeshStandardMaterial({ color: 0x84cc16, emissive: 0x39ff14, emissiveIntensity: 0.55, roughness: 0.65, flatShading: true }),
+            hydrantMat: new THREE.MeshStandardMaterial({ color: 0xb91c1c, metalness: 0.35, roughness: 0.65, flatShading: true }),
             hover: new THREE.MeshBasicMaterial({ color: 0x39ff14, side: THREE.DoubleSide, transparent: true, opacity: 0.9 })
         }
     };

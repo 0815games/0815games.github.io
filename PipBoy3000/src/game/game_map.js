@@ -1046,11 +1046,21 @@ Object.assign(Game, {
         const inDungeon = (this.state.dungeonLevel || 0) > 0;
         const blockedTiles = inDungeon
             ? ['#', 'U', 't', 'o', 'Y', '|', 'F', 'T', '^', '~']
-            : ['#', 'U', 't', 'o', '|', 'F', 'T'];
+            : ['#', 'U', 't', 'o', '|', 'F', 'T', '~'];
         if (blockedTiles.includes(t)) {
             if(this.state.hiddenItems && this.state.hiddenItems[pk]) { this.addToInventory(this.state.hiddenItems[pk], 1); delete this.state.hiddenItems[pk]; return; }
             if(typeof UI !== 'undefined' && UI.shakeView) UI.shakeView();
             if(['#', '^', '|'].includes(t) && this.spawnParticle) this.spawnParticle(nx, ny, 'rubble', 4);
+            if(t === '~') {
+                if(this.spawnParticle) this.spawnParticle(nx, ny, 'water', 4);
+                const nowMs = Date.now();
+                if (!this._lastWaterBlockLogAt || (nowMs - this._lastWaterBlockLogAt) > 2500) {
+                    this._lastWaterBlockLogAt = nowMs;
+                    if (typeof UI !== 'undefined' && UI.log) {
+                        UI.log('🌊 Tiefes Wasser — nutze eine Brücke (+) zum Überqueren.', 'text-cyan-300');
+                    }
+                }
+            }
             return;
         }
         
@@ -1202,6 +1212,9 @@ Object.assign(Game, {
         const clearTiles = inDungeon ? ['^', 'Y', 't', '~', '#'] : ['#', 't', 'U', 'o', '|', 'F', 'T'];
         const px = this.state.player.x;
         const py = this.state.player.y;
+        if (this.state.currentMap[py] && this.state.currentMap[py][px] === '~') {
+            this.state.currentMap[py][px] = '+';
+        }
         for(let dy=-1; dy<=1; dy++) for(let dx=-1; dx<=1; dx++) {
             const tx=px+dx, ty=py+dy;
             if(tx>=0&&tx<mw&&ty>=0&&ty<mh) {
@@ -1211,10 +1224,10 @@ Object.assign(Game, {
         }
 
         // In der Oberwelt garantieren, dass vom Spieler aus mindestens ein Sektor-Rand erreichbar ist
-        // (verhindert endgültig jedes Feststecken in alten/neuen Ruinenringen oder Sektor-Taschen).
+        // (verhindert endgültig jedes Feststecken in alten/neuen Ruinenringen, Flüssen oder Sektor-Taschen).
         if (!inDungeon && Array.isArray(this.state.currentMap)) {
             const map = this.state.currentMap;
-            const isHardWall = (t) => ['#', 'U', 't', 'o', '|', 'F', 'T'].includes(t);
+            const isHardWall = (t) => ['#', 'U', 't', 'o', '|', 'F', 'T', '~'].includes(t);
             const size = mw * mh;
             const idx = (x, y) => y * mw + x;
             const seen = new Uint8Array(size);
@@ -1282,7 +1295,7 @@ Object.assign(Game, {
                     const cx = cur % mw;
                     const cy = (cur - cx) / mw;
                     const nt = map[cy] && map[cy][cx];
-                    if (isHardWall(nt)) map[cy][cx] = '.';
+                    if (isHardWall(nt)) map[cy][cx] = (nt === '~') ? '+' : '.';
                     cur = parent[cur];
                 }
             }

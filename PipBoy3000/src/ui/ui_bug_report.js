@@ -87,7 +87,7 @@
                 if (!rules) continue;
                 for (const rule of Array.from(rules)) {
                     const cssText = rule.cssText || '';
-                    if (!cssText || /@import/i.test(cssText) || /url\(\s*['"]?https?:/i.test(cssText)) continue;
+                    if (!cssText || /@import/i.test(cssText) || /url\(\s*(?!['"]?data:)/i.test(cssText)) continue;
                     chunks.push(cssText);
                 }
             } catch (_) {
@@ -181,9 +181,22 @@
                 }
             }
             const box = computeCanvasDrawBox(srcCanvas, cRect, targetRect);
+            let zOrder = 0;
+            try {
+                if (typeof getComputedStyle === 'function') {
+                    let node = srcCanvas;
+                    while (node && node !== target && node.nodeType === 1) {
+                        const zi = parseInt(getComputedStyle(node).zIndex, 10);
+                        if (Number.isFinite(zi)) { zOrder = zi; break; }
+                        node = node.parentElement;
+                    }
+                }
+            } catch (_) {}
             result.push({
                 srcCanvas,
                 isSceneCanvas,
+                zOrder,
+                domOrder: result.length,
                 clipRect,
                 dx: box.dx,
                 dy: box.dy,
@@ -191,7 +204,12 @@
                 dh: box.dh
             });
         }
-        return result;
+        const hasVisible3DMap = result.some(item => item.srcCanvas && item.srcCanvas.id === 'world3d-canvas');
+        const filtered = hasVisible3DMap
+            ? result.filter(item => !(item.srcCanvas && item.srcCanvas.id === 'game-canvas'))
+            : result;
+        filtered.sort((a, b) => (a.zOrder - b.zOrder) || (a.domOrder - b.domOrder));
+        return filtered;
     }
 
     function collectVisibleImages(target, targetRect, excludeSelector) {
@@ -661,7 +679,13 @@
                 const eng = typeof window !== 'undefined' ? window.World3DEngine : null;
                 if (eng) {
                     if (typeof eng.isMounted === 'function' && eng.isMounted() && typeof Game !== 'undefined' && typeof eng.sync === 'function') {
-                        eng.sync(Game, Game.state?.player, undefined, undefined);
+                        const nowMs = Date.now();
+                        const wStatus3d = (typeof window.WorldWeather !== 'undefined' && typeof window.WorldWeather.getStatus === 'function')
+                            ? window.WorldWeather.getStatus(Game.state, nowMs)
+                            : null;
+                        const cycle3d = 10 * 60 * 1000;
+                        const phase3d = wStatus3d ? wStatus3d.phase : (((nowMs + 60000) % cycle3d) / cycle3d);
+                        eng.sync(Game, Game.visualPos || Game.state?.player, phase3d, wStatus3d);
                     }
                     if (typeof eng.isWorldMapMounted === 'function' && eng.isWorldMapMounted() && typeof eng.renderWorldMapFrame === 'function') {
                         eng.renderWorldMapFrame();

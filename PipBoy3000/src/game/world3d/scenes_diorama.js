@@ -1,6 +1,6 @@
 // Pip-Boy 3003 — Phase 1A: 3D-Bühnen für Lager, Städte/Sperrzone & Vault-101-Einzug
 import * as THREE from 'three';
-import { getBiomePalette } from './palette.js';
+import { getBiomePalette, createVaultNumberTexture, createHazardStripeTexture } from './palette.js';
 import { buildPlayerGroup, buildCompanionGroup, buildWandererGroup } from './characters.js';
 
 function tagTownInteractive(obj, action, label) {
@@ -763,11 +763,45 @@ export function buildTownSceneContent(root, opts = {}, state = null) {
                 col.rotation.z = sx > 0 ? -0.1 : 0.1;
                 room.add(col);
             }
-            const bossFig = buildWandererGroup(0x7e22ce, 0x1e1b4b);
-            bossFig.scale.setScalar(1.18);
+            // Einzigartiger 3D-Reaktor-Wächter-Boss (Atom-Sentinel mit Schulterspulen, Brustkern & Energieklauen)
+            const bossFig = new THREE.Group();
+            const hullMat = new THREE.MeshStandardMaterial({ color: 0x3b0764, metalness: 0.65, roughness: 0.35, flatShading: true });
+            const plateMat = new THREE.MeshStandardMaterial({ color: 0x6b21a8, metalness: 0.55, roughness: 0.4, flatShading: true });
+            const plasmaMat = new THREE.MeshStandardMaterial({ color: 0xe879f9, emissive: 0xd946ef, emissiveIntensity: 1.9, flatShading: true });
+            for (const lx of [-0.18, 0.18]) {
+                const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.12, 0.48, 6), hullMat);
+                leg.position.set(lx, 0.24, 0);
+                const foot = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.08, 0.24), plateMat);
+                foot.position.set(lx, 0.04, 0.04);
+                bossFig.add(leg, foot);
+            }
+            const chest = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.22, 0.52, 8), hullMat);
+            chest.position.y = 0.72;
+            const reactorChest = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), plasmaMat);
+            reactorChest.position.set(0, 0.74, 0.26);
+            bossFig.add(chest, reactorChest);
+            for (const sx of [-1, 1]) {
+                const pauldron = new THREE.Mesh(new THREE.DodecahedronGeometry(0.18, 0), plateMat);
+                pauldron.position.set(sx * 0.38, 0.90, 0);
+                const coil = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.28, 6), plasmaMat);
+                coil.position.set(sx * 0.42, 1.08, -0.05);
+                coil.rotation.z = sx * -0.25;
+                const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.06, 0.42, 6), hullMat);
+                arm.position.set(sx * 0.40, 0.64, 0.12);
+                arm.rotation.x = -0.55;
+                const claw = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.24, 4), plasmaMat);
+                claw.position.set(sx * 0.40, 0.46, 0.34);
+                claw.rotation.x = Math.PI / 2;
+                bossFig.add(pauldron, coil, arm, claw);
+            }
+            const helm = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.24, 6), plateMat);
+            helm.position.y = 1.08;
+            const visor = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.06, 0.08), plasmaMat);
+            visor.position.set(0, 1.09, 0.14);
+            bossFig.add(helm, visor);
             bossFig.position.set(0, 0.42, -0.2);
-            bossFig.rotation.y = Math.PI;
             room.add(bossFig);
+            anim.beacons.push(reactorChest);
 
             const bossLight = new THREE.PointLight(0xd946ef, 3.2, 7);
             bossLight.position.set(0, 1.85, 0.45);
@@ -1210,6 +1244,23 @@ export function buildVaultSceneContent(scene) {
     centerHub.rotation.x = Math.PI / 2;
     doorPivot.add(centerHub);
 
+    const vaultTex = createVaultNumberTexture('101');
+    if (vaultTex) {
+        const emblem = new THREE.Mesh(
+            new THREE.CircleGeometry(0.56, 16),
+            new THREE.MeshStandardMaterial({ map: vaultTex, roughness: 0.4 })
+        );
+        emblem.position.z = 0.33;
+        doorPivot.add(emblem);
+    }
+    const hazTex = createHazardStripeTexture();
+    const threshold = new THREE.Mesh(
+        new THREE.BoxGeometry(3.8, 0.08, 0.85),
+        new THREE.MeshStandardMaterial({ color: hazTex ? 0xffffff : 0xfacc15, map: hazTex || null, roughness: 0.72 })
+    );
+    threshold.position.set(0, -1.48, 0.65);
+    group.add(threshold);
+
     // 8 Zahnradspeichen rund um das Tor
     for (let i = 0; i < 8; i++) {
         const ang = (i / 8) * Math.PI * 2;
@@ -1407,7 +1458,19 @@ export function buildTownWalkableProps(staticGroup, entityCache, gameState, mw =
             );
             tent.position.y = 1.05;
             tent.castShadow = true;
-            g.add(tent);
+            const flap = new THREE.Mesh(
+                new THREE.BoxGeometry(0.75, 1.05, 0.14),
+                new THREE.MeshStandardMaterial({ color: 0x3b0764, roughness: 0.9, flatShading: true })
+            );
+            flap.position.set(0, 0.52, 1.12);
+            const crate = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.46, 0.55), woodMat);
+            crate.position.set(1.25, 0.23, 0.72);
+            const campLamp = new THREE.Mesh(
+                new THREE.SphereGeometry(0.14, 6, 5),
+                new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xfacc15, emissiveIntensity: 1.6 })
+            );
+            campLamp.position.set(1.25, 0.58, 0.72);
+            g.add(tent, flap, crate, campLamp);
         } else if (st.kind === 'caravan') {
             const wagon = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.3, 1.8), woodMat);
             wagon.position.y = 0.85;
@@ -1440,11 +1503,22 @@ export function buildTownWalkableProps(staticGroup, entityCache, gameState, mw =
             spot.position.y = 1.92;
             g.add(spot);
         } else if (st.kind === 'supply_crate') {
+            const pallet = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.12, 1.5), woodMat);
+            pallet.position.set(0.05, 0.06, 0.08);
             const crateA = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.95, 1.1), woodMat);
-            crateA.position.set(-0.35, 0.48, 0);
+            crateA.position.set(-0.35, 0.58, 0);
+            crateA.castShadow = true;
             const crateB = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.85, 0.95), steelMat);
-            crateB.position.set(0.45, 0.43, 0.25);
-            g.add(crateA, crateB);
+            crateB.position.set(0.45, 0.52, 0.25);
+            crateB.castShadow = true;
+            const topCrate = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.55, 0.7), woodMat);
+            topCrate.position.set(-0.15, 1.32, 0.05);
+            const lock = new THREE.Mesh(
+                new THREE.BoxGeometry(0.16, 0.18, 0.10),
+                new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xca8a04, emissiveIntensity: 0.65, metalness: 0.65 })
+            );
+            lock.position.set(0.45, 0.65, 0.74);
+            g.add(pallet, crateA, crateB, topCrate, lock);
         } else if (st.kind === 'spring') {
             const poolRing = new THREE.Mesh(
                 new THREE.TorusGeometry(0.85, 0.14, 6, 14),
@@ -1475,14 +1549,44 @@ export function buildTownWalkableProps(staticGroup, entityCache, gameState, mw =
         } else if (st.kind === 'ghost_locker') {
             const bank = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.1, 2.6), steelMat);
             bank.position.y = 1.05;
+            bank.castShadow = true;
             g.add(bank);
+            for (const dz of [-0.78, 0, 0.78]) {
+                const door = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.85, 0.68), darkMetalMat);
+                door.position.set(0.82, 1.05, dz);
+                const handle = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.08, 0.22, 0.08),
+                    new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.6 })
+                );
+                handle.position.set(0.88, 1.05, dz + 0.22);
+                g.add(door, handle);
+            }
+            const lockerLed = new THREE.Mesh(
+                new THREE.BoxGeometry(0.10, 0.14, 0.14),
+                new THREE.MeshStandardMaterial({ color: 0x39ff14, emissive: 0x39ff14, emissiveIntensity: 1.5 })
+            );
+            lockerLed.position.set(0.82, 1.92, 0);
+            g.add(lockerLed);
         } else if (st.kind === 'ghost_meds') {
             const medBox = new THREE.Mesh(
                 new THREE.BoxGeometry(1.5, 1.1, 1.5),
-                new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.7 })
+                new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.7, flatShading: true })
             );
             medBox.position.y = 0.55;
-            g.add(medBox);
+            medBox.castShadow = true;
+            const lid = new THREE.Mesh(new THREE.BoxGeometry(1.58, 0.16, 1.58), steelMat);
+            lid.position.y = 1.14;
+            const medCrossMat = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 1.3 });
+            const mx1 = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.18, 0.08), medCrossMat);
+            mx1.position.set(0, 0.62, 0.77);
+            const mx2 = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.55, 0.08), medCrossMat);
+            mx2.position.set(0, 0.62, 0.77);
+            const vial = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.10, 0.10, 0.36, 7),
+                new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x38bdf8, emissiveIntensity: 1.5 })
+            );
+            vial.position.set(0.38, 1.40, 0.22);
+            g.add(medBox, lid, mx1, mx2, vial);
         }
 
         staticGroup.add(g);
@@ -1548,7 +1652,15 @@ export function buildTownWalkableProps(staticGroup, entityCache, gameState, mw =
             pillar.position.y = 1.45;
             pillar.rotation.z = 0.09;
             pillar.castShadow = true;
-            pg.add(pillar);
+            const rubble = new THREE.Mesh(new THREE.DodecahedronGeometry(0.65, 0), darkMetalMat);
+            rubble.position.set(0.62, 0.32, 0.45);
+            pg.add(pillar, rubble);
+            for (const rx of [-0.35, 0.25]) {
+                const rebar = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.85, 5), steelMat);
+                rebar.position.set(rx, 3.05, 0.15);
+                rebar.rotation.z = rx * 0.6;
+                pg.add(rebar);
+            }
         } else if (p.kind === 'beacon') {
             const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.16, 3.1, 6), steelMat);
             mast.position.y = 1.55;

@@ -1,5 +1,6 @@
 // Pip-Boy 3003 — Phase 1D: Taktile 3D-Minispiel-Bühnen für alle 7 Minispiele
 import * as THREE from 'three';
+import { createTerminalCrtTexture, createDicePipTexture, createHazardStripeTexture, createDialScaleTexture } from './palette.js';
 
 function disposeGroup(group) {
     if (!group) return;
@@ -122,7 +123,14 @@ export function buildMinigameSceneContent(root, opts = {}) {
         crtBody.position.set(0, 0.56, -0.15);
         root.add(crtBody);
 
-        const screenMat = new THREE.MeshStandardMaterial({ color: 0x052e16, emissive: 0x39ff14, emissiveIntensity: 0.75 });
+        const crtTex = createTerminalCrtTexture();
+        const screenMat = new THREE.MeshStandardMaterial({
+            color: crtTex ? 0xffffff : 0x052e16,
+            map: crtTex || null,
+            emissive: 0x39ff14,
+            emissiveMap: crtTex || null,
+            emissiveIntensity: crtTex ? 0.95 : 0.75
+        });
         const screen = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.82, 0.06), screenMat);
         screen.position.set(0, 0.60, 0.30);
         root.add(screen);
@@ -166,12 +174,25 @@ export function buildMinigameSceneContent(root, opts = {}) {
             new THREE.MeshStandardMaterial({ color: 0x14532d, roughness: 0.9 })
         );
         felt.position.y = 0.03;
-        root.add(felt);
+        const rim = new THREE.Mesh(
+            new THREE.BoxGeometry(2.72, 0.06, 1.62),
+            new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.78, flatShading: true })
+        );
+        rim.position.y = 0.01;
+        root.add(rim, felt);
 
         const diceMeshes = [];
-        const dieMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, roughness: 0.35, metalness: 0.15, flatShading: true });
+        const faceMats = [1, 2, 3, 4, 5, 6].map((p) => {
+            const tex = createDicePipTexture(p);
+            return new THREE.MeshStandardMaterial({
+                color: tex ? 0xffffff : 0xfef08a,
+                map: tex || null,
+                roughness: 0.35,
+                metalness: 0.12
+            });
+        });
         for (let i = 0; i < 3; i++) {
-            const die = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 0.42), dieMat);
+            const die = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 0.42), faceMats);
             die.position.set(-0.68 + i * 0.68, 0.32, 0);
             die.castShadow = true;
             die.userData.mgAction = { type: 'dice', label: 'WÜRFELN' };
@@ -184,9 +205,18 @@ export function buildMinigameSceneContent(root, opts = {}) {
             anim.rolling = Boolean(s?.rolling);
             if (!anim.rolling && s) {
                 const vals = [Number(s.d1) || 1, Number(s.d2) || 1, Number(s.d3) || 1];
+                const rotMap = {
+                    1: [0, 0, Math.PI / 2],
+                    2: [0, 0, -Math.PI / 2],
+                    3: [0, 0, 0],
+                    4: [Math.PI, 0, 0],
+                    5: [-Math.PI / 2, 0, 0],
+                    6: [Math.PI / 2, 0, 0]
+                };
                 diceMeshes.forEach((d, idx) => {
                     d.position.y = 0.32;
-                    d.rotation.set(vals[idx] * 0.7, vals[idx] * 1.1, 0);
+                    const r = rotMap[Math.max(1, Math.min(6, vals[idx]))] || [0, 0, 0];
+                    d.rotation.set(r[0], r[1] + (idx - 1) * 0.18, r[2]);
                 });
             }
         };
@@ -195,6 +225,7 @@ export function buildMinigameSceneContent(root, opts = {}) {
     }
 
     if (type === 'defusal') {
+        const hazTex = createHazardStripeTexture();
         const casing = new THREE.Mesh(
             new THREE.BoxGeometry(1.7, 0.56, 0.96),
             new THREE.MeshStandardMaterial({ color: 0x7f1d1d, metalness: 0.4, roughness: 0.55, flatShading: true })
@@ -203,14 +234,35 @@ export function buildMinigameSceneContent(root, opts = {}) {
         casing.userData.mgAction = { type: 'defusal', action: 'cut', label: 'Kabel kappen!' };
         root.add(casing);
 
+        const hazStrip = new THREE.Mesh(
+            new THREE.BoxGeometry(1.72, 0.10, 0.98),
+            new THREE.MeshStandardMaterial({ color: hazTex ? 0xffffff : 0xfacc15, map: hazTex || null, roughness: 0.65 })
+        );
+        hazStrip.position.y = 0.10;
+        root.add(hazStrip);
+
+        const timerScreen = new THREE.Mesh(
+            new THREE.BoxGeometry(0.62, 0.22, 0.06),
+            new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xdc2626, emissiveIntensity: 1.45 })
+        );
+        timerScreen.position.set(0, 0.36, 0.48);
+        root.add(timerScreen);
+
+        const clampMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.7, roughness: 0.3 });
         const wires = [];
         const wireCols = [0xef4444, 0xfacc15, 0x39ff14];
         for (let i = 0; i < 3; i++) {
+            const wx = -0.48 + i * 0.48;
+            const clampL = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.08, 0.10), clampMat);
+            clampL.position.set(wx - 0.24, 0.58, 0);
+            const clampR = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.08, 0.10), clampMat);
+            clampR.position.set(wx + 0.24, 0.58, 0);
+            root.add(clampL, clampR);
             const w = new THREE.Mesh(
                 new THREE.TorusGeometry(0.24, 0.035, 6, 14, Math.PI),
                 new THREE.MeshStandardMaterial({ color: wireCols[i], emissive: wireCols[i], emissiveIntensity: 0.7 })
             );
-            w.position.set(-0.48 + i * 0.48, 0.56, 0);
+            w.position.set(wx, 0.56, 0);
             w.userData.mgAction = { type: 'defusal', action: 'cut', label: `Kabel ${i + 1} kappen!` };
             root.add(w);
             wires.push(w);
@@ -355,7 +407,7 @@ export function buildMinigameSceneContent(root, opts = {}) {
         return anim;
     }
 
-    // safecracker (3D-Tresor mit drehbaren Zahlenwalzen)
+    // safecracker (3D-Tresor mit drehbaren Zahlenwalzen & Verriegelungsbolzen)
     const safeDoor = new THREE.Mesh(
         new THREE.CylinderGeometry(0.88, 0.92, 0.30, 14),
         new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.55, roughness: 0.4, flatShading: true })
@@ -364,12 +416,27 @@ export function buildMinigameSceneContent(root, opts = {}) {
     safeDoor.position.set(0, 0.65, -0.18);
     root.add(safeDoor);
 
+    const boltMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.75, roughness: 0.25 });
+    for (const bx of [-0.94, 0.94]) {
+        const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.22, 8), boltMat);
+        bolt.rotation.z = Math.PI / 2;
+        bolt.position.set(bx, 0.65, -0.16);
+        root.add(bolt);
+    }
+
+    const dialScaleTex = createDialScaleTexture();
     const dials = [];
     const digitsCount = Math.max(3, Math.min(5, Number(st.digits || st.guess?.length || 3)));
     for (let i = 0; i < digitsCount; i++) {
         const dial = new THREE.Mesh(
             new THREE.CylinderGeometry(0.18, 0.18, 0.14, 10),
-            new THREE.MeshStandardMaterial({ color: 0xb45309, metalness: 0.65, roughness: 0.35, flatShading: true })
+            new THREE.MeshStandardMaterial({
+                color: 0xb45309,
+                map: dialScaleTex || null,
+                metalness: 0.65,
+                roughness: 0.35,
+                flatShading: true
+            })
         );
         dial.rotation.z = Math.PI / 2;
         dial.position.set((i - (digitsCount - 1) / 2) * 0.42, 0.68, 0.08);

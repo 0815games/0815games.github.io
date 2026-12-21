@@ -56,7 +56,7 @@ test('v15.29 3D-Sektor-Karten-Politur, Kreaturenausrichtung & Bein-/Arm-Animatio
     assert.ok(engine.includes(`'${ch}'`), `POI-Hover-Highlighting deckt ${ch} ab`);
   }
   assert.match(engine, /ch === 'D' \? 0xf97316/, 'Dungeon-Portal D leuchtet orange beim Hovern');
-  assert.match(engine, /roadPos\.push\(\{\s*x:\s*wx,\s*z:\s*wz,\s*tx:\s*x,\s*ty:\s*y\s*\}\)/, 'Straßenkacheln übergeben tx/ty für Straßenlaternen');
+  assert.match(engine, /roadPos\.push\(\{\s*x:\s*wx,\s*z:\s*wz,\s*tx:\s*x,\s*ty:\s*y(?:,\s*hInfo)?\s*\}\)/, 'Straßenkacheln übergeben tx/ty für Straßenlaternen');
   assert.match(engine, /clasp\.position\.y\s*=\s*0\.28/, 'Beutekisten X/B tragen goldene Truhenbeschläge');
 
   // Kreaturen-Ausrichtung & Laufanimation in sync()
