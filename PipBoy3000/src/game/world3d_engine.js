@@ -70,6 +70,8 @@ class World3DController {
         this.fxGroup = null;
         this.ambientLight = null;
         this.sunLight = null;
+        this.rimLight = null;
+        this.horizonGroup = null;
         this.flashlight = null;
         this.flashTarget = null;
         this.flashConeMesh = null;
@@ -434,6 +436,27 @@ class World3DController {
         sunLight.shadow.camera.bottom = -sc;
         sunLight.shadow.bias = -0.0005;
         scene.add(sunLight);
+        if (sunLight.target) scene.add(sunLight.target);
+
+        // Dezentes Gegenlicht (Rim-Light) für plastische Silhouetten bei Nacht, Dämmerung & im Dungeon
+        const rimLight = new THREE.DirectionalLight(0x86efac, 0.34);
+        rimLight.position.set(20, 14, 22);
+        scene.add(rimLight);
+
+        // Entfernte Ödland-Horizont-Silhouetten außerhalb der 50x50-Sektorplatte für räumliche Tiefe
+        const horizonGroup = new THREE.Group();
+        const horMat = new THREE.MeshStandardMaterial({ color: 0x262a24, roughness: 0.98, flatShading: true });
+        for (let hi = 0; hi < 16; hi++) {
+            const ang = (hi / 16) * Math.PI * 2 + 0.12;
+            const dist = 34 + (hi % 3) * 3.5;
+            const hPeak = 2.6 + (hi % 4) * 1.1;
+            const wPeak = 5.2 + (hi % 3) * 1.8;
+            const ridge = new THREE.Mesh(new THREE.ConeGeometry(wPeak, hPeak, 5), horMat);
+            ridge.position.set(Math.cos(ang) * dist, -0.8 + hPeak * 0.38, Math.sin(ang) * dist);
+            ridge.rotation.y = ang * 0.7;
+            horizonGroup.add(ridge);
+        }
+        scene.add(horizonGroup);
 
         const flashlight = new THREE.SpotLight(0xfff9c4, 0, 18, Math.PI / 3.4, 0.42, 1.0);
         const flashTarget = new THREE.Object3D();
@@ -552,6 +575,8 @@ class World3DController {
         this.camera = camera;
         this.ambientLight = ambientLight;
         this.sunLight = sunLight;
+        this.rimLight = rimLight;
+        this.horizonGroup = horizonGroup;
         this.flashlight = flashlight;
         this.flashTarget = flashTarget;
         this.campLight = campLight;
@@ -628,6 +653,8 @@ class World3DController {
         this.celestialCore = null;
         this.celestialHalo = null;
         this.campLight = null;
+        this.rimLight = null;
+        this.horizonGroup = null;
         this.entityCache.weatherPts = null;
         this.entityCache.weatherKind = '';
         this.entityCache.ambientBugs = [];
@@ -979,7 +1006,11 @@ class World3DController {
                 const wz = y - mh / 2 + 0.5;
                 const known = isTileKnown(st, x, y, mw, mh, expGrid);
                 if (!known) {
-                    fogPos.push({ x: wx, z: wz });
+                    const edge = isTileKnown(st, x - 1, y, mw, mh, expGrid)
+                        || isTileKnown(st, x + 1, y, mw, mh, expGrid)
+                        || isTileKnown(st, x, y - 1, mw, mh, expGrid)
+                        || isTileKnown(st, x, y + 1, mw, mh, expGrid);
+                    fogPos.push({ x: wx, z: wz, edge });
                     continue;
                 }
                 const ch = row[x];
@@ -1105,8 +1136,25 @@ class World3DController {
             const mossTint = blendHexColors(pal.floor, 0x3b6e2f, 0.45);
             const bedTint = blendHexColors(pal.plinth, 0x0b222a, 0.55);
 
+            const tileColorGrid = new Map();
+            const c00 = new THREE.Color();
+            const c10 = new THREE.Color();
+            const c01 = new THREE.Color();
+            const c11 = new THREE.Color();
+            const cTmp = new THREE.Color();
+
+            const pushBlendTri = (ax, ay, az, ca, bx, by, bz, cb, cx, cy, cz, cc) => {
+                posArr[ptr] = ax; posArr[ptr + 1] = ay; posArr[ptr + 2] = az;
+                posArr[ptr + 3] = bx; posArr[ptr + 4] = by; posArr[ptr + 5] = bz;
+                posArr[ptr + 6] = cx; posArr[ptr + 7] = cy; posArr[ptr + 8] = cz;
+                colArr[ptr] = ca.r; colArr[ptr + 1] = ca.g; colArr[ptr + 2] = ca.b;
+                colArr[ptr + 3] = cb.r; colArr[ptr + 4] = cb.g; colArr[ptr + 5] = cb.b;
+                colArr[ptr + 6] = cc.r; colArr[ptr + 7] = cc.g; colArr[ptr + 8] = cc.b;
+                ptr += 9;
+            };
+
             for (const c of terrainCells) {
-                const { wx, wz, ch, hInfo, nearWater, x, y } = c;
+                const { ch, hInfo, nearWater, x, y } = c;
                 const r = pseudoRand(x, y);
                 let hex;
                 if (dungeonTheme) {
@@ -1128,11 +1176,48 @@ class World3DController {
                 } else {
                     hex = r > 0.5 ? pal.floor : pal.floorAlt;
                 }
-                colorHelper.setHex(hex);
-                const xL = wx - 0.5, xR = wx + 0.5;
-                const zT = wz - 0.5, zB = wz + 0.5;
-                pushTri(xL, hInfo.h00, zT, xL, hInfo.h01, zB, xR, hInfo.h11, zB, colorHelper.r, colorHelper.g, colorHelper.b);
-                pushTri(xL, hInfo.h00, zT, xR, hInfo.h11, zB, xR, hInfo.h10, zT, colorHelper.r, colorHelper.g, colorHelper.b);
+                c.hex = hex;
+                tileColorGrid.set(`${x},${y}`, hex);
+            }
+
+            const sampleCornerColor = (outCol, cx, cy, baseHex) => {
+                outCol.setHex(baseHex);
+                let n = 1;
+                for (const [ox, oy] of [[cx - 1, cy], [cx, cy - 1], [cx - 1, cy - 1]]) {
+                    const nHex = tileColorGrid.get(`${ox},${oy}`);
+                    if (nHex !== undefined) {
+                        cTmp.setHex(nHex);
+                        outCol.r += cTmp.r;
+                        outCol.g += cTmp.g;
+                        outCol.b += cTmp.b;
+                        n++;
+                    }
+                }
+                if (n > 1) {
+                    outCol.r /= n;
+                    outCol.g /= n;
+                    outCol.b /= n;
+                }
+            };
+
+            for (const c of terrainCells) {
+                const { wx, wz, hInfo, x, y, hex } = c;
+                if (dungeonTheme) {
+                    colorHelper.setHex(hex);
+                    const xL = wx - 0.5, xR = wx + 0.5;
+                    const zT = wz - 0.5, zB = wz + 0.5;
+                    pushTri(xL, hInfo.h00, zT, xL, hInfo.h01, zB, xR, hInfo.h11, zB, colorHelper.r, colorHelper.g, colorHelper.b);
+                    pushTri(xL, hInfo.h00, zT, xR, hInfo.h11, zB, xR, hInfo.h10, zT, colorHelper.r, colorHelper.g, colorHelper.b);
+                } else {
+                    sampleCornerColor(c00, x, y, hex);
+                    sampleCornerColor(c10, x + 1, y, hex);
+                    sampleCornerColor(c01, x, y + 1, hex);
+                    sampleCornerColor(c11, x + 1, y + 1, hex);
+                    const xL = wx - 0.5, xR = wx + 0.5;
+                    const zT = wz - 0.5, zB = wz + 0.5;
+                    pushBlendTri(xL, hInfo.h00, zT, c00, xL, hInfo.h01, zB, c01, xR, hInfo.h11, zB, c11);
+                    pushBlendTri(xL, hInfo.h00, zT, c00, xR, hInfo.h11, zB, c11, xR, hInfo.h10, zT, c10);
+                }
             }
 
             colorHelper.setHex(pal.plinth || 0x2b241d);
@@ -1159,10 +1244,10 @@ class World3DController {
             this.staticGroup.add(floorMesh);
         }
 
-        // 3. Nebel
+        // 3. Abgestufter Erkundungs-Nebel (weiche Randkante statt harter Blöcke)
         buildInstances(fogPos, this._sharedGeo.box1, this._sharedMat.fogTile, (it, d) => {
-            d.position.set(it.x, -0.32, it.z);
-            d.scale.set(1, 0.36, 1);
+            d.position.set(it.x, it.edge ? -0.39 : -0.32, it.z);
+            d.scale.set(1, it.edge ? 0.16 : 0.36, 1);
             d.rotation.set(0, 0, 0);
         }, false, false);
 
@@ -3160,16 +3245,54 @@ class World3DController {
             if (this.scene.fog) this.scene.fog.color.copy(sky);
         }
         if (this.ambientLight) this.ambientLight.intensity = dTheme ? dTheme.ambientInt : (1.15 - darkness * 0.72);
+        if (this.rimLight) {
+            const rimCol = isDungeon
+                ? (dTheme ? dTheme.wallAccent : 0x39ff14)
+                : (darkness > 0.42 ? 0x60a5fa : (String(st?.currentBiome || '') === 'glowing_sea' ? 0x84cc16 : 0xfde68a));
+            if (this.rimLight.color && typeof this.rimLight.color.setHex === 'function') {
+                this.rimLight.color.setHex(rimCol);
+            }
+            this.rimLight.intensity = isDungeon ? 0.52 : (0.28 + darkness * 0.28);
+        }
+        if (this.horizonGroup) {
+            this.horizonGroup.visible = !isDungeon;
+            if (!isDungeon && this.horizonGroup.children[0]?.material?.color?.setHex) {
+                const horHex = blendHexColors(pal.rock || 0x3f3f46, sky.getHex(), 0.58);
+                this.horizonGroup.children[0].material.color.setHex(horHex);
+            }
+        }
         if (this.sunLight) {
             this.sunLight.intensity = dTheme ? dTheme.sunInt : (1.35 - darkness * 1.15);
+            const mw = game.MAP_W || 50;
+            const mh = game.MAP_H || 50;
+            const pFocusX = st?.player ? Math.round((st.player.x - mw / 2 + 0.5) * 2) * 0.5 : 0;
+            const pFocusZ = st?.player ? Math.round((st.player.y - mh / 2 + 0.5) * 2) * 0.5 : 0;
+            if (this.sunLight.target && this.sunLight.target.position && typeof this.sunLight.target.position.set === 'function') {
+                this.sunLight.target.position.set(pFocusX, 0, pFocusZ);
+                if (typeof this.sunLight.target.updateMatrixWorld === 'function') this.sunLight.target.updateMatrixWorld();
+            }
+            if (this.sunLight.shadow && this.sunLight.shadow.camera) {
+                const targetSc = isDungeon ? 15 : 28;
+                if (this.sunLight.shadow.camera.right !== targetSc) {
+                    this.sunLight.shadow.camera.left = -targetSc;
+                    this.sunLight.shadow.camera.right = targetSc;
+                    this.sunLight.shadow.camera.top = targetSc;
+                    this.sunLight.shadow.camera.bottom = -targetSc;
+                    if (typeof this.sunLight.shadow.camera.updateProjectionMatrix === 'function') {
+                        this.sunLight.shadow.camera.updateProjectionMatrix();
+                    }
+                }
+            }
             if (!isDungeon && this.sunLight.position && typeof this.sunLight.position.set === 'function') {
-                // Tageszeit-wandernder Sonnenbogen für dynamische Schatten (Ost -> Zenith -> West)
+                // Tageszeit-wandernder Sonnenbogen relativ zum Spieler für scharfe, flimmerfreie Schatten
                 const sunAng = (phase - 0.5) * Math.PI * 1.15;
                 this.sunLight.position.set(
-                    Math.sin(sunAng) * 28,
+                    pFocusX + Math.sin(sunAng) * 42,
                     Math.max(12, Math.cos(sunAng) * 32),
-                    14
+                    pFocusZ + 14
                 );
+            } else if (isDungeon && this.sunLight.position && typeof this.sunLight.position.set === 'function') {
+                this.sunLight.position.set(pFocusX - 8, 22, pFocusZ - 6);
             }
         }
         if (this.flashlight) this.flashlight.intensity = (isDungeon || darkness > 0.12) ? (Math.max(0.55, darkness) * 4.4) : 0;
@@ -3579,8 +3702,13 @@ class World3DController {
                 ud.legR.rotation.x = -stride * 0.52;
             }
             if (ud.armL && ud.armR) {
-                ud.armL.rotation.x = -stride * 0.38;
-                ud.armR.rotation.x = stride * 0.38;
+                if (alert && ud.weaponGroup) {
+                    ud.armL.rotation.x = -stride * 0.28;
+                    ud.armR.rotation.x = -0.55 + Math.sin(timeMs * 0.014 + mo.phase) * 0.16;
+                } else {
+                    ud.armL.rotation.x = -stride * 0.38;
+                    ud.armR.rotation.x = stride * 0.38;
+                }
             }
             if (ud.tail) {
                 ud.tail.rotation.y = Math.sin(timeMs * (alert ? 0.012 : 0.005) + mo.phase) * 0.35;
@@ -6400,6 +6528,20 @@ class World3DController {
             }
             if (anim.radarDish) {
                 anim.radarDish.rotation.y = t * 0.0009;
+            }
+            if (Array.isArray(anim.windRotors)) {
+                for (const wr of anim.windRotors) {
+                    wr.rotation.z = t * 0.0022;
+                }
+            }
+            if (Array.isArray(anim.smokePuffs)) {
+                for (const sp of anim.smokePuffs) {
+                    const cyc = ((t * 0.00045 + sp.phase) % 1);
+                    sp.mesh.position.y = 0.45 + cyc * 1.35;
+                    sp.mesh.position.x = sp.baseX + Math.sin(t * 0.0025 + sp.phase * 6) * 0.12;
+                    sp.mesh.position.z = sp.baseZ + Math.cos(t * 0.0022 + sp.phase * 6) * 0.10;
+                    sp.mesh.scale.setScalar(0.75 + cyc * 0.65);
+                }
             }
             if (Array.isArray(anim.beacons)) {
                 for (const b of anim.beacons) {

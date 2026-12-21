@@ -32,6 +32,16 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.41',
+    datum: '2026-11-24',
+    title: '3D-Tiefe, Atmosphäre & lebendige Dungeons',
+    punkte: [
+      'Schatten, Gegenlicht & Horizont (`src/game/world3d_engine.js`): `sunLight` und `sunLight.target` wandern jetzt texel-gerastert mit dem Spieler mit (mit engerem Schatten-Frustum `±15` im Dungeon für schärfere Charakterschatten); ein tageszeit- und biomabhängiges Rim-Light hebt Silhouetten plastisch ab, ein entfernter Ödland-Bergkranz schließt den Kartenhorizont, und die Sektor-Bodenfarben blenden an Tile-Ecken samt abgestuftem Erkundungs-Nebel weich ineinander.',
+      'Lebendige Dungeons & Städte (`src/game/world3d/dungeon_props.js`, `src/game/world3d/scenes_diorama.js`): Schmale Dungeon-Gänge erhalten Überkopf-Torbögen und lokale `PointLight`-Stimmungslichter; Rusty Springs und New Arroyo bekommen drehende Windräder auf Wasserturm/Oasenpumpe sowie aufsteigende Rauchwölkchen über dem Stadtplatzfeuer.',
+      'Overworld-Gegnerwaffen & Material-Cache (`src/game/world3d/characters.js`): Raider (Rohrgewehr), Gunner (Sturmgewehr mit Visier) und Supermutanten (Bewehrungseisen-Hammer) tragen eigene profilierte 3D-Waffen samt Ziel-Armhaltung bei Alarm; `mkStd` teilt identische Materialien über einen Cache.'
+    ]
+  },
+  {
     version: '15.40',
     datum: '2026-11-24',
     title: '3D-Bestien-Laufzyklus & V.A.T.S.-Duel-Mündungsfeuer',
@@ -333,7 +343,7 @@ window.GameData.RELEASED_PATCHES = [
     punkte: [
       'Kein Schwarzbild mehr nach Kampf-Reload (`src/game/game_core.js`, `src/ui/ui_render_core.js`, `src/game/game_combat.js`): Lädt ein Spielstand mit aktivem Kampf (`view === \'combat\'` und lebendem Gegner), stellt `Game.init()` den Kampf direkt im `#view-container` wieder her statt in `UI.isCombatLocked(\'map\')` hängen zu bleiben; defekte Kampfstände ohne Gegner oder bei gescheitertem Template-Load fallen sauber auf die Karte zurück.',
       'Leer-Container-Schutz in `UI.switchView` & Abbruch-Cleanup in `Combat.start`: Blockiert ein laufender Kampf den Wechsel zu einer anderen Ansicht bei leerem `#view-container`, wird automatisch die Kampf-Ansicht nachgeladen; schlägt der Kampf-Template-Aufruf fehl, wird der Kampf-Lock wieder zurückgesetzt.',
-      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.40`, `app.css?v=15.40`, `app.js?v=15.40` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
+      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.41`, `app.css?v=15.41`, `app.js?v=15.41` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
     ]
   },
   {

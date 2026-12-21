@@ -392,6 +392,8 @@ export function buildTownSceneContent(root, opts = {}, state = null) {
 
     const anim = {
         radarDish: null,
+        windRotors: [],
+        smokePuffs: [],
         spores: [],
         lights: [],
         companions: [],
@@ -1108,6 +1110,25 @@ export function buildTownSceneContent(root, opts = {}, state = null) {
             dome.position.set(-1.3, 0, -2.1);
             tagTownInteractive(dome, 'town_square', 'HYDROPONIK & STADTPLATZ');
             root.add(dome);
+
+            // Windpumpen-Mast & rotierendes Windrad neben der Oase
+            const windPole = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.05, 0.08, 2.25, 6),
+                new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.45, roughness: 0.5 })
+            );
+            windPole.position.set(1.55, 1.12, -2.35);
+            root.add(windPole);
+            const rotor = new THREE.Group();
+            rotor.position.set(1.55, 2.15, -2.25);
+            const bladeMat = new THREE.MeshStandardMaterial({ color: 0xd1d5db, metalness: 0.5, roughness: 0.4 });
+            for (let b = 0; b < 4; b++) {
+                const blade = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.65, 0.03), bladeMat);
+                blade.rotation.z = (b * Math.PI) / 2;
+                blade.position.set(Math.sin(blade.rotation.z) * -0.30, Math.cos(blade.rotation.z) * 0.30, 0);
+                rotor.add(blade);
+            }
+            root.add(rotor);
+            anim.windRotors.push(rotor);
         } else if (isCitadel) {
             // Stählerner Arena-Ring im Zentrum + Radar-Schüssel auf Wachturm
             const ring = new THREE.Mesh(
@@ -1154,6 +1175,19 @@ export function buildTownSceneContent(root, opts = {}, state = null) {
             tagTownInteractive(tank, 'town_square', 'STADTPLATZ & BEWOHNER');
             root.add(tank);
 
+            // Windrad oben auf dem Wasserturm von Rusty Springs
+            const wtRotor = new THREE.Group();
+            wtRotor.position.set(-1.35, 2.52, -1.88);
+            const wtBladeMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.55, roughness: 0.4 });
+            for (let b = 0; b < 4; b++) {
+                const bl = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.56, 0.03), wtBladeMat);
+                bl.rotation.z = (b * Math.PI) / 2;
+                bl.position.set(Math.sin(bl.rotation.z) * -0.26, Math.cos(bl.rotation.z) * 0.26, 0);
+                wtRotor.add(bl);
+            }
+            root.add(wtRotor);
+            anim.windRotors.push(wtRotor);
+
             const plazaFire = new THREE.Mesh(
                 new THREE.OctahedronGeometry(0.20, 0),
                 new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xf97316, emissiveIntensity: 1.8 })
@@ -1162,6 +1196,15 @@ export function buildTownSceneContent(root, opts = {}, state = null) {
             tagTownInteractive(plazaFire, 'town_square', 'STADTPLATZ & BEWOHNER');
             root.add(plazaFire);
             anim.beacons.push(plazaFire);
+
+            // Aufsteigende Rauchwölkchen über dem Stadtplatzfeuer
+            const smokeMat = new THREE.MeshBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.34 });
+            for (let sIdx = 0; sIdx < 5; sIdx++) {
+                const puff = new THREE.Mesh(new THREE.DodecahedronGeometry(0.11 + (sIdx % 2) * 0.04, 0), smokeMat);
+                puff.position.set(0, 0.55 + sIdx * 0.22, 0.35);
+                root.add(puff);
+                anim.smokePuffs.push({ mesh: puff, baseX: 0, baseZ: 0.35, phase: sIdx * 0.21 });
+            }
         }
     }
 
