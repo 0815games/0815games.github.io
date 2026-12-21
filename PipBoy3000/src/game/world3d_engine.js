@@ -3568,7 +3568,13 @@ class World3DController {
             mo.group.rotation.y = targetYaw;
             const stride = (isMoving || alert) ? Math.sin(timeMs * (alert ? 0.018 : 0.011) + mo.phase) : 0;
             const ud = mo.group.userData;
-            if (ud.legL && ud.legR) {
+            if (Array.isArray(ud.quadLegs) && ud.quadLegs.length > 0) {
+                const amp = (isMoving || alert) ? (alert ? 0.56 : 0.42) : 0.06;
+                const spd = isMoving ? (alert ? 0.019 : 0.013) : 0.0045;
+                for (const ql of ud.quadLegs) {
+                    if (ql?.pivot) ql.pivot.rotation.x = Math.sin(timeMs * spd + mo.phase + (ql.phase || 0)) * amp;
+                }
+            } else if (ud.legL && ud.legR) {
                 ud.legL.rotation.x = stride * 0.52;
                 ud.legR.rotation.x = -stride * 0.52;
             }
@@ -5674,7 +5680,28 @@ class World3DController {
             this._clearGroup(v.beamGroup);
             const targetPt = this._resolveVatsPartFocusPoint(partKey || v.focusedPart) || new THREE.Vector3(0, 0.1, 0);
             const isDuel = v.cameraMode === 'duel';
-            const muzzle = isDuel ? new THREE.Vector3(-0.64, -0.18, 0.78) : new THREE.Vector3(targetPt.x, targetPt.y, targetPt.z + 2.1);
+            const weaponPt = (isDuel && v.duelPlayerGroup?.userData?.weaponGroup)
+                ? this._getMeshWorldPoint(v.duelPlayerGroup.userData.weaponGroup)
+                : null;
+            const muzzle = isDuel
+                ? (weaponPt ? weaponPt.clone().add(new THREE.Vector3(0.08, 0.02, -0.08)) : new THREE.Vector3(-0.64, -0.18, 0.78))
+                : new THREE.Vector3(targetPt.x, targetPt.y, targetPt.z + 2.1);
+            if (isDuel && kind !== 'melee' && v.fxGroup) {
+                const flashCol = kind === 'plasma' ? 0x39ff14
+                    : (kind === 'emp' ? 0x22d3ee
+                    : (kind === 'flame' ? 0xf97316
+                    : (kind === 'laser' ? 0xef4444 : 0xfacc15)));
+                const muzzleFlash = new THREE.Mesh(
+                    new THREE.OctahedronGeometry(outcome === 'crit' ? 0.12 : 0.085, 0),
+                    new THREE.MeshBasicMaterial({ color: flashCol, transparent: true, opacity: 0.94 })
+                );
+                muzzleFlash.position.copy(muzzle);
+                muzzleFlash.userData.isMuzzleFlash = true;
+                v.fxGroup.add(muzzleFlash);
+                setTimeout(() => {
+                    if (v.fxGroup && muzzleFlash.parent === v.fxGroup) v.fxGroup.remove(muzzleFlash);
+                }, 130);
+            }
             const spanVec = targetPt.clone().sub(muzzle);
             const spanLen = Math.max(0.4, spanVec.length());
             const midPt = muzzle.clone().addScaledVector(spanVec, 0.5);
@@ -5829,13 +5856,15 @@ class World3DController {
                 v.enemyGroup.rotation.z = 0.22;
                 v.enemyGroup.rotation.y = isDuel ? -0.58 : 0;
             } else {
+                const crippleCount = liveEnemy?.crippledParts ? Object.keys(liveEnemy.crippledParts).filter((k) => liveEnemy.crippledParts[k]).length : 0;
+                const limpTilt = crippleCount > 0 ? Math.sin(timeMs * 0.0055) * Math.min(0.14, 0.05 * crippleCount) : 0;
                 v.enemyGroup.position.set(
                     baseEx + shakeX + teleShake - enemyAtk * 0.34,
                     Math.sin(timeMs * 0.003) * 0.03 + enemyAtk * 0.06,
                     baseEz + enemyAtk * 0.38
                 );
                 v.enemyGroup.rotation.x = 0;
-                v.enemyGroup.rotation.z = 0;
+                v.enemyGroup.rotation.z = limpTilt;
                 v.enemyGroup.rotation.y = isDuel ? -0.58 : 0;
             }
             if (v.telegraphRing) {
@@ -5865,24 +5894,51 @@ class World3DController {
         if (v.duelPlayerGroup) {
             v.duelPlayerGroup.visible = isDuel;
             if (isDuel) {
-                const pRush = (v.playerAction?.kind === 'melee') ? playerAtk * 0.42 : playerAtk * 0.12;
+                const isMelee = v.playerAction?.kind === 'melee';
+                const pRush = isMelee ? playerAtk * 0.42 : playerAtk * 0.12;
                 v.duelPlayerGroup.position.set(
                     -0.92 + pRush - enemyAtk * 0.06,
                     -0.82 + Math.sin(timeMs * 0.0035) * 0.018,
                     1.05 - pRush + enemyAtk * 0.06
                 );
+                const pud = v.duelPlayerGroup.userData || {};
+                if (pud.armR) {
+                    pud.armR.rotation.x = isMelee
+                        ? (-0.42 - playerAtk * 1.15)
+                        : (-0.36 - playerAtk * 0.32 + Math.sin(timeMs * 0.003) * 0.03);
+                }
+                if (pud.armL) {
+                    pud.armL.rotation.x = isMelee ? (playerAtk * 0.55) : (0.12 - playerAtk * 0.18);
+                }
+                if (isMelee && pud.legL && pud.legR) {
+                    pud.legL.rotation.x = playerAtk * 0.35;
+                    pud.legR.rotation.x = -playerAtk * 0.35;
+                }
             }
         }
         if (v.duelCompanionGroup) {
             v.duelCompanionGroup.visible = isDuel;
             if (isDuel) {
-                const cRush = v.companionAttackUntil > timeMs
-                    ? Math.sin(((v.companionAttackUntil - timeMs) / 360) * Math.PI) * 0.55
+                const cFrac = v.companionAttackUntil > timeMs
+                    ? Math.sin(((v.companionAttackUntil - timeMs) / 360) * Math.PI)
                     : 0;
-                const cHover = v.duelCompanionGroup.userData?.isBot ? Math.sin(timeMs * 0.005) * 0.07 : 0;
+                const cRush = cFrac * 0.55;
+                const cud = v.duelCompanionGroup.userData || {};
+                const cHover = cud.isBot ? Math.sin(timeMs * 0.005) * 0.07 : 0;
                 v.duelCompanionGroup.position.set(-1.38 + cRush, -0.82 + cHover + cRush * 0.14, 1.18 - cRush * 0.65);
-                if (v.duelCompanionGroup.userData?.tail) {
-                    v.duelCompanionGroup.userData.tail.rotation.y = Math.sin(timeMs * 0.015) * 0.4;
+                if (cud.tail) {
+                    cud.tail.rotation.y = Math.sin(timeMs * 0.015) * 0.4;
+                }
+                if (Array.isArray(cud.quadLegs)) {
+                    const cAmp = cFrac > 0.05 ? 0.65 : 0.07;
+                    for (const ql of cud.quadLegs) {
+                        if (ql?.pivot) ql.pivot.rotation.x = Math.sin(timeMs * (cFrac > 0.05 ? 0.025 : 0.004) + (ql.phase || 0)) * cAmp;
+                    }
+                } else if (cud.legL && cud.legR) {
+                    const stride = cFrac > 0.05 ? Math.sin(timeMs * 0.024) * 0.55 : 0;
+                    cud.legL.rotation.x = stride;
+                    cud.legR.rotation.x = -stride;
+                    if (cud.armR) cud.armR.rotation.x = -0.35 - cFrac * 0.42;
                 }
             }
         }

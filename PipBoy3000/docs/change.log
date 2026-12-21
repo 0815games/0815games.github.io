@@ -20,6 +20,11 @@
 
 # CHANGELOG
 
+## v15.40 (3D-Bestien-Laufzyklus & V.A.T.S.-Duel-Mündungsfeuer, 2026-11-24)
+- **Vierbeiner-Bestien, Radskorpion & Radkakerlake (`characters.js`)**: Alle 6 Vierbeiner-Gegner (`yaoGuai`, `nightstalker`, `gecko`, `gulper`, `moleRat`, `wildDog`) besitzen jetzt 4 animierbare `quadLegs`-Pivots mit Pfoten; `nightstalker` mit Kobrazähnen & 3-gliedriger Klapperschlangen-Rassel, `radScorpion` mit 4-gliedrigem Bogenschwanz + Stachel, `radRoach` mit Flügeldecken.
+- **Overworld-Laufzyklus (`world3d_engine.js`)**: `sync` animiert alle 4 Bein-Pivots (`quadLegs`) phasenversetzt je nach Ruhe, Alarm oder Bewegung.
+- **V.A.T.S.-Duel-Kampffeedback (`world3d_engine.js`)**: Dynamische Waffen-Mündungsposition aus `duelPlayerGroup.userData.weaponGroup` inkl. farblich abgestimmtem `muzzleFlash`, Spieler-Arm-Rückstoß/Nahkampf-Hieb, Begleiter-Beinzyklen und Gegner-Taumeln bei `crippledParts`.
+
 ## v15.39 (3D-Diorama-Feinschliff: POI-Vorschauen, Karawanen-Brahmin, Handwaffen & Spezial-Rucksäcke, 2026-11-24)
 - **3D-POI-, Karawanen- & Koch-Vorschauen (`preview_models.js`)**: Karawanen-Vorschau um zweiköpfiges Zug-Brahmin mit Deichsel & Packtaschen erweitert; Koch-Vorschau (`grill`, `kettle`, `chemistry`) mit 6-Steine-Feuerring, Dreibein/Bunsen-Ständer, Zwillingskolben & 2-Schicht-Flamme; Welt-POIs (`water`, `camp`, `terminal`, `chest`, `wanderer`) als vollständige 3D-Mini-Dioramen.
 - **Overworld-Avatar-Waffen & Spezial-Rucksäcke (`characters.js`)**: Eigene Handwaffen-Silhouetten für Schrotflinten, Scharfschützengewehre, Bögen, `shishkebab`, `ripper`/`chainsaw` und Raketen-/Fatman-Werfer sowie Spezial-Rucksäcke (`jetpack`, `medic_pack`, `stealth_pack`).
@@ -169,7 +174,7 @@
 ## v15.12 (Kampf-Reload-Rettung, Cache-Busting & CRT-Monitor-Politur, 2026-11-24)
 - **Kampf-Reload-Schwarzbild behoben (`src/game/game_core.js`, `src/ui/ui_render_core.js`, `src/game/game_combat.js`)**: `Game.init()` prüft beim Laden gespeicherte aktive Kämpfe (`view === 'combat'` mit lebendem Gegner) und stellt die Kampfansicht samt V.A.T.S.-Zustand wieder her, statt `UI.switchView('map')` in `UI.isCombatLocked('map')` mit leerem/schwarzem `#view-container` zu blockieren; verwaiste oder fehlgeschlagene Kampf-Saves setzen sauber auf `'map'` zurück.
 - **`UI.switchView` & `Combat.start` abgesichert**: Bei leerem `#view-container` während aktiver Kampfsperre lenkt `UI.switchView` auf `'combat'` um und liefert explizite `true`/`false`-Rückgaben; `Combat.start` räumt bei fehlgeschlagenem View-Wechsel `Game.state.view`/`enemy` sowie `Combat.enemy` wieder auf.
-- **Cache-Busting (`15.12`) & Firebase-Rules-Test-Pfad**: Version `15.12` erzwingt frische `style.css?v=15.39`/`sw.js`-Caches (Behebung von gestylten CRT-Header-Restcaches auf iOS Safari) und `firebase/rules-test/guest-save-integration.test.mjs` verweist korrigiert auf `../../src/coop/coop_guards.js`.
+- **Cache-Busting (`15.12`) & Firebase-Rules-Test-Pfad**: Version `15.12` erzwingt frische `style.css?v=15.40`/`sw.js`-Caches (Behebung von gestylten CRT-Header-Restcaches auf iOS Safari) und `firebase/rules-test/guest-save-integration.test.mjs` verweist korrigiert auf `../../src/coop/coop_guards.js`.
 
 ## v15.11 (Aufgeräumtes Karten-HUD, Radar-Weltkarte, 60-FPS-Schleife, Mobil-V.A.T.S., Weltkarten-Buttons & Perk-Scrollschutz, 2026-11-24)
 - **Sektor-HUD rechts am Radar & Radar-Tap (`src/ui/ui_render_core.js`, `src/game/game_render.js`, `src/ui/ui_input.js`, `shell/style.css`)**: `.sector-hud-top` (`#val-sector-display` + `#nav-pfeil`) sitzt kompakt unter dem Sektor-Radar oben rechts und gibt die obere Bildschirmmitte frei; ein Klick/Tap aufs Radar (`UI._isClientInRadar`) öffnet direkt die Weltkarte (`UI.switchView('worldmap')`).

@@ -32,6 +32,16 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.40',
+    datum: '2026-11-24',
+    title: '3D-Bestien-Laufzyklus & V.A.T.S.-Duel-Mündungsfeuer',
+    punkte: [
+      'Vierbeiner-Bestien, Radskorpion & Radkakerlake (`src/game/world3d/characters.js`): Alle 6 Vierbeiner-Gegner (`yaoGuai`, `nightstalker`, `gecko`, `gulper`, `moleRat`, `wildDog`) erhalten 4 echte animierbare Bein-Pivots (`quadLegs`) mit Pfoten/Tatzen; `nightstalker` bekommt Giftzähne & 3-gliedrige Klapperschlangen-Rassel, `radScorpion` einen 4-gliedrigen Bogenschwanz mit Giftblase & Stachel, und `radRoach` halbtransparente Flügeldecken.',
+      'Overworld-Kreaturen-Bewegung (`src/game/world3d_engine.js`): `World3DEngine.sync` animiert nun sämtliche `quadLegs`-Pivots phasenversetzt im Sektor-Laufzyklus statt nur starrer Vorderbeine.',
+      'V.A.T.S.-Duel-Kampffeedback (`src/game/world3d_engine.js`): `triggerVatsHit` ermittelt die echte 3D-Waffenposition (`weaponGroup`) für den Schussursprung samt farblich passendem Mündungsblitz; `renderVatsFrame` animiert Waffen-Rückstoß, Nahkampf-Armschwung, Begleiter-Beinzyklen (`quadLegs`/`legL`/`legR`) und Taumelneigung bei verkrüppelten Körperteilen.'
+    ]
+  },
+  {
     version: '15.39',
     datum: '2026-11-24',
     title: '3D-Diorama-Feinschliff: POI-Vorschauen, Karawanen-Brahmin, Handwaffen & Spezial-Rucksäcke',
@@ -323,7 +333,7 @@ window.GameData.RELEASED_PATCHES = [
     punkte: [
       'Kein Schwarzbild mehr nach Kampf-Reload (`src/game/game_core.js`, `src/ui/ui_render_core.js`, `src/game/game_combat.js`): Lädt ein Spielstand mit aktivem Kampf (`view === \'combat\'` und lebendem Gegner), stellt `Game.init()` den Kampf direkt im `#view-container` wieder her statt in `UI.isCombatLocked(\'map\')` hängen zu bleiben; defekte Kampfstände ohne Gegner oder bei gescheitertem Template-Load fallen sauber auf die Karte zurück.',
       'Leer-Container-Schutz in `UI.switchView` & Abbruch-Cleanup in `Combat.start`: Blockiert ein laufender Kampf den Wechsel zu einer anderen Ansicht bei leerem `#view-container`, wird automatisch die Kampf-Ansicht nachgeladen; schlägt der Kampf-Template-Aufruf fehl, wird der Kampf-Lock wieder zurückgesetzt.',
-      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.39`, `app.css?v=15.39`, `app.js?v=15.39` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
+      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.40`, `app.css?v=15.40`, `app.js?v=15.40` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
     ]
   },
   {
