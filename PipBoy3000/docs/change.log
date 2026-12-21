@@ -20,6 +20,12 @@
 
 # CHANGELOG
 
+## v15.31 (Individuelle 3D-POI-Wahrzeichen, Taktik-Alarm & Biom-Laufspuren, 2026-11-24)
+- **Unverwechselbare 3D-POI-Wahrzeichen (`src/game/world3d_engine.js`)**: `S` (Supermarkt), `H` (Höhlenmaul), `A` (Militärbunker), `R` (Raider-Lager), `K` (Funkturm), `G` (Geisterstadt-Ruine), `O` (Oasen-Kuppel), `Z` (Stahl-Zitadelle), `b` (Steinbrunnen) und `!` (Signal-Abwurfkapsel) besitzen eigene 3D-Architektur samt `DoorSecurity`-Statuslampen (rot = verriegelt, grün = offen).
+- **3D-Sektor-Rand-Wegweiser (`src/game/world3d_engine.js`)**: Straßen-Ausgänge an Sektorgrenzen (`N/O/S/W`) erhalten 3D-Wegweiser mit Leuchtboje.
+- **Taktische Aufklärung & Alarm-Badge (`src/game/world3d_engine.js`, `src/ui/ui_input.js`)**: Alarmierte Kreaturen zeigen ein hüpfendes 3D-`!`-Abzeichen; nachts deckt erst der 3D-Lichtkegel unentdeckte Gegner-Pips auf, und `_describeMapTile` nennt Monster-Name, Level, Boss-Rang, `ALARMIERT` sowie den `DoorSecurity`-Status.
+- **Biom-Laufspuren & Wasser-Waten (`src/game/world3d_engine.js`, `src/game/game_render.js`)**: 3D-Wasserspritzer (`~`/`b`/`p`), 2D-Wellenringe in `drawPlayer` und biom- sowie straßenabhängiger Schrittstaub.
+
 ## v15.30 (Saubere 2D/3D-Höhenlandschaft, Ödland-Atmosphäre & 3D-Lichtkegel-Fix, 2026-11-24)
 - **3D-Taschenlampen-Lichtkegel-Fix (`src/game/world3d_engine.js`)**: `flashConeGeo` zeigt nach `rotateX(-Math.PI/2)` nun nach vorn (`-Z`) statt 180° rückwärts (`+Z`), sodass Bodenkegel, Spielerblick und SpotLight exakt übereinstimmen.
 - **Gemeinsames Höhenfeld (`src/game/game_terrain.js`)**: `TerrainSystem.buildHeightGrid()` & `sampleHeight()` erzeugen eine `51×51`-Eckpunkt-Matrix mit bilinearer Interpolation für glatte Böschungen, eingetiefte Flussbetten und flache POI-/Stadt-Anker.
@@ -122,7 +128,7 @@
 ## v15.12 (Kampf-Reload-Rettung, Cache-Busting & CRT-Monitor-Politur, 2026-11-24)
 - **Kampf-Reload-Schwarzbild behoben (`src/game/game_core.js`, `src/ui/ui_render_core.js`, `src/game/game_combat.js`)**: `Game.init()` prüft beim Laden gespeicherte aktive Kämpfe (`view === 'combat'` mit lebendem Gegner) und stellt die Kampfansicht samt V.A.T.S.-Zustand wieder her, statt `UI.switchView('map')` in `UI.isCombatLocked('map')` mit leerem/schwarzem `#view-container` zu blockieren; verwaiste oder fehlgeschlagene Kampf-Saves setzen sauber auf `'map'` zurück.
 - **`UI.switchView` & `Combat.start` abgesichert**: Bei leerem `#view-container` während aktiver Kampfsperre lenkt `UI.switchView` auf `'combat'` um und liefert explizite `true`/`false`-Rückgaben; `Combat.start` räumt bei fehlgeschlagenem View-Wechsel `Game.state.view`/`enemy` sowie `Combat.enemy` wieder auf.
-- **Cache-Busting (`15.12`) & Firebase-Rules-Test-Pfad**: Version `15.12` erzwingt frische `style.css?v=15.30`/`sw.js`-Caches (Behebung von gestylten CRT-Header-Restcaches auf iOS Safari) und `firebase/rules-test/guest-save-integration.test.mjs` verweist korrigiert auf `../../src/coop/coop_guards.js`.
+- **Cache-Busting (`15.12`) & Firebase-Rules-Test-Pfad**: Version `15.12` erzwingt frische `style.css?v=15.31`/`sw.js`-Caches (Behebung von gestylten CRT-Header-Restcaches auf iOS Safari) und `firebase/rules-test/guest-save-integration.test.mjs` verweist korrigiert auf `../../src/coop/coop_guards.js`.
 
 ## v15.11 (Aufgeräumtes Karten-HUD, Radar-Weltkarte, 60-FPS-Schleife, Mobil-V.A.T.S., Weltkarten-Buttons & Perk-Scrollschutz, 2026-11-24)
 - **Sektor-HUD rechts am Radar & Radar-Tap (`src/ui/ui_render_core.js`, `src/game/game_render.js`, `src/ui/ui_input.js`, `shell/style.css`)**: `.sector-hud-top` (`#val-sector-display` + `#nav-pfeil`) sitzt kompakt unter dem Sektor-Radar oben rechts und gibt die obere Bildschirmmitte frei; ein Klick/Tap aufs Radar (`UI._isClientInRadar`) öffnet direkt die Weltkarte (`UI.switchView('worldmap')`).

@@ -32,6 +32,17 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.31',
+    datum: '2026-11-24',
+    title: 'Individuelle 3D-POI-Wahrzeichen, Taktik-Alarm & Biom-Laufspuren',
+    punkte: [
+      'Unverwechselbare 3D-POI-Wahrzeichen & Schloss-Statuslampen (`src/game/world3d_engine.js`): Supermarkt (`S`), Höhle (`H`), Militärbunker (`A`), Raider-Lager (`R`), Funkturm (`K`), Geisterstadt (`G`), Oase Neu-Arroyo (`O`), Stahl-Zitadelle (`Z`), Steinbrunnen (`b`) und Ödland-Abwurfkapsel (`!`) erhalten eigene architektonische 3D-Modelle samt roter/grüner `DoorSecurity`-Statusleuchte direkt über den Eingängen.',
+      '3D-Sektor-Rand-Wegweiser (`N/O/S/W`) (`src/game/world3d_engine.js`): An erkundeten Überlandstraßen (`=`) zum Nachbarsektor stehen nun verwitterte 3D-Wegweiser mit Richtungsbalken und Bernstein-Leuchtboje für direkte Orientierung.',
+      'Taktische Kreatur-Aufklärung & Alarm-Ausrufezeichen (`world3d_engine.js`, `src/ui/ui_input.js`): Alarmierte Sektor-Kreaturen zeigen in 3D ein hüpfendes `!`-Alarm-Abzeichen; bei Nacht bleiben unentdeckte Monster-Pips außerhalb des Taschenlampen-Lichtkegels verborgen, und der Karten-Hover nennt nun Namen, Level, Boss-Rang, `ALARMIERT`-Warnung sowie Tür-Schlossstatus (`🔒 Verriegelt` / `🔓 Offen`).',
+      'Biom- & Untergrund-Laufspuren + 2D/3D-Wasser-Waten (`world3d_engine.js`, `game_render.js`): Schritte im Wasser (`~`/`b`/`p`) werfen in 3D cyanfarbene Spritztröpfchen und in 2D animierte Wellenringe; Asphaltstraßen, Schnee, Wüste, Sumpf und Vulkanasche erzeugen jeweils passende Staub-, Flocken- oder Funkenwolken.'
+    ]
+  },
+  {
     version: '15.30',
     datum: '2026-11-24',
     title: 'Saubere 2D/3D-Höhenlandschaft, Ödland-Atmosphäre & 3D-Lichtkegel-Fix',
@@ -228,7 +239,7 @@ window.GameData.RELEASED_PATCHES = [
     punkte: [
       'Kein Schwarzbild mehr nach Kampf-Reload (`src/game/game_core.js`, `src/ui/ui_render_core.js`, `src/game/game_combat.js`): Lädt ein Spielstand mit aktivem Kampf (`view === \'combat\'` und lebendem Gegner), stellt `Game.init()` den Kampf direkt im `#view-container` wieder her statt in `UI.isCombatLocked(\'map\')` hängen zu bleiben; defekte Kampfstände ohne Gegner oder bei gescheitertem Template-Load fallen sauber auf die Karte zurück.',
       'Leer-Container-Schutz in `UI.switchView` & Abbruch-Cleanup in `Combat.start`: Blockiert ein laufender Kampf den Wechsel zu einer anderen Ansicht bei leerem `#view-container`, wird automatisch die Kampf-Ansicht nachgeladen; schlägt der Kampf-Template-Aufruf fehl, wird der Kampf-Lock wieder zurückgesetzt.',
-      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.30`, `app.css?v=15.30`, `app.js?v=15.30` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
+      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.31`, `app.css?v=15.31`, `app.js?v=15.31` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
     ]
   },
   {

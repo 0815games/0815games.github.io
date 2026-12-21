@@ -841,8 +841,11 @@ class World3DController {
         const evs = (!inCityHub && typeof window !== 'undefined' && window.TerrainSystem && !(st.dungeonLevel > 0))
             ? window.TerrainSystem.getSectorEvents(st).map(e => `${e.type}:${e.x},${e.y}:${e.triggered ? 1 : 0}`).join('|')
             : '';
+        const doorSig = (!inCityHub && !(st.dungeonLevel > 0) && st.unlockedDoors)
+            ? ['market', 'military', 'tower', 'raider'].map(dt => st.unlockedDoors[`${sec}_${dt}`] ? '1' : '0').join('')
+            : '';
         const mapHash = hashMapStrings(st.currentMap);
-        return `${inCityHub}|${sec}|${st.dungeonLevel || 0}|${st.dungeonType || ''}|${st.currentBiome || ''}|${expSig}|${mapHash}|${evs}`;
+        return `${inCityHub}|${sec}|${st.dungeonLevel || 0}|${st.dungeonType || ''}|${st.currentBiome || ''}|${expSig}|${mapHash}|${evs}|${doorSig}`;
     }
 
     _buildStaticTerrain(game) {
@@ -980,6 +983,9 @@ class World3DController {
 
                 if (ch === '~' || ch === 'b' || ch === 'p') {
                     waterPos.push({ x: wx, z: wz, isDeep: ch === '~', y: Math.max(-0.08, tileY + 0.16) });
+                    if (ch === 'b') {
+                        poiList.push({ ch: 'b', x: wx, z: wz, y: Math.max(0, tileY + 0.08), tx: x, ty: y });
+                    }
                     if (pseudoRand(x * 11, y * 13) > 0.90 && bugSpots.length < 22) {
                         bugSpots.push({ x: wx, y: 0.25, z: wz, flyer: true });
                     }
@@ -1380,9 +1386,43 @@ class World3DController {
         for (const p of poiList) {
             const g = (isDungeon && ['v', 'E', 'X', 'B'].includes(p.ch))
                 ? buildDungeonPoiProp(p.ch, st.dungeonType)
-                : this._createPoiProp(p.ch);
+                : this._createPoiProp(p.ch, st);
             g.position.set(p.x, p.y ?? 0, p.z);
             this.staticGroup.add(g);
+        }
+
+        // 9b. 3D-Sektor-Rand-Wegweiser (N/O/S/W) an erkundeten Straßen-Ausgängen
+        if (!isDungeon && !inCityHub && roadPos.length) {
+            const edgeSeen = { N: false, S: false, W: false, E: false };
+            const postMat = new THREE.MeshStandardMaterial({ color: 0x57534e, roughness: 0.85, flatShading: true });
+            const plankMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.82, flatShading: true });
+            const signBeaconMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xf59e0b, emissiveIntensity: 1.25 });
+            for (const rp of roadPos) {
+                let edgeDir = '';
+                let yaw = 0;
+                if (rp.ty === 0 && !edgeSeen.N) { edgeDir = 'N'; yaw = 0; }
+                else if (rp.ty === mh - 1 && !edgeSeen.S) { edgeDir = 'S'; yaw = Math.PI; }
+                else if (rp.tx === 0 && !edgeSeen.W) { edgeDir = 'W'; yaw = Math.PI / 2; }
+                else if (rp.tx === mw - 1 && !edgeSeen.E) { edgeDir = 'E'; yaw = -Math.PI / 2; }
+                if (!edgeDir) continue;
+                edgeSeen[edgeDir] = true;
+                const sign = new THREE.Group();
+                const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.95, 5), postMat);
+                pole.position.set(0.36, 0.47, 0.36);
+                pole.castShadow = true;
+                const plank = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 0.46), plankMat);
+                plank.position.set(0.36, 0.78, 0.24);
+                plank.rotation.y = yaw;
+                plank.castShadow = true;
+                const tip = new THREE.Mesh(this._sharedGeo.beacon, signBeaconMat);
+                tip.scale.setScalar(0.35);
+                tip.position.set(0.36, 1.02, 0.36);
+                sign.add(pole, plank, tip);
+                const rpY = rp.hInfo ? rp.hInfo.center : 0;
+                sign.position.set(rp.x, rpY, rp.z);
+                this.staticGroup.add(sign);
+                this.entityCache.towerLights.push({ mesh: tip, baseY: 1.02, phase: rp.tx + rp.ty });
+            }
         }
 
         // 10b. Begehbare 3D-Stadt-Gebäude, Eingangs-Marker & Wahrzeichen (Phase 1A+)
@@ -1498,8 +1538,22 @@ class World3DController {
         }
     }
 
-    _createPoiProp(ch) {
+    _createPoiProp(ch, st = null) {
         const g = new THREE.Group();
+        const doorLocked = (dtype) => {
+            if (!st || typeof window === 'undefined' || !window.DoorSecurity || typeof window.DoorSecurity.isUnlocked !== 'function') return false;
+            return !window.DoorSecurity.isUnlocked(st, dtype);
+        };
+        const addDoorStatusLamp = (x, y, z, locked) => {
+            const col = locked ? 0xef4444 : 0x39ff14;
+            const lamp = new THREE.Mesh(
+                new THREE.BoxGeometry(0.14, 0.08, 0.08),
+                new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 1.5 })
+            );
+            lamp.position.set(x, y, z);
+            g.add(lamp);
+        };
+
         if (ch === 'D') {
             // 3D-Dungeon-Eingang mit Steinportal & orange leuchtendem Portal-Scanner-Ring
             const frameMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.78, flatShading: true });
@@ -1563,14 +1617,264 @@ class World3DController {
             g.add(clasp);
             return g;
         }
-        if (ch === '!' || ch === 'v' || ch === 'E') {
-            const col = ch === 'E' ? 0x22d3ee : (ch === 'v' ? 0xa855f7 : 0xfacc15);
+        if (ch === '!') {
+            // 3D-Abwurfkapsel / Ödland-Signalboje mit Blinkfackel
+            const pod = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.24, 0.30, 0.56, 6),
+                new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.72, metalness: 0.25, flatShading: true })
+            );
+            pod.position.y = 0.28;
+            pod.rotation.z = 0.14;
+            pod.castShadow = true;
+            const stripe = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.26, 0.28, 0.12, 6),
+                new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xca8a04, emissiveIntensity: 0.5, flatShading: true })
+            );
+            stripe.position.y = 0.38;
+            stripe.rotation.z = 0.14;
+            const ant = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.02, 0.025, 0.65, 5),
+                new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.5 })
+            );
+            ant.position.set(0.10, 0.72, 0);
+            const flare = new THREE.Mesh(
+                this._sharedGeo.beacon,
+                new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xf97316, emissiveIntensity: 1.4, flatShading: true })
+            );
+            flare.scale.setScalar(0.55);
+            flare.position.set(0.10, 1.08, 0);
+            g.add(pod, stripe, ant, flare);
+            this.entityCache.towerLights.push({ mesh: flare, baseY: 1.08, phase: 1.3 });
+            return g;
+        }
+        if (ch === 'v' || ch === 'E') {
+            const col = ch === 'E' ? 0x22d3ee : 0xa855f7;
             const m = new THREE.Mesh(
                 this._sharedGeo.beacon,
                 new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 1.0, flatShading: true })
             );
             m.position.y = 0.55;
             g.add(m);
+            return g;
+        }
+        if (ch === 'b') {
+            // 3D-Steinbrunnen mit Holzgestell & kleinem Dach
+            const rim = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.34, 0.38, 0.28, 8),
+                new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9, flatShading: true })
+            );
+            rim.position.y = 0.14;
+            rim.castShadow = true;
+            const postMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.85, flatShading: true });
+            const pL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.54, 0.06), postMat);
+            pL.position.set(-0.26, 0.42, 0);
+            const pR = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.54, 0.06), postMat);
+            pR.position.set(0.26, 0.42, 0);
+            const cap = new THREE.Mesh(
+                new THREE.ConeGeometry(0.46, 0.28, 4),
+                new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.85, flatShading: true })
+            );
+            cap.rotation.y = Math.PI / 4;
+            cap.position.y = 0.78;
+            cap.castShadow = true;
+            g.add(rim, pL, pR, cap);
+            return g;
+        }
+        if (ch === 'S') {
+            // Super-Duper-Mart: Flachdach, Schaufenster, grünes Dachschild & Rolltor-Status
+            const body = new THREE.Mesh(
+                new THREE.BoxGeometry(1.06, 0.78, 0.90),
+                new THREE.MeshStandardMaterial({ color: 0x1e3a2f, roughness: 0.82, flatShading: true })
+            );
+            body.position.y = 0.39;
+            body.castShadow = true;
+            const roof = new THREE.Mesh(
+                new THREE.BoxGeometry(1.12, 0.12, 0.96),
+                new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.85, flatShading: true })
+            );
+            roof.position.y = 0.84;
+            const sign = new THREE.Mesh(
+                new THREE.BoxGeometry(0.76, 0.22, 0.08),
+                new THREE.MeshStandardMaterial({ color: 0x16a34a, emissive: 0x39ff14, emissiveIntensity: 0.85 })
+            );
+            sign.position.set(0, 1.00, 0.44);
+            const glass = new THREE.Mesh(
+                new THREE.BoxGeometry(0.68, 0.34, 0.05),
+                new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.45, roughness: 0.3 })
+            );
+            glass.position.set(0, 0.34, 0.45);
+            g.add(body, roof, sign, glass);
+            addDoorStatusLamp(0.34, 0.62, 0.46, doorLocked('market'));
+            return g;
+        }
+        if (ch === 'H') {
+            // 3D-Höhlenmaul: Felsbogen, dunkler Schacht & flackernde Höhlenlaterne
+            const rockMat = new THREE.MeshStandardMaterial({ color: 0x374151, roughness: 0.92, flatShading: true });
+            const mound = new THREE.Mesh(new THREE.DodecahedronGeometry(0.62, 0), rockMat);
+            mound.scale.set(1.05, 0.88, 0.92);
+            mound.position.set(0, 0.46, -0.06);
+            mound.castShadow = true;
+            const jawL = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.68, 5), rockMat);
+            jawL.position.set(-0.34, 0.34, 0.24);
+            const jawR = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.62, 5), rockMat);
+            jawR.position.set(0.34, 0.31, 0.24);
+            const caveVoid = new THREE.Mesh(
+                new THREE.BoxGeometry(0.42, 0.50, 0.16),
+                new THREE.MeshStandardMaterial({ color: 0x030712, emissive: 0x451a03, emissiveIntensity: 0.45 })
+            );
+            caveVoid.position.set(0, 0.26, 0.34);
+            const lantern = new THREE.Mesh(
+                this._sharedGeo.beacon,
+                new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xf59e0b, emissiveIntensity: 1.25 })
+            );
+            lantern.scale.setScalar(0.32);
+            lantern.position.set(-0.22, 0.56, 0.40);
+            g.add(mound, jawL, jawR, caveVoid, lantern);
+            return g;
+        }
+        if (ch === 'A') {
+            // 3D-Militärbunker: abgeschrägter Stahlbeton, Panzerschott & Schleusen-Statusleuchte
+            const concreteMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.88, flatShading: true });
+            const bunker = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.72, 0.68, 4), concreteMat);
+            bunker.rotation.y = Math.PI / 4;
+            bunker.position.y = 0.34;
+            bunker.castShadow = true;
+            const door = new THREE.Mesh(
+                new THREE.BoxGeometry(0.42, 0.46, 0.10),
+                new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.55, roughness: 0.5 })
+            );
+            door.position.set(0, 0.24, 0.46);
+            const dish = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.18, 0.04, 0.16, 6),
+                new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.45 })
+            );
+            dish.rotation.x = 0.45;
+            dish.position.set(-0.18, 0.78, -0.10);
+            g.add(bunker, door, dish);
+            addDoorStatusLamp(0, 0.56, 0.48, doorLocked('military'));
+            return g;
+        }
+        if (ch === 'R') {
+            // 3D-Raider-Lager: Schrott-Barrikade, Stachelpfähle, Feuertonne & Totenkopf-Banner
+            const scrapMat = new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.88, flatShading: true });
+            const wall = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.56, 0.68), scrapMat);
+            wall.position.y = 0.28;
+            wall.castShadow = true;
+            const spikeMat = new THREE.MeshStandardMaterial({ color: 0x44403c, metalness: 0.35, roughness: 0.7, flatShading: true });
+            for (const sx of [-0.36, 0.36]) {
+                const sp = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.58, 4), spikeMat);
+                sp.position.set(sx, 0.62, 0.32);
+                sp.rotation.x = 0.25;
+                g.add(sp);
+            }
+            const banner = new THREE.Mesh(
+                new THREE.BoxGeometry(0.06, 0.96, 0.06),
+                spikeMat
+            );
+            banner.position.set(-0.26, 0.72, -0.16);
+            const flag = new THREE.Mesh(
+                new THREE.BoxGeometry(0.36, 0.26, 0.04),
+                new THREE.MeshStandardMaterial({ color: 0xb91c1c, emissive: 0x7f1d1d, emissiveIntensity: 0.45 })
+            );
+            flag.position.set(-0.08, 1.04, -0.16);
+            const barrelGlow = new THREE.Mesh(
+                this._sharedGeo.beacon,
+                new THREE.MeshStandardMaterial({ color: 0xfb923c, emissive: 0xf97316, emissiveIntensity: 1.5 })
+            );
+            barrelGlow.scale.setScalar(0.38);
+            barrelGlow.position.set(0.34, 0.32, 0.40);
+            g.add(wall, banner, flag, barrelGlow);
+            addDoorStatusLamp(0, 0.62, 0.36, doorLocked('raider'));
+            return g;
+        }
+        if (ch === 'K') {
+            // 3D-Funkturm (Dungeon): hoher Stahlgitter-Mast, Parabolschüssel & Flugwarnleuchte
+            const steelMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.45, roughness: 0.55, flatShading: true });
+            const shack = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.42, 0.76), steelMat);
+            shack.position.y = 0.21;
+            shack.castShadow = true;
+            const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.22, 1.95, 4), steelMat);
+            mast.rotation.y = Math.PI / 4;
+            mast.position.y = 1.18;
+            mast.castShadow = true;
+            const dish = new THREE.Mesh(
+                new THREE.BoxGeometry(0.56, 0.10, 0.14),
+                new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.5 })
+            );
+            dish.position.set(0, 1.62, 0.12);
+            const warn = new THREE.Mesh(
+                this._sharedGeo.beacon,
+                new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 1.6 })
+            );
+            warn.scale.setScalar(0.45);
+            warn.position.y = 2.24;
+            g.add(shack, mast, dish, warn);
+            this.entityCache.towerLights.push({ mesh: warn, baseY: 2.24, phase: 2.1 });
+            addDoorStatusLamp(0, 0.36, 0.40, doorLocked('tower'));
+            return g;
+        }
+        if (ch === 'G') {
+            // 3D-Geisterstadt: verfallene Ruine mit schiefem Dach & grünem Rad-Glimmen
+            const ruinMat = new THREE.MeshStandardMaterial({ color: 0x3f3f46, roughness: 0.92, flatShading: true });
+            const base = new THREE.Mesh(new THREE.BoxGeometry(0.90, 0.88, 0.86), ruinMat);
+            base.position.y = 0.44;
+            base.castShadow = true;
+            const slantRoof = new THREE.Mesh(
+                new THREE.ConeGeometry(0.68, 0.52, 4),
+                new THREE.MeshStandardMaterial({ color: 0x27272a, roughness: 0.92, flatShading: true })
+            );
+            slantRoof.rotation.set(0.18, Math.PI / 4, -0.16);
+            slantRoof.position.set(0.04, 1.08, 0);
+            slantRoof.castShadow = true;
+            const radWin = new THREE.Mesh(
+                new THREE.BoxGeometry(0.22, 0.22, 0.05),
+                new THREE.MeshStandardMaterial({ color: 0x84cc16, emissive: 0x39ff14, emissiveIntensity: 1.1 })
+            );
+            radWin.position.set(-0.18, 0.50, 0.44);
+            g.add(base, slantRoof, radWin);
+            return g;
+        }
+        if (ch === 'O') {
+            // 3D-Oase Neu-Arroyo: Sandstein-Kuppel, Wasserbecken & Palmenwedel
+            const dome = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.32, 0.52, 0.72, 7),
+                new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.85, flatShading: true })
+            );
+            dome.position.set(-0.08, 0.36, -0.06);
+            dome.castShadow = true;
+            const pool = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.42, 0.44, 0.12, 8),
+                new THREE.MeshStandardMaterial({ color: 0x06b6d4, emissive: 0x0891b2, emissiveIntensity: 0.8, roughness: 0.25 })
+            );
+            pool.position.set(0.18, 0.08, 0.22);
+            const palm = new THREE.Mesh(
+                this._sharedGeo.canopyRound,
+                new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.82, flatShading: true })
+            );
+            palm.scale.set(0.65, 0.42, 0.65);
+            palm.position.set(-0.08, 0.86, -0.06);
+            g.add(dome, pool, palm);
+            return g;
+        }
+        if (ch === 'Z') {
+            // 3D-Stahl-Zitadelle: gepanzerte Doppel-Bastion mit blauem Energie-Kern
+            const steelMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.4, roughness: 0.55, flatShading: true });
+            const keep = new THREE.Mesh(new THREE.BoxGeometry(0.96, 1.02, 0.92), steelMat);
+            keep.position.y = 0.51;
+            keep.castShadow = true;
+            for (const bx of [-0.38, 0.38]) {
+                const turret = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.20, 1.24, 6), steelMat);
+                turret.position.set(bx, 0.62, 0.32);
+                turret.castShadow = true;
+                g.add(turret);
+            }
+            const core = new THREE.Mesh(
+                this._sharedGeo.beacon,
+                new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 1.5 })
+            );
+            core.scale.setScalar(0.48);
+            core.position.y = 1.24;
+            g.add(keep, core);
             return g;
         }
         if (ch === 'N') {
@@ -1822,6 +2126,20 @@ class World3DController {
             sightPip.renderOrder = 10;
             mg.add(sightPip);
 
+            // Taktisches 3D-Alarm-Ausrufezeichen (!) bei alarmierten Kreaturen
+            const alertBadge = new THREE.Group();
+            const alertCol = (m.isBoss || (mInfo && (mInfo.isBoss || mInfo.isLegendary))) ? 0xfacc15 : 0xf97316;
+            const alertMat = new THREE.MeshBasicMaterial({ color: alertCol, transparent: true, opacity: 0.95, depthTest: false });
+            const alertBar = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.28, 0.08), alertMat);
+            alertBar.position.y = 0.22;
+            const alertDot = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.08), alertMat);
+            alertDot.position.y = 0.02;
+            alertBadge.add(alertBar, alertDot);
+            alertBadge.position.y = 1.48;
+            alertBadge.renderOrder = 11;
+            alertBadge.visible = Boolean(mInfo && mInfo.alerted);
+            mg.add(alertBadge);
+
             const targetX = m.x - mw / 2 + 0.5;
             const targetZ = m.y - mh / 2 + 0.5;
             const prevV = this._monsterVisualPos.get(uid);
@@ -1834,6 +2152,7 @@ class World3DController {
                 group: mg,
                 threatRing,
                 sightPip,
+                alertBadge,
                 baseY: hLift,
                 curY: hLift,
                 curX,
@@ -1971,24 +2290,52 @@ class World3DController {
         }
     }
 
-    _updateStepDust(wx, lift, wz, moved) {
+    _updateStepDust(wx, lift, wz, moved, tileCh = '.', biome = 'wasteland') {
         if (!this.fxGroup) return;
         const particlesOn = !(typeof window !== 'undefined' && window.PipSettings && !window.PipSettings.get('particles'));
-        if (moved && particlesOn && this.entityCache.stepDust.length < 14) {
+        if (moved && particlesOn && this.entityCache.stepDust.length < 16) {
+            const isWater = tileCh === '~' || tileCh === 'b' || tileCh === 'p';
+            const b = String(biome || '').toLowerCase();
+            let col = 0x8c7a61;
+            let op = 0.48;
+            let vy = 0.014;
+            let spread = 0.25;
+            if (isWater) {
+                col = 0x7dd3fc;
+                op = 0.72;
+                vy = 0.024;
+                spread = 0.42;
+            } else if (tileCh === '=') {
+                col = 0x94a3b8;
+                op = 0.45;
+            } else if (b.includes('snow') || b.includes('frost') || b.includes('arctic') || b.includes('ice')) {
+                col = 0xe2e8f0;
+                op = 0.65;
+            } else if (b.includes('desert')) {
+                col = 0xd6b88d;
+                op = 0.58;
+            } else if (b.includes('swamp') || b.includes('glow')) {
+                col = 0x84cc16;
+                op = 0.56;
+            } else if (b.includes('volcan') || b.includes('ash')) {
+                col = 0xf97316;
+                op = 0.62;
+                vy = 0.018;
+            }
             const puff = new THREE.Mesh(
-                new THREE.DodecahedronGeometry(0.08, 0),
-                new THREE.MeshBasicMaterial({ color: 0xa3e635, transparent: true, opacity: 0.55 })
+                new THREE.DodecahedronGeometry(isWater ? 0.065 : 0.08, 0),
+                new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op })
             );
-            puff.position.set(wx + (Math.random() - 0.5) * 0.25, lift + 0.08, wz + (Math.random() - 0.5) * 0.25);
+            puff.position.set(wx + (Math.random() - 0.5) * spread, lift + 0.08, wz + (Math.random() - 0.5) * spread);
             this.fxGroup.add(puff);
-            this.entityCache.stepDust.push({ mesh: puff, life: 1.0 });
+            this.entityCache.stepDust.push({ mesh: puff, life: 1.0, vy, baseOp: op });
         }
         for (let i = this.entityCache.stepDust.length - 1; i >= 0; i--) {
             const d = this.entityCache.stepDust[i];
             d.life -= 0.06;
-            d.mesh.position.y += 0.014;
+            d.mesh.position.y += d.vy || 0.014;
             d.mesh.scale.setScalar(1 + (1 - d.life) * 0.8);
-            if (d.mesh.material) d.mesh.material.opacity = Math.max(0, d.life * 0.55);
+            if (d.mesh.material) d.mesh.material.opacity = Math.max(0, d.life * (d.baseOp || 0.55));
             if (d.life <= 0) {
                 this.fxGroup.remove(d.mesh);
                 this.entityCache.stepDust.splice(i, 1);
@@ -2253,7 +2600,7 @@ class World3DController {
             || (this.lastPlayerPos.x !== null && (Math.abs(this.lastPlayerPos.x - vx) > 0.03 || Math.abs(this.lastPlayerPos.y - vy) > 0.03));
         this.lastPlayerPos.x = vx;
         this.lastPlayerPos.y = vy;
-        this._updateStepDust(wx, playerLift, wz, isMoving);
+        this._updateStepDust(wx, playerLift, wz, isMoving, curTile, st.currentBiome);
         this._updateAmbientSparks(timeMs);
 
         if (this.targetPulseRing) {
@@ -2418,11 +2765,20 @@ class World3DController {
                 if (mo.threatRing.material) mo.threatRing.material.opacity = (alert || inBeam) ? 0.9 : 0.5;
             }
             if (mo.sightPip) {
-                mo.sightPip.visible = alert || inBeam || distSq < 49;
+                const darkMask = !isDungeon && this._lastDarkness > 0.35;
+                mo.sightPip.visible = alert || inBeam || (!darkMask && distSq < 49);
                 mo.sightPip.rotation.y = timeMs * (alert ? 0.009 : 0.004) + mo.phase;
                 mo.sightPip.position.y = 1.30 + Math.sin(timeMs * (alert ? 0.011 : 0.006) + mo.phase) * (alert ? 0.11 : 0.07);
                 const ps = alert ? (1.15 + Math.sin(timeMs * 0.015 + mo.phase) * 0.2) : 0.85;
                 mo.sightPip.scale.setScalar(ps);
+            }
+            if (mo.alertBadge) {
+                const showAlert = Boolean(mo.alerted);
+                mo.alertBadge.visible = showAlert;
+                if (showAlert) {
+                    mo.alertBadge.position.y = 1.50 + Math.abs(Math.sin(timeMs * 0.014 + mo.phase)) * 0.16;
+                    mo.alertBadge.rotation.y = timeMs * 0.006 + mo.phase;
+                }
             }
             const targetYaw = (alert || distSq < 25)
                 ? Math.atan2(-dx, -dz)

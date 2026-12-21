@@ -3138,6 +3138,19 @@ Object.assign(Game, {
 
         ctx.save();
         ctx.translate(px, py + stepBob);
+        const pTileX = Math.max(0, Math.min((this.MAP_W || 50) - 1, Math.round(vx)));
+        const pTileY = Math.max(0, Math.min((this.MAP_H || 50) - 1, Math.round(vy)));
+        const pCurTile = this.state?.currentMap?.[pTileY]?.[pTileX];
+        if (!(this.state?.dungeonLevel > 0) && (pCurTile === '~' || pCurTile === 'b' || pCurTile === 'p')) {
+            const wPhase = (time % 900) / 900;
+            const r1 = 8 + wPhase * (isMoving ? 11 : 6);
+            const r2 = 6 + ((wPhase + 0.5) % 1) * (isMoving ? 10 : 5);
+            ctx.strokeStyle = `rgba(56, 189, 248, ${((1 - wPhase) * 0.55).toFixed(2)})`;
+            ctx.lineWidth = 1.3;
+            ctx.beginPath(); ctx.arc(0, 2, r1, 0, Math.PI * 2); ctx.stroke();
+            ctx.strokeStyle = `rgba(186, 230, 253, ${((1 - ((wPhase + 0.5) % 1)) * 0.45).toFixed(2)})`;
+            ctx.beginPath(); ctx.arc(0, 2, r2, 0, Math.PI * 2); ctx.stroke();
+        }
         ctx.rotate((this.state.player.rot || 0) - Math.PI / 2);
 
         // Dezenter Ortungs-Ring

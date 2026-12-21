@@ -846,6 +846,20 @@ Object.assign(UI, {
             Game.state.camp.x === tx && Game.state.camp.y === ty) {
             return { label: '⛺ Eigenes Lager', interactive: true };
         }
+        if (t === 'M') {
+            const mInfo = Array.isArray(Game.state.monsters)
+                ? Game.state.monsters.find(m => m && m.x === tx && m.y === ty)
+                : null;
+            if (mInfo) {
+                const icon = (mInfo.isBoss || mInfo.isLegendary) ? '👑' : '⚠️';
+                const lv = mInfo.level ? ` · Lv.${mInfo.level}` : '';
+                const tag = mInfo.isBoss ? ' (BOSS)' : (mInfo.isLegendary ? ' (LEGENDÄR)' : '');
+                const alertTxt = mInfo.alerted ? ' · 🔥 ALARMIERT' : '';
+                return { label: `${icon} ${mInfo.name || 'Gegner'}${lv}${tag}${alertTxt}`, interactive: true };
+            }
+            return { label: '⚠️ Gegner', interactive: true };
+        }
+        const doorDungeonMap = { S: 'market', A: 'military', R: 'raider', K: 'tower' };
         const labels = {
             V: '☢️ Vault 101',
             C: '🏙️ Stadt / Siedlung',
@@ -867,7 +881,14 @@ Object.assign(UI, {
             b: '💧 Brunnen',
             p: '💧 Pfütze'
         };
-        if (labels[t]) return { label: labels[t], interactive: true };
+        if (labels[t]) {
+            let lbl = labels[t];
+            if (doorDungeonMap[t] && typeof window !== 'undefined' && window.DoorSecurity && typeof window.DoorSecurity.isUnlocked === 'function') {
+                const unlocked = window.DoorSecurity.isUnlocked(Game.state, doorDungeonMap[t]);
+                lbl += unlocked ? ' · 🔓 Offen' : ' · 🔒 Verriegelt';
+            }
+            return { label: lbl, interactive: true };
+        }
         if (!(Game.state.dungeonLevel > 0)) {
             if (t === 'h') return { label: '▲ Anhöhe (+2 Sicht · +10% V.A.T.S.)', interactive: false };
             if (t === '^') return { label: '⛰️ Bergpass (+3 Sicht · +14% V.A.T.S.)', interactive: false };
