@@ -993,7 +993,8 @@ class World3DController {
                 }
                 if (ch === '+') {
                     waterPos.push({ x: wx, z: wz, isDeep: true, y: Math.max(-0.10, tileY - 0.08) });
-                    bridgePos.push({ x: wx, z: wz, y: Math.max(0.02, tileY + 0.04) });
+                    const ewBridge = (map[y]?.[x - 1] === '+' || map[y]?.[x + 1] === '+' || map[y]?.[x - 1] === '=' || map[y]?.[x + 1] === '=');
+                    bridgePos.push({ x: wx, z: wz, y: Math.max(0.02, tileY + 0.04), tx: x, ty: y, ew: ewBridge });
                     continue;
                 }
                 if (ch === 'h' && !isDungeon) {
@@ -1179,19 +1180,39 @@ class World3DController {
             const roadMesh = new THREE.Mesh(roadGeo, this._sharedMat.road);
             roadMesh.receiveShadow = true;
             this.staticGroup.add(roadMesh);
+
+            if (!isDungeon && !inCityHub) {
+                const roadSet = new Set(roadPos.map(rp => `${rp.tx},${rp.ty}`));
+                const stripeItems = roadPos.filter(rp => ((rp.tx + rp.ty) & 1) === 0);
+                if (stripeItems.length) {
+                    buildInstances(stripeItems, this._sharedGeo.roadStripe, this._sharedMat.roadStripe, (it, d) => {
+                        const ew = roadSet.has(`${it.tx - 1},${it.ty}`) || roadSet.has(`${it.tx + 1},${it.ty}`);
+                        const ns = roadSet.has(`${it.tx},${it.ty - 1}`) || roadSet.has(`${it.tx},${it.ty + 1}`);
+                        const hC = it.hInfo ? it.hInfo.center : 0;
+                        d.position.set(it.x, hC + 0.056, it.z);
+                        d.scale.set(1, 1, 1);
+                        d.rotation.set(0, (ew && !ns) ? Math.PI / 2 : 0, 0);
+                    }, false, true);
+                }
+            }
         }
         if (!isDungeon && roadPos.length) {
             const poleMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.55, roughness: 0.45, flatShading: true });
-            const lampMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 1.1 });
+            const hoodMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.65, roughness: 0.4, flatShading: true });
+            const lampMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 1.25 });
             for (const rp of roadPos) {
                 if (((rp.tx * 13 + rp.ty * 7) & 31) === 3) {
                     const post = new THREE.Group();
-                    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 1.05, 5), poleMat);
-                    pole.position.set(0.36, 0.52, 0.36);
+                    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.045, 1.12, 6), poleMat);
+                    pole.position.set(0.36, 0.56, 0.36);
                     pole.castShadow = true;
-                    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.065, 6, 5), lampMat);
-                    lamp.position.set(0.36, 1.06, 0.36);
-                    post.add(pole, lamp);
+                    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.04, 0.04), poleMat);
+                    arm.position.set(0.24, 1.10, 0.36);
+                    const hood = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.08, 6), hoodMat);
+                    hood.position.set(0.14, 1.07, 0.36);
+                    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 5), lampMat);
+                    lamp.position.set(0.14, 1.01, 0.36);
+                    post.add(pole, arm, hood, lamp);
                     const rpY = rp.hInfo ? rp.hInfo.center : 0;
                     post.position.set(rp.x, rpY, rp.z);
                     this.staticGroup.add(post);
@@ -1201,16 +1222,45 @@ class World3DController {
         if (wreckPos.length) {
             buildInstances(wreckPos, this._sharedGeo.scrapWreck, this._sharedMat.rust, (it, d) => {
                 d.position.set(it.x + 0.32, it.y + 0.09, it.z - 0.28);
-                d.scale.set(1, 1, 1);
+                d.scale.set(1.05, 1, 1);
                 d.rotation.set(0.08, pseudoRand(it.tx, it.ty) * Math.PI, -0.06);
+            }, true, true);
+            buildInstances(wreckPos, this._sharedGeo.scrapWreck, this._sharedMat.wall, (it, d) => {
+                d.position.set(it.x + 0.30, it.y + 0.21, it.z - 0.26);
+                d.scale.set(0.55, 0.65, 0.72);
+                d.rotation.set(0.14, pseudoRand(it.tx, it.ty) * Math.PI + 0.2, -0.10);
             }, true, true);
         }
 
         buildInstances(bridgePos, this._sharedGeo.bridgeDeck, this._sharedMat.bridge, (it, d) => {
             d.position.set(it.x, it.y ?? 0.02, it.z);
             d.scale.set(1, 1, 1);
-            d.rotation.set(0, 0, 0);
+            d.rotation.set(0, it.ew ? Math.PI / 2 : 0, 0);
         }, true, true);
+        if (bridgePos.length) {
+            for (const zOff of [-0.30, 0, 0.30]) {
+                buildInstances(bridgePos, this._sharedGeo.bridgePlank, this._sharedMat.bridgeRail, (it, d) => {
+                    const rot = it.ew ? Math.PI / 2 : 0;
+                    d.position.set(it.x + (it.ew ? zOff : 0), (it.y ?? 0.02) + 0.08, it.z + (it.ew ? 0 : zOff));
+                    d.scale.set(1, 1, 1);
+                    d.rotation.set(0, rot, 0);
+                }, false, true);
+            }
+            for (const sOff of [-0.40, 0.40]) {
+                buildInstances(bridgePos, this._sharedGeo.bridgeRail, this._sharedMat.bridgeRail, (it, d) => {
+                    d.position.set(it.x + (it.ew ? 0 : sOff), (it.y ?? 0.02) + 0.26, it.z + (it.ew ? sOff : 0));
+                    d.scale.set(1, 1, 1);
+                    d.rotation.set(0, it.ew ? Math.PI / 2 : 0, 0);
+                }, true, true);
+            }
+            for (const [px, pz] of [[-0.40, -0.40], [0.40, -0.40], [-0.40, 0.40], [0.40, 0.40]]) {
+                buildInstances(bridgePos, this._sharedGeo.bridgePost, this._sharedMat.bridgeRail, (it, d) => {
+                    d.position.set(it.x + px, (it.y ?? 0.02) + 0.16, it.z + pz);
+                    d.scale.set(1, 1, 1);
+                    d.rotation.set(0, 0, 0);
+                }, true, true);
+            }
+        }
 
         buildInstances(pebblePos, this._sharedGeo.pebble, this._sharedMat.pebble, (it, d) => {
             const s = 0.7 + pseudoRand(it.tx, it.ty) * 0.7;
@@ -1235,6 +1285,15 @@ class World3DController {
                 d.scale.set(s, s, s);
                 d.rotation.set((pseudoRand(it.tx, 3) - 0.5) * 0.25, pseudoRand(it.ty, it.tx) * Math.PI, 0);
             }, true, true);
+            const cattails = reedPos.filter(it => pseudoRand(it.tx * 5, it.ty * 3) > 0.45);
+            if (cattails.length) {
+                buildInstances(cattails, this._sharedGeo.cattailHead, this._sharedMat.cattail, (it, d) => {
+                    const s = 0.85 + pseudoRand(it.tx, it.ty) * 0.55;
+                    d.position.set(it.x, it.y + 0.29 * s, it.z);
+                    d.scale.set(1, 1, 1);
+                    d.rotation.set((pseudoRand(it.tx, 3) - 0.5) * 0.2, pseudoRand(it.ty, it.tx) * Math.PI, 0);
+                }, false, true);
+            }
         }
 
         // 5. Wasser (flachere Platte auf tieferem Flussbett für erkennbare Uferkante)
@@ -1256,7 +1315,7 @@ class World3DController {
             this.staticGroup.add(wm);
         }
 
-        // 6. Ruinen-/Dungeon-Mauern (#)
+        // 6. Ruinen-/Dungeon-Mauern (#) mit Trümmer-Zinnen & Bewehrung
         const wallMat = dungeonTheme
             ? new THREE.MeshStandardMaterial({ color: dungeonTheme.wallCol, roughness: 0.78, flatShading: true })
             : this._sharedMat.wall;
@@ -1268,14 +1327,43 @@ class World3DController {
             d.scale.set(1, hVar, 1);
             d.rotation.set(0, 0, 0);
         }, true, true);
+        if (!dungeonTheme && wallPos.length) {
+            const ruinedWalls = wallPos.filter(it => pseudoRand(it.tx * 7, it.ty * 11) > 0.35);
+            if (ruinedWalls.length) {
+                buildInstances(ruinedWalls, this._sharedGeo.ruinSlab, this._sharedMat.pebble, (it, d) => {
+                    const hVar = 0.8 + pseudoRand(it.tx, it.ty) * 0.65;
+                    const ox = (pseudoRand(it.tx, 2) - 0.5) * 0.48;
+                    const oz = (pseudoRand(it.ty, 5) - 0.5) * 0.48;
+                    d.position.set(it.x + ox, it.y + 1.35 * hVar + 0.04, it.z + oz);
+                    d.scale.set(1.2, 0.75, 1.0);
+                    d.rotation.set(pseudoRand(it.tx, 1), pseudoRand(it.ty, 3) * Math.PI, 0.2);
+                }, true, true);
+                buildInstances(ruinedWalls, this._sharedGeo.rebarRod, this._sharedMat.rust, (it, d) => {
+                    const hVar = 0.8 + pseudoRand(it.tx, it.ty) * 0.65;
+                    const ox = (pseudoRand(it.ty, 4) - 0.5) * 0.5;
+                    const oz = (pseudoRand(it.tx, 8) - 0.5) * 0.5;
+                    d.position.set(it.x + ox, it.y + 1.35 * hVar + 0.16, it.z + oz);
+                    d.scale.set(1, 1, 1);
+                    d.rotation.set((pseudoRand(it.tx, 9) - 0.5) * 0.45, 0, (pseudoRand(it.ty, 6) - 0.5) * 0.45);
+                }, true, false);
+            }
+        }
 
-        // 7. Begehbare Bergpässe (^) & Gipfel (Y) auf dem erhöhten Terrain-Massiv
+        // 7. Zerklüftete Bergpässe (^) & Gipfel (Y) mit Schulterfelsen & Schneekragen
         const rockMat = new THREE.MeshStandardMaterial({ color: pal.rock, roughness: 0.9, flatShading: true });
         this.rockLowMesh = buildInstances(rockLowPos, this._sharedGeo.rockPass, rockMat, (it, d) => {
             d.position.set(it.x, Math.max(0.52, it.y * 0.56 + 0.12), it.z);
             d.scale.set(1, 0.92, 1);
             d.rotation.set(0, pseudoRand(it.ty, it.tx) * Math.PI, 0);
         }, true, true);
+        if (rockLowPos.length) {
+            buildInstances(rockLowPos, this._sharedGeo.rockSpur, rockMat, (it, d) => {
+                const ang = pseudoRand(it.tx, it.ty) * Math.PI * 2;
+                d.position.set(it.x + Math.cos(ang) * 0.26, Math.max(0.45, it.y * 0.55 + 0.14), it.z + Math.sin(ang) * 0.26);
+                d.scale.set(0.85, 0.85, 0.85);
+                d.rotation.set(0.15, ang, -0.18);
+            }, true, true);
+        }
 
         this.rockHighMesh = buildInstances(rockHighPos, this._sharedGeo.rockPeak, rockMat, (it, d) => {
             d.position.set(it.x, Math.max(0.77, it.y * 0.55 + 0.15), it.z);
@@ -1284,27 +1372,46 @@ class World3DController {
         }, true, true);
 
         if (rockHighPos.length) {
+            buildInstances(rockHighPos, this._sharedGeo.rockSpur, rockMat, (it, d) => {
+                const ang = pseudoRand(it.ty, it.tx) * Math.PI * 2;
+                d.position.set(it.x + Math.cos(ang) * 0.30, Math.max(0.72, it.y * 0.56 + 0.24), it.z + Math.sin(ang) * 0.30);
+                d.scale.set(1.05, 1.18, 1.05);
+                d.rotation.set(0.12, ang, -0.15);
+            }, true, true);
             buildInstances(rockHighPos, this._sharedGeo.pineHigh, this._sharedMat.snowCap, (it, d) => {
                 d.position.set(it.x - 0.16, Math.max(1.62, it.y + 0.14), it.z - 0.14);
                 d.scale.set(0.55, 0.48, 0.55);
                 d.rotation.set(0, pseudoRand(it.ty, it.tx) * Math.PI, 0);
             }, false, true);
+            buildInstances(rockHighPos, this._sharedGeo.pineLow, this._sharedMat.snowCap, (it, d) => {
+                d.position.set(it.x + 0.08, Math.max(1.42, it.y - 0.02), it.z + 0.06);
+                d.scale.set(0.72, 0.36, 0.72);
+                d.rotation.set(0, pseudoRand(it.tx, it.ty) * Math.PI, 0);
+            }, false, true);
         }
 
-        // 8a. Verdorrte, tote Bäume im trockenen Ödland („lebendig, aber auch tot zugleich“)
+        // 8a. Verzweigte, verdorrte tote Bäume im trockenen Ödland („lebendig, aber auch tot zugleich“)
         if (deadTreePos.length) {
+            buildInstances(deadTreePos, this._sharedGeo.pebble, this._sharedMat.deadWood, (it, d) => {
+                d.position.set(it.x, it.y + 0.04, it.z);
+                d.scale.set(1.5, 0.55, 1.5);
+                d.rotation.set(0, pseudoRand(it.tx, it.ty) * Math.PI, 0);
+            }, true, true);
             buildInstances(deadTreePos, this._sharedGeo.deadTrunk, this._sharedMat.deadWood, (it, d) => {
                 const s = 0.85 + pseudoRand(it.tx, it.ty) * 0.45;
                 d.position.set(it.x, it.y + 0.34 * s, it.z);
                 d.scale.set(s, s, s);
                 d.rotation.set((pseudoRand(it.tx, 5) - 0.5) * 0.28, pseudoRand(it.tx, it.ty) * Math.PI, (pseudoRand(it.ty, 9) - 0.5) * 0.24);
             }, true, true);
-            buildInstances(deadTreePos, this._sharedGeo.deadTrunk, this._sharedMat.deadWood, (it, d) => {
-                const ang = pseudoRand(it.ty, it.tx) * Math.PI * 2;
-                d.position.set(it.x + Math.sin(ang) * 0.11, it.y + 0.56, it.z + Math.cos(ang) * 0.11);
-                d.scale.set(0.52, 0.56, 0.52);
-                d.rotation.set(0.78, ang, 0.35);
-            }, true, true);
+            for (let bIdx = 0; bIdx < 3; bIdx++) {
+                buildInstances(deadTreePos, this._sharedGeo.deadTrunk, this._sharedMat.deadWood, (it, d) => {
+                    const ang = pseudoRand(it.ty, it.tx) * Math.PI * 2 + (bIdx * Math.PI * 2) / 3;
+                    const hOff = 0.48 + bIdx * 0.07;
+                    d.position.set(it.x + Math.sin(ang) * 0.13, it.y + hOff, it.z + Math.cos(ang) * 0.13);
+                    d.scale.set(0.45, 0.52 - bIdx * 0.06, 0.45);
+                    d.rotation.set(0.76 + bIdx * 0.08, ang, 0.32);
+                }, true, true);
+            }
         }
 
         // 8b. Lebende biomspezifische Low-Poly-Bäume
@@ -1316,11 +1423,11 @@ class World3DController {
                     d.scale.set(0.8, 1.9, 0.8);
                     d.rotation.set(0.08, pseudoRand(it.tx, it.ty) * Math.PI, 0);
                 }, true, true);
-                for (let f = 0; f < 4; f++) {
-                    const ang = (f * Math.PI) / 2;
+                for (let f = 0; f < 6; f++) {
+                    const ang = (f * Math.PI) / 3;
                     buildInstances(treePos, this._sharedGeo.palmLeaf, foliageMat, (it, d) => {
                         const baseRot = pseudoRand(it.tx, it.ty) * Math.PI + ang;
-                        d.position.set(it.x + Math.sin(baseRot) * 0.24, it.y + 0.92, it.z + Math.cos(baseRot) * 0.24);
+                        d.position.set(it.x + Math.sin(baseRot) * 0.25, it.y + 0.92, it.z + Math.cos(baseRot) * 0.25);
                         d.scale.set(1, 1, 0.4);
                         d.rotation.set(0.95, baseRot, 0);
                     }, true, true);
@@ -1336,6 +1443,20 @@ class World3DController {
                     d.position.set(it.x, it.y + 0.85, it.z);
                     d.scale.set(s, s * 0.7, s);
                     d.rotation.set(0, pseudoRand(it.tx, it.ty) * Math.PI, 0);
+                }, true, true);
+                buildInstances(treePos, this._sharedGeo.canopyRound, foliageMat, (it, d) => {
+                    const ang = pseudoRand(it.ty, it.tx) * Math.PI * 2;
+                    const s = 0.48 + pseudoRand(it.tx, 3) * 0.22;
+                    d.position.set(it.x + Math.cos(ang) * 0.18, it.y + 0.74, it.z + Math.sin(ang) * 0.18);
+                    d.scale.set(s, s * 0.72, s);
+                    d.rotation.set(0, ang, 0);
+                }, true, true);
+                buildInstances(treePos, this._sharedGeo.canopyRound, foliageMat, (it, d) => {
+                    const ang = pseudoRand(it.ty, it.tx) * Math.PI * 2 + 2.4;
+                    const s = 0.42 + pseudoRand(it.ty, 7) * 0.18;
+                    d.position.set(it.x + Math.cos(ang) * 0.16, it.y + 1.02, it.z + Math.sin(ang) * 0.16);
+                    d.scale.set(s, s * 0.75, s);
+                    d.rotation.set(0, ang, 0);
                 }, true, true);
             } else if (biome === 'jungle' || biome === 'swamp') {
                 buildInstances(treePos, this._sharedGeo.trunk, this._sharedMat.trunk, (it, d) => {
@@ -2176,21 +2297,82 @@ class World3DController {
 
         if (campHere) {
             const cg = new THREE.Group();
-            const tent = new THREE.Mesh(
-                new THREE.ConeGeometry(0.55, 0.65, 4),
-                new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.85, flatShading: true })
-            );
+            const tentMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.85, flatShading: true });
+            const canvasMat = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.88, flatShading: true });
+            const tent = new THREE.Mesh(new THREE.ConeGeometry(0.56, 0.68, 4), canvasMat);
             tent.rotation.y = Math.PI / 4;
-            tent.position.y = 0.33;
+            tent.position.set(-0.08, 0.34, -0.06);
             tent.castShadow = true;
-            cg.add(tent);
+            const ridge = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.72, 5), tentMat);
+            ridge.position.set(-0.08, 0.42, -0.06);
+            const entry = new THREE.Mesh(
+                new THREE.ConeGeometry(0.22, 0.42, 3),
+                new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.95 })
+            );
+            entry.position.set(-0.08, 0.21, 0.19);
+            const bedroll = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.075, 0.075, 0.36, 7),
+                new THREE.MeshStandardMaterial({ color: 0x3f6212, roughness: 0.9 })
+            );
+            bedroll.rotation.z = Math.PI / 2;
+            bedroll.position.set(-0.08, 0.075, 0.32);
+
+            const crate = new THREE.Mesh(
+                new THREE.BoxGeometry(0.32, 0.24, 0.24),
+                new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.82, flatShading: true })
+            );
+            crate.position.set(-0.46, 0.12, 0.18);
+            crate.rotation.y = 0.28;
+            crate.castShadow = true;
+            const crateBand = new THREE.Mesh(
+                new THREE.BoxGeometry(0.06, 0.25, 0.25),
+                new THREE.MeshStandardMaterial({ color: 0xeab308, metalness: 0.55, roughness: 0.4 })
+            );
+            crateBand.position.copy(crate.position);
+            crateBand.rotation.y = 0.28;
+
+            // Steinkreis-Lagerfeuer + gekreuzte Holzscheite + Koch-Dreibein + 2-Schicht-Flamme
+            const stoneMat = new THREE.MeshStandardMaterial({ color: 0x57534e, roughness: 0.92, flatShading: true });
+            const fx = 0.42, fz = 0.36;
+            for (let s = 0; s < 6; s++) {
+                const a = (s * Math.PI * 2) / 6;
+                const stn = new THREE.Mesh(new THREE.DodecahedronGeometry(0.065, 0), stoneMat);
+                stn.position.set(fx + Math.cos(a) * 0.18, 0.04, fz + Math.sin(a) * 0.18);
+                cg.add(stn);
+            }
+            const logMat = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.95 });
+            for (const rY of [0.55, -0.55]) {
+                const lg = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.036, 0.28, 5), logMat);
+                lg.rotation.set(Math.PI / 2, 0, rY);
+                lg.position.set(fx, 0.05, fz);
+                cg.add(lg);
+            }
+            const tripodMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.5 });
+            for (let t = 0; t < 3; t++) {
+                const a = (t * Math.PI * 2) / 3 + 0.3;
+                const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.018, 0.52, 5), tripodMat);
+                leg.position.set(fx + Math.cos(a) * 0.11, 0.24, fz + Math.sin(a) * 0.11);
+                leg.rotation.set(Math.sin(a) * 0.38, 0, -Math.cos(a) * 0.38);
+                cg.add(leg);
+            }
+            const pot = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.09, 0.07, 0.11, 8),
+                new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, roughness: 0.45 })
+            );
+            pot.position.set(fx, 0.32, fz);
 
             const flame = new THREE.Mesh(
-                new THREE.OctahedronGeometry(0.16, 0),
-                new THREE.MeshStandardMaterial({ color: 0xfb923c, emissive: 0xf97316, emissiveIntensity: 1.8 })
+                new THREE.OctahedronGeometry(0.14, 0),
+                new THREE.MeshStandardMaterial({ color: 0xfb923c, emissive: 0xf97316, emissiveIntensity: 1.85 })
             );
-            flame.position.set(0.42, 0.22, 0.36);
-            cg.add(flame);
+            flame.position.set(fx, 0.18, fz);
+            const flameCore = new THREE.Mesh(
+                new THREE.OctahedronGeometry(0.08, 0),
+                new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 2.1 })
+            );
+            flameCore.position.set(0, -0.02, 0);
+            flame.add(flameCore);
+            cg.add(tent, ridge, entry, bedroll, crate, crateBand, pot, flame);
             this.entityCache.campFlames.push(flame);
 
             const hLift = this._sampleTerrainHeight(st.camp.x + 0.5, st.camp.y + 0.5, game);
@@ -3678,6 +3860,47 @@ class World3DController {
                 crown.position.set(tx, 0.15, tz);
                 stageGroup.add(trunk, crown);
             }
+        } else if (biome === 'desert') {
+            const cactusMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.85, flatShading: true });
+            const cac = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.92, 6), cactusMat);
+            cac.userData.arenaProp = 'desert';
+            cac.position.set(-1.52, -0.44, -0.62);
+            const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.34, 6), cactusMat);
+            arm.userData.arenaProp = 'desert';
+            arm.position.set(-1.36, -0.36, -0.62);
+            arm.rotation.z = -0.7;
+            stageGroup.add(cac, arm);
+        } else {
+            // Ödland / Gebirge: verrostetes Ölfaß, schiefes Straßenschild & taktische Sandsäcke
+            const drum = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.18, 0.18, 0.46, 8),
+                new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.75, metalness: 0.35, flatShading: true })
+            );
+            drum.userData.arenaProp = 'wasteland';
+            drum.position.set(-1.50, -0.68, -0.60);
+            const signPost = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.03, 0.035, 1.02, 5),
+                new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.5 })
+            );
+            signPost.userData.arenaProp = 'wasteland';
+            signPost.position.set(1.50, -0.42, -0.62);
+            signPost.rotation.z = 0.16;
+            const signPlate = new THREE.Mesh(
+                new THREE.BoxGeometry(0.34, 0.24, 0.03),
+                new THREE.MeshStandardMaterial({ color: 0xca8a04, roughness: 0.7, flatShading: true })
+            );
+            signPlate.userData.arenaProp = 'wasteland';
+            signPlate.position.set(1.44, 0.02, -0.62);
+            signPlate.rotation.set(0, -0.35, 0.16);
+            stageGroup.add(drum, signPost, signPlate);
+        }
+        const bagMat = new THREE.MeshStandardMaterial({ color: 0x78716c, roughness: 0.95, flatShading: true });
+        for (const [bx, bz, ry] of [[-1.32, 0.36, 0.4], [1.32, 0.36, -0.4]]) {
+            const bag = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.16, 0.20), bagMat);
+            bag.userData.arenaProp = 'cover';
+            bag.position.set(bx, -0.84, bz);
+            bag.rotation.y = ry;
+            stageGroup.add(bag);
         }
     }
 

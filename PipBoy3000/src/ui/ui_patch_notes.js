@@ -32,6 +32,17 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.32',
+    datum: '2026-11-24',
+    title: 'Mehr 3D-Detailgenauigkeit: Brückengeländer, Ruinen-Trümmer, Feldlager & V.A.T.S.-Kulisse',
+    punkte: [
+      'Detailreiche 3D-Straßen & Brücken (`src/game/world3d_engine.js`, `src/game/world3d/palette.js`): Überlandstraßen (`=`) erhalten ausgerichtete gelbe Mittelstreifen, mehrteilige Rostwracks und echte Ausleger-Straßenlaternen samt Lampenschirm; Brücken (`+`) zeigen nun Querbohlen, 4 Eckpfosten und seitliche Geländer entlang der Flussachse.',
+      'Zerschossene 3D-Ruinen, Berggrate & reiche Flora (`world3d_engine.js`, `world3d/palette.js`): Oberflächen-Mauern (`#`) tragen Trümmer-Zinnen und herausragende Bewehrungsstäbe; Bergpässe (`^`) und Gipfel (`Y`) erhalten zerklüftete Schulterfelsen sowie einen zweistufigen Schneekragen; tote Bäume verzweigen sich mit Wurzelstock und 3 Ästen, lebende Ödland-Bäume mit mehrteiligen Kronenbüscheln, Wüstenpalmen mit 6 Wedeln und Uferschilf mit braunen Rohrkolben.',
+      'Vollwertiges 3D-Ödland-Feldlager (`campHere`) (`src/game/world3d_engine.js`): Das eigene Lager wächst zu einem Ensemble aus A-Frame-Zelt mit Firststange & Eingang, Schlafmatte, Vorrats-Truhe mit Messingband, 6-Steine-Lagerfeuer mit gekreuzten Scheiten, Koch-Dreibein samt Kessel und zweischichtiger flackernder Flamme.',
+      'Taktische 3D-V.A.T.S.- & Duell-Kulisse (`src/game/world3d_engine.js`): Die Kampfbühne ergänzt nun auch für Ödland/Gebirge (Ölfaß & schiefes Straßenschild) sowie Wüste (Saguaro-Kaktus) passende Arena-Requisiten samt Sandsack-Deckung am Boden.'
+    ]
+  },
+  {
     version: '15.31',
     datum: '2026-11-24',
     title: 'Individuelle 3D-POI-Wahrzeichen, Taktik-Alarm & Biom-Laufspuren',
@@ -239,7 +250,7 @@ window.GameData.RELEASED_PATCHES = [
     punkte: [
       'Kein Schwarzbild mehr nach Kampf-Reload (`src/game/game_core.js`, `src/ui/ui_render_core.js`, `src/game/game_combat.js`): Lädt ein Spielstand mit aktivem Kampf (`view === \'combat\'` und lebendem Gegner), stellt `Game.init()` den Kampf direkt im `#view-container` wieder her statt in `UI.isCombatLocked(\'map\')` hängen zu bleiben; defekte Kampfstände ohne Gegner oder bei gescheitertem Template-Load fallen sauber auf die Karte zurück.',
       'Leer-Container-Schutz in `UI.switchView` & Abbruch-Cleanup in `Combat.start`: Blockiert ein laufender Kampf den Wechsel zu einer anderen Ansicht bei leerem `#view-container`, wird automatisch die Kampf-Ansicht nachgeladen; schlägt der Kampf-Template-Aufruf fehl, wird der Kampf-Lock wieder zurückgesetzt.',
-      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.31`, `app.css?v=15.31`, `app.js?v=15.31` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
+      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.32`, `app.css?v=15.32`, `app.js?v=15.32` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
     ]
   },
   {
