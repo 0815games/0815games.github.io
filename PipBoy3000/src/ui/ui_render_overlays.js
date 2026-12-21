@@ -49,6 +49,7 @@ Object.assign(UI, {
                 UI.leaveDialog();
             }
         };
+        delete overlay.dataset.menuSubwindow;
 
         // Der Touch-Joystick gehörte bisher nur zur gleichnamigen Funktion in
         // ui_render_core.js - und die wird von dieser Fassung überschrieben.
@@ -91,6 +92,7 @@ Object.assign(UI, {
         
         const overlay = this.els.dialog || document.getElementById('ui-dialog-overlay');
         if(overlay) {
+            delete overlay.dataset.menuSubwindow;
             overlay.style.display = 'none';
             overlay.innerHTML = ''; 
         }
@@ -593,7 +595,7 @@ Object.assign(UI, {
                 actionHtml = `<span class="text-[10px] font-mono text-green-700 border border-green-900/60 px-2 py-0.5 shrink-0">${t.hasLvl ? 'MATERIAL FEHLT' : `AB LVL ${t.reqLvl}`}</span>`;
             }
             return `
-                <div class="border ${t.isEquipped ? 'border-[#39ff14] bg-green-950/30' : (t.canBuild ? 'border-cyan-600/80 bg-black/70' : 'border-green-900/60 bg-black/45 opacity-85')} p-2 flex flex-col gap-1">
+                <div data-bp-preview="${t.id}" class="border ${t.isEquipped ? 'border-[#39ff14] bg-green-950/30' : (t.canBuild ? 'border-cyan-600/80 bg-black/70' : 'border-green-900/60 bg-black/45 opacity-85')} p-2 flex flex-col gap-1">
                     <div class="flex items-center justify-between gap-2">
                         <div class="flex items-center gap-2 min-w-0">
                             ${UI.itemSymbol(t.id, 'back', 'klein')}
@@ -611,6 +613,7 @@ Object.assign(UI, {
             `;
         }).join('');
 
+        const bp3dOn = Boolean(typeof window !== 'undefined' && window.World3D && window.World3D.isEnabled && window.World3D.isEnabled());
         box.innerHTML = `
             <div class="flex items-center justify-between border-b border-green-800 pb-2">
                 <div>
@@ -619,6 +622,15 @@ Object.assign(UI, {
                 </div>
                 <button type="button" onclick="UI.leaveDialog()" class="action-button pip-header-btn border-red-700 text-red-400" aria-label="Rucksack-System schließen">✕</button>
             </div>
+            ${bp3dOn ? `
+            <div class="border border-green-700/80 bg-[#020c03] rounded p-2 flex items-center gap-3 shrink-0">
+                <div id="backpack-3d-stage" class="w-24 h-20 shrink-0 border border-green-800/80 bg-black rounded overflow-hidden"></div>
+                <div class="min-w-0 flex-1">
+                    <div class="text-[10px] font-mono text-cyan-400 tracking-widest uppercase">🔮 3D-RUCKSACK-SCANNER</div>
+                    <div id="backpack-3d-label" class="text-base font-vt323 font-bold text-[#39ff14] truncate">${eqName || tiers[0]?.name || 'Rucksack-Gestell'}</div>
+                    <div id="backpack-3d-sub" class="text-[11px] font-mono text-green-400/85 truncate">Überfahre eine Ausbaustufe für 3D-Vergleich</div>
+                </div>
+            </div>` : ''}
             <div class="flex flex-wrap gap-1 text-[10px] font-mono">${breakdownChips}</div>
             ${activeBpHtml}
             <div class="text-[10px] font-mono text-cyan-300/90">💡 Direkter Ausbau übernimmt +1..+5 Upgrades und eingebaute Mods automatisch vom angelegten Rucksack!</div>
@@ -629,6 +641,31 @@ Object.assign(UI, {
         `;
 
         overlay.appendChild(box);
+
+        if (bp3dOn && typeof window.World3D.ensureReadyForPreview === 'function') {
+            const bpStage = document.getElementById('backpack-3d-stage');
+            const bpLabel = document.getElementById('backpack-3d-label');
+            const bpSub = document.getElementById('backpack-3d-sub');
+            const showBp3d = (bpId, invObj = null, tierMeta = null) => {
+                if (!bpStage || !bpId) return;
+                const def = (Game.items && Game.items[bpId]) || { id: bpId, type: 'back', name: tierMeta?.name || bpId };
+                if (bpLabel) bpLabel.textContent = (invObj?.props?.name) || def.name || bpId;
+                if (bpSub) bpSub.textContent = tierMeta ? `Tier ${tierMeta.tier} (${tierMeta.branch}) · +${tierMeta.slots} Plätze` : `Angelegter Rucksack (+${upgLvl})`;
+                window.World3D.ensureReadyForPreview(bpStage, { ...def, id: bpId, type: 'back' }, invObj);
+            };
+            if (eqBp && eqBp.id) {
+                showBp3d(eqBp.id, eqBp, tiers.find(t => t.id === eqBp.id) || null);
+            } else if (tiers[0]) {
+                showBp3d(tiers[0].id, null, tiers[0]);
+            }
+            box.querySelectorAll('[data-bp-preview]').forEach(row => {
+                const bpId = row.getAttribute('data-bp-preview');
+                const tMeta = tiers.find(t => t.id === bpId);
+                row.addEventListener('mouseenter', () => {
+                    showBp3d(bpId, eqBp && eqBp.id === bpId ? eqBp : null, tMeta);
+                });
+            });
+        }
 
         const upgBtn = box.querySelector('[data-bp-upgrade]');
         if (upgBtn) {
@@ -784,7 +821,8 @@ Object.assign(UI, {
             <div class="absolute bottom-1 right-1 w-3 h-3 border-b-2 border-r-2 border-yellow-300 pointer-events-none"></div>
             <div class="text-yellow-500 font-bold tracking-[0.28em] text-[10px] uppercase mb-1 ${animOn ? 'animate-pulse' : ''}">★ VAULT-TEC BEFÖRDERUNG ★</div>
             <div class="text-3xl sm:text-4xl font-bold text-yellow-300 tracking-[0.18em] uppercase drop-shadow-[0_0_14px_rgba(250,204,21,0.85)]">LEVEL UP!</div>
-            <div class="text-2xl font-bold text-[#39ff14] tracking-widest mt-1 mb-3 drop-shadow-[0_0_10px_rgba(57,255,20,0.7)]">STUFE ${lvl} ERREICHT</div>
+            <div class="text-2xl font-bold text-[#39ff14] tracking-widest mt-1 mb-2.5 drop-shadow-[0_0_10px_rgba(57,255,20,0.7)]">STUFE ${lvl} ERREICHT</div>
+            <div id="levelup-3d-stage" class="hidden w-full h-28 mb-2.5 border border-yellow-600/70 bg-black/90 rounded overflow-hidden"></div>
             <div class="flex flex-col gap-1.5 py-2.5 px-3 border-y border-yellow-700/60 bg-yellow-950/20 font-mono text-xs">
                 <div class="text-yellow-300 font-bold">✨ +${statPts} S.P.E.C.I.A.L.-PUNKT${statPts > 1 ? 'E' : ''}</div>
                 ${perkPts > 0 ? `<div class="text-cyan-300 font-bold">🌟 +${perkPts} PERK-PUNKT${perkPts > 1 ? 'E' : ''} FREIGESCHALTET!</div>` : ''}
@@ -794,9 +832,18 @@ Object.assign(UI, {
         `;
         container.appendChild(card);
 
+        const lvlStage = card.querySelector('#levelup-3d-stage');
+        if (lvlStage && typeof window !== 'undefined' && window.World3D && typeof window.World3D.isEnabled === 'function' && window.World3D.isEnabled() && typeof window.World3D.ensureReadyForScene === 'function') {
+            lvlStage.classList.remove('hidden');
+            window.World3D.ensureReadyForScene(lvlStage, { kind: 'char', subView: 'levelup' }, (typeof Game !== 'undefined' && Game.state) ? Game.state : null);
+        }
+
         this._levelUpDismissTimer = setTimeout(() => {
             card.classList.add('opacity-0', 'scale-95', '-translate-y-2');
             setTimeout(() => {
+                if (lvlStage && !lvlStage.classList.contains('hidden') && typeof window !== 'undefined' && window.World3D && typeof window.World3D.unmountScene === 'function') {
+                    window.World3D.unmountScene(lvlStage);
+                }
                 if (card.parentElement) card.remove();
                 if (container && container.childElementCount === 0) container.remove();
             }, 500);
@@ -827,6 +874,7 @@ Object.assign(UI, {
             this.schliesseMenueUndUnterfenster('ui-dialog-overlay');
         }
         const overlay = this.restoreOverlay();
+        overlay.dataset.menuSubwindow = '1';
         overlay.style.display = 'flex';
         if(Game.state) Game.state.inDialog = true;
         this._trapEscKey();
@@ -1598,6 +1646,18 @@ Object.assign(UI, {
                     ? `Stufe ${Game.state.lvl || 1} · ${chron.kills} Kills · ${chron.bossesKilled} Bosse · ${chron.badgesUnlocked}/${chron.badgesTotal} Abzeichen · ${chron.seal.label}${hcTag}`
                     : `Stufe ${Game.state.lvl || 1} · ${Game.state.kills || 0} Kills${hcTag}`;
                 chronBox.append(cLine, sLine);
+
+                let goStage = box.querySelector('#gameover-3d-stage');
+                if (!goStage) {
+                    goStage = document.createElement('div');
+                    goStage.id = 'gameover-3d-stage';
+                    goStage.className = 'hidden w-full h-36 mb-4 border border-red-700/80 bg-black/90 rounded overflow-hidden';
+                    box.insertBefore(goStage, chronBox);
+                }
+                if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.isEnabled === 'function' && window.World3D.isEnabled() && typeof window.World3D.ensureReadyForScene === 'function') {
+                    goStage.classList.remove('hidden');
+                    window.World3D.ensureReadyForScene(goStage, { kind: 'char', subView: 'gameover' }, Game.state);
+                }
             }
         }
         if(typeof Network !== 'undefined' && Game && Game.state) Network.registerDeath(Game.state);

@@ -812,16 +812,17 @@ Object.assign(UI, {
 
         const box = document.createElement('div');
         box.id = 'minigame-trainer-modal';
-        box.className = 'bg-black border-2 border-green-500 p-4 sm:p-5 shadow-[0_0_25px_rgba(57,255,20,0.4)] max-w-lg w-full max-h-[85vh] overflow-y-auto pointer-events-auto font-mono';
+        box.className = 'bg-black border-2 border-green-500 p-4 sm:p-5 shadow-[0_0_25px_rgba(57,255,20,0.4)] max-w-lg w-full max-h-[85vh] overflow-y-auto overflow-x-hidden overscroll-contain box-border pointer-events-auto font-mono';
+        box.style.touchAction = 'pan-y';
         box.onclick = (e) => e.stopPropagation();
 
         const rowsHtml = catalog.map(m => {
             const done = Boolean(trained[m.id]);
             return `
-                <div class="flex items-center justify-between gap-2 border ${done ? 'border-green-500 bg-green-950/30' : 'border-green-900 bg-black/80'} p-2.5">
-                    <div class="min-w-0 text-left">
-                        <div class="flex items-center gap-2 text-sm font-bold ${done ? 'text-[#39ff14]' : 'text-green-200'}">
-                            <span>${m.icon}</span>
+                <div class="flex items-center justify-between gap-2 w-full min-w-0 border ${done ? 'border-green-500 bg-green-950/30' : 'border-green-900 bg-black/80'} p-2.5 overflow-hidden">
+                    <div class="flex-1 min-w-0 text-left overflow-hidden">
+                        <div class="flex items-center gap-2 text-sm font-bold ${done ? 'text-[#39ff14]' : 'text-green-200'} min-w-0">
+                            <span class="shrink-0">${m.icon}</span>
                             <span class="truncate">${m.name}</span>
                             ${done ? '<span class="text-[10px] px-1.5 py-0.5 bg-green-900/70 border border-green-500 text-[#39ff14] shrink-0">✔ GEÜBT</span>' : ''}
                         </div>

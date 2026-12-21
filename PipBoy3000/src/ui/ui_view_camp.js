@@ -509,6 +509,11 @@ Object.assign(UI, {
         this._clearCookRitualTimer();
         const stage = document.getElementById('camp-cook-stage');
         if (stage) stage.classList.add('hidden');
+        const cook3d = document.getElementById('camp-cook-3d-stage');
+        if (cook3d) cook3d.classList.add('hidden');
+        if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.unmountPreview === 'function') {
+            window.World3D.unmountPreview();
+        }
         this._cookRitualActive = false;
         this.renderCamp(true);
     },
@@ -556,8 +561,9 @@ Object.assign(UI, {
         const card = document.getElementById('camp-cook-stage-card');
         const badge = document.getElementById('camp-cook-badge');
         const art = document.getElementById('camp-cook-art');
+        const cook3d = document.getElementById('camp-cook-3d-stage');
+        const is3d = Boolean(typeof window !== 'undefined' && window.World3D && window.World3D.isEnabled && window.World3D.isEnabled());
         if (art) {
-            const is3d = Boolean(typeof window !== 'undefined' && window.World3D && window.World3D.isEnabled && window.World3D.isEnabled());
             art.classList.toggle('hidden', is3d);
         }
         const itemIcon = document.getElementById('camp-cook-item-icon');
@@ -570,6 +576,20 @@ Object.assign(UI, {
         const meta = this.COOKING_METHODS[methodKey] || this.COOKING_METHODS.grill;
         const targetItem = Game.items[recipe.out] || {};
         const burnPct = Math.round(Game.getCookingBurnChance(recipe) * 100);
+
+        if (cook3d) {
+            if (is3d && typeof window.World3D.ensureReadyForPreview === 'function') {
+                cook3d.classList.remove('hidden');
+                window.World3D.ensureReadyForPreview(cook3d, {
+                    id: `cooking_${methodKey}`,
+                    name: meta.badge,
+                    __cookingPreview: true,
+                    cookMethod: methodKey === 'stew' ? 'kettle' : (methodKey === 'boil' ? 'kettle' : methodKey)
+                });
+            } else {
+                cook3d.classList.add('hidden');
+            }
+        }
 
         const reducedMotion = typeof document !== 'undefined' && (
             document.body?.classList?.contains('reduced-fx') ||
@@ -643,6 +663,7 @@ Object.assign(UI, {
         const card = document.getElementById('camp-cook-stage-card');
         const badge = document.getElementById('camp-cook-badge');
         const art = document.getElementById('camp-cook-art');
+        const cook3d = document.getElementById('camp-cook-3d-stage');
         const itemIcon = document.getElementById('camp-cook-item-icon');
         const title = document.getElementById('camp-cook-title');
         const subtitle = document.getElementById('camp-cook-subtitle');
@@ -650,10 +671,21 @@ Object.assign(UI, {
         const actions = document.getElementById('camp-cook-actions');
 
         const outDef = Game.items[res.outId] || {};
+        const is3d = Boolean(typeof window !== 'undefined' && window.World3D && window.World3D.isEnabled && window.World3D.isEnabled());
         const hasImg = typeof window !== 'undefined' && Array.isArray(window.GameData?.itemBilder) && window.GameData.itemBilder.includes(res.outId);
 
+        if (art) art.classList.toggle('hidden', is3d);
+        if (cook3d) {
+            if (is3d && typeof window.World3D.ensureReadyForPreview === 'function') {
+                cook3d.classList.remove('hidden');
+                window.World3D.ensureReadyForPreview(cook3d, { ...outDef, id: res.outId });
+            } else {
+                cook3d.classList.add('hidden');
+            }
+        }
+
         if (itemIcon) {
-            if (hasImg) {
+            if (hasImg && !is3d) {
                 itemIcon.src = `img/items/${res.outId}.png`;
                 itemIcon.classList.remove('hidden');
             } else {
@@ -729,6 +761,10 @@ Object.assign(UI, {
             const closeBtn = document.getElementById('camp-cook-close-btn');
             if (closeBtn) closeBtn.onclick = () => {
                 if (stage) stage.classList.add('hidden');
+                if (cook3d) cook3d.classList.add('hidden');
+                if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.unmountPreview === 'function') {
+                    window.World3D.unmountPreview();
+                }
             };
         }
         return res;

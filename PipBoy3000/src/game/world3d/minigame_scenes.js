@@ -160,6 +160,7 @@ export function buildMinigameSceneContent(root, opts = {}) {
             const die = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 0.42), dieMat);
             die.position.set(-0.68 + i * 0.68, 0.32, 0);
             die.castShadow = true;
+            die.userData.mgAction = { type: 'dice', label: 'WÜRFELN' };
             root.add(die);
             diceMeshes.push(die);
         }
@@ -234,9 +235,11 @@ export function buildMinigameSceneContent(root, opts = {}) {
         const buttons = [];
         for (let r = 0; r < 3; r++) {
             for (let c = 0; c < 3; c++) {
+                const idx = r * 3 + c;
                 const btnMat = new THREE.MeshStandardMaterial({ color: 0x064e3b, emissive: 0x39ff14, emissiveIntensity: 0.15, flatShading: true });
                 const btn = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.16, 0.32), btnMat);
                 btn.position.set(-0.42 + c * 0.42, 0.40 - (r - 1) * 0.08, -0.36 + r * 0.38);
+                btn.userData.mgAction = { type: 'memory', index: idx, label: `TASTE ${idx + 1}` };
                 root.add(btn);
                 buttons.push(btn);
             }
@@ -273,16 +276,60 @@ export function buildMinigameSceneContent(root, opts = {}) {
             const grid = Array.isArray(s?.grid) ? s.grid : [];
             const size = grid.length || 3;
             const spacing = 1.35 / size;
+            const curR = Number(s?.cursorR ?? -1);
+            const curC = Number(s?.cursorC ?? -1);
+            const basePorts = {
+                straight: [1, 0, 1, 0],
+                corner: [1, 1, 0, 0],
+                tee: [1, 1, 1, 0],
+                cross: [1, 1, 1, 1]
+            };
             for (let r = 0; r < size; r++) {
                 for (let c = 0; c < size; c++) {
                     const tile = grid[r]?.[c];
                     const powered = Boolean(tile?.powered);
+                    const isCursor = r === curR && c === curC;
                     const col = powered ? 0x39ff14 : 0x166534;
-                    const node = new THREE.Mesh(
-                        new THREE.BoxGeometry(spacing * 0.72, 0.10, spacing * 0.72),
-                        new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: powered ? 1.2 : 0.15, flatShading: true })
-                    );
-                    node.position.set((c - (size - 1) / 2) * spacing, 0, (r - (size - 1) / 2) * spacing);
+                    const padMat = new THREE.MeshStandardMaterial({
+                        color: isCursor ? 0x422006 : 0x09131c,
+                        emissive: isCursor ? 0xfacc15 : 0x052e16,
+                        emissiveIntensity: isCursor ? 0.55 : 0.2,
+                        flatShading: true
+                    });
+                    const pipeMat = new THREE.MeshStandardMaterial({
+                        color: col,
+                        emissive: col,
+                        emissiveIntensity: powered ? 1.35 : 0.2,
+                        flatShading: true
+                    });
+                    const mgAction = { type: 'wiring', r, c, label: `LEITUNG ${r + 1}/${c + 1} DREHEN` };
+                    const node = new THREE.Mesh(new THREE.CylinderGeometry(spacing * 0.15, spacing * 0.15, 0.10, 8), pipeMat);
+                    node.position.set((c - (size - 1) / 2) * spacing, 0.05, (r - (size - 1) / 2) * spacing);
+                    node.userData.mgAction = mgAction;
+
+                    const pad = new THREE.Mesh(new THREE.BoxGeometry(spacing * 0.82, 0.07, spacing * 0.82), padMat);
+                    pad.position.y = -0.05;
+                    pad.userData.mgAction = mgAction;
+                    node.add(pad);
+
+                    const base = basePorts[tile?.kind] || [1, 0, 1, 0];
+                    const rot = ((Number(tile?.rot) || 0) % 4 + 4) % 4;
+                    const ports = [base[(4 - rot) % 4], base[(5 - rot) % 4], base[(6 - rot) % 4], base[(7 - rot) % 4]];
+                    const armSpecs = [
+                        [0, -spacing * 0.22, 0.12, spacing * 0.42],
+                        [spacing * 0.22, 0, spacing * 0.42, 0.12],
+                        [0, spacing * 0.22, 0.12, spacing * 0.42],
+                        [-spacing * 0.22, 0, spacing * 0.42, 0.12]
+                    ];
+                    ports.forEach((on, dirIdx) => {
+                        if (!on) return;
+                        const [ax, az, aw, ad] = armSpecs[dirIdx];
+                        const arm = new THREE.Mesh(new THREE.BoxGeometry(aw, 0.08, ad), pipeMat);
+                        arm.position.set(ax, 0, az);
+                        arm.userData.mgAction = mgAction;
+                        node.add(arm);
+                    });
+
                     cellsGroup.add(node);
                 }
             }
@@ -309,6 +356,7 @@ export function buildMinigameSceneContent(root, opts = {}) {
         );
         dial.rotation.z = Math.PI / 2;
         dial.position.set((i - (digitsCount - 1) / 2) * 0.42, 0.68, 0.08);
+        dial.userData.mgAction = { type: 'safecracker', index: i, label: `WALZE ${i + 1} +1` };
         root.add(dial);
         dials.push(dial);
     }

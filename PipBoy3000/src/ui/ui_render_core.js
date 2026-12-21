@@ -335,28 +335,32 @@ Object.assign(UI, {
             else this.els.btnMenu.classList.remove('alert-glow-yellow');
         }
 
-        const inCombat = this.isCombatActive();
-        if (this._lastCombatLockSig !== inCombat) {
-            this._lastCombatLockSig = inCombat;
+        const lockReason = typeof this.getMenuLockReason === 'function' ? this.getMenuLockReason() : null;
+        const menuLocked = Boolean(lockReason);
+        const lockSig = `${lockReason || ''}`;
+        if (this._lastMenuLockSig !== lockSig) {
+            this._lastMenuLockSig = lockSig;
+            this._lastCombatLockSig = this.isCombatActive();
             [
                 this.els.btnWiki, this.els.btnMap, this.els.btnChar, this.els.btnQuests,
                 this.els.btnLogout, this.els.btnInv,
                 typeof document !== 'undefined' ? document.getElementById('btn-friends') : null,
                 typeof document !== 'undefined' ? document.getElementById('btn-menu-save') : null,
                 typeof document !== 'undefined' ? document.getElementById('btn-highscores-game') : null,
-                typeof document !== 'undefined' ? document.getElementById('btn-patch-notes') : null
+                typeof document !== 'undefined' ? document.getElementById('btn-patch-notes') : null,
+                typeof document !== 'undefined' ? document.getElementById('btn-settings') : null
             ].forEach(btn => {
                 if (!btn) return;
-                btn.disabled = inCombat;
-                btn.classList.toggle('combat-locked', inCombat);
-                if (inCombat) btn.setAttribute('aria-disabled', 'true');
+                btn.disabled = menuLocked;
+                btn.classList.toggle('combat-locked', menuLocked);
+                if (menuLocked) btn.setAttribute('aria-disabled', 'true');
                 else btn.removeAttribute('aria-disabled');
             });
             if (this.els.headerCharInfo) {
-                this.els.headerCharInfo.classList.toggle('combat-locked', inCombat);
-                if (inCombat) {
+                this.els.headerCharInfo.classList.toggle('combat-locked', menuLocked);
+                if (menuLocked) {
                     this.els.headerCharInfo.setAttribute('aria-disabled', 'true');
-                    this.els.headerCharInfo.title = 'Im Kampf gesperrt';
+                    this.els.headerCharInfo.title = lockReason === 'combat' ? 'Im Kampf gesperrt' : 'Während aktiver Interaktion gesperrt';
                 } else {
                     this.els.headerCharInfo.removeAttribute('aria-disabled');
                     this.els.headerCharInfo.title = 'Charakter öffnen';
@@ -364,8 +368,8 @@ Object.assign(UI, {
             }
             const valPlayers = typeof document !== 'undefined' ? document.getElementById('val-players') : null;
             if (valPlayers) {
-                valPlayers.classList.toggle('combat-locked', inCombat);
-                if (inCombat) valPlayers.setAttribute('aria-disabled', 'true');
+                valPlayers.classList.toggle('combat-locked', menuLocked);
+                if (menuLocked) valPlayers.setAttribute('aria-disabled', 'true');
                 else valPlayers.removeAttribute('aria-disabled');
             }
         }
@@ -464,6 +468,57 @@ Object.assign(UI, {
         return true;
     },
 
+    getMenuLockReason: function() {
+        if (typeof Game === 'undefined' || !Game.state) return null;
+        if (this.isCombatActive()) return 'combat';
+        if (typeof document !== 'undefined') {
+            if (document.getElementById('vault-anim-layer') || document.getElementById('city-anim-layer')) {
+                return 'cinematic';
+            }
+            const diceOv = document.getElementById('dice-overlay');
+            if (diceOv && !diceOv.classList.contains('hidden')) return 'minigame';
+        }
+        const mgViews = ['hacking', 'lockpicking', 'defusal', 'memory', 'wiring', 'safecracker'];
+        if ((typeof MiniGames !== 'undefined' && MiniGames.active) || mgViews.includes(Game.state.view)) {
+            return 'minigame';
+        }
+        if (Game.state.inDialog) {
+            const dlg = typeof document !== 'undefined' ? document.getElementById('ui-dialog-overlay') : null;
+            const manual = typeof document !== 'undefined' ? document.getElementById('manual-overlay') : null;
+            const patch = typeof document !== 'undefined' ? document.getElementById('patch-notes-overlay') : null;
+            const bug = typeof document !== 'undefined' ? document.getElementById('bug-report-overlay') : null;
+            const isSystemSubwindow = Boolean(
+                (dlg && dlg.style.display !== 'none' && dlg.dataset && dlg.dataset.menuSubwindow === '1') ||
+                (manual && !manual.classList.contains('hidden') && manual.style.display !== 'none') ||
+                (patch && !patch.classList.contains('hidden') && patch.style.display !== 'none') ||
+                bug
+            );
+            if (!isSystemSubwindow) return 'dialog';
+        }
+        if (Game.state.isGameOver || Game.state.view === 'dead') return 'dead';
+        return null;
+    },
+
+    isMenuLocked: function(targetView) {
+        const reason = this.getMenuLockReason();
+        if (!reason) return false;
+        if (reason === 'combat' && (targetView === 'combat' || targetView === 'dead')) return false;
+        if (reason === 'dead' && targetView === 'dead') return false;
+        return true;
+    },
+
+    notifyMenuLocked: function() {
+        const reason = this.getMenuLockReason();
+        if (reason === 'combat') return this.notifyCombatLocked();
+        const msg = reason === 'minigame'
+            ? '⛔ Während des Minispiels gesperrt — erst beenden oder [ESC]!'
+            : (reason === 'cinematic'
+                ? '⛔ Während der Szene gesperrt!'
+                : '⛔ Während einer Interaktion gesperrt — erst Dialog beenden!');
+        if (typeof this.log === 'function') this.log(msg, 'text-yellow-400');
+        if (typeof this.schliesseMenue === 'function') this.schliesseMenue();
+    },
+
     notifyCombatLocked: function() {
         if (typeof Combat !== 'undefined' && typeof Combat.log === 'function') {
             Combat.log('⛔ Im Kampf gesperrt — erst besiegen oder [ESC] Flucht!', 'text-yellow-400');
@@ -478,6 +533,10 @@ Object.assign(UI, {
         const target = (Game.state && Game.state.view === name) ? 'map' : name;
         if (this.isCombatLocked(target)) {
             this.notifyCombatLocked();
+            return false;
+        }
+        if (this.isMenuLocked(target)) {
+            this.notifyMenuLocked();
             return false;
         }
         if(Game.state.view === name) {
@@ -553,6 +612,9 @@ Object.assign(UI, {
             this.toggleControls(true);
             this.updateButtonStates(name);
             this.update(true);
+            if (typeof Tutorial !== 'undefined' && Tutorial.offen && !Tutorial.aktionLaeuft && typeof Tutorial.pruefen === 'function') {
+                Tutorial.pruefen();
+            }
             if (typeof this.refreshSocialNoticeNow === 'function') this.refreshSocialNoticeNow();
             if (typeof this.flushPendingLevelUp === 'function') this.flushPendingLevelUp();
             return;
@@ -565,12 +627,12 @@ Object.assign(UI, {
             if (!sceneViews.has(name) && typeof window.World3D.unmountScene === 'function') window.World3D.unmountScene();
         }
 
-        if(name === 'hacking') { this.renderHacking(); Game.state.view = name; return; }
-        if(name === 'lockpicking') { this.renderLockpicking(true); Game.state.view = name; return; }
-        if(name === 'defusal') { this.renderDefusal(); Game.state.view = name; return; }
-        if(name === 'memory') { this.renderMemory(); Game.state.view = name; return; }
-        if(name === 'wiring') { this.renderWiring(); Game.state.view = name; return; }
-        if(name === 'safecracker') { this.renderSafecracker(); Game.state.view = name; return; }
+        if(name === 'hacking') { this.renderHacking(); Game.state.view = name; this.updateButtonStates(name); this.update(true); return; }
+        if(name === 'lockpicking') { this.renderLockpicking(true); Game.state.view = name; this.updateButtonStates(name); this.update(true); return; }
+        if(name === 'defusal') { this.renderDefusal(); Game.state.view = name; this.updateButtonStates(name); this.update(true); return; }
+        if(name === 'memory') { this.renderMemory(); Game.state.view = name; this.updateButtonStates(name); this.update(true); return; }
+        if(name === 'wiring') { this.renderWiring(); Game.state.view = name; this.updateButtonStates(name); this.update(true); return; }
+        if(name === 'safecracker') { this.renderSafecracker(); Game.state.view = name; this.updateButtonStates(name); this.update(true); return; }
         if(name === 'ghost_city') {
             if (typeof this.renderGhostCity === 'function') this.renderGhostCity();
             Game.state.view = 'ghost_city';
@@ -632,6 +694,9 @@ Object.assign(UI, {
             
             this.updateButtonStates(name);
             this.update(true);
+            if (typeof Tutorial !== 'undefined' && Tutorial.offen && !Tutorial.aktionLaeuft && typeof Tutorial.pruefen === 'function') {
+                Tutorial.pruefen();
+            }
             if (this.DesktopDock && typeof this.DesktopDock.init === 'function') {
                 this.DesktopDock.init();
                 this.DesktopDock.render(true);
@@ -661,26 +726,30 @@ Object.assign(UI, {
         if(this.els.btnChar) this.els.btnChar.classList.toggle('active', activeName === 'char');
         if(this.els.btnInv) this.els.btnInv.classList.toggle('active', activeName === 'inventory');
         if(this.els.btnQuests) this.els.btnQuests.classList.toggle('active', activeName === 'quests');
-        const inCombat = this.isCombatActive();
+        const lockReason = typeof this.getMenuLockReason === 'function' ? this.getMenuLockReason() : null;
+        const menuLocked = Boolean(lockReason);
+        this._lastMenuLockSig = `${lockReason || ''}`;
+        this._lastCombatLockSig = this.isCombatActive();
         [
             this.els.btnWiki, this.els.btnMap, this.els.btnChar, this.els.btnQuests,
             this.els.btnLogout, this.els.btnInv,
             typeof document !== 'undefined' ? document.getElementById('btn-friends') : null,
             typeof document !== 'undefined' ? document.getElementById('btn-menu-save') : null,
             typeof document !== 'undefined' ? document.getElementById('btn-highscores-game') : null,
-            typeof document !== 'undefined' ? document.getElementById('btn-patch-notes') : null
+            typeof document !== 'undefined' ? document.getElementById('btn-patch-notes') : null,
+            typeof document !== 'undefined' ? document.getElementById('btn-settings') : null
         ].forEach(btn => {
             if (!btn) return;
-            btn.disabled = inCombat;
-            btn.classList.toggle('combat-locked', inCombat);
-            if (inCombat) btn.setAttribute('aria-disabled', 'true');
+            btn.disabled = menuLocked;
+            btn.classList.toggle('combat-locked', menuLocked);
+            if (menuLocked) btn.setAttribute('aria-disabled', 'true');
             else btn.removeAttribute('aria-disabled');
         });
         if (this.els.headerCharInfo) {
-            this.els.headerCharInfo.classList.toggle('combat-locked', inCombat);
-            if (inCombat) {
+            this.els.headerCharInfo.classList.toggle('combat-locked', menuLocked);
+            if (menuLocked) {
                 this.els.headerCharInfo.setAttribute('aria-disabled', 'true');
-                this.els.headerCharInfo.title = 'Im Kampf gesperrt';
+                this.els.headerCharInfo.title = lockReason === 'combat' ? 'Im Kampf gesperrt' : 'Während aktiver Interaktion gesperrt';
             } else {
                 this.els.headerCharInfo.removeAttribute('aria-disabled');
                 this.els.headerCharInfo.title = 'Charakter öffnen';
@@ -688,8 +757,8 @@ Object.assign(UI, {
         }
         const valPlayers = typeof document !== 'undefined' ? document.getElementById('val-players') : null;
         if (valPlayers) {
-            valPlayers.classList.toggle('combat-locked', inCombat);
-            if (inCombat) valPlayers.setAttribute('aria-disabled', 'true');
+            valPlayers.classList.toggle('combat-locked', menuLocked);
+            if (menuLocked) valPlayers.setAttribute('aria-disabled', 'true');
             else valPlayers.removeAttribute('aria-disabled');
         }
     },
@@ -698,12 +767,17 @@ Object.assign(UI, {
 
     showMobileControlsHint: function() {
         if(document.getElementById('mobile-hint')) return;
+        const is3D = Boolean(typeof window !== 'undefined' && window.World3D && typeof window.World3D.isEnabled === 'function' && window.World3D.isEnabled());
+        const title = is3D ? '3D TOUCH STEUERUNG' : 'TOUCH STEUERUNG (2D)';
+        const desc = is3D
+            ? 'Tippe auf ein <strong class="text-[#39ff14]">3D-Feld</strong> zum Hinlaufen · Ziehe über die Karte zum <strong class="text-[#39ff14]">Kamera-Drehen</strong> · Zwei Finger zum <strong class="text-[#39ff14]">Zoomen</strong>.<span class="block text-xs text-green-400/90 mt-2">(Joystick im 3D-Modus: Im Log gedrückt halten · Im 2D-Modus direkt auf der Karte.)</span>'
+            : 'Tippe und halte IRGENDWO auf dem Hauptschirm (auch im Log), um den Touch-Joystick zu aktivieren, oder tippe kurz auf ein Feld zum Hinlaufen.';
         const hintHTML = `
             <div id="mobile-hint" class="absolute inset-0 z-[100] flex flex-col justify-center items-center bg-black/88 pointer-events-auto opacity-0 transition-opacity duration-500" onclick="this.style.opacity='0'; setTimeout(() => this.remove(), 500)">
                 <div class="border-2 border-[#39ff14] bg-black p-6 text-center shadow-[0_0_20px_#39ff14] max-w-sm mx-4">
                     <div class="text-5xl mb-4 animate-bounce">👆</div>
-                    <h2 class="text-2xl font-bold text-[#39ff14] mb-2 tracking-widest border-b border-[#39ff14] pb-2">TOUCH STEUERUNG</h2>
-                    <p class="text-green-300 mb-6 font-mono leading-relaxed">Tippe und halte IRGENDWO auf dem Hauptschirm (auch im Log), um den Joystick zu aktivieren.</p>
+                    <h2 class="text-2xl font-bold text-[#39ff14] mb-2 tracking-widest border-b border-[#39ff14] pb-2">${title}</h2>
+                    <p class="text-green-300 mb-6 font-mono leading-relaxed">${desc}</p>
                     <div class="text-xs text-[#39ff14] animate-pulse font-bold bg-[#39ff14]/20 py-2 rounded">> TIPPEN ZUM STARTEN <</div>
                 </div>
             </div>`;

@@ -600,8 +600,9 @@ Object.assign(UI, {
         if (typeof this.schliesseMenueUndUnterfenster === 'function') {
             this.schliesseMenueUndUnterfenster('ui-dialog-overlay');
         }
-        const overlay = this.restoreOverlay();
-        overlay.style.display = 'flex';
+            const overlay = this.restoreOverlay();
+            overlay.dataset.menuSubwindow = '1';
+            overlay.style.display = 'flex';
         overlay.innerHTML = '';
         if (Game && Game.state) Game.state.inDialog = true;
         if (typeof this._trapEscKey === 'function') this._trapEscKey();

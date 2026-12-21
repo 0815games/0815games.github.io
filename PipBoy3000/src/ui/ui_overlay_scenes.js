@@ -262,7 +262,9 @@ Object.assign(UI, {
         if (!Game.state || Game.state.inDialog || document.getElementById('vault-anim-layer')) return false;
         const spielstand = Game.state;
         spielstand.inDialog = true;
+        if (typeof this.schliesseMenue === 'function') this.schliesseMenue();
         if (typeof this.stopJoystick === 'function') this.stopJoystick();
+        if (typeof this.update === 'function') this.update(true);
         if (typeof UI.log === 'function') UI.log('Das schwere Vault-Tor knirscht...', 'text-yellow-400');
         if (typeof window !== 'undefined' && window.PipAudio) window.PipAudio.play('gate');
         const animAus = typeof window !== 'undefined' && window.PipSettings && !window.PipSettings.get('animations');
@@ -301,7 +303,9 @@ Object.assign(UI, {
         overlay.style.display = 'flex';
         overlay.innerHTML = ''; 
 
-        if(Game.state) Game.state.inDialog = true; 
+        if(Game.state) Game.state.inDialog = true;
+        if (typeof this.schliesseMenue === 'function') this.schliesseMenue();
+        if (typeof this.update === 'function') this.update(true); 
         
         const box = document.createElement('div');
         box.className = "vault-menu-panel";
@@ -343,6 +347,9 @@ Object.assign(UI, {
     _cancelCityCinematic: function() {
         if (this._cityTimer) clearTimeout(this._cityTimer);
         this._cityTimer = null;
+        if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.unmountScene === 'function') {
+            window.World3D.unmountScene();
+        }
         const layer = document.getElementById('city-anim-layer');
         if (layer) layer.remove();
     },
@@ -351,7 +358,9 @@ Object.assign(UI, {
         if (!Game || !Game.state || document.getElementById('city-anim-layer')) return false;
         const spielstand = Game.state;
         spielstand.inDialog = true;
+        if (typeof this.schliesseMenue === 'function') this.schliesseMenue();
         if (typeof this.stopJoystick === 'function') this.stopJoystick();
+        if (typeof this.update === 'function') this.update(true);
         if (typeof window !== 'undefined' && window.PipAudio) window.PipAudio.play('gate');
 
         const gateMeta = {
@@ -396,6 +405,7 @@ Object.assign(UI, {
         animLayer.setAttribute('aria-label', gateMeta.aria);
         animLayer.innerHTML = `
             <div class="city-cinematic-street" aria-hidden="true"></div>
+            <div id="city-3d-backdrop" class="city-cinematic-3d hidden" aria-hidden="true"></div>
             <div class="city-cinematic-vignette" aria-hidden="true"></div>
             <div class="city-cinematic-door-left" aria-hidden="true"></div>
             <div class="city-cinematic-door-right" aria-hidden="true"></div>
@@ -404,6 +414,14 @@ Object.assign(UI, {
         `;
 
         document.body.appendChild(animLayer);
+
+        if (typeof window !== 'undefined' && window.World3D && window.World3D.isEnabled?.() && typeof window.World3D.ensureReadyForScene === 'function') {
+            const backdrop = document.getElementById('city-3d-backdrop');
+            if (backdrop) {
+                backdrop.classList.remove('hidden');
+                window.World3D.ensureReadyForScene(backdrop, 'town', { cityId: cityId || 'rusty_springs', subView: 'city' });
+            }
+        }
 
         const abschliessen = () => {
             if (document.getElementById('city-anim-layer') !== animLayer) return;

@@ -620,8 +620,18 @@
             const applyMount = (engine) => {
                 if (!engine || typeof engine.mountScene !== 'function') return false;
                 if (!hostEl.isConnected || !this.isEnabled()) return false;
+                // Bühne vor mountScene einblenden, damit clientWidth/clientHeight reale Layoutmaße
+                // liefern statt hidden (0x0 -> Fallback 440x200) in schmale Hochkant-Stages zu quetschen.
+                hostEl.classList.remove('hidden');
                 const ok = engine.mountScene(hostEl, kind, opts);
                 hostEl.classList.toggle('hidden', !ok);
+                if (ok && typeof engine.resizeScene === 'function' && typeof requestAnimationFrame === 'function') {
+                    requestAnimationFrame(() => {
+                        if (hostEl.isConnected && typeof engine.isSceneMounted === 'function' && engine.isSceneMounted()) {
+                            engine.resizeScene();
+                        }
+                    });
+                }
                 return ok;
             };
             if (typeof window !== 'undefined' && window.World3DEngine) {
@@ -693,9 +703,17 @@
             const applyMount = (engine) => {
                 if (!engine || typeof engine.mountPreview !== 'function') return false;
                 if (!hostEl.isConnected || !this.isEnabled()) return false;
+                hostEl.classList.remove('hidden');
                 const ok = engine.mountPreview(hostEl, itemDef, invItem);
                 hostEl.classList.toggle('hidden', !ok);
                 if (fallbackEl) fallbackEl.classList.toggle('hidden', ok);
+                if (ok && typeof engine.resizePreview === 'function' && typeof requestAnimationFrame === 'function') {
+                    requestAnimationFrame(() => {
+                        if (hostEl.isConnected && typeof engine.isPreviewMounted === 'function' && engine.isPreviewMounted()) {
+                            engine.resizePreview();
+                        }
+                    });
+                }
                 return ok;
             };
             if (typeof window !== 'undefined' && window.World3DEngine) {

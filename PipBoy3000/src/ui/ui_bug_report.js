@@ -153,13 +153,17 @@
             if (!cRect || cRect.width < 2 || cRect.height < 2) continue;
 
             const isOverlayRadar = srcCanvas.id === 'world3d-radar-canvas';
-            const isSceneCanvas = !isOverlayRadar && (
+            const inModalOverlay = Boolean(srcCanvas.closest && srcCanvas.closest('#ui-dialog-overlay, #bug-report-overlay, #manual-overlay, #patch-notes-overlay, #player-list-overlay'));
+            const isSceneCanvas = !isOverlayRadar && !inModalOverlay && (
                 srcCanvas.id === 'game-canvas' ||
                 srcCanvas.id === 'world-map-canvas' ||
                 srcCanvas.id === 'char-silhouette-canvas' ||
                 srcCanvas.id === 'world3d-canvas' ||
                 srcCanvas.id === 'worldmap-holo-canvas' ||
                 srcCanvas.id === 'vats-3d-canvas' ||
+                srcCanvas.id === 'scene-3d-canvas' ||
+                srcCanvas.id === 'vault-3d-canvas' ||
+                srcCanvas.id === 'preview-3d-canvas' ||
                 (cRect.width >= (targetRect.width || 320) * 0.4 && cRect.height >= (targetRect.height || 240) * 0.3)
             );
 
@@ -227,7 +231,7 @@
         return result;
     }
 
-    function prepareDomClone(target, excludeSelector, hasSceneCanvas = false) {
+    function prepareDomClone(target, excludeSelector, hasSceneCanvas = false, sceneCanvasIds = null) {
         const clone = target.cloneNode(true);
         const removeSelectors = ['#hud-xp-hold-fill'];
         if (excludeSelector) removeSelectors.push(excludeSelector);
@@ -267,9 +271,11 @@
         // Live-<canvas>- und sichtbare <img>-Elemente werden daher als Platzhalter markiert und direkt auf das Ziel-Canvas gezeichnet.
         const dstCanvases = clone.querySelectorAll('canvas');
         for (const dstCanvas of dstCanvases) {
+            const isSceneId = Boolean(sceneCanvasIds && dstCanvas.id && sceneCanvasIds.has(dstCanvas.id));
             const placeholder = document.createElement('div');
             placeholder.className = dstCanvas.className;
             placeholder.setAttribute('data-canvas-placeholder', '1');
+            if (isSceneId) placeholder.setAttribute('data-scene-canvas-placeholder', '1');
             placeholder.setAttribute('style', `${dstCanvas.getAttribute('style') || ''};visibility:hidden;background:transparent;`);
             dstCanvas.replaceWith(placeholder);
         }
@@ -293,6 +299,16 @@
                 '#world3d-stage',
                 '#worldmap-holo-stage',
                 '#vats-3d-stage',
+                '#char-3d-stage',
+                '#camp-3d-stage',
+                '#town-3d-stage',
+                '#minigame-3d-stage',
+                '#inv-3d-preview-stage',
+                '#shop-3d-item-stage',
+                '#char-select-3d-stage',
+                '#new-char-3d-stage',
+                '#vault-anim-layer',
+                '.vault-cinematic',
                 '.vats-monster-frame',
                 '.pip-window',
                 '.pip-window--map',
@@ -310,6 +326,18 @@
                     el.style.setProperty('background-image', 'none', 'important');
                 });
             }
+            // Auch umschließende Karten-Container (z.B. Char-3D-Karte bg-[#021003]/90) transparent machen,
+            // damit Layer 2 das darunterliegende WebGL-Canvas in Layer 1 nicht verdeckt.
+            clone.querySelectorAll('[data-scene-canvas-placeholder="1"]').forEach(ph => {
+                let cur = ph.parentElement;
+                while (cur && cur !== clone) {
+                    if (cur.id === 'ui-dialog-overlay' || cur.classList?.contains('pip-modal-box')) break;
+                    cur.style.setProperty('background', 'transparent', 'important');
+                    cur.style.setProperty('background-color', 'transparent', 'important');
+                    cur.style.setProperty('background-image', 'none', 'important');
+                    cur = cur.parentElement;
+                }
+            });
         }
 
         return clone;
@@ -329,8 +357,9 @@
         const sceneCanvases = visibleCanvases.filter(c => c.isSceneCanvas);
         const overlayCanvases = visibleCanvases.filter(c => !c.isSceneCanvas);
         const hasSceneCanvas = sceneCanvases.length > 0;
+        const sceneCanvasIds = new Set(sceneCanvases.map(c => c.srcCanvas && c.srcCanvas.id).filter(Boolean));
 
-        const clone = prepareDomClone(target, excludeSelector, hasSceneCanvas);
+        const clone = prepareDomClone(target, excludeSelector, hasSceneCanvas, sceneCanvasIds);
         clone.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml');
         clone.style.setProperty('width', `${width}px`, 'important');
         clone.style.setProperty('height', `${height}px`, 'important');
@@ -645,6 +674,9 @@
                     }
                     if (typeof eng.isVaultMounted === 'function' && eng.isVaultMounted() && typeof eng.renderVaultFrame === 'function') {
                         eng.renderVaultFrame();
+                    }
+                    if (typeof eng.isPreviewMounted === 'function' && eng.isPreviewMounted() && typeof eng.renderPreviewFrame === 'function') {
+                        eng.renderPreviewFrame();
                     }
                 }
             } catch (_) {}

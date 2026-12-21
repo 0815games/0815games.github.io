@@ -284,6 +284,7 @@ const UI = {
             manual.style.display = 'none';
         }
         if (typeof Game !== 'undefined' && Game.state) Game.state.inDialog = false;
+        if (typeof this.update === 'function') this.update(true);
     },
 
     schliesseBugModal: function() {
@@ -304,6 +305,7 @@ const UI = {
             bug.remove();
         }
         if (!keepCoopInDialog && typeof Game !== 'undefined' && Game.state) Game.state.inDialog = false;
+        if (typeof this.update === 'function') this.update(true);
     },
 
     // Schliesst offene Burger-Unterfenster, damit beim Wechsel ueber den
@@ -479,6 +481,10 @@ const UI = {
         if(this.els.headerCharInfo) this.els.headerCharInfo.addEventListener('click', () => {
             if (typeof this.isCombatActive === 'function' && this.isCombatActive()) {
                 if (typeof this.notifyCombatLocked === 'function') this.notifyCombatLocked();
+                return;
+            }
+            if (typeof this.isMenuLocked === 'function' && this.isMenuLocked('char')) {
+                if (typeof this.notifyMenuLocked === 'function') this.notifyMenuLocked();
                 return;
             }
             this.switchView('char');
@@ -855,6 +861,10 @@ const UI = {
     handleSaveClick: function() {
         if (typeof this.isCombatActive === 'function' && this.isCombatActive()) {
             if (typeof this.notifyCombatLocked === 'function') this.notifyCombatLocked();
+            return;
+        }
+        if (typeof this.isMenuLocked === 'function' && this.isMenuLocked()) {
+            if (typeof this.notifyMenuLocked === 'function') this.notifyMenuLocked();
             return;
         }
         if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) {

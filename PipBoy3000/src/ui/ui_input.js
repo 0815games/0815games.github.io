@@ -289,6 +289,10 @@ Object.assign(UI, {
                 if (typeof this.notifyCombatLocked === 'function') this.notifyCombatLocked();
                 return;
             }
+            if (typeof this.isMenuLocked === 'function' && this.isMenuLocked()) {
+                if (typeof this.notifyMenuLocked === 'function') this.notifyMenuLocked();
+                return;
+            }
             this.logout('MANUELL AUSGELOGGT');
         };
 
@@ -311,6 +315,10 @@ Object.assign(UI, {
                     if (typeof this.notifyCombatLocked === 'function') this.notifyCombatLocked();
                     return;
                 }
+                if (typeof this.isMenuLocked === 'function' && this.isMenuLocked('char')) {
+                    if (typeof this.notifyMenuLocked === 'function') this.notifyMenuLocked();
+                    return;
+                }
                 if (Game.state.statPoints > 0) this.charTab = 'stats';
                 else if (Game.state.perkPoints > 0) this.charTab = 'perks';
                 else this.charTab = 'status'; 
@@ -331,6 +339,10 @@ Object.assign(UI, {
             if(el) el.onclick = () => {
                 if (typeof this.isCombatLocked === 'function' && this.isCombatLocked(view)) {
                     if (typeof this.notifyCombatLocked === 'function') this.notifyCombatLocked();
+                    return;
+                }
+                if (typeof this.isMenuLocked === 'function' && this.isMenuLocked(view)) {
+                    if (typeof this.notifyMenuLocked === 'function') this.notifyMenuLocked();
                     return;
                 }
                 if(view === 'char') this.charTab = 'status'; 
@@ -371,14 +383,22 @@ Object.assign(UI, {
         
         if(this.els.log && this.els.log.parentElement) {
             this.els.log.parentElement.addEventListener('click', () => {
-                if (Game.state && !['map', 'combat', 'hacking', 'lockpicking', 'defusal', 'memory', 'wiring', 'safecracker'].includes(Game.state.view)) {
+                if (Game.state && !Game.state.inDialog &&
+                    !(typeof this.isMenuLocked === 'function' && this.isMenuLocked()) &&
+                    !['map', 'combat', 'hacking', 'lockpicking', 'defusal', 'memory', 'wiring', 'safecracker'].includes(Game.state.view)) {
                      if (Game.state.view === 'city') { Game.leaveCity(); return; }
                      this.switchView('map');
                 }
             });
         }
 
-        if(this.els.playerCount) this.els.playerCount.onclick = () => this.togglePlayerList();
+        if(this.els.playerCount) this.els.playerCount.onclick = () => {
+            if (typeof this.isMenuLocked === 'function' && this.isMenuLocked()) {
+                if (typeof this.notifyMenuLocked === 'function') this.notifyMenuLocked();
+                return;
+            }
+            this.togglePlayerList();
+        };
         if(this.els.btnInv) this.els.btnInv.onclick = () => this.toggleView('inventory');
         if(this.els.btnWiki) this.els.btnWiki.onclick = () => this.toggleView('wiki');
         if(this.els.btnMap) this.els.btnMap.onclick = () => this.toggleView('worldmap');
@@ -436,7 +456,7 @@ Object.assign(UI, {
 
     handleKeyDown: function(e) {
         if (window.CoopInputGuard && window.CoopInputGuard.isLocked()) return;
-        if (document.getElementById('vault-anim-layer')) return;
+        if (document.getElementById('vault-anim-layer') || document.getElementById('city-anim-layer')) return;
         if (this.deleteMode) return;
 
         // Steht ein Fenster (AFK, Update) oder die Permadeath-Warnung, gehoert
@@ -1248,6 +1268,9 @@ Object.assign(UI, {
         const isHidden = this.els.navMenu.classList.contains('hidden');
         if(isHidden) {
             this.menueSeite(false);
+            if (typeof this.updateButtonStates === 'function') {
+                this.updateButtonStates(typeof Game !== 'undefined' && Game.state ? Game.state.view : undefined);
+            }
             this.els.navMenu.classList.remove('hidden');
             this.els.navMenu.style.display = 'flex';
         } else {
@@ -1257,6 +1280,9 @@ Object.assign(UI, {
         }
         this.focusIndex = -1;
         this.refreshFocusables();
+        if (typeof Tutorial !== 'undefined' && Tutorial.offen && !Tutorial.aktionLaeuft && typeof Tutorial.pruefen === 'function') {
+            Tutorial.pruefen();
+        }
     },
 
     _isVisibleFocusable: function(el) {

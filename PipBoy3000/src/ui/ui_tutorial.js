@@ -39,8 +39,10 @@ const SCHRITTE = [
   {
     id: 'karte',
     titel: 'KARTE, STEUERUNG & HUD',
-    text: 'Bewege dich am Desktop mit WASD oder den Pfeiltasten. Auf dem Handy: Finger auf den Spielbereich legen, halten und in die gewünschte Richtung ziehen (oder D-Pad). Oben siehst du Sektor, Uhrzeit & Wetter; unten in der Quickbar Sektorgefahr (☠ LVL), Schnellheilung (+STIM / RAD-AW) & Pip-Boy-Radio. Tippen auf die EXP-Leiste zeigt Rest-XP; 1 Sekunde gedrückt halten (PC: Strg+Shift+B) öffnet den Bug-Report mit Screenshot.',
-    ziel: '#game-canvas',
+    text: (is3D) => is3D
+      ? '3D-Steuerung — Desktop: WASD / Pfeiltasten (relativ zur Kamera), Maus ziehen dreht die Kamera, Mausrad oder +/− zoomt, Klick auf ein Feld läuft dorthin. Auf dem Handy (3D): Tippen auf ein Feld läuft hin · Finger auf der 3D-Karte ziehen dreht die Kamera · Zwei Finger zoomen (oder im Log halten für Touch-Joystick; in 2D gilt der Joystick direkt auf der Karte). Oben siehst du Sektor, Uhrzeit & Wetter; unten in der Quickbar Sektorgefahr (☠ LVL), Schnellheilung (+STIM / RAD-AW) & Pip-Boy-Radio. Tippen auf die EXP-Leiste zeigt Rest-XP; 1 Sekunde gedrückt halten (PC: Strg+Shift+B) öffnet den Bug-Report mit Screenshot.'
+      : '2D-Steuerung — Desktop: WASD / Pfeiltasten oder Klick auf ein Feld. Auf dem Handy (2D): Finger auf den Spielbereich (oder ins Log) legen, halten und in die gewünschte Richtung ziehen für den Touch-Joystick, oder kurz auf ein Feld tippen zum Hinlaufen (im 3D-Modus gilt stattdessen Tippen zum Laufen & Ziehen zum Kamera-Drehen). Oben siehst du Sektor, Uhrzeit & Wetter; unten in der Quickbar Sektorgefahr (☠ LVL), Schnellheilung (+STIM / RAD-AW) & Pip-Boy-Radio. Tippen auf die EXP-Leiste zeigt Rest-XP; 1 Sekunde gedrückt halten (PC: Strg+Shift+B) öffnet den Bug-Report mit Screenshot.',
+    ziel: '#world3d-canvas, #game-canvas',
     weiter: 'VERSTANDEN',
     // Wirklich bewegt: die Position hat sich seit dem Start geaendert.
     pruefung: () => {
@@ -298,9 +300,11 @@ const TUTORIAL = {
     const feld = this.feld();
     if (!feld) return false;
     feld.hidden = false;
+    const is3D = Boolean(typeof window !== 'undefined' && window.World3D && typeof window.World3D.isEnabled === 'function' && window.World3D.isEnabled());
+    const textVal = typeof schritt.text === 'function' ? schritt.text(is3D) : schritt.text;
     feld.querySelector('[data-tut-schritt]').textContent = `${index + 1}/${SCHRITTE.length}`;
     feld.querySelector('[data-tut-titel]').textContent = schritt.titel;
-    feld.querySelector('[data-tut-text]').textContent = schritt.text;
+    feld.querySelector('[data-tut-text]').textContent = textVal;
     const extra = feld.querySelector('[data-tut-extra]');
     if (extra) {
       if (schritt.id === 'minispiele') {
@@ -337,7 +341,8 @@ const TUTORIAL = {
     //                   dort WARTE AUF DICH, bis die Pruefung zustimmt. Sonst
     //                   klickt man sich durch und hat nichts gelernt.
     const erledigt = !schritt.pruefung || schritt.pruefung();
-    weiter.textContent = schritt.weiter;
+    const bereitsSelbstGeoeffnet = Boolean(schritt.oeffnet && schritt.pruefung && erledigt);
+    weiter.textContent = bereitsSelbstGeoeffnet ? 'WEITER ▶' : schritt.weiter;
     if (schritt.oeffnet || !schritt.pruefung || erledigt) {
       weiter.hidden = false;
       warten.hidden = true;
@@ -346,7 +351,7 @@ const TUTORIAL = {
       warten.hidden = false;
     }
 
-    this.zeigerSetzen(schritt.ziel);
+    this.zeigerSetzen(bereitsSelbstGeoeffnet ? null : schritt.ziel);
     this.beobachterAbstellen();
     if (schritt.pruefung) this.beobachter = setInterval(() => this.pruefen(), 400);
     return true;
@@ -359,6 +364,11 @@ const TUTORIAL = {
     if (!this.offen || this.aktionLaeuft || !schritt || !schritt.pruefung) return;
     if (!schritt.pruefung()) return;
     this.beobachterAbstellen();
+    if (schritt.oeffnet) {
+      // Spieler hat Menü / Inventar / Aufgaben / Charakter / Weltkarte selbst geöffnet:
+      // direkt als Abschluss erkennen und zum nächsten Erklär-Schritt weiterschalten.
+      return this.weiter();
+    }
     const feld = this.feld();
     if (!feld) return;
     const weiter = feld.querySelector('[data-tut-weiter]');
@@ -455,10 +465,22 @@ const TUTORIAL = {
   // Ein Rahmen um nichts ist schlimmer als kein Rahmen.
   zeigerSetzen: function (selektor) {
     let zeiger = document.getElementById('tutorial-zeiger');
-    const ziel = selektor && document.querySelector(selektor);
-    const r = ziel ? ziel.getBoundingClientRect() : null;
-    const passt = r && r.width > 8 && r.height > 8 &&
-      r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth;
+    let ziel = null;
+    let r = null;
+    if (selektor && typeof document !== 'undefined') {
+      const kandidaten = document.querySelectorAll(selektor);
+      for (const cand of kandidaten) {
+        if (!cand || cand.hidden || cand.classList?.contains('hidden')) continue;
+        const rect = cand.getBoundingClientRect();
+        if (rect && rect.width > 8 && rect.height > 8 &&
+            rect.bottom > 0 && rect.right > 0 && rect.top < innerHeight && rect.left < innerWidth) {
+          ziel = cand;
+          r = rect;
+          break;
+        }
+      }
+    }
+    const passt = Boolean(ziel && r);
     if (!passt) {
       if (zeiger) zeiger.remove();
       return;
