@@ -67,6 +67,7 @@ function bootWorldmap() {
     explored: {},
     discoveredPOIs: {'3,3': ['C'], '8,5': ['K']},
     visitedSectors: ['8,3'],
+    sectorEvents: [{id: 'fixed-test-ev', type: 'supply_drop', x: 6, y: 6, expiresAtTick: 9999}],
     notebook: [],
     sector: {x: 8, y: 3},
     player: {x: 25, y: 25},
