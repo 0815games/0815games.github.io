@@ -32,6 +32,16 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.38',
+    datum: '2026-11-24',
+    title: '3D-Vorschau komplettiert: Spezialwaffen, Bauteile, lebendige Wanderer & Begleiter-Laufzyklus',
+    punkte: [
+      'Spezial-Nahkampf-, Energie- & Schusswaffen in der 3D-Item-Vorschau (`src/game/world3d/preview_models.js`): Eigene 3D-Modelle für `chainsaw`/`ripper` (Sägeblatt mit Zähnen), `power_fist`/`knuckles`/`deathclaw_gauntlet`, `combat_axe`, `pipe_wrench`/`tire_iron`/`rolling_pin`, `shishkebab`/`plasma_blade`, Doppelflinte (`shotgun`), `riot_shotgun` mit Trommelmagazin, `cryo_pistol`, `gatling_laser` (6 Läufe) und `plasma_caster`.',
+      'Rüstungen, Bauteile & Taktik-Granaten (`src/game/world3d/preview_models.js`, `src/game/world3d/palette.js`): Eigene 3D-Modelle für `cap_baseball`, `helmet_mining`, `ranger_helmet`, `ranger_coat`, `hazmat_suit`, `stealth_boy`, `emp_grenade`/`flash_grenade`, `ultracite`-Kristalle, `gold_circuit`/`circuit` mit prozeduraler Platinen-Textur (`createCircuitBoardTexture`), `deathclaw_hand`, `legendary_part`, `bone`, `gunpowder`, `duct_tape` und Metallbarren.',
+      'Lebendige Wanderer & Begleiter-Bewegung (`src/game/world3d_engine.js`, `src/game/world3d/characters.js`): Sektor-Wanderer (`W`) werden im `entityCache.wanderers` animiert und drehen sich zum nahen Spieler um; Begleiter erhalten volle Lauf-/Schwebebewegung (`quadLegs` für Rex, Arme/Beine für Boone, Neigung & Düsenpuls für ED-E) und die 3D-Weltkarte zeigt pulsierende POI-Ringe samt Nord-Marker.'
+    ]
+  },
+  {
     version: '15.37',
     datum: '2026-11-24',
     title: '3D-Feinschliff: Würfelaugen, Vault-101-Tor-Emblem, Warnschraffur & biom-eigene V.A.T.S.-Arenen',
@@ -303,7 +313,7 @@ window.GameData.RELEASED_PATCHES = [
     punkte: [
       'Kein Schwarzbild mehr nach Kampf-Reload (`src/game/game_core.js`, `src/ui/ui_render_core.js`, `src/game/game_combat.js`): Lädt ein Spielstand mit aktivem Kampf (`view === \'combat\'` und lebendem Gegner), stellt `Game.init()` den Kampf direkt im `#view-container` wieder her statt in `UI.isCombatLocked(\'map\')` hängen zu bleiben; defekte Kampfstände ohne Gegner oder bei gescheitertem Template-Load fallen sauber auf die Karte zurück.',
       'Leer-Container-Schutz in `UI.switchView` & Abbruch-Cleanup in `Combat.start`: Blockiert ein laufender Kampf den Wechsel zu einer anderen Ansicht bei leerem `#view-container`, wird automatisch die Kampf-Ansicht nachgeladen; schlägt der Kampf-Template-Aufruf fehl, wird der Kampf-Lock wieder zurückgesetzt.',
-      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.37`, `app.css?v=15.37`, `app.js?v=15.37` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
+      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.38`, `app.css?v=15.38`, `app.js?v=15.38` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
     ]
   },
   {

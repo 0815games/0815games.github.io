@@ -252,6 +252,27 @@ export function createDialScaleTexture() {
     }, 64, 64, 1, 1);
 }
 
+export function createCircuitBoardTexture(isGold = false) {
+    return createProceduralTexture((ctx, w, h) => {
+        ctx.fillStyle = isGold ? '#0f172a' : '#14532d';
+        ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = isGold ? '#facc15' : '#4ade80';
+        ctx.lineWidth = 2;
+        for (let i = 8; i < w; i += 14) {
+            ctx.beginPath();
+            ctx.moveTo(4, i);
+            ctx.lineTo(w - 14, i);
+            ctx.lineTo(w - 6, Math.min(h - 4, i + 8));
+            ctx.stroke();
+        }
+        ctx.fillStyle = isGold ? '#eab308' : '#d97706';
+        for (let x = 10; x < w - 8; x += 16) {
+            ctx.fillRect(x, 6, 4, 4);
+            ctx.fillRect(x, h - 10, 4, 4);
+        }
+    }, 64, 64, 1, 1);
+}
+
 export function createSharedAssets() {
     const roadTex = createProceduralTexture((ctx, w, h) => {
         ctx.fillStyle = '#3b3f44';

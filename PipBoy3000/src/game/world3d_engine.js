@@ -2614,6 +2614,7 @@ class World3DController {
         this.entityCache.radOrbs = [];
         this.entityCache.campFlames = [];
         this.entityCache.monsters = [];
+        this.entityCache.wanderers = [];
         this.entityCache.coopPings = [];
 
         this.playerGroup = this._buildPlayerGroup(st);
@@ -2734,8 +2735,17 @@ class World3DController {
         for (const w of wanderers) {
             const wg = this._buildWandererGroup();
             const hLift = this._sampleTerrainHeight(w.x + 0.5, w.y + 0.5, game);
-            wg.position.set(w.x - mw / 2 + 0.5, hLift, w.y - mh / 2 + 0.5);
+            const wxW = w.x - mw / 2 + 0.5;
+            const wzW = w.y - mh / 2 + 0.5;
+            wg.position.set(wxW, hLift, wzW);
             this.dynamicGroup.add(wg);
+            this.entityCache.wanderers.push({
+                group: wg,
+                x: wxW,
+                z: wzW,
+                baseY: hLift,
+                phase: w.x * 1.7 + w.y * 0.9
+            });
         }
 
         if (campHere) {
@@ -3327,12 +3337,59 @@ class World3DController {
 
         if (this.entityCache.companions.length) {
             const c = this.entityCache.companions[0];
-            const hoverY = c.userData.isBot ? Math.sin(timeMs * 0.005) * 0.08 : 0;
+            const hoverY = c.userData.isBot
+                ? Math.sin(timeMs * 0.005) * 0.08
+                : (isMoving ? Math.abs(Math.sin(timeMs * 0.015 + 0.8)) * 0.05 : Math.sin(timeMs * 0.003 + 0.5) * 0.012);
             const compLift = this._sampleTerrainHeight(vx - 0.05, vy + 0.95, game);
             c.position.set(wx - 0.55, compLift + hoverY, wz + 0.45);
             c.rotation.y = -(st.player.rot || 0);
+            if (c.userData.isBot) {
+                c.rotation.x = isMoving ? -0.14 : Math.sin(timeMs * 0.0025) * 0.04;
+                if (c.userData.thruster) {
+                    const ts = 0.92 + Math.sin(timeMs * 0.018) * 0.14;
+                    c.userData.thruster.scale.set(ts, ts, 1);
+                }
+            } else {
+                c.rotation.x = 0;
+                if (c.userData.legL && c.userData.legR) {
+                    const cSwing = isMoving ? Math.sin(timeMs * 0.02 + 0.7) * 0.50 : 0;
+                    c.userData.legL.rotation.x = cSwing;
+                    c.userData.legR.rotation.x = -cSwing;
+                }
+                if (c.userData.armL && c.userData.armR) {
+                    const ca = isMoving ? Math.sin(timeMs * 0.02 + 0.7) * 0.18 : Math.sin(timeMs * 0.0026) * 0.035;
+                    c.userData.armL.rotation.x = ca;
+                    c.userData.armR.rotation.x = -ca * 0.6;
+                }
+                if (Array.isArray(c.userData.quadLegs)) {
+                    const trotAmp = isMoving ? 0.46 : 0;
+                    for (const ql of c.userData.quadLegs) {
+                        ql.pivot.rotation.x = Math.sin(timeMs * 0.022 + ql.phase) * trotAmp;
+                    }
+                }
+            }
             if (c.userData.tail) {
-                c.userData.tail.rotation.y = Math.sin(timeMs * 0.016) * 0.45;
+                c.userData.tail.rotation.y = Math.sin(timeMs * (isMoving ? 0.022 : 0.014)) * 0.45;
+            }
+        }
+
+        if (Array.isArray(this.entityCache.wanderers) && this.entityCache.wanderers.length) {
+            for (const wa of this.entityCache.wanderers) {
+                const dx = wx - wa.x;
+                const dz = wz - wa.z;
+                const dSq = dx * dx + dz * dz;
+                const breath = Math.sin(timeMs * 0.0026 + wa.phase) * 0.015;
+                wa.group.position.y = wa.baseY + breath;
+                wa.group.rotation.y = dSq < 25
+                    ? Math.atan2(-dx, -dz)
+                    : Math.sin(timeMs * 0.0007 + wa.phase) * 0.65;
+                const ud = wa.group.userData;
+                if (ud.armL) ud.armL.rotation.x = Math.sin(timeMs * 0.0022 + wa.phase) * 0.06;
+                if (ud.armR) ud.armR.rotation.x = -Math.sin(timeMs * 0.0022 + wa.phase) * 0.05;
+                if (ud.head) ud.head.rotation.y = Math.sin(timeMs * 0.0014 + wa.phase) * (dSq < 25 ? 0.08 : 0.25);
+                if (ud.lantern && ud.lantern.material && typeof ud.lantern.material.emissiveIntensity === 'number') {
+                    ud.lantern.material.emissiveIntensity = 1.3 + Math.sin(timeMs * 0.007 + wa.phase) * 0.35;
+                }
             }
         }
 
@@ -3911,6 +3968,7 @@ class World3DController {
         h.weatherBands = [];
         h.playerBeacon = null;
         h.caravanPin = null;
+        h.northBeacon = null;
 
         const st = game.state;
         const ww = game.WORLD_W || 10;
@@ -4018,7 +4076,10 @@ class World3DController {
                 new THREE.MeshStandardMaterial({ color: cp.col, emissive: cp.col, emissiveIntensity: cp.isNorth ? 1.5 : 0.9, flatShading: true })
             );
             beacon.position.set(cp.x, cp.isNorth ? 0.12 : -0.25, cp.z);
-            if (cp.isNorth) beacon.rotation.x = -Math.PI / 2;
+            if (cp.isNorth) {
+                beacon.rotation.x = -Math.PI / 2;
+                h.northBeacon = beacon;
+            }
             h.terrainGroup.add(beacon);
         }
 
@@ -4068,7 +4129,14 @@ class World3DController {
                 );
                 stem.position.set(pos.x, pos.y + 0.5, pos.z);
                 h.markerGroup.add(stem);
-                h.poiMeshes.push({ mesh: pin, baseY: pos.y + 1.1 });
+                const halo = new THREE.Mesh(
+                    new THREE.RingGeometry(0.42, 0.56, 16),
+                    new THREE.MeshBasicMaterial({ color: pinCol, side: THREE.DoubleSide, transparent: true, opacity: 0.45 })
+                );
+                halo.rotation.x = -Math.PI / 2;
+                halo.position.set(pos.x, pos.y + 0.08, pos.z);
+                h.markerGroup.add(halo);
+                h.poiMeshes.push({ mesh: pin, halo, baseY: pos.y + 1.1 });
             }
         }
 
@@ -4260,10 +4328,17 @@ class World3DController {
         if (h.caravanPin) {
             h.caravanPin.rotation.y = -timeMs * 0.003;
         }
+        if (h.northBeacon && h.northBeacon.material && typeof h.northBeacon.material.emissiveIntensity === 'number') {
+            h.northBeacon.material.emissiveIntensity = 1.25 + Math.sin(timeMs * 0.0045) * 0.45;
+        }
         for (let i = 0; i < h.poiMeshes.length; i++) {
             const p = h.poiMeshes[i];
             p.mesh.rotation.y = timeMs * 0.0018 + i;
             p.mesh.position.y = p.baseY + Math.sin(timeMs * 0.003 + i) * 0.08;
+            if (p.halo) {
+                const hs = 0.92 + Math.sin(timeMs * 0.0035 + i) * 0.14;
+                p.halo.scale.set(hs, hs, 1);
+            }
         }
         for (const rc of h.radCloudMeshes) {
             const s = 1 + Math.sin(timeMs * 0.0035 + rc.phase) * 0.16;

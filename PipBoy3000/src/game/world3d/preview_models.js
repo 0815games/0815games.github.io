@@ -1,6 +1,6 @@
 // Pip-Boy 3003 — Phase 1B: 3D-Charakter-Biometrie & Waffen-/Item-Vorschau
 import * as THREE from 'three';
-import { getArmorColors, createTerminalCrtTexture } from './palette.js';
+import { getArmorColors, createTerminalCrtTexture, createCircuitBoardTexture, createHazardStripeTexture } from './palette.js';
 import { buildPlayerGroup, buildCompanionGroup, buildWandererGroup } from './characters.js';
 import { tryAttachOptionalGlb } from './asset_loader.js';
 
@@ -105,12 +105,95 @@ function buildWeaponMesh(itemDef, invItem, accentCol) {
     const metalDark = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.65, roughness: 0.35, flatShading: true });
     const metalLight = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.72, roughness: 0.3, flatShading: true });
     const woodMat = new THREE.MeshStandardMaterial({ color: 0x7c3f1c, roughness: 0.8, flatShading: true });
-    const isEnergy = id.includes('laser') || id.includes('plasma') || id.includes('gauss') || id.includes('alien') || id.includes('tesla');
+    const isEnergy = id.includes('laser') || id.includes('plasma') || id.includes('gauss') || id.includes('alien') || id.includes('tesla') || id.includes('cryo');
     const isHeavy = id.includes('minigun') || id.includes('launcher') || id.includes('flamer') || id.includes('fatman') || id.includes('gatling');
-    const isMelee = !itemDef?.ammoType && (id.includes('knife') || id.includes('sword') || id.includes('machete') || id.includes('bat') || id.includes('hammer') || id.includes('sledge') || id.includes('club') || id.includes('blade') || id.includes('fist') || id.includes('ripper') || id.includes('spear') || !id.includes('gun') && !id.includes('pistol') && !id.includes('rifle') && !isEnergy);
+    const isMelee = !itemDef?.ammoType && (id.includes('knife') || id.includes('sword') || id.includes('machete') || id.includes('bat') || id.includes('hammer') || id.includes('sledge') || id.includes('club') || id.includes('blade') || id.includes('fist') || id.includes('ripper') || id.includes('chainsaw') || id.includes('axe') || id.includes('wrench') || id.includes('iron') || id.includes('pin') || id.includes('knuckle') || id.includes('gauntlet') || id.includes('shishkebab') || id.includes('spear') || (!id.includes('gun') && !id.includes('pistol') && !id.includes('rifle') && !isEnergy));
 
     if (isMelee) {
-        if (id.includes('hammer') || id.includes('sledge') || name.includes('hammer')) {
+        if (id.includes('chainsaw') || id.includes('ripper')) {
+            const isSmall = id.includes('ripper');
+            const motor = new THREE.Mesh(
+                new THREE.BoxGeometry(0.24, 0.24, 0.36),
+                new THREE.MeshStandardMaterial({ color: isSmall ? 0xb91c1c : 0xea580c, metalness: 0.35, roughness: 0.45, flatShading: true })
+            );
+            motor.position.set(0, -0.05, 0.28);
+            g.add(motor);
+            const handle = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.025, 6, 12, Math.PI), metalDark);
+            handle.position.set(0, 0.08, 0.20);
+            g.add(handle);
+            const barLen = isSmall ? 0.56 : 0.84;
+            const bar = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.14, barLen), metalLight);
+            bar.position.set(0, -0.05, -(barLen / 2 - 0.10));
+            g.add(bar);
+            for (let t = 0; t < 5; t++) {
+                const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.06, 4), metalLight);
+                tooth.position.set(0, 0.04, 0.04 - t * (barLen * 0.2));
+                g.add(tooth);
+            }
+        } else if (id.includes('deathclaw_gauntlet') || id.includes('gauntlet')) {
+            const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.14, 0.36, 10), woodMat);
+            cuff.rotation.x = Math.PI / 2;
+            cuff.position.z = 0.24;
+            g.add(cuff);
+            const mount = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.12, 0.22), metalDark);
+            mount.position.z = 0.02;
+            g.add(mount);
+            const clawMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.45, flatShading: true });
+            for (const cx of [-0.09, 0, 0.09]) {
+                const claw = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.62, 5), clawMat);
+                claw.rotation.x = -Math.PI / 2.15;
+                claw.position.set(cx, 0.02, -0.34);
+                g.add(claw);
+            }
+        } else if (id.includes('power_fist') || id.includes('citadel_fist') || id.includes('fist')) {
+            const sleeve = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.28, 0.54), metalDark);
+            sleeve.position.z = 0.14;
+            g.add(sleeve);
+            const ram = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.30, 0.22), metalLight);
+            ram.position.z = -0.22;
+            g.add(ram);
+            for (const sx of [-0.16, 0.16]) {
+                const piston = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.48, 8), new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.65, roughness: 0.3 }));
+                piston.rotation.x = Math.PI / 2;
+                piston.position.set(sx, 0, -0.02);
+                g.add(piston);
+            }
+        } else if (id.includes('knuckles')) {
+            const bar = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.10, 0.06), metalLight);
+            bar.position.y = -0.08;
+            g.add(bar);
+            for (const rx of [-0.15, -0.05, 0.05, 0.15]) {
+                const ring = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.018, 6, 12), metalDark);
+                ring.position.set(rx, 0.05, 0);
+                g.add(ring);
+            }
+        } else if (id.includes('axe')) {
+            const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.048, 1.32, 8), woodMat);
+            handle.position.y = -0.10;
+            g.add(handle);
+            for (const sx of [-1, 1]) {
+                const blade = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.34, 0.04), metalLight);
+                blade.position.set(sx * 0.15, 0.44, 0);
+                blade.rotation.z = sx * 0.18;
+                g.add(blade);
+            }
+        } else if (id.includes('wrench') || id.includes('tire_iron')) {
+            const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.045, 1.15, 8), new THREE.MeshStandardMaterial({ color: id.includes('wrench') ? 0xb91c1c : 0x64748b, metalness: 0.65, roughness: 0.38, flatShading: true }));
+            shaft.position.y = -0.10;
+            g.add(shaft);
+            const jaw = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.18, 0.08), metalLight);
+            jaw.position.set(0.06, 0.48, 0);
+            jaw.rotation.z = id.includes('wrench') ? 0 : 0.45;
+            g.add(jaw);
+        } else if (id.includes('rolling_pin')) {
+            const body = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.68, 12), woodMat);
+            g.add(body);
+            for (const sy of [-0.46, 0.46]) {
+                const h = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.24, 8), woodMat);
+                h.position.y = sy;
+                g.add(h);
+            }
+        } else if (id.includes('hammer') || id.includes('sledge') || name.includes('hammer')) {
             const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 1.35, 8), woodMat);
             handle.position.y = -0.15;
             g.add(handle);
@@ -125,11 +208,21 @@ function buildWeaponMesh(itemDef, invItem, accentCol) {
             booster.position.set(0.30, 0.50, 0);
             g.add(booster);
         } else if (id.includes('bat') || id.includes('club') || name.includes('schläger')) {
-            const bat = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.035, 1.25, 10), woodMat);
+            const batMat = id.includes('alum') ? metalLight : woodMat;
+            const bat = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.035, 1.25, 10), batMat);
             g.add(bat);
-            const band = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.14, 10), metalLight);
+            const band = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.14, 10), metalDark);
             band.position.y = 0.38;
             g.add(band);
+            if (id.includes('spiked')) {
+                for (let s = 0; s < 4; s++) {
+                    const spike = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.22, 5), metalLight);
+                    spike.rotation.z = Math.PI / 2;
+                    spike.rotation.y = (s * Math.PI) / 4;
+                    spike.position.y = 0.20 + s * 0.10;
+                    g.add(spike);
+                }
+            }
         } else {
             const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.045, 0.32, 8), woodMat);
             grip.position.y = -0.45;
@@ -137,35 +230,58 @@ function buildWeaponMesh(itemDef, invItem, accentCol) {
             const guard = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.05, 0.10), metalDark);
             guard.position.y = -0.27;
             g.add(guard);
-            const bladeLen = (id.includes('sword') || id.includes('machete')) ? 0.96 : 0.62;
+            const isLong = id.includes('sword') || id.includes('machete') || id.includes('shishkebab') || id.includes('plasma_blade');
+            const bladeLen = isLong ? 0.96 : 0.62;
             const blade = new THREE.Mesh(new THREE.BoxGeometry(0.09, bladeLen, 0.03), metalLight);
             blade.position.y = -0.22 + bladeLen / 2;
             g.add(blade);
+            if (id.includes('shishkebab') || id.includes('plasma_blade')) {
+                const edgeCol = id.includes('shishkebab') ? 0xf97316 : 0x39ff14;
+                const edge = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.035, bladeLen * 0.88, 0.045),
+                    new THREE.MeshStandardMaterial({ color: edgeCol, emissive: edgeCol, emissiveIntensity: 1.7 })
+                );
+                edge.position.set(0.055, -0.20 + bladeLen / 2, 0);
+                g.add(edge);
+            }
         }
         g.rotation.z = -0.42;
     } else if (isHeavy) {
+        const isGatlingLaser = id.includes('gatling');
         const body = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.32, 0.85), metalDark);
         g.add(body);
-        const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.20, 0.32, 10), woodMat);
+        const drum = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.20, 0.20, 0.32, 10),
+            isGatlingLaser ? new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 1.2 }) : woodMat
+        );
         drum.rotation.z = Math.PI / 2;
         drum.position.set(0, -0.22, 0.1);
         g.add(drum);
-        for (let i = 0; i < 4; i++) {
-            const a = (i / 4) * Math.PI * 2;
-            const brl = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.88, 6), metalLight);
+        const brlCount = isGatlingLaser ? 6 : 4;
+        for (let i = 0; i < brlCount; i++) {
+            const a = (i / brlCount) * Math.PI * 2;
+            const brl = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.88, 6), metalLight);
             brl.rotation.x = Math.PI / 2;
             brl.position.set(Math.cos(a) * 0.09, Math.sin(a) * 0.09, -0.78);
             g.add(brl);
         }
         g.rotation.y = 0.45;
     } else if (isEnergy) {
-        const glowCol = (id.includes('plasma') || id.includes('alien')) ? 0x39ff14 : 0x38bdf8;
+        const isCryo = id.includes('cryo');
+        const glowCol = isCryo ? 0x67e8f9 : ((id.includes('plasma') || id.includes('alien')) ? 0x39ff14 : 0x38bdf8);
         const glowMat = new THREE.MeshStandardMaterial({ color: glowCol, emissive: glowCol, emissiveIntensity: 1.6 });
-        const body = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.22, 0.72), metalDark);
+        const body = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.22, id.includes('caster') ? 0.92 : 0.72), metalDark);
         g.add(body);
-        const stock = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.20, 0.38), woodMat);
-        stock.position.set(0, -0.05, 0.48);
-        g.add(stock);
+        if (!id.includes('pistol')) {
+            const stock = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.20, 0.38), woodMat);
+            stock.position.set(0, -0.05, 0.48);
+            g.add(stock);
+        } else {
+            const grip = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.26, 0.12), metalLight);
+            grip.position.set(0, -0.18, 0.22);
+            grip.rotation.x = 0.22;
+            g.add(grip);
+        }
         const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.56, 8), metalLight);
         barrel.rotation.x = Math.PI / 2;
         barrel.position.set(0, 0.03, -0.58);
@@ -181,6 +297,7 @@ function buildWeaponMesh(itemDef, invItem, accentCol) {
         g.rotation.y = 0.55;
     } else {
         const isPistol = id.includes('pistol') || id.includes('revolver') || id.includes('10mm') || id.includes('44');
+        const isShotgun = id.includes('shotgun');
         const bodyLen = isPistol ? 0.46 : 0.78;
         const barrelLen = isPistol ? 0.34 : 0.68;
         const body = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.17, bodyLen), metalDark);
@@ -200,14 +317,30 @@ function buildWeaponMesh(itemDef, invItem, accentCol) {
                 g.add(scope);
             }
         }
-        const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, barrelLen, 8), metalLight);
-        barrel.rotation.x = Math.PI / 2;
-        barrel.position.set(0, 0.03, -(bodyLen / 2 + barrelLen / 2 - 0.04));
-        g.add(barrel);
-        const mag = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.24, 0.11), metalLight);
-        mag.position.set(0, -0.18, -0.08);
-        mag.rotation.x = -0.15;
-        g.add(mag);
+        if (isShotgun && !id.includes('combat') && !id.includes('riot')) {
+            for (const bx of [-0.038, 0.038]) {
+                const brl = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.035, barrelLen, 8), metalLight);
+                brl.rotation.x = Math.PI / 2;
+                brl.position.set(bx, 0.03, -(bodyLen / 2 + barrelLen / 2 - 0.04));
+                g.add(brl);
+            }
+        } else {
+            const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, barrelLen, 8), metalLight);
+            barrel.rotation.x = Math.PI / 2;
+            barrel.position.set(0, 0.03, -(bodyLen / 2 + barrelLen / 2 - 0.04));
+            g.add(barrel);
+        }
+        if (id.includes('riot_shotgun')) {
+            const drumMag = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.12, 12), metalDark);
+            drumMag.rotation.x = Math.PI / 2;
+            drumMag.position.set(0, -0.14, -0.08);
+            g.add(drumMag);
+        } else {
+            const mag = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.24, 0.11), metalLight);
+            mag.position.set(0, -0.18, -0.08);
+            mag.rotation.x = -0.15;
+            g.add(mag);
+        }
         g.rotation.y = 0.55;
     }
 
@@ -228,8 +361,16 @@ function buildArmorOrGearMesh(itemDef, invItem, accentCol) {
     const id = String(invItem?.id || itemDef?.id || '').toLowerCase();
     const isPower = id.includes('power');
     const isCombat = id.includes('combat');
-    const mainCol = isPower ? 0x94a3b8 : (isCombat ? 0x3f6212 : (id.includes('vault') ? 0x2563eb : 0x78350f));
-    const mat = new THREE.MeshStandardMaterial({ color: mainCol, metalness: isPower ? 0.55 : 0.2, roughness: isPower ? 0.4 : 0.72, flatShading: true });
+    const isSynth = id.includes('synth');
+    const isHazmat = id.includes('hazmat');
+    const isRanger = id.includes('ranger') || id.includes('arroyo') || id.includes('tundra');
+    const mainCol = isPower ? 0x94a3b8
+        : (isSynth ? 0xe2e8f0
+        : (isHazmat ? 0xeab308
+        : (isCombat ? 0x3f6212
+        : (isRanger ? 0x713f12
+        : (id.includes('vault') ? 0x2563eb : 0x78350f)))));
+    const mat = new THREE.MeshStandardMaterial({ color: mainCol, metalness: (isPower || isSynth) ? 0.52 : 0.2, roughness: isPower ? 0.4 : 0.72, flatShading: true });
     const trimMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.4, roughness: 0.5, flatShading: true });
     const glowMat = new THREE.MeshStandardMaterial({ color: accentCol, emissive: accentCol, emissiveIntensity: 1.3 });
 
@@ -247,18 +388,60 @@ function buildArmorOrGearMesh(itemDef, invItem, accentCol) {
             filter.rotation.x = Math.PI / 2;
             filter.position.set(0, -0.14, -0.30);
             g.add(filter);
+        } else if (id.includes('cap_baseball') || id.includes('cap')) {
+            const crown = new THREE.Mesh(new THREE.SphereGeometry(0.34, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.75, flatShading: true }));
+            g.add(crown);
+            const brim = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.04, 0.30), new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.65 }));
+            brim.position.set(0, 0.02, -0.34);
+            g.add(brim);
+        } else if (id.includes('mining')) {
+            const dome = new THREE.Mesh(new THREE.SphereGeometry(0.36, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.58), new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.45, flatShading: true }));
+            g.add(dome);
+            const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.10, 0.14, 10), new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfef08a, emissiveIntensity: 1.8 }));
+            lamp.rotation.x = Math.PI / 2;
+            lamp.position.set(0, 0.18, -0.34);
+            g.add(lamp);
+        } else if (isRanger) {
+            const dome = new THREE.Mesh(new THREE.SphereGeometry(0.35, 12, 8), trimMat);
+            g.add(dome);
+            for (const sx of [-0.12, 0.12]) {
+                const eye = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.08, 8), new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xdc2626, emissiveIntensity: 1.5 }));
+                eye.rotation.x = Math.PI / 2;
+                eye.position.set(sx, 0.05, -0.30);
+                g.add(eye);
+            }
+            const resp = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, 0.16), mat);
+            resp.position.set(0, -0.14, -0.30);
+            g.add(resp);
         } else {
             const dome = new THREE.Mesh(new THREE.SphereGeometry(0.36, 12, 8), mat);
             g.add(dome);
             const visor = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 0.16), glowMat);
             visor.position.set(0, 0.03, -0.28);
             g.add(visor);
+            if (id.includes('raider')) {
+                for (const sx of [-0.22, 0, 0.22]) {
+                    const spike = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.20, 5), trimMat);
+                    spike.position.set(sx, 0.40, 0);
+                    g.add(spike);
+                }
+            }
         }
     } else if (type === 'body') {
         const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.30, 0.68, 8), mat);
         g.add(torso);
+        if (isRanger) {
+            const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.40, 0.34, 8), mat);
+            skirt.position.y = -0.38;
+            g.add(skirt);
+        }
+        if (isHazmat) {
+            const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.42, 8), trimMat);
+            tank.position.set(0, 0.04, 0.30);
+            g.add(tank);
+        }
         for (const sx of [-0.42, 0.42]) {
-            const pad = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.22, 0.28), isPower ? mat : trimMat);
+            const pad = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.22, 0.28), (isPower || isSynth) ? mat : trimMat);
             pad.position.set(sx, 0.22, 0);
             g.add(pad);
         }
@@ -400,6 +583,27 @@ function buildSupplyOrMiscMesh(itemDef, invItem, accentCol) {
         id.includes('roast') ||
         id.includes('ration')
     );
+
+    if (id.includes('stealth_boy')) {
+        // Stealth Boy: Handgelenk-Tarnfeld-Modul mit leuchtendem Tarnemitter
+        const chassis = new THREE.Mesh(
+            new THREE.BoxGeometry(0.46, 0.28, 0.34),
+            new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.65, roughness: 0.35, flatShading: true })
+        );
+        const emitter = new THREE.Mesh(
+            new THREE.SphereGeometry(0.14, 12, 8),
+            new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x22d3ee, emissiveIntensity: 1.7, transparent: true, opacity: 0.85 })
+        );
+        emitter.position.y = 0.16;
+        const cloakRing = new THREE.Mesh(
+            new THREE.TorusGeometry(0.28, 0.022, 6, 18),
+            new THREE.MeshStandardMaterial({ color: 0x67e8f9, emissive: 0x22d3ee, emissiveIntensity: 1.4 })
+        );
+        cloakRing.rotation.x = Math.PI / 2;
+        cloakRing.position.y = 0.18;
+        g.add(chassis, emitter, cloakRing);
+        return g;
+    }
 
     if (id.includes('stimpack') || id.includes('radaway') || id.includes('radx') || (type === 'consumable' && !id.includes('cola') && !id.includes('water') && !id.includes('quantum') && !isFood)) {
         if (id.includes('radaway')) {
@@ -795,21 +999,151 @@ function buildSupplyOrMiscMesh(itemDef, invItem, accentCol) {
     }
 
     if (id.includes('circuit') || id.includes('sensor') || id.includes('chip')) {
-        // Platine mit Goldkontakten
+        // Platine mit prozeduraler Leiterbahn-Textur & Goldkontakten
+        const isGold = id.includes('gold');
+        const pcbTex = createCircuitBoardTexture(isGold);
         const pcb = new THREE.Mesh(
             new THREE.BoxGeometry(0.56, 0.42, 0.06),
-            new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.45, flatShading: true })
+            new THREE.MeshStandardMaterial({
+                color: pcbTex ? 0xffffff : (isGold ? 0x0f172a : 0x15803d),
+                map: pcbTex,
+                roughness: 0.42,
+                metalness: isGold ? 0.4 : 0.15,
+                flatShading: true
+            })
         );
         const chip = new THREE.Mesh(
             new THREE.BoxGeometry(0.20, 0.20, 0.10),
-            new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.35 })
+            new THREE.MeshStandardMaterial({ color: isGold ? 0xfacc15 : 0x0f172a, metalness: isGold ? 0.75 : 0.2, roughness: 0.32 })
         );
+        const ledCol = isGold ? 0xfacc15 : 0x22d3ee;
         const led = new THREE.Mesh(
             new THREE.SphereGeometry(0.05, 8, 8),
-            new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x22d3ee, emissiveIntensity: 1.8 })
+            new THREE.MeshStandardMaterial({ color: ledCol, emissive: ledCol, emissiveIntensity: 1.8 })
         );
         led.position.set(0.18, 0.12, 0.05);
         g.add(pcb, chip, led);
+        return g;
+    }
+
+    if (id.includes('ultracite')) {
+        // Violett-leuchtendes Ultracit-Kristallcluster
+        const rockMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85, flatShading: true });
+        const cryMat = new THREE.MeshStandardMaterial({ color: 0x39ff14, emissive: 0x22c55e, emissiveIntensity: 1.5, roughness: 0.22 });
+        const base = new THREE.Mesh(new THREE.DodecahedronGeometry(0.26, 0), rockMat);
+        base.scale.set(1.2, 0.65, 1.1);
+        base.position.y = -0.14;
+        g.add(base);
+        for (const [cx, cz, h, rx, rz] of [[0, 0, 0.48, 0.08, -0.05], [-0.14, 0.08, 0.34, 0.22, 0.28], [0.15, -0.06, 0.36, -0.24, -0.25]]) {
+            const shard = new THREE.Mesh(new THREE.ConeGeometry(0.085, h, 5), cryMat);
+            shard.position.set(cx, 0.06, cz);
+            shard.rotation.set(rx, 0, rz);
+            g.add(shard);
+        }
+        return g;
+    }
+
+    if (id.includes('legendary_part')) {
+        // Legendäres Modul: Schwebender gold-cyan Reaktorwürfel
+        const core = new THREE.Mesh(
+            new THREE.OctahedronGeometry(0.26, 0),
+            new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xeab308, emissiveIntensity: 1.5, metalness: 0.65, roughness: 0.2 })
+        );
+        const halo = new THREE.Mesh(
+            new THREE.TorusGeometry(0.36, 0.03, 6, 18),
+            new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x22d3ee, emissiveIntensity: 1.7 })
+        );
+        halo.rotation.x = Math.PI / 3;
+        g.add(core, halo);
+        return g;
+    }
+
+    if (id.includes('deathclaw_hand')) {
+        // Trophäen-Klaue mit 3 gebogenen Hörnern
+        const palm = new THREE.Mesh(
+            new THREE.BoxGeometry(0.32, 0.22, 0.26),
+            new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.72, flatShading: true })
+        );
+        palm.position.z = 0.14;
+        g.add(palm);
+        const hornMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.45, flatShading: true });
+        for (const cx of [-0.11, 0, 0.11]) {
+            const claw = new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.56, 5), hornMat);
+            claw.rotation.x = -Math.PI / 2.2;
+            claw.position.set(cx, 0.02, -0.20);
+            g.add(claw);
+        }
+        return g;
+    }
+
+    if (id.includes('bone')) {
+        // Knochen mit Gelenkköpfen
+        const boneMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.7, flatShading: true });
+        const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.54, 8), boneMat);
+        shaft.rotation.z = Math.PI / 2.6;
+        g.add(shaft);
+        for (const [bx, by] of [[-0.24, -0.10], [-0.26, -0.18], [0.24, 0.10], [0.26, 0.18]]) {
+            const knob = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 6), boneMat);
+            knob.position.set(bx, by, 0);
+            g.add(knob);
+        }
+        return g;
+    }
+
+    if (id.includes('gunpowder')) {
+        // Schießpulver-Fass mit Warnschraffur
+        const hazTex = createHazardStripeTexture();
+        const keg = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.24, 0.24, 0.52, 12),
+            new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.65, flatShading: true })
+        );
+        const stripe = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.25, 0.25, 0.14, 12),
+            new THREE.MeshStandardMaterial({ color: hazTex ? 0xffffff : 0xfacc15, map: hazTex, roughness: 0.5 })
+        );
+        g.add(keg, stripe);
+        return g;
+    }
+
+    if (id.includes('duct_tape')) {
+        const tape = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.28, 0.28, 0.18, 16),
+            new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.3, roughness: 0.45 })
+        );
+        tape.rotation.x = Math.PI / 2.6;
+        const core = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.14, 0.14, 0.19, 14),
+            new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.85 })
+        );
+        core.rotation.x = Math.PI / 2.6;
+        g.add(tape, core);
+        return g;
+    }
+
+    if (id.includes('cloth') || id.includes('leather') || id.includes('hide') || id.includes('ballistic_fiber')) {
+        const rollCol = id.includes('ballistic') ? 0x1e293b : (id.includes('cloth') ? 0xd6d3d1 : (id.includes('hide') ? 0x5c2d16 : 0x78350f));
+        const roll = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.18, 0.18, 0.58, 12),
+            new THREE.MeshStandardMaterial({ color: rollCol, roughness: 0.85, flatShading: true })
+        );
+        roll.rotation.z = Math.PI / 2;
+        const tie = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.19, 0.19, 0.06, 12),
+            new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.6 })
+        );
+        tie.rotation.z = Math.PI / 2;
+        g.add(roll, tie);
+        return g;
+    }
+
+    if (id.includes('titanium') || id.includes('aluminum') || id.includes('copper') || id.includes('ceramic')) {
+        const barCol = id.includes('copper') ? 0xd97706 : (id.includes('ceramic') ? 0xe2e8f0 : (id.includes('titanium') ? 0x94a3b8 : 0xcbd5e1));
+        const barMat = new THREE.MeshStandardMaterial({ color: barCol, metalness: id.includes('ceramic') ? 0.15 : 0.78, roughness: 0.28, flatShading: true });
+        for (const [bx, by, bz] of [[-0.14, -0.08, 0], [0.14, -0.08, 0], [0, 0.08, 0]]) {
+            const ingot = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, 0.44), barMat);
+            ingot.position.set(bx, by, bz);
+            g.add(ingot);
+        }
         return g;
     }
 
@@ -838,6 +1172,31 @@ function buildSupplyOrMiscMesh(itemDef, invItem, accentCol) {
     }
 
     if (type === 'grenade' || id.includes('grenade') || id.includes('mine')) {
+        if (id.includes('emp')) {
+            const core = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.18, 0.18, 0.46, 12),
+                new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.72, roughness: 0.32 })
+            );
+            const coil = new THREE.Mesh(
+                new THREE.TorusGeometry(0.22, 0.036, 8, 16),
+                new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x22d3ee, emissiveIntensity: 1.7 })
+            );
+            coil.rotation.x = Math.PI / 2;
+            g.add(core, coil);
+            return g;
+        }
+        if (id.includes('flash')) {
+            const body = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.16, 0.16, 0.48, 12),
+                new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.45, roughness: 0.35 })
+            );
+            const band = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.17, 0.17, 0.14, 12),
+                new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xeab308, emissiveIntensity: 1.2 })
+            );
+            g.add(body, band);
+            return g;
+        }
         const sphere = new THREE.Mesh(
             new THREE.IcosahedronGeometry(0.28, 1),
             new THREE.MeshStandardMaterial({ color: 0x365314, roughness: 0.6, flatShading: true })

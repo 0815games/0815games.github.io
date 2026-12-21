@@ -738,6 +738,7 @@ export function buildCompanionGroup(comp) {
         aL.rotation.set(0.85, 0, -0.35);
         armL.add(aL);
         g.add(armL);
+        g.userData.armL = armL;
 
         const armR = new THREE.Group();
         armR.position.set(0.185, 0.55, 0);
@@ -746,6 +747,7 @@ export function buildCompanionGroup(comp) {
         aR.rotation.set(0.72, 0, 0.22);
         armR.add(aR);
         g.add(armR);
+        g.userData.armR = armR;
 
         // Langes Scharfschützengewehr mit Zielfernrohr & Mündungsbremse
         const sniper = new THREE.Group();
@@ -850,6 +852,7 @@ export function buildCompanionGroup(comp) {
         g.add(thruster);
 
         g.userData.isBot = true;
+        g.userData.thruster = thruster;
         if (id) tryAttachOptionalGlb(`companion:${id}`, g, { targetHeight: 0.72, baseY: 0 });
         return g;
     }
@@ -874,20 +877,26 @@ export function buildCompanionGroup(comp) {
     waist.castShadow = true;
     g.add(waist);
 
-    // 4 gegliederte Läufe + Pfoten
+    // 4 gegliederte Läufe + Pfoten (jeweils um Hüfte/Schulter drehbar)
+    const rexLegs = [];
     for (const [lx, lz, front] of [[-0.095, -0.14, true], [0.095, -0.14, true], [-0.095, 0.19, false], [0.095, 0.19, false]]) {
+        const legPivot = new THREE.Group();
+        legPivot.position.set(lx, 0.24, lz);
         const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.030, 0.16, 6), furMat);
-        upper.position.set(lx, 0.18, lz);
+        upper.position.set(0, -0.06, 0);
         upper.rotation.x = front ? 0.08 : -0.12;
         upper.castShadow = true;
-        g.add(upper);
+        legPivot.add(upper);
         const lower = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.024, 0.14, 6), darkFurMat);
-        lower.position.set(lx, 0.08, lz + (front ? -0.01 : 0.02));
-        g.add(lower);
+        lower.position.set(0, -0.16, front ? -0.01 : 0.02);
+        legPivot.add(lower);
         const paw = new THREE.Mesh(new THREE.BoxGeometry(0.056, 0.028, 0.075), darkFurMat);
-        paw.position.set(lx, 0.015, lz + (front ? -0.025 : 0.005));
-        g.add(paw);
+        paw.position.set(0, -0.225, front ? -0.025 : 0.005);
+        legPivot.add(paw);
+        g.add(legPivot);
+        rexLegs.push({ pivot: legPivot, phase: (lx < 0 ? 0 : Math.PI) + (front ? 0 : Math.PI * 0.7) });
     }
+    g.userData.quadLegs = rexLegs;
 
     // Hals + rotes Halstuch
     const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.11, 0.15, 8), furMat);
@@ -1021,31 +1030,41 @@ export function buildWandererGroup(coatColor = 0x0284c7, hatColor = 0x78350f) {
     }
 
     // Arme + Laternenstab (oder Schwert/Knüppel für Arena-Gegner)
+    const armLPivot = new THREE.Group();
+    armLPivot.position.set(-0.185, 0.56, 0);
     const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.035, 0.24, 7), coatMat);
-    armL.position.set(-0.185, 0.47, -0.02);
+    armL.position.set(0, -0.09, -0.02);
     armL.rotation.set(0.25, 0, -0.12);
-    g.add(armL);
+    armLPivot.add(armL);
     const handL = new THREE.Mesh(new THREE.SphereGeometry(0.034, 6, 5), skinMat);
-    handL.position.set(-0.20, 0.35, -0.05);
-    g.add(handL);
+    handL.position.set(-0.015, -0.21, -0.05);
+    armLPivot.add(handL);
+    g.add(armLPivot);
 
+    const armRPivot = new THREE.Group();
+    armRPivot.position.set(0.185, 0.56, 0);
     const armR = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.035, 0.24, 7), coatMat);
-    armR.position.set(0.185, 0.48, -0.04);
+    armR.position.set(0, -0.08, -0.04);
     armR.rotation.set(0.45, 0, 0.10);
-    g.add(armR);
+    armRPivot.add(armR);
     const handR = new THREE.Mesh(new THREE.SphereGeometry(0.034, 6, 5), skinMat);
-    handR.position.set(0.20, 0.37, -0.09);
-    g.add(handR);
+    handR.position.set(0.015, -0.19, -0.09);
+    armRPivot.add(handR);
 
     const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.02, 0.88, 6), leatherMat);
-    staff.position.set(0.22, 0.44, -0.10);
-    g.add(staff);
+    staff.position.set(0.035, -0.12, -0.10);
+    armRPivot.add(staff);
     const lantern = new THREE.Mesh(
         new THREE.OctahedronGeometry(0.056, 0),
         mkStd(isArena ? 0xef4444 : 0xfacc15, { emissive: isArena ? 0xef4444 : 0xfacc15, emissiveIntensity: 1.5 })
     );
-    lantern.position.set(0.22, 0.90, -0.10);
-    g.add(lantern);
+    lantern.position.set(0.035, 0.34, -0.10);
+    armRPivot.add(lantern);
+    g.add(armRPivot);
+
+    g.userData.armL = armLPivot;
+    g.userData.armR = armRPivot;
+    g.userData.lantern = lantern;
 
     // Kopf mit modelliertem Gesicht + Hut/Kopfspiegel/Helm
     const headG = new THREE.Group();
@@ -1081,6 +1100,7 @@ export function buildWandererGroup(coatColor = 0x0284c7, hatColor = 0x78350f) {
         headG.add(hatBand);
     }
     g.add(headG);
+    g.userData.head = headG;
 
     return g;
 }
