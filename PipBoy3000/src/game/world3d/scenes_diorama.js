@@ -112,7 +112,7 @@ export function resolveSceneCameraPreset(kind, opts = {}) {
         return { look: [0, 0.48, 0], offset: [0.0, 1.38, 3.05] };
     }
     if (kind === 'char') {
-        return { look: [0, 0.72, 0], offset: [0.12, 1.15, 2.85] };
+        return { look: [0, 0.68, 0], offset: [0.14, 1.25, 3.35] };
     }
     if (kind === 'camp') {
         const sub = String(opts.subView || 'main');

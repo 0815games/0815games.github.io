@@ -746,8 +746,15 @@
                         <div class="wiki-sticky-bar rounded-md border border-green-700 p-2.5 mb-3 sticky top-0 z-10">
                             <input id="wiki-locs-search" type="search" value="${escAttr(options.searchTerm || '')}" placeholder="ORTE & DUNGEONS DURCHSUCHEN (NAME, KOORDINATEN, BOSS)..." class="w-full bg-black/90 border border-green-600 rounded px-2.5 py-1.5 text-xs sm:text-sm text-[#39ff14] placeholder-green-700 font-mono focus:outline-none focus:border-yellow-400">
                         </div>
+                        <div id="wiki-loc-3d-dock" class="hidden rounded-md border-2 border-[#39ff14]/80 bg-[#020c04] p-3 mb-3">
+                            <div class="flex items-center justify-between gap-2 mb-2">
+                                <div class="text-xs font-mono text-cyan-300 tracking-wider uppercase">🛰️ 3D-ORTS-SCANNER: <span id="wiki-loc-3d-title" class="text-yellow-300 font-bold">ORT</span></div>
+                                <button type="button" id="wiki-loc-3d-close" class="px-2 py-0.5 text-[11px] font-mono border border-green-700 text-green-300 hover:border-[#39ff14]">SCHLIESSEN ✕</button>
+                            </div>
+                            <div id="wiki-loc-3d-stage" class="w-full h-44 border border-green-800 bg-black rounded overflow-hidden"></div>
+                        </div>
                         <div class="grid grid-cols-1 lg:grid-cols-2 gap-2.5">`;
-                    locs.forEach(l => {
+                    locs.forEach((l, idx) => {
                         const coordText = l.coord || '';
                         const isFound = Boolean(discovered[l.id] || discovered[l.name]);
                         const bossHint = Object.entries(bossConfigs).find(([k]) => (l.name || '').toLowerCase().includes(k) || (l.desc || '').toLowerCase().includes(DUNGEON_NAMES[k]?.split(' ')[0]?.toLowerCase() || k));
@@ -760,6 +767,7 @@
                                         <div class="flex items-center gap-1.5 font-mono text-xs">
                                             ${isFound ? '<span class="rounded border border-[#39ff14] text-[#39ff14] px-1.5 py-0.5 text-[10px]">✓ ENTDECKT</span>' : ''}
                                             <span class="text-yellow-400 bg-black/80 rounded px-2 py-0.5 border border-yellow-800">${escHtml(coordText)}</span>
+                                            <button type="button" class="wiki-loc-3d-btn hidden text-[10px] font-mono border border-cyan-600/80 text-cyan-300 hover:border-[#39ff14] hover:text-[#39ff14] px-2 py-0.5 shrink-0" data-wiki-loc-3d-idx="${idx}" data-wiki-loc-3d-name="${escAttr(l.name || 'ORT')}">🔮 3D</button>
                                         </div>
                                     </div>
                                     <div class="text-sm text-green-100 leading-relaxed">${escHtml(l.desc)}</div>
@@ -1068,6 +1076,54 @@
                     };
                     searchEl.addEventListener('input', applyLocsFilter);
                     if (options.searchTerm) applyLocsFilter();
+                }
+
+                const locDock3d = content.querySelector('#wiki-loc-3d-dock');
+                const locStage3d = content.querySelector('#wiki-loc-3d-stage');
+                const locTitle3d = content.querySelector('#wiki-loc-3d-title');
+                const locClose3d = content.querySelector('#wiki-loc-3d-close');
+                const locBtns3d = Array.from(content.querySelectorAll('.wiki-loc-3d-btn'));
+                const isLoc3dOn = Boolean(typeof window !== 'undefined' && window.World3D && typeof window.World3D.isEnabled === 'function' && window.World3D.isEnabled() && (typeof window.World3D.ensureReadyForScene === 'function' || typeof window.World3D.ensureReadyForVault === 'function'));
+                if (isLoc3dOn) {
+                    locBtns3d.forEach(b => {
+                        b.classList.remove('hidden');
+                        b.addEventListener('click', () => {
+                            if (!locDock3d || !locStage3d) return;
+                            const locName = String(b.getAttribute('data-wiki-loc-3d-name') || 'ORT');
+                            const lc = locName.toLowerCase();
+                            locDock3d.classList.remove('hidden');
+                            if (locTitle3d) locTitle3d.textContent = locName;
+                            if (lc.includes('vault') && typeof window.World3D.ensureReadyForVault === 'function') {
+                                window.World3D.ensureReadyForVault(locStage3d, (typeof Game !== 'undefined' && Game.state) ? Game.state : null);
+                            } else if (typeof window.World3D.ensureReadyForScene === 'function') {
+                                let sceneOpts = { kind: 'camp', biome: 'wasteland', subView: 'rest' };
+                                if (lc.includes('rusty')) sceneOpts = { kind: 'town', cityId: 'rusty_springs', subView: 'plaza' };
+                                else if (lc.includes('arroyo') || lc.includes('oase')) sceneOpts = { kind: 'town', cityId: 'new_arroyo', subView: 'plaza' };
+                                else if (lc.includes('zitadelle') || lc.includes('stahl')) sceneOpts = { kind: 'town', cityId: 'steel_citadel', subView: 'plaza' };
+                                else if (lc.includes('geisterstadt')) sceneOpts = { kind: 'town', cityId: 'ghost_city', subView: 'plaza' };
+                                else if (lc.includes('karawan') || lc.includes('stadtruf')) sceneOpts = { kind: 'town', cityId: 'rusty_springs', subView: 'caravan' };
+                                else if (lc.includes('dungeon')) sceneOpts = { kind: 'camp', biome: 'bunker', subView: 'rest' };
+                                else if (lc.includes('brunnen') || lc.includes('pfütze')) sceneOpts = { kind: 'camp', biome: 'oasis', subView: 'cook' };
+                                else if (lc.includes('wald') || lc.includes('wälder') || lc.includes('dschungel')) sceneOpts = { kind: 'camp', biome: 'forest', subView: 'rest' };
+                                else if (lc.includes('glühend') || lc.includes('sümpfe')) sceneOpts = { kind: 'camp', biome: 'radiation', subView: 'rest' };
+                                window.World3D.ensureReadyForScene(locStage3d, sceneOpts, (typeof Game !== 'undefined' && Game.state) ? Game.state : null);
+                            }
+                            if (typeof locDock3d.scrollIntoView === 'function') {
+                                try { locDock3d.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_) {}
+                            }
+                        });
+                    });
+                }
+                if (locClose3d && locDock3d) {
+                    locClose3d.addEventListener('click', () => {
+                        locDock3d.classList.add('hidden');
+                        if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.unmountScene === 'function') {
+                            window.World3D.unmountScene(locStage3d);
+                        }
+                        if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.unmountVault === 'function') {
+                            window.World3D.unmountVault(locStage3d);
+                        }
+                    });
                 }
             } else if (category === 'perks') {
                 const perkBtns = content.querySelectorAll('[data-wiki-perk-filter]');

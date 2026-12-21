@@ -135,6 +135,7 @@
                 this.activeTab,
                 this.invFilter,
                 st.view,
+                st.inDialog ? 1 : 0,
                 st.hp, st.maxHp, st.rads, st.caps, st.lvl, st.xp,
                 st.statPoints, st.perkPoints,
                 st.trackedQuestId || '',
@@ -162,13 +163,17 @@
             if (!body) return;
 
             const inCombat = typeof UI !== 'undefined' && typeof UI.isCombatActive === 'function' && UI.isCombatActive();
+            const menuLocked = typeof UI !== 'undefined' && typeof UI.isMenuLocked === 'function' && UI.isMenuLocked();
+            const isLocked = inCombat || menuLocked;
             const combatBanner = inCombat
                 ? `<div class="border border-yellow-500/80 bg-yellow-950/50 text-yellow-300 text-sm font-mono font-bold px-2.5 py-1.5 rounded mb-2 text-center">⚔️ KAMPF AKTIV — Aktionen gesperrt</div>`
-                : '';
+                : (menuLocked
+                    ? `<div class="border border-yellow-500/70 bg-yellow-950/40 text-yellow-300 text-sm font-mono font-bold px-2.5 py-1.5 rounded mb-2 text-center">🔒 INTERAKTION AKTIV — Menüs gesperrt</div>`
+                    : '');
 
-            if (this.activeTab === 'quests') body.innerHTML = combatBanner + this._renderQuestsHtml(inCombat);
-            else if (this.activeTab === 'char') body.innerHTML = combatBanner + this._renderCharHtml(inCombat);
-            else body.innerHTML = combatBanner + this._renderInvHtml(inCombat);
+            if (this.activeTab === 'quests') body.innerHTML = combatBanner + this._renderQuestsHtml(isLocked);
+            else if (this.activeTab === 'char') body.innerHTML = combatBanner + this._renderCharHtml(isLocked);
+            else body.innerHTML = combatBanner + this._renderInvHtml(isLocked);
         },
 
         _renderQuestsHtml: function(inCombat = false) {
@@ -231,6 +236,10 @@
             if (!Game.state) return;
             if (typeof UI !== 'undefined' && typeof UI.isCombatActive === 'function' && UI.isCombatActive()) {
                 if (typeof UI.notifyCombatLocked === 'function') UI.notifyCombatLocked();
+                return;
+            }
+            if (typeof UI !== 'undefined' && typeof UI.isMenuLocked === 'function' && UI.isMenuLocked()) {
+                if (typeof UI.notifyMenuLocked === 'function') UI.notifyMenuLocked();
                 return;
             }
             if (typeof Game.trackQuest === 'function') {
@@ -440,6 +449,10 @@
             if (typeof Game === 'undefined' || !Game.state) return;
             if (typeof UI !== 'undefined' && typeof UI.isCombatActive === 'function' && UI.isCombatActive()) {
                 if (typeof UI.notifyCombatLocked === 'function') UI.notifyCombatLocked();
+                return;
+            }
+            if (typeof UI !== 'undefined' && typeof UI.isMenuLocked === 'function' && UI.isMenuLocked()) {
+                if (typeof UI.notifyMenuLocked === 'function') UI.notifyMenuLocked();
                 return;
             }
             const idx = (Game.state.inventory || []).findIndex(it => String(it.uid || it.id) === String(uidOrId));

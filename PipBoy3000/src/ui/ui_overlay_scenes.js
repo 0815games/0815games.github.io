@@ -262,7 +262,9 @@ Object.assign(UI, {
         if (!Game.state || Game.state.inDialog || document.getElementById('vault-anim-layer')) return false;
         const spielstand = Game.state;
         spielstand.inDialog = true;
+        if (typeof this.schliesseMenue === 'function') this.schliesseMenue();
         if (typeof this.stopJoystick === 'function') this.stopJoystick();
+        if (typeof this.update === 'function') this.update(true);
         if (typeof UI.log === 'function') UI.log('Das schwere Vault-Tor knirscht...', 'text-yellow-400');
         if (typeof window !== 'undefined' && window.PipAudio) window.PipAudio.play('gate');
         const animAus = typeof window !== 'undefined' && window.PipSettings && !window.PipSettings.get('animations');
@@ -301,7 +303,9 @@ Object.assign(UI, {
         overlay.style.display = 'flex';
         overlay.innerHTML = ''; 
 
-        if(Game.state) Game.state.inDialog = true; 
+        if(Game.state) Game.state.inDialog = true;
+        if (typeof this.schliesseMenue === 'function') this.schliesseMenue();
+        if (typeof this.update === 'function') this.update(true); 
         
         const box = document.createElement('div');
         box.className = "vault-menu-panel";
@@ -351,7 +355,9 @@ Object.assign(UI, {
         if (!Game || !Game.state || document.getElementById('city-anim-layer')) return false;
         const spielstand = Game.state;
         spielstand.inDialog = true;
+        if (typeof this.schliesseMenue === 'function') this.schliesseMenue();
         if (typeof this.stopJoystick === 'function') this.stopJoystick();
+        if (typeof this.update === 'function') this.update(true);
         if (typeof window !== 'undefined' && window.PipAudio) window.PipAudio.play('gate');
 
         const gateMeta = {

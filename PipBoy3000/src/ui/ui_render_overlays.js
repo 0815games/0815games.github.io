@@ -49,6 +49,7 @@ Object.assign(UI, {
                 UI.leaveDialog();
             }
         };
+        delete overlay.dataset.menuSubwindow;
 
         // Der Touch-Joystick gehörte bisher nur zur gleichnamigen Funktion in
         // ui_render_core.js - und die wird von dieser Fassung überschrieben.
@@ -91,6 +92,7 @@ Object.assign(UI, {
         
         const overlay = this.els.dialog || document.getElementById('ui-dialog-overlay');
         if(overlay) {
+            delete overlay.dataset.menuSubwindow;
             overlay.style.display = 'none';
             overlay.innerHTML = ''; 
         }
@@ -784,7 +786,8 @@ Object.assign(UI, {
             <div class="absolute bottom-1 right-1 w-3 h-3 border-b-2 border-r-2 border-yellow-300 pointer-events-none"></div>
             <div class="text-yellow-500 font-bold tracking-[0.28em] text-[10px] uppercase mb-1 ${animOn ? 'animate-pulse' : ''}">★ VAULT-TEC BEFÖRDERUNG ★</div>
             <div class="text-3xl sm:text-4xl font-bold text-yellow-300 tracking-[0.18em] uppercase drop-shadow-[0_0_14px_rgba(250,204,21,0.85)]">LEVEL UP!</div>
-            <div class="text-2xl font-bold text-[#39ff14] tracking-widest mt-1 mb-3 drop-shadow-[0_0_10px_rgba(57,255,20,0.7)]">STUFE ${lvl} ERREICHT</div>
+            <div class="text-2xl font-bold text-[#39ff14] tracking-widest mt-1 mb-2.5 drop-shadow-[0_0_10px_rgba(57,255,20,0.7)]">STUFE ${lvl} ERREICHT</div>
+            <div id="levelup-3d-stage" class="hidden w-full h-28 mb-2.5 border border-yellow-600/70 bg-black/90 rounded overflow-hidden"></div>
             <div class="flex flex-col gap-1.5 py-2.5 px-3 border-y border-yellow-700/60 bg-yellow-950/20 font-mono text-xs">
                 <div class="text-yellow-300 font-bold">✨ +${statPts} S.P.E.C.I.A.L.-PUNKT${statPts > 1 ? 'E' : ''}</div>
                 ${perkPts > 0 ? `<div class="text-cyan-300 font-bold">🌟 +${perkPts} PERK-PUNKT${perkPts > 1 ? 'E' : ''} FREIGESCHALTET!</div>` : ''}
@@ -794,9 +797,18 @@ Object.assign(UI, {
         `;
         container.appendChild(card);
 
+        const lvlStage = card.querySelector('#levelup-3d-stage');
+        if (lvlStage && typeof window !== 'undefined' && window.World3D && typeof window.World3D.isEnabled === 'function' && window.World3D.isEnabled() && typeof window.World3D.ensureReadyForScene === 'function') {
+            lvlStage.classList.remove('hidden');
+            window.World3D.ensureReadyForScene(lvlStage, { kind: 'char', subView: 'levelup' }, (typeof Game !== 'undefined' && Game.state) ? Game.state : null);
+        }
+
         this._levelUpDismissTimer = setTimeout(() => {
             card.classList.add('opacity-0', 'scale-95', '-translate-y-2');
             setTimeout(() => {
+                if (lvlStage && !lvlStage.classList.contains('hidden') && typeof window !== 'undefined' && window.World3D && typeof window.World3D.unmountScene === 'function') {
+                    window.World3D.unmountScene(lvlStage);
+                }
                 if (card.parentElement) card.remove();
                 if (container && container.childElementCount === 0) container.remove();
             }, 500);
@@ -827,6 +839,7 @@ Object.assign(UI, {
             this.schliesseMenueUndUnterfenster('ui-dialog-overlay');
         }
         const overlay = this.restoreOverlay();
+        overlay.dataset.menuSubwindow = '1';
         overlay.style.display = 'flex';
         if(Game.state) Game.state.inDialog = true;
         this._trapEscKey();
@@ -1598,6 +1611,18 @@ Object.assign(UI, {
                     ? `Stufe ${Game.state.lvl || 1} · ${chron.kills} Kills · ${chron.bossesKilled} Bosse · ${chron.badgesUnlocked}/${chron.badgesTotal} Abzeichen · ${chron.seal.label}${hcTag}`
                     : `Stufe ${Game.state.lvl || 1} · ${Game.state.kills || 0} Kills${hcTag}`;
                 chronBox.append(cLine, sLine);
+
+                let goStage = box.querySelector('#gameover-3d-stage');
+                if (!goStage) {
+                    goStage = document.createElement('div');
+                    goStage.id = 'gameover-3d-stage';
+                    goStage.className = 'hidden w-full h-36 mb-4 border border-red-700/80 bg-black/90 rounded overflow-hidden';
+                    box.insertBefore(goStage, chronBox);
+                }
+                if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.isEnabled === 'function' && window.World3D.isEnabled() && typeof window.World3D.ensureReadyForScene === 'function') {
+                    goStage.classList.remove('hidden');
+                    window.World3D.ensureReadyForScene(goStage, { kind: 'char', subView: 'gameover' }, Game.state);
+                }
             }
         }
         if(typeof Network !== 'undefined' && Game && Game.state) Network.registerDeath(Game.state);

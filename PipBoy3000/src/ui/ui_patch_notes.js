@@ -32,6 +32,18 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.27',
+    datum: '2026-11-24',
+    title: '3D-Bugfixes, Live-Screenshots, 3D-Munitionsmodelle, Tutorial-/Menüsperre & Wiki-Ortsscanner',
+    punkte: [
+      '3D-Charakter- & Item-Vorschau korrigiert (`src/game/world3d_bridge.js`, `src/game/world3d_engine.js`, `src/game/world3d/scenes_diorama.js`, `preview_models.js`, `style.css`): `ResizeObserver` + `rAF`-Resize beheben die abgeschnittene/gestauchte Darstellung auf versteckt gemounteten Bühnen (`#char-3d-stage`, `#item-3d-stage`); Preview-FOV (`42°`), dynamischer Kameraabstand, kompaktes Podest und weichere `.artwork-soft`-Maske (`96%`) verhindern Kreis-Abschnitte.',
+      'Alle 6 Munitionstypen & Detail-Meshes in 3D (`src/game/world3d/preview_models.js`): `ammo_10mm`, `ammo_shotgun`, `ammo_556`, `ammo_308`, `ammo_cell` und `ammo_flamer` besitzen jetzt eigenständige, sofort unterscheidbare 3D-Modelle im Rucksack-Scanner und Item-Dialog.',
+      'Live-Bug-Screenshots mit 3D-Bühnen (`src/ui/ui_bug_report.js`): `#scene-3d-canvas`, `#vault-3d-canvas` und `#preview-3d-canvas` werden als echte 3D-Hintergrundlayer erfasst, Parent-Karten im Klon sauber transparent gemacht und ein frisches `renderPreviewFrame()` vor der Aufnahme gezeichnet.',
+      'Touch-Wisch-Sperre, Tutorial & Menü-Schutz (`style.css`, `src/ui/ui_render_minigames.js`, `ui_tutorial.js`, `ui_render_core.js`, `ui_core.js`, `ui_input.js`, `ui_overlay_scenes.js`, `ui_desktop_dock.js`): Horizontales Verschieben in Overlays und Minispiel-Trainern ist gesperrt; Tutorial-Schritte schalten bei eigenem Ansichtswechsel sofort weiter und unterscheiden samt mobilem Steuerungshinweis zwischen 3D-Touch und 2D-Joystick; laufende Welt-Interaktionen und Vault-Einzug sperren unnötige Menüpunkte (`Bug melden` & Systemwechsel bleiben frei).',
+      'Mehr 3D im Wiki & bei Meilensteinen (`src/wiki/wiki_render.js`, `src/ui/ui_render_overlays.js`): Das Orts-Lexikon (`locs`) erhält den interaktiven `#wiki-loc-3d-dock`-Scanner für Städte, Vault 101, Geisterstadt und Ödland-Biome; Level-Up-Banner (`#levelup-3d-stage`) und Game-Over-Chronik (`#gameover-3d-stage`) zeigen den eigenen Charakter in 3D.'
+    ]
+  },
+  {
     version: '15.26',
     datum: '2026-11-24',
     title: '3D-Qualitätsstufen, Direktklick-Stadtgebäude, Duell-Kamera, 3D-Wetter & Koop-2D/3D-Mix',
@@ -182,7 +194,7 @@ window.GameData.RELEASED_PATCHES = [
     punkte: [
       'Kein Schwarzbild mehr nach Kampf-Reload (`src/game/game_core.js`, `src/ui/ui_render_core.js`, `src/game/game_combat.js`): Lädt ein Spielstand mit aktivem Kampf (`view === \'combat\'` und lebendem Gegner), stellt `Game.init()` den Kampf direkt im `#view-container` wieder her statt in `UI.isCombatLocked(\'map\')` hängen zu bleiben; defekte Kampfstände ohne Gegner oder bei gescheitertem Template-Load fallen sauber auf die Karte zurück.',
       'Leer-Container-Schutz in `UI.switchView` & Abbruch-Cleanup in `Combat.start`: Blockiert ein laufender Kampf den Wechsel zu einer anderen Ansicht bei leerem `#view-container`, wird automatisch die Kampf-Ansicht nachgeladen; schlägt der Kampf-Template-Aufruf fehl, wird der Kampf-Lock wieder zurückgesetzt.',
-      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.26`, `app.css?v=15.26`, `app.js?v=15.26` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
+      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.27`, `app.css?v=15.27`, `app.js?v=15.27` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
     ]
   },
   {

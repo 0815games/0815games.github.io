@@ -579,6 +579,9 @@
 .mt-auto {
     margin-top: auto
 }
+.box-border {
+    box-sizing: border-box
+}
 .block {
     display: block
 }
@@ -1329,6 +1332,9 @@
 }
 .overflow-x-hidden {
     overflow-x: hidden
+}
+.overscroll-contain {
+    overscroll-behavior: contain
 }
 .truncate {
     overflow: hidden;

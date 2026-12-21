@@ -4188,8 +4188,9 @@ class World3DController {
         scene.background = new THREE.Color(bgCol);
         scene.fog = new THREE.FogExp2(bgCol, isGhost ? 0.065 : 0.032);
 
-        const w = Math.max(240, hostEl.clientWidth || 440);
-        const h = Math.max(140, hostEl.clientHeight || 200);
+        const rect = typeof hostEl.getBoundingClientRect === 'function' ? hostEl.getBoundingClientRect() : null;
+        const w = Math.max(64, Math.round(hostEl.clientWidth || (rect && rect.width) || 320));
+        const h = Math.max(64, Math.round(hostEl.clientHeight || (rect && rect.height) || 200));
         const camera = new THREE.PerspectiveCamera(44, w / h, 0.1, 80);
 
         const hemi = new THREE.HemisphereLight(isGhost ? 0xc084fc : 0xbbf7d0, 0x0f172a, 0.95);
@@ -4226,6 +4227,12 @@ class World3DController {
 
         this._bindSceneInput(canvas);
         if (typeof window !== 'undefined') window.addEventListener('resize', s.boundResize);
+        if (typeof ResizeObserver === 'function') {
+            try {
+                s.resizeObserver = new ResizeObserver(() => this.resizeScene());
+                s.resizeObserver.observe(hostEl);
+            } catch (_) {}
+        }
 
         this.syncScene(kind, opts, true);
         this._startSceneLoop();
@@ -4325,8 +4332,12 @@ class World3DController {
     resizeScene() {
         const s = this.sceneStage;
         if (!s.mounted || !s.container || !s.renderer || !s.camera) return;
-        const w = Math.max(240, s.container.clientWidth || 440);
-        const h = Math.max(140, s.container.clientHeight || 200);
+        const rect = typeof s.container.getBoundingClientRect === 'function' ? s.container.getBoundingClientRect() : null;
+        const rawW = s.container.clientWidth || (rect && rect.width) || 0;
+        const rawH = s.container.clientHeight || (rect && rect.height) || 0;
+        if (rawW < 10 || rawH < 10) return;
+        const w = Math.max(64, Math.round(rawW));
+        const h = Math.max(64, Math.round(rawH));
         s.camera.aspect = w / h;
         s.camera.updateProjectionMatrix();
         s.renderer.setSize(w, h, false);
@@ -4507,6 +4518,10 @@ class World3DController {
         if (s.rafId && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(s.rafId);
         s.rafId = null;
         if (typeof window !== 'undefined') window.removeEventListener('resize', s.boundResize);
+        if (s.resizeObserver) {
+            try { s.resizeObserver.disconnect(); } catch (_) {}
+            s.resizeObserver = null;
+        }
         if (s.renderer) {
             try { s.renderer.dispose(); } catch (_) {}
         }
@@ -4669,9 +4684,10 @@ class World3DController {
         scene.background = new THREE.Color(0x031105);
         scene.fog = new THREE.FogExp2(0x031105, 0.04);
 
-        const w = Math.max(160, hostEl.clientWidth || 220);
-        const h = Math.max(130, hostEl.clientHeight || 160);
-        const camera = new THREE.PerspectiveCamera(40, w / h, 0.1, 40);
+        const rect = typeof hostEl.getBoundingClientRect === 'function' ? hostEl.getBoundingClientRect() : null;
+        const w = Math.max(64, Math.round(hostEl.clientWidth || (rect && rect.width) || 220));
+        const h = Math.max(64, Math.round(hostEl.clientHeight || (rect && rect.height) || 160));
+        const camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 40);
 
         scene.add(new THREE.HemisphereLight(0x86efac, 0x0f172a, 1.05));
         const keyLight = new THREE.DirectionalLight(0xfef3c7, 1.45);
@@ -4770,6 +4786,12 @@ class World3DController {
         canvas.addEventListener('pointerleave', onUp);
 
         if (typeof window !== 'undefined') window.addEventListener('resize', p.boundResize);
+        if (typeof ResizeObserver === 'function') {
+            try {
+                p.resizeObserver = new ResizeObserver(() => this.resizePreview());
+                p.resizeObserver.observe(hostEl);
+            } catch (_) {}
+        }
 
         this.renderPreviewFrame();
         const tick = () => {
@@ -4788,8 +4810,12 @@ class World3DController {
     resizePreview() {
         const p = this.previewStage;
         if (!p.mounted || !p.container || !p.renderer || !p.camera) return;
-        const w = Math.max(160, p.container.clientWidth || 220);
-        const h = Math.max(130, p.container.clientHeight || 160);
+        const rect = typeof p.container.getBoundingClientRect === 'function' ? p.container.getBoundingClientRect() : null;
+        const rawW = p.container.clientWidth || (rect && rect.width) || 0;
+        const rawH = p.container.clientHeight || (rect && rect.height) || 0;
+        if (rawW < 10 || rawH < 10) return;
+        const w = Math.max(64, Math.round(rawW));
+        const h = Math.max(64, Math.round(rawH));
         p.camera.aspect = w / h;
         p.camera.updateProjectionMatrix();
         p.renderer.setSize(w, h, false);
@@ -4807,14 +4833,16 @@ class World3DController {
                 p.anim.itemMesh.rotation.y = t * 0.0011;
             }
         }
-        const dist = 2.25;
+        // Abstand dynamisch an Aspect anpassen, damit Podest & Scan-Kreis unten und seitlich nie abgeschnitten werden
+        const aspect = Math.max(0.65, Math.min(1.6, Number(p.camera.aspect) || 1));
+        const dist = aspect < 1.05 ? (3.05 / Math.max(0.75, aspect)) : 2.95;
         const cp = Math.cos(p.orbitPitch);
         p.camera.position.set(
             Math.sin(p.orbitYaw) * cp * dist,
-            Math.sin(p.orbitPitch) * dist + 0.12,
+            Math.sin(p.orbitPitch) * dist + 0.14,
             Math.cos(p.orbitYaw) * cp * dist
         );
-        p.camera.lookAt(0, 0.02, 0);
+        p.camera.lookAt(0, -0.06, 0);
         p.renderer.render(p.scene, p.camera);
         return true;
     }
@@ -4824,6 +4852,10 @@ class World3DController {
         if (p.rafId && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(p.rafId);
         p.rafId = null;
         if (typeof window !== 'undefined') window.removeEventListener('resize', p.boundResize);
+        if (p.resizeObserver) {
+            try { p.resizeObserver.disconnect(); } catch (_) {}
+            p.resizeObserver = null;
+        }
         if (p.renderer) {
             try { p.renderer.dispose(); } catch (_) {}
         }
