@@ -32,6 +32,16 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.34',
+    datum: '2026-11-24',
+    title: 'Noch mehr 3D-Details: Oase Neu-Arroyo, Stahl-Zitadelle, Zug-Brahmin & Ruinen-Fenster',
+    punkte: [
+      'Oase Neu-Arroyo (`O`) & Stahl-Zitadelle (`Z`) in 3D ausgebaut (`src/game/world3d_engine.js`): Die Oase zeigt nun Kuppelbau mit Vorbau-Eingang, steinernen Uferrand ums Quellbecken, gekrümmten Palmenstamm mit 5 gefächerten Palmwedeln und Tor-Laterne; die Stahl-Zitadelle trägt Dachzinnen, Kuppeltürme, Warntor, Fahnenmast und eine aktiv rotierende Dach-Radarschüssel.',
+      'Karawanen (`N`) mit zweiköpfigem 3D-Zug-Brahmin (`src/game/world3d_engine.js`): Vor der hölzernen Planwagen-Deichsel zieht nun ein beladenes zweiköpfiges Brahmin samt Packtaschen-Sattel und Hörnern.',
+      'Straßen-Leitpfosten, Seerosen, Ruinen-Fenster & Ereignis-Props (`src/game/world3d_engine.js`, `src/game/world3d/palette.js`): Überlandstraßen (`=`) erhalten geerdete Leitpfosten/Meilensteine, tiefes Wasser (`~`) vereinzelte Seerosenblätter, Ruinenmauern (`#`) abgedunkelte Fensterdurchbrüche, Funkmasten einen Schaltkasten mit Verstrebungsringen und Bergfuß-Verstecke einen aufgewühlten Erdhügel samt schrägem Spaten.'
+    ]
+  },
+  {
     version: '15.33',
     datum: '2026-11-24',
     title: '3D-Live-Screenshot, Click-Sektorwechsel, Wasser-Blockierung & feinere 3D-POIs',
@@ -262,7 +272,7 @@ window.GameData.RELEASED_PATCHES = [
     punkte: [
       'Kein Schwarzbild mehr nach Kampf-Reload (`src/game/game_core.js`, `src/ui/ui_render_core.js`, `src/game/game_combat.js`): Lädt ein Spielstand mit aktivem Kampf (`view === \'combat\'` und lebendem Gegner), stellt `Game.init()` den Kampf direkt im `#view-container` wieder her statt in `UI.isCombatLocked(\'map\')` hängen zu bleiben; defekte Kampfstände ohne Gegner oder bei gescheitertem Template-Load fallen sauber auf die Karte zurück.',
       'Leer-Container-Schutz in `UI.switchView` & Abbruch-Cleanup in `Combat.start`: Blockiert ein laufender Kampf den Wechsel zu einer anderen Ansicht bei leerem `#view-container`, wird automatisch die Kampf-Ansicht nachgeladen; schlägt der Kampf-Template-Aufruf fehl, wird der Kampf-Lock wieder zurückgesetzt.',
-      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.33`, `app.css?v=15.33`, `app.js?v=15.33` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
+      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.34`, `app.css?v=15.34`, `app.js?v=15.34` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
     ]
   },
   {
