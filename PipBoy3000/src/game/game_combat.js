@@ -1083,7 +1083,10 @@ window.Combat = {
         }
 
         if (window.CompanionSystem && typeof window.CompanionSystem.performFollowUp === 'function' && this.enemy && this.enemy.hp > 0) {
-            window.CompanionSystem.performFollowUp(this.enemy, this);
+            const fu = window.CompanionSystem.performFollowUp(this.enemy, this);
+            if (fu && fu.dmg > 0 && typeof window !== 'undefined' && window.World3D && typeof window.World3D.triggerCompanionAttack === 'function') {
+                window.World3D.triggerCompanionAttack(Boolean(fu.isCrit));
+            }
             if (this.enemy.hp <= 0) {
                 this.win();
                 return;
@@ -1151,7 +1154,10 @@ window.Combat = {
                 return true;
             }
             if (window.CompanionSystem && typeof window.CompanionSystem.performFollowUp === 'function' && this.enemy.hp > 0) {
-                window.CompanionSystem.performFollowUp(this.enemy, this);
+                const fu = window.CompanionSystem.performFollowUp(this.enemy, this);
+                if (fu && fu.dmg > 0 && typeof window !== 'undefined' && window.World3D && typeof window.World3D.triggerCompanionAttack === 'function') {
+                    window.World3D.triggerCompanionAttack(Boolean(fu.isCrit));
+                }
                 if (this.enemy.hp <= 0) {
                     this.win();
                     return true;

@@ -130,12 +130,81 @@ function _getHillLiftPx(game, tx, ty) {
     const y = Math.round(Number(ty));
     const row = game.state.currentMap[y];
     if (!row) return 0;
-    const ch = row[x];
+    let ch = row[x];
+    if (ch === 'M' && Array.isArray(game.state.monsters)) {
+        const m = game.state.monsters.find(e => e && e.x === x && e.y === y);
+        if (m && m.underTile) ch = m.underTile;
+    }
     if (ch === 'Y') return -12;
     if (ch === '^') return -8;
     if (ch === 'h') return -4;
     if (ch === '~') return 3;
     return 0;
+}
+
+const _creatureVisuals = new Map();
+function _findCreatureAt(state, x, y) {
+    if (!state || !Array.isArray(state.monsters)) return null;
+    return state.monsters.find(m => m && m.x === x && m.y === y) || null;
+}
+
+function _syncCreatureVisual(creature, tx, ty, nowMs) {
+    if (!creature || !creature.uid) return { x: tx, y: ty };
+    const key = creature.uid;
+    let rec = _creatureVisuals.get(key);
+    const tNow = nowMs || Date.now();
+    if (!rec) {
+        const startX = Number.isFinite(creature.prevX) ? creature.prevX : tx;
+        const startY = Number.isFinite(creature.prevY) ? creature.prevY : ty;
+        rec = {
+            fromX: startX, fromY: startY,
+            targetX: tx, targetY: ty,
+            renderX: startX, renderY: startY,
+            startMs: tNow, animMs: 280
+        };
+        _creatureVisuals.set(key, rec);
+        if (_creatureVisuals.size > 48) {
+            const firstKey = _creatureVisuals.keys().next().value;
+            if (firstKey && firstKey !== key) _creatureVisuals.delete(firstKey);
+        }
+    }
+    if (rec.targetX !== tx || rec.targetY !== ty) {
+        const dist = Math.hypot(tx - rec.renderX, ty - rec.renderY);
+        if (_animationsEnabled() && dist > 0.05 && dist <= 2.5) {
+            rec.fromX = rec.renderX;
+            rec.fromY = rec.renderY;
+            rec.targetX = tx;
+            rec.targetY = ty;
+            rec.startMs = tNow;
+        } else {
+            rec.fromX = tx; rec.fromY = ty;
+            rec.targetX = tx; rec.targetY = ty;
+            rec.renderX = tx; rec.renderY = ty;
+            rec.startMs = tNow;
+        }
+    }
+    const elapsed = tNow - rec.startMs;
+    if (!_animationsEnabled() || elapsed >= rec.animMs) {
+        rec.renderX = rec.targetX;
+        rec.renderY = rec.targetY;
+    } else {
+        const t = _easeOutCubic(elapsed / rec.animMs);
+        rec.renderX = rec.fromX + (rec.targetX - rec.fromX) * t;
+        rec.renderY = rec.fromY + (rec.targetY - rec.fromY) * t;
+    }
+    return { x: rec.renderX, y: rec.renderY };
+}
+
+function _isInFlashlightCone(px, py, pRot, tx, ty, maxTiles = 10.5) {
+    const dx = tx - px;
+    const dy = ty - py;
+    const dist = Math.hypot(dx, dy);
+    if (dist <= 0.15) return true;
+    if (dist > maxTiles) return false;
+    const dirX = Math.sin(pRot || 0);
+    const dirY = -Math.cos(pRot || 0);
+    const dot = (dx * dirX + dy * dirY) / dist;
+    return dot >= Math.cos(Math.PI / 2.85);
 }
 
 function _drawHillPlateauEdges(ctx, x, y, map, ts, mw, mh, biomeCtx, game) {
@@ -2357,6 +2426,7 @@ Object.assign(Game, {
 
         // 2.5D-Oblique Y-Sortierung für Bäume, POIs, Gegenstände, Lager, Terrain-Ereignisse & Akteure
         const yDrawables = [];
+        const litMonsters = [];
         const terrainEventLookup = new Map();
         if (typeof window !== 'undefined' && window.TerrainSystem && !(this.state.dungeonLevel > 0)) {
             const evList = window.TerrainSystem.getSectorEvents(this.state);
@@ -2379,12 +2449,13 @@ Object.assign(Game, {
             }
             if (t === 't') {
                 const occludesPlayer = tile.y === pyInt + 1 && Math.abs(tile.x - pxInt) <= 1;
+                const occludesMonster = Boolean(this.state.currentMap[tile.y - 1] && this.state.currentMap[tile.y - 1][tile.x] === 'M');
                 yDrawables.push({
                     sortY: tile.y + 0.55,
                     fn: () => {
                         ctx.save();
                         if (tileLift) ctx.translate(0, tileLift);
-                        if (occludesPlayer) ctx.globalAlpha = 0.45;
+                        if (occludesPlayer || occludesMonster) ctx.globalAlpha = 0.45;
                         this.drawTree(ctx, tile.x, tile.y, time, tile.tileBiome);
                         ctx.restore();
                     }
@@ -2407,13 +2478,16 @@ Object.assign(Game, {
                     ctx.save(); ctx.translate(0, tileLift); this.drawTile(ctx, tile.x, tile.y, t); ctx.restore();
                 }
             });
-            else if (t === 'M') yDrawables.push({
-                sortY: tile.y + 0.50,
-                fn: () => {
-                    if (!tileLift) { this.drawMonster(ctx, tile.x, tile.y, time); return; }
-                    ctx.save(); ctx.translate(0, tileLift); this.drawMonster(ctx, tile.x, tile.y, time); ctx.restore();
-                }
-            });
+            else if (t === 'M') {
+                litMonsters.push(tile);
+                yDrawables.push({
+                    sortY: tile.y + 0.50,
+                    fn: () => {
+                        if (!tileLift) { this.drawMonster(ctx, tile.x, tile.y, time); return; }
+                        ctx.save(); ctx.translate(0, tileLift); this.drawMonster(ctx, tile.x, tile.y, time); ctx.restore();
+                    }
+                });
+            }
             else if (t === 'W') yDrawables.push({
                 sortY: tile.y + 0.50,
                 fn: () => {
@@ -2601,19 +2675,80 @@ Object.assign(Game, {
             // Exakte Spielerposition auf dem Bildschirm berechnen
             const screenPx = ((visualPos.x * this.TILE + this.TILE/2) - Math.floor(this.camera.x)) * zoom;
             const screenPy = ((visualPos.y * this.TILE + this.TILE/2) - Math.floor(this.camera.y)) * zoom;
-            
-            // Umgebung verdunkeln, Spieler-Mitte leicht aufhellen
-            const ambientGrad = ctx.createRadialGradient(screenPx, screenPy, 30 * zoom, screenPx, screenPy, 250 * zoom);
-            ambientGrad.addColorStop(0, `rgba(0,0,0,${Math.max(0, darkness - 0.5)})`); 
-            ambientGrad.addColorStop(1, `rgba(0,0,0,${darkness})`); 
-            
-            ctx.fillStyle = ambientGrad;
-            ctx.fillRect(0, 0, viewW, viewH);
-
-            // Wand-gebrochener Taschenlampen-Kegel (innerer Fokus + breites Streulicht)
-            ctx.translate(screenPx, screenPy);
             const pRot = this.state.player.rot || 0;
             const lightPoly = _getFlashlightPolygon(this, visualPos.x + 0.5, visualPos.y + 0.5, pRot, 310 / this.TILE);
+
+            // Echte Aussparungs-Lichtmaske im Browser: Sicht-Halo & Taschenlampenkegel
+            // schneiden die Dunkelheit aus, damit beleuchtete Kreaturen & Details nie verdeckt werden.
+            let usedCutoutMask = false;
+            if (typeof document !== 'undefined') {
+                const mwPx = Math.max(1, Math.floor(viewW));
+                const mhPx = Math.max(1, Math.floor(viewH));
+                if (!this._lightMaskCanvas || this._lightMaskCanvas.width !== mwPx || this._lightMaskCanvas.height !== mhPx) {
+                    this._lightMaskCanvas = document.createElement('canvas');
+                    this._lightMaskCanvas.width = mwPx;
+                    this._lightMaskCanvas.height = mhPx;
+                }
+                const mctx = this._lightMaskCanvas.getContext && this._lightMaskCanvas.getContext('2d');
+                if (mctx) {
+                    usedCutoutMask = true;
+                    mctx.clearRect(0, 0, mwPx, mhPx);
+                    mctx.globalCompositeOperation = 'source-over';
+                    const ambientGrad = mctx.createRadialGradient(screenPx, screenPy, 30 * zoom, screenPx, screenPy, 250 * zoom);
+                    ambientGrad.addColorStop(0, `rgba(0,0,0,${Math.max(0, darkness - 0.52)})`);
+                    ambientGrad.addColorStop(1, `rgba(0,0,0,${darkness})`);
+                    mctx.fillStyle = ambientGrad;
+                    mctx.fillRect(0, 0, mwPx, mhPx);
+
+                    mctx.globalCompositeOperation = 'destination-out';
+                    const closeCut = mctx.createRadialGradient(screenPx, screenPy, 18 * zoom, screenPx, screenPy, 118 * zoom);
+                    closeCut.addColorStop(0, 'rgba(0,0,0,0.92)');
+                    closeCut.addColorStop(0.55, 'rgba(0,0,0,0.65)');
+                    closeCut.addColorStop(1, 'rgba(0,0,0,0)');
+                    mctx.fillStyle = closeCut;
+                    mctx.beginPath();
+                    mctx.arc(screenPx, screenPy, 118 * zoom, 0, Math.PI * 2);
+                    mctx.fill();
+
+                    mctx.save();
+                    mctx.translate(screenPx, screenPy);
+                    if (lightPoly && lightPoly.length > 1) {
+                        mctx.beginPath();
+                        mctx.moveTo(0, 0);
+                        for (let i = 0; i < lightPoly.length; i++) {
+                            mctx.lineTo(lightPoly[i].dx * this.TILE * zoom, lightPoly[i].dy * this.TILE * zoom);
+                        }
+                        mctx.closePath();
+                        mctx.clip();
+                    }
+                    mctx.rotate(pRot);
+                    const coneCut = mctx.createRadialGradient(0, 0, 12 * zoom, 0, 0, 315 * zoom);
+                    coneCut.addColorStop(0, 'rgba(0,0,0,0.96)');
+                    coneCut.addColorStop(0.62, 'rgba(0,0,0,0.82)');
+                    coneCut.addColorStop(1, 'rgba(0,0,0,0)');
+                    mctx.fillStyle = coneCut;
+                    mctx.beginPath();
+                    mctx.moveTo(0, 0);
+                    mctx.arc(0, 0, 315 * zoom, -Math.PI/2 - Math.PI/3, -Math.PI/2 + Math.PI/3);
+                    mctx.fill();
+                    mctx.restore();
+                    mctx.globalCompositeOperation = 'source-over';
+
+                    ctx.drawImage(this._lightMaskCanvas, 0, 0, viewW, viewH);
+                }
+            }
+
+            if (!usedCutoutMask) {
+                // Umgebung verdunkeln, Spieler-Mitte leicht aufhellen (Mock/Fallback)
+                const ambientGrad = ctx.createRadialGradient(screenPx, screenPy, 30 * zoom, screenPx, screenPy, 250 * zoom);
+                ambientGrad.addColorStop(0, `rgba(0,0,0,${Math.max(0, darkness - 0.5)})`); 
+                ambientGrad.addColorStop(1, `rgba(0,0,0,${darkness})`); 
+                ctx.fillStyle = ambientGrad;
+                ctx.fillRect(0, 0, viewW, viewH);
+            }
+
+            // Wand-gebrochener Taschenlampen-Kegel (sanfter Lichtschein)
+            ctx.translate(screenPx, screenPy);
             if (lightPoly && lightPoly.length > 1) {
                 ctx.beginPath();
                 ctx.moveTo(0, 0);
@@ -2626,7 +2761,7 @@ Object.assign(Game, {
             ctx.rotate(pRot); 
             
             const wideGrad = ctx.createRadialGradient(0, 0, 12 * zoom, 0, 0, 220 * zoom);
-            wideGrad.addColorStop(0, `rgba(210, 255, 200, ${darkness * 0.25})`);
+            wideGrad.addColorStop(0, `rgba(210, 255, 200, ${darkness * (usedCutoutMask ? 0.14 : 0.25)})`);
             wideGrad.addColorStop(1, 'rgba(210, 255, 200, 0)');
             ctx.fillStyle = wideGrad;
             ctx.beginPath();
@@ -2635,7 +2770,7 @@ Object.assign(Game, {
             ctx.fill();
 
             const beamGrad = ctx.createRadialGradient(0, 0, 10 * zoom, 0, 0, 310 * zoom);
-            beamGrad.addColorStop(0, `rgba(255, 255, 200, ${darkness * 0.62})`);
+            beamGrad.addColorStop(0, `rgba(255, 255, 200, ${darkness * (usedCutoutMask ? 0.26 : 0.62)})`);
             beamGrad.addColorStop(1, 'rgba(255, 255, 200, 0)');
             
             ctx.fillStyle = beamGrad;
@@ -2645,6 +2780,24 @@ Object.assign(Game, {
             ctx.fill();
             
             ctx.restore();
+
+            // Kreaturen im Sicht- & Lichtkegel klar beleuchtet über dem Dunkelheits-Layer halten
+            if (litMonsters.length > 0) {
+                ctx.save();
+                if (zoom !== 1) ctx.scale(zoom, zoom);
+                ctx.translate(-Math.floor(this.camera.x), -Math.floor(this.camera.y));
+                for (let i = 0; i < litMonsters.length; i++) {
+                    const mt = litMonsters[i];
+                    const inBeam = _isInFlashlightCone(visualPos.x, visualPos.y, pRot, mt.x, mt.y, 10.5);
+                    if (!inBeam && mt.dist > 4.6) continue;
+                    const mLift = _getHillLiftPx(this, mt.x, mt.y);
+                    ctx.save();
+                    if (mLift) ctx.translate(0, mLift);
+                    this.drawMonster(ctx, mt.x, mt.y, time, { litInDarkness: true, inBeam });
+                    ctx.restore();
+                }
+                ctx.restore();
+            }
 
             // Warmes Scheinlicht an Lager/Städten/Karawanen/POIs bei Nacht
             for (let i = 0; i < visibleTiles.length; i++) {
@@ -2691,6 +2844,34 @@ Object.assign(Game, {
                         ctx.beginPath(); ctx.arc(ltx, lty, rRad, 0, Math.PI * 2); ctx.fill();
                     }
                 }
+            }
+        }
+
+        // Auch am Tag verhindern Baumkronen direkt vor einem sichtbaren Monster kein Erkennen:
+        // Kreaturen im aktiven Sichtfeld mit Baum-Überdeckung erhalten eine dezente Vordergrund-Silhouette.
+        if (darkness === 0 && litMonsters.length > 0 && Array.isArray(this.state.currentMap)) {
+            const pRotDay = this.state.player.rot || 0;
+            const mapGrid = this.state.currentMap;
+            const occluded = litMonsters.filter(mt => {
+                const southT = mapGrid[mt.y + 1] && mapGrid[mt.y + 1][mt.x];
+                return southT === 't' || southT === '#' || _isInFlashlightCone(visualPos.x, visualPos.y, pRotDay, mt.x, mt.y, 10.5);
+            });
+            if (occluded.length > 0) {
+                ctx.save();
+                if (zoom !== 1) ctx.scale(zoom, zoom);
+                ctx.translate(-Math.floor(this.camera.x), -Math.floor(this.camera.y));
+                for (let i = 0; i < occluded.length; i++) {
+                    const mt = occluded[i];
+                    const southT = mapGrid[mt.y + 1] && mapGrid[mt.y + 1][mt.x];
+                    const isCovered = southT === 't' || southT === '#';
+                    if (!isCovered) continue;
+                    const mLift = _getHillLiftPx(this, mt.x, mt.y);
+                    ctx.save();
+                    if (mLift) ctx.translate(0, mLift);
+                    this.drawMonster(ctx, mt.x, mt.y, time, { revealBadgeOnly: true });
+                    ctx.restore();
+                }
+                ctx.restore();
             }
         }
 
@@ -2998,37 +3179,80 @@ Object.assign(Game, {
         if(typeof Network==='undefined'||!Network.otherPlayers)return;
         for(let pid in Network.otherPlayers){ const p=Network.otherPlayers[pid]; if(p.sector&&(p.sector.x!==this.state.sector.x||p.sector.y!==this.state.sector.y))continue; const ox=p.x*this.TILE+this.TILE/2; const oy=p.y*this.TILE+this.TILE/2; ctx.fillStyle="#00ffff"; ctx.beginPath(); ctx.arc(ox,oy,6,0,Math.PI*2); ctx.fill(); }
     },
-    drawMonster: function(ctx, x, y, time) {
+    drawMonster: function(ctx, x, y, time, opts = null) {
         const ts = this.TILE;
-        const px = x * ts + ts / 2;
-        const py = y * ts + ts / 2;
+        const creature = _findCreatureAt(this.state, x, y);
+        const vPos = creature ? _syncCreatureVisual(creature, x, y, time) : { x, y };
+        const px = vPos.x * ts + ts / 2;
+        const py = vPos.y * ts + ts / 2;
         const seed = this.pseudoRand(x * 7 + 3, y * 13 + 5);
         const dt = (this.state?.dungeonLevel || 0) > 0 ? this.state.dungeonType : null;
-        const sc = 1 + Math.sin(time / 220 + x + y) * 0.08;
+        const sc = 1 + Math.sin((time || 0) / 220 + vPos.x + vPos.y) * 0.08;
 
-        // Archetyp anhand Dungeon / Seed bestimmen
+        // Spezies-basierter Archetyp aus state.monsters (fällt in isolierten Mocks auf Seed zurück)
         let archetype = 'beast';
-        if (dt === 'tower' || dt === 'military') archetype = seed > 0.28 ? 'bot' : 'humanoid';
+        const cid = creature && creature.id ? String(creature.id) : '';
+        if (cid === 'protectron' || cid === 'sentryBot') archetype = 'bot';
+        else if (cid === 'raider' || cid === 'gunner' || cid === 'ghoul' || cid === 'superMutant' || cid === 'centaur') archetype = 'humanoid';
+        else if (cid === 'radRoach' || cid === 'radScorpion' || cid === 'mirelurk' || cid === 'bloatfly' || cid === 'cazador') archetype = 'crawler';
+        else if (cid) archetype = 'beast';
+        else if (dt === 'tower' || dt === 'military') archetype = seed > 0.28 ? 'bot' : 'humanoid';
         else if (dt === 'raider' || dt === 'market') archetype = seed > 0.32 ? 'humanoid' : 'crawler';
         else if (dt === 'cave') archetype = seed > 0.25 ? 'crawler' : 'beast';
         else if (seed > 0.72) archetype = 'bot';
         else if (seed > 0.46) archetype = 'humanoid';
         else if (seed > 0.22) archetype = 'crawler';
 
+        const alerted = Boolean(creature && creature.alerted);
+        const lvl = creature && Number.isFinite(Number(creature.level)) ? Number(creature.level) : null;
+        const playerLvl = Math.max(1, Number(this.state && this.state.lvl) || 1);
+        const isDangerHigh = lvl !== null && lvl >= playerLvl + 2;
+        const isEasy = lvl !== null && lvl <= playerLvl - 1;
+        const ringColor = (creature && creature.isLegendary)
+            ? 'rgba(250, 204, 21, 0.85)'
+            : (alerted ? 'rgba(239, 68, 68, 0.92)' : (isDangerHigh ? 'rgba(249, 115, 22, 0.75)' : 'rgba(239, 68, 68, 0.58)'));
+
+        if (opts && opts.revealBadgeOnly) {
+            ctx.save();
+            ctx.translate(px, py);
+            ctx.strokeStyle = ringColor;
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.arc(0, 0, 12, 0, Math.PI * 2);
+            ctx.stroke();
+            if (lvl !== null) {
+                ctx.font = 'bold 9px VT323, monospace';
+                ctx.textAlign = 'center';
+                ctx.fillStyle = alerted ? '#fca5a5' : (isEasy ? '#86efac' : '#fde047');
+                ctx.fillText(`${alerted ? '!' : ''}L${lvl}`, 0, -14);
+            }
+            ctx.restore();
+            return;
+        }
+
         ctx.save();
         ctx.translate(px, py);
 
+        // Weicher Lichtschein, wenn die Kreatur im Nacht-Lichtkegel steht
+        if (opts && opts.litInDarkness) {
+            ctx.fillStyle = opts.inBeam ? 'rgba(254, 240, 138, 0.22)' : 'rgba(239, 68, 68, 0.16)';
+            ctx.beginPath();
+            ctx.arc(0, 0, 16, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
         // Gefahren-Bodenring
-        ctx.strokeStyle = "rgba(239, 68, 68, 0.55)";
-        ctx.lineWidth = 1.2;
+        ctx.strokeStyle = ringColor;
+        ctx.lineWidth = alerted ? 1.8 : 1.2;
         ctx.beginPath();
         ctx.arc(0, 0, 11.5, 0, Math.PI * 2);
         ctx.stroke();
 
+        ctx.save();
         ctx.scale(sc, sc);
         if (archetype === 'bot') {
             // Wachbot / Drohne mit rotem Scanner & Chassis-Kanten
-            ctx.fillStyle = "#374151";
+            ctx.fillStyle = cid === 'sentryBot' ? "#475569" : "#374151";
             ctx.strokeStyle = "#9ca3af";
             ctx.lineWidth = 1.4;
             ctx.beginPath();
@@ -3040,14 +3264,16 @@ Object.assign(Game, {
             ctx.fillRect(-5, 2, 10, 3);
             ctx.fillStyle = "#ef4444";
             ctx.shadowBlur = 7; ctx.shadowColor = "#ef4444";
-            ctx.beginPath(); ctx.arc(Math.sin(time / 350) * 1.5, -1.5, 3.1, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.arc(Math.sin((time || 0) / 350) * 1.5, -1.5, 3.1, 0, Math.PI * 2); ctx.fill();
             ctx.shadowBlur = 0;
             ctx.strokeStyle = "#facc15"; ctx.lineWidth = 1.2;
             ctx.beginPath(); ctx.moveTo(-4, -7); ctx.lineTo(-6, -11); ctx.moveTo(4, -7); ctx.lineTo(6, -11); ctx.stroke();
         } else if (archetype === 'humanoid') {
             // Raider / Mutant / Ghul Silhouette mit Schulterplatten
-            ctx.fillStyle = "#7f1d1d";
-            ctx.strokeStyle = "#f87171";
+            const bodyCol = cid === 'ghoul' ? '#4d7c0f' : (cid === 'superMutant' ? '#3f6212' : (cid === 'gunner' ? '#1e3a8a' : '#7f1d1d'));
+            const rimCol = (cid === 'ghoul' || cid === 'superMutant') ? '#a3e635' : '#f87171';
+            ctx.fillStyle = bodyCol;
+            ctx.strokeStyle = rimCol;
             ctx.lineWidth = 1.3;
             ctx.beginPath();
             if (typeof ctx.ellipse === 'function') ctx.ellipse(0, 1, 8.5, 5.5, 0, 0, Math.PI * 2);
@@ -3057,36 +3283,36 @@ Object.assign(Game, {
             ctx.fillStyle = "#9ca3af";
             ctx.fillRect(-8, -1, 2.5, 4);
             ctx.fillRect(5.5, -1, 2.5, 4);
-            ctx.fillStyle = "#dc2626";
+            ctx.fillStyle = cid === 'ghoul' ? '#65a30d' : (cid === 'superMutant' ? '#65a30d' : '#dc2626');
             ctx.beginPath(); ctx.arc(0, -2, 4.5, 0, Math.PI * 2); ctx.fill();
             ctx.fillStyle = "#fde047";
             ctx.fillRect(-3, -3, 2, 2);
             ctx.fillRect(1, -3, 2, 2);
         } else if (archetype === 'crawler') {
-            // Skorpion / Kakerlake / Mirelurk mit Zangen & Panzerkamm
-            ctx.strokeStyle = "#f97316";
+            // Skorpion / Kakerlake / Mirelurk / Bloatfly mit Zangen & Panzerkamm
+            ctx.strokeStyle = cid === 'mirelurk' ? '#06b6d4' : (cid === 'cazador' ? '#fb923c' : '#f97316');
             ctx.lineWidth = 1.6;
             for (let side of [-1, 1]) {
                 for (let leg = -1; leg <= 1; leg++) {
                     ctx.beginPath();
                     ctx.moveTo(side * 4, leg * 3);
-                    ctx.lineTo(side * 10, leg * 4 + Math.sin(time / 120 + leg) * 1.5);
+                    ctx.lineTo(side * 10, leg * 4 + Math.sin((time || 0) / 120 + leg) * 1.5);
                     ctx.stroke();
                 }
             }
-            ctx.fillStyle = "#9a3412";
+            ctx.fillStyle = cid === 'mirelurk' ? '#164e63' : (cid === 'cazador' ? '#7c2d12' : '#9a3412');
             ctx.beginPath();
             if (typeof ctx.ellipse === 'function') ctx.ellipse(0, 0, 6.5, 8, 0, 0, Math.PI * 2);
             else ctx.arc(0, 0, 7, 0, Math.PI * 2);
             ctx.fill();
-            ctx.fillStyle = "#ea580c";
+            ctx.fillStyle = cid === 'mirelurk' ? '#22d3ee' : '#ea580c';
             ctx.fillRect(-1.5, -4, 3, 9);
             ctx.fillStyle = "#facc15";
             ctx.fillRect(-2.5, -5, 2, 2); ctx.fillRect(0.5, -5, 2, 2);
         } else {
             // Ödland-Bestie / Hund / Todeskralle mit Hörnern
-            ctx.fillStyle = "#991b1b";
-            ctx.strokeStyle = "#ef4444";
+            ctx.fillStyle = cid === 'deathclaw' ? '#7f1d1d' : (cid === 'moleRat' ? '#92400e' : (cid === 'gecko' ? '#15803d' : '#991b1b'));
+            ctx.strokeStyle = cid === 'gecko' ? '#4ade80' : '#ef4444';
             ctx.lineWidth = 1.5;
             ctx.beginPath();
             ctx.moveTo(0, -9); ctx.lineTo(8, 2); ctx.lineTo(5, 8); ctx.lineTo(-5, 8); ctx.lineTo(-8, 2);
@@ -3097,6 +3323,15 @@ Object.assign(Game, {
             ctx.beginPath(); ctx.moveTo(-4, -5); ctx.lineTo(-7, -10); ctx.moveTo(4, -5); ctx.lineTo(7, -10); ctx.stroke();
             ctx.fillStyle = "#fef08a";
             ctx.fillRect(-3.5, -2, 2.5, 2.5); ctx.fillRect(1, -2, 2.5, 2.5);
+        }
+        ctx.restore();
+
+        // Kompaktes Level-/Alarm-Tag über der Kreatur
+        if (lvl !== null) {
+            ctx.font = 'bold 9px VT323, monospace';
+            ctx.textAlign = 'center';
+            ctx.fillStyle = alerted ? '#fca5a5' : (isEasy ? '#86efac' : (isDangerHigh ? '#fb923c' : '#fde047'));
+            ctx.fillText(`${alerted ? '! ' : ''}L${lvl}`, 0, -14);
         }
         ctx.restore();
     },

@@ -56,11 +56,13 @@ export function buildMinigameSceneContent(root, opts = {}) {
             new THREE.MeshStandardMaterial({ color: 0xb45309, metalness: 0.7, roughness: 0.3, flatShading: true })
         );
         core.rotation.x = Math.PI / 2;
+        core.userData.mgAction = { type: 'lockpicking', action: 'test', label: 'Zylinder testen' };
         lockCylinder.add(core);
         const keyhole = new THREE.Mesh(
             new THREE.BoxGeometry(0.08, 0.34, 0.18),
             new THREE.MeshStandardMaterial({ color: 0x020617 })
         );
+        keyhole.userData.mgAction = { type: 'lockpicking', action: 'test', label: 'Zylinder testen' };
         lockCylinder.add(keyhole);
 
         const driver = new THREE.Mesh(
@@ -68,8 +70,20 @@ export function buildMinigameSceneContent(root, opts = {}) {
             new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.75, roughness: 0.25 })
         );
         driver.position.set(0, -0.35, 0.12);
+        driver.userData.mgAction = { type: 'lockpicking', action: 'test', label: 'Zylinder testen' };
         lockCylinder.add(driver);
         root.add(lockCylinder);
+
+        for (const [sx, delta, lbl] of [[-1, -8, 'Dietrich links'], [1, 8, 'Dietrich rechts']]) {
+            const pad = new THREE.Mesh(
+                new THREE.ConeGeometry(0.14, 0.26, 4),
+                new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x15803d, emissiveIntensity: 0.6, flatShading: true })
+            );
+            pad.position.set(sx * 0.96, 0.62, 0.08);
+            pad.rotation.z = sx > 0 ? -Math.PI / 2 : Math.PI / 2;
+            pad.userData.mgAction = { type: 'lockpicking', action: 'rotate', delta, label: lbl };
+            root.add(pad);
+        }
 
         const pinPivot = new THREE.Group();
         pinPivot.position.set(0, 0.62, 0.14);
@@ -186,6 +200,7 @@ export function buildMinigameSceneContent(root, opts = {}) {
             new THREE.MeshStandardMaterial({ color: 0x7f1d1d, metalness: 0.4, roughness: 0.55, flatShading: true })
         );
         casing.position.y = 0.28;
+        casing.userData.mgAction = { type: 'defusal', action: 'cut', label: 'Kabel kappen!' };
         root.add(casing);
 
         const wires = [];
@@ -196,6 +211,7 @@ export function buildMinigameSceneContent(root, opts = {}) {
                 new THREE.MeshStandardMaterial({ color: wireCols[i], emissive: wireCols[i], emissiveIntensity: 0.7 })
             );
             w.position.set(-0.48 + i * 0.48, 0.56, 0);
+            w.userData.mgAction = { type: 'defusal', action: 'cut', label: `Kabel ${i + 1} kappen!` };
             root.add(w);
             wires.push(w);
         }
@@ -206,6 +222,7 @@ export function buildMinigameSceneContent(root, opts = {}) {
         );
         cutter.rotation.x = Math.PI;
         cutter.position.set(0, 1.0, 0);
+        cutter.userData.mgAction = { type: 'defusal', action: 'cut', label: 'Zange auslösen!' };
         root.add(cutter);
 
         anim.wires = wires;

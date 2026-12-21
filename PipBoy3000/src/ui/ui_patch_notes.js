@@ -32,6 +32,17 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.29',
+    datum: '2026-11-24',
+    title: 'Lebende 3D-Sektor-Kreaturen, Boss-Telegraph-Aura, Begleiter-Duell & taktische 3D-Minispiele',
+    punkte: [
+      'Lebende, sichtbare Sektor-Kreaturen in 2D & 3D (`src/game/game_map.js`, `game_render.js`, `game_radar.js`, `world3d/characters.js`, `world3d_engine.js`): Patrouillierende Ödland-Kreaturen erscheinen als echte sichtbare Figuren (`M`), reagieren auf Geräusche & Taschenlampen-Lichtkegel und werden im 3D-Diorama mit 19 eigenen Anatomien (`radRoach`, `wildDog`, `moleRat`, `nightstalker`, `yaoGuai`, `gulper`, `centaur`, `gecko` u. v. m.), Boss-/Legendär-Kronen sowie Laufrichtungs- & Bein-/Arm-/Flügel-Animation dargestellt.',
+      '3D-Boss-Telegraph-Aura & Begleiter-Nachsetzen im 3D-Duell (`src/game/world3d_engine.js`, `world3d_bridge.js`, `game_combat.js`): Boss-Aufladungen (`overcharge` cyan, `frenzy` orange, `smash` rot) werden als pulsierender 3D-Gefahrenring samt Boss-Zittern sichtbar; `World3D.triggerCompanionAttack(isCrit)` animiert Ausfallschritte, Tracer und Trefferfunken des Begleiters im 3D-Duell.',
+      'Taktile 3D-Minispiele vervollständigt (`src/game/world3d/minigame_scenes.js`, `src/game/world3d_engine.js`): Bombe entschärfen (`defusal`) und Schlösserknacken (`lockpicking` mit Zylinder-Test sowie Links/Rechts-Dietrich-Pads) sind direkt per Klick im 3D-Fenster bedienbar.',
+      '3D-Sektor-Karten-Politur (`src/game/world3d_engine.js`): Vollständiges POI-Hover-Highlighting (`Z`, `G`, `H`, `X`, `!`, `v`, `E`, orange `D`-Portale, rote `M`-Kreaturen), Straßenlaternen entlang von Überlandstraßen (`=`) sowie goldene Truhenbeschläge auf Beutekisten (`X`/`B`).'
+    ]
+  },
+  {
     version: '15.28',
     datum: '2026-11-24',
     title: 'Taktile 3D-Minispiele, 3D-Kochritual, 3D-Rucksack-Evolution, 3D-Stadttor & Kampf-Partikel',
@@ -206,7 +217,7 @@ window.GameData.RELEASED_PATCHES = [
     punkte: [
       'Kein Schwarzbild mehr nach Kampf-Reload (`src/game/game_core.js`, `src/ui/ui_render_core.js`, `src/game/game_combat.js`): Lädt ein Spielstand mit aktivem Kampf (`view === \'combat\'` und lebendem Gegner), stellt `Game.init()` den Kampf direkt im `#view-container` wieder her statt in `UI.isCombatLocked(\'map\')` hängen zu bleiben; defekte Kampfstände ohne Gegner oder bei gescheitertem Template-Load fallen sauber auf die Karte zurück.',
       'Leer-Container-Schutz in `UI.switchView` & Abbruch-Cleanup in `Combat.start`: Blockiert ein laufender Kampf den Wechsel zu einer anderen Ansicht bei leerem `#view-container`, wird automatisch die Kampf-Ansicht nachgeladen; schlägt der Kampf-Template-Aufruf fehl, wird der Kampf-Lock wieder zurückgesetzt.',
-      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.28`, `app.css?v=15.28`, `app.js?v=15.28` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
+      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.29`, `app.css?v=15.29`, `app.js?v=15.29` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
     ]
   },
   {

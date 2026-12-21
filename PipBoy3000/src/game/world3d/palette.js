@@ -24,13 +24,17 @@ export function hashMapStrings(map) {
         if (!row) continue;
         if (typeof row === 'string') {
             for (let x = 0; x < row.length; x++) {
-                h ^= row.charCodeAt(x);
+                let code = row.charCodeAt(x);
+                if (code === 77 || code === 87 || code === 78) code = 46; // 'M','W','N' -> '.'
+                h ^= code;
                 h = Math.imul(h, 16777619);
             }
         } else {
             for (let x = 0; x < row.length; x++) {
                 const ch = String(row[x] || '');
-                h ^= (ch.charCodeAt(0) || 0);
+                let code = ch.charCodeAt(0) || 0;
+                if (code === 77 || code === 87 || code === 78) code = 46; // 'M','W','N' -> '.'
+                h ^= code;
                 h = Math.imul(h, 16777619);
             }
         }
