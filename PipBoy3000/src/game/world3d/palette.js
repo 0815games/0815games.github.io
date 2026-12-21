@@ -57,11 +57,18 @@ export function isTileKnown(state, x, y, mw, mh, expGrid) {
 }
 
 export function getArmorColors(state) {
-    const armorId = String(state?.equip?.body?.id || state?.equip?.armor?.id || '');
-    if (armorId.includes('power')) return { torso: 0x94a3b8, accent: 0x38bdf8, trim: 0x475569, isPower: true };
-    if (armorId.includes('combat')) return { torso: 0x3f6212, accent: 0x39ff14, trim: 0x1a2e05, isPower: false };
-    if (armorId.includes('leather')) return { torso: 0x78350f, accent: 0xd97706, trim: 0x451a03, isPower: false };
-    return { torso: 0x2563eb, accent: 0xfacc15, trim: 0x1e3a8a, isPower: false };
+    const armorId = String(state?.equip?.body?.id || state?.equip?.armor?.id || '').toLowerCase();
+    if (armorId.includes('power_armor_t51') || armorId.includes('t51')) return { torso: 0x94a3b8, accent: 0x38bdf8, trim: 0x334155, isPower: true, style: 'power_t51' };
+    if (armorId.includes('power')) return { torso: 0x64748b, accent: 0x38bdf8, trim: 0x334155, isPower: true, style: 'power' };
+    if (armorId.includes('synth')) return { torso: 0xe2e8f0, accent: 0x22d3ee, trim: 0x475569, isPower: false, style: 'synth' };
+    if (armorId.includes('ranger') || armorId.includes('arroyo_coat')) return { torso: 0x78350f, accent: 0xef4444, trim: 0x451a03, isPower: false, style: 'ranger' };
+    if (armorId.includes('combat')) return { torso: 0x3f6212, accent: 0x39ff14, trim: 0x1a2e05, isPower: false, style: 'combat' };
+    if (armorId.includes('metal')) return { torso: 0x71717a, accent: 0xe2e8f0, trim: 0x27272a, isPower: false, style: 'metal' };
+    if (armorId.includes('raider')) return { torso: 0x57534e, accent: 0xdc2626, trim: 0x292524, isPower: false, style: 'raider' };
+    if (armorId.includes('hazmat')) return { torso: 0xeab308, accent: 0x1f2937, trim: 0xa16207, isPower: false, style: 'hazmat' };
+    if (armorId.includes('leather')) return { torso: 0x78350f, accent: 0xd97706, trim: 0x451a03, isPower: false, style: 'leather' };
+    if (armorId.includes('vault_armored')) return { torso: 0x1d4ed8, accent: 0xfacc15, trim: 0x78350f, isPower: false, style: 'vault_armored' };
+    return { torso: 0x2563eb, accent: 0xfacc15, trim: 0x1e3a8a, isPower: false, style: 'vault' };
 }
 
 export function getWeaponStyle(state) {

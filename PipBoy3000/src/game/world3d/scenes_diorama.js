@@ -474,7 +474,7 @@ export function buildTownSceneContent(root, opts = {}, state = null) {
 
             const doc = buildWandererGroup(0xf8fafc, 0x94a3b8);
             doc.position.set(1.05, 0, -0.35);
-            doc.rotation.y = -0.35;
+            doc.rotation.y = Math.PI - 0.35;
             room.add(doc);
 
             const medLight = new THREE.PointLight(0x22d3ee, 2.8, 7);
@@ -582,6 +582,7 @@ export function buildTownSceneContent(root, opts = {}, state = null) {
 
             const trader = buildWandererGroup(0xd97706, 0x451a03);
             trader.position.set(0, 0, -0.45);
+            trader.rotation.y = Math.PI;
             room.add(trader);
 
             const shopLight = new THREE.PointLight(0xfef08a, 2.8, 7);
@@ -615,12 +616,12 @@ export function buildTownSceneContent(root, opts = {}, state = null) {
             if (state) {
                 const fighter = buildPlayerGroup(state);
                 fighter.position.set(-0.52, 0, 0.25);
-                fighter.rotation.y = 0.85;
+                fighter.rotation.y = -1.30;
                 room.add(fighter);
             }
             const sparringBot = buildWandererGroup(0x991b1b, 0x334155);
             sparringBot.position.set(0.55, 0, -0.05);
-            sparringBot.rotation.y = -0.9;
+            sparringBot.rotation.y = Math.PI - 1.30;
             room.add(sparringBot);
 
             const arenaLight = new THREE.PointLight(0x38bdf8, 3.0, 8);
@@ -678,12 +679,13 @@ export function buildTownSceneContent(root, opts = {}, state = null) {
             if (state) {
                 const p = buildPlayerGroup(state);
                 p.position.set(-0.35, 0, 0.25);
+                p.rotation.y = Math.PI;
                 room.add(p);
             }
             const compData = (state && state.companion && state.companion.id) ? state.companion : { id: 'dogmeat', name: 'Streuner' };
             const compG = buildCompanionGroup(compData);
             compG.position.set(0.55, 0, 0.25);
-            compG.rotation.y = -0.5;
+            compG.rotation.y = Math.PI - 0.35;
             room.add(compG);
             anim.companions.push(compG);
             const loungeLight = new THREE.PointLight(0xfb923c, 2.6, 6);
@@ -707,11 +709,11 @@ export function buildTownSceneContent(root, opts = {}, state = null) {
             anim.beacons.push(emblem);
             const npcL = buildWandererGroup(0xd97706, 0x451a03);
             npcL.position.set(-0.85, 0, 0.15);
-            npcL.rotation.y = 0.45;
+            npcL.rotation.y = Math.PI + 0.45;
             room.add(npcL);
             const npcR = buildWandererGroup(0x0284c7, 0x1e293b);
             npcR.position.set(0.85, 0, 0.15);
-            npcR.rotation.y = -0.45;
+            npcR.rotation.y = Math.PI - 0.45;
             room.add(npcR);
             const squareLight = new THREE.PointLight(0xfef3c7, 2.8, 7);
             squareLight.position.set(0, 1.85, 0.6);
@@ -764,6 +766,7 @@ export function buildTownSceneContent(root, opts = {}, state = null) {
             const bossFig = buildWandererGroup(0x7e22ce, 0x1e1b4b);
             bossFig.scale.setScalar(1.18);
             bossFig.position.set(0, 0.42, -0.2);
+            bossFig.rotation.y = Math.PI;
             room.add(bossFig);
 
             const bossLight = new THREE.PointLight(0xd946ef, 3.2, 7);
@@ -930,6 +933,7 @@ export function buildTownSceneContent(root, opts = {}, state = null) {
         shopG.add(sign);
         const trader = buildWandererGroup(0xd97706, 0x451a03);
         trader.position.set(0, 0, 0.78);
+        trader.rotation.y = Math.PI;
         shopG.add(trader);
         shopG.position.set(-2.45, 0, -0.65);
         shopG.rotation.y = 0.35;
@@ -954,6 +958,7 @@ export function buildTownSceneContent(root, opts = {}, state = null) {
         clinicG.add(crossV);
         const doc = buildWandererGroup(0xf8fafc, 0x94a3b8);
         doc.position.set(0, 0, 0.8);
+        doc.rotation.y = Math.PI;
         clinicG.add(doc);
         clinicG.position.set(2.45, 0, -0.7);
         clinicG.rotation.y = -0.35;
@@ -1130,11 +1135,12 @@ export function buildTownSceneContent(root, opts = {}, state = null) {
     if (state) {
         const playerG = buildPlayerGroup(state);
         playerG.position.set(0, 0, 1.35);
+        playerG.rotation.y = Math.PI;
         root.add(playerG);
         if (state.companion && state.companion.id) {
             const compG = buildCompanionGroup(state.companion);
             compG.position.set(1.75, 0, 1.85);
-            compG.rotation.y = -0.6;
+            compG.rotation.y = Math.PI - 0.6;
             root.add(compG);
             anim.companions.push(compG);
         }

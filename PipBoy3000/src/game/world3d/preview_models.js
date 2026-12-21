@@ -68,63 +68,20 @@ export function buildCharPreviewContent(root, opts = {}, state = null) {
     scanBeam.position.y = 0.35;
     root.add(scanBeam);
 
-    // Hauptfigur aus buildPlayerGroup (bringt bereits Helm/Gasmaske/Hut & detaillierte Waffe mit)
+    // Hauptfigur aus buildPlayerGroup (bringt bereits Rüstung, Beinschienen, Stiefel, Rucksack, Gesicht/Helm & Waffe mit)
     const player = buildPlayerGroup(st);
     player.scale.setScalar(1.38);
-
-    // Zusätzliche sichtbare Rüstungs- & Rucksack-Details pro Slot
-    if (eq.arms) {
-        const armCol = String(eq.arms.id || '').includes('power') ? 0x94a3b8 : 0x78350f;
-        const armMat = new THREE.MeshStandardMaterial({ color: armCol, metalness: 0.35, roughness: 0.55, flatShading: true });
-        for (const sx of [-0.24, 0.24]) {
-            const guard = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.22, 0.11), armMat);
-            guard.position.set(sx, 0.45, 0);
-            player.add(guard);
-        }
-    }
-
-    if (eq.legs || eq.feet) {
-        const padMat = new THREE.MeshStandardMaterial({
-            color: eq.feet ? 0x334155 : 0x57534e,
-            metalness: 0.3,
-            roughness: 0.6,
-            flatShading: true
-        });
-        for (const sx of [-0.09, 0.09]) {
-            if (eq.legs) {
-                const knee = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.11, 0.14), padMat);
-                knee.position.set(sx, 0.20, -0.02);
-                player.add(knee);
-            }
-            if (eq.feet) {
-                const boot = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.08, 0.19), padMat);
-                boot.position.set(sx, 0.04, -0.03);
-                player.add(boot);
-            }
-        }
-    }
-
-    if (eq.back) {
-        const bpId = String(eq.back.id || '').toLowerCase();
-        const isLarge = bpId.includes('expedition') || bpId.includes('vault') || bpId.includes('military') || bpId.includes('tactical');
-        const roll = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.06, 0.06, isLarge ? 0.34 : 0.24, 8),
-            new THREE.MeshStandardMaterial({ color: isLarge ? 0x15803d : 0x92400e, roughness: 0.8, flatShading: true })
-        );
-        roll.rotation.z = Math.PI / 2;
-        roll.position.set(0, 0.63, 0.21);
-        player.add(roll);
-    }
+    player.rotation.y = Math.PI;
 
     turntable.add(player);
 
-    // Aktiver Begleiter leicht versetzt daneben
+    // Aktiver Begleiter leicht versetzt daneben (ebenfalls zur Kamera gerichtet)
     let companion = null;
     if (st.companion) {
         companion = buildCompanionGroup(st.companion);
         companion.scale.setScalar(1.15);
         companion.position.set(-0.62, 0, 0.28);
-        companion.rotation.y = 0.25;
+        companion.rotation.y = Math.PI - 0.28;
         turntable.add(companion);
     }
 
@@ -1173,7 +1130,7 @@ export function buildCaravanPreviewContent(root) {
 
     const trader = buildWandererGroup(0xd97706, 0x451a03);
     trader.position.set(0.45, -0.37, 0.22);
-    trader.rotation.y = -0.35;
+    trader.rotation.y = Math.PI - 0.35;
     trader.scale.setScalar(0.75);
     g.add(trader);
     tryAttachOptionalGlb('poi:caravan', g, { targetHeight: 1.25, baseY: -0.37 });
@@ -1254,6 +1211,7 @@ export function buildWorldPoiPreviewContent(root, poiKind = 'chest') {
     } else if (kind === 'wanderer') {
         const fig = buildWandererGroup(0x0284c7, 0x1e293b);
         fig.position.y = -0.37;
+        fig.rotation.y = Math.PI;
         fig.scale.setScalar(1.05);
         g.add(fig);
     } else {
