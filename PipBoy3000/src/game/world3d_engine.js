@@ -2001,14 +2001,70 @@ class World3DController {
             this.entityCache.towerLights.push({ mesh: flare, baseY: 1.08, phase: 1.3 });
             return g;
         }
-        if (ch === 'v' || ch === 'E') {
-            const col = ch === 'E' ? 0x22d3ee : 0xa855f7;
-            const m = new THREE.Mesh(
-                this._sharedGeo.beacon,
-                new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 1.0, flatShading: true })
+        if (ch === 'v') {
+            // 3D-Bunkerluke / Abstiegsleiter in tiefere Ebene
+            const rim = new THREE.Mesh(
+                new THREE.TorusGeometry(0.42, 0.08, 6, 12),
+                new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.48, roughness: 0.55, flatShading: true })
             );
-            m.position.y = 0.55;
-            g.add(m);
+            rim.rotation.x = Math.PI / 2;
+            rim.position.y = 0.08;
+            const shaft = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.34, 0.34, 0.08, 12),
+                new THREE.MeshStandardMaterial({ color: 0x090d16, emissive: 0x7e22ce, emissiveIntensity: 0.8 })
+            );
+            shaft.position.y = 0.05;
+            const railMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.65, roughness: 0.35 });
+            for (const rx of [-0.14, 0.14]) {
+                const rail = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.66, 0.05), railMat);
+                rail.position.set(rx, 0.34, -0.08);
+                rail.rotation.x = 0.22;
+                g.add(rail);
+            }
+            for (const ry of [0.16, 0.30, 0.44, 0.58]) {
+                const rung = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.038, 0.042), railMat);
+                rung.position.set(0, ry, -0.08 - (ry - 0.34) * 0.22);
+                g.add(rung);
+            }
+            const downOrb = new THREE.Mesh(
+                this._sharedGeo.beacon,
+                new THREE.MeshStandardMaterial({ color: 0xc084fc, emissive: 0xa855f7, emissiveIntensity: 1.5 })
+            );
+            downOrb.scale.setScalar(0.32);
+            downOrb.position.set(0, 0.78, 0);
+            g.add(rim, shaft, downOrb);
+            this.entityCache.towerLights.push({ mesh: downOrb, baseY: 0.78, phase: 0.4 });
+            return g;
+        }
+        if (ch === 'E') {
+            // 3D-Vault-Aufzug / Ausgangsportal mit Warnschwelle & Cyan-Signalboje
+            const steelMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.55, roughness: 0.45, flatShading: true });
+            const base = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.10, 0.66), steelMat);
+            base.position.y = 0.05;
+            const pillarL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.88, 0.28), steelMat);
+            pillarL.position.set(-0.30, 0.48, 0);
+            const pillarR = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.88, 0.28), steelMat);
+            pillarR.position.set(0.30, 0.48, 0);
+            const topBar = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.18, 0.32), steelMat);
+            topBar.position.set(0, 0.96, 0);
+            const portalField = new THREE.Mesh(
+                new THREE.BoxGeometry(0.42, 0.76, 0.08),
+                new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x22d3ee, emissiveIntensity: 1.35, transparent: true, opacity: 0.82 })
+            );
+            portalField.position.set(0, 0.48, 0);
+            const warnBand = new THREE.Mesh(
+                new THREE.BoxGeometry(0.76, 0.06, 0.12),
+                new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xca8a04, emissiveIntensity: 0.6 })
+            );
+            warnBand.position.set(0, 0.11, 0.28);
+            const exitOrb = new THREE.Mesh(
+                this._sharedGeo.beacon,
+                new THREE.MeshStandardMaterial({ color: 0x7dd3fc, emissive: 0x22d3ee, emissiveIntensity: 1.7 })
+            );
+            exitOrb.scale.setScalar(0.36);
+            exitOrb.position.set(0, 1.24, 0);
+            g.add(base, pillarL, pillarR, topBar, portalField, warnBand, exitOrb);
+            this.entityCache.towerLights.push({ mesh: exitOrb, baseY: 1.24, phase: 1.7 });
             return g;
         }
         if (ch === 'b') {

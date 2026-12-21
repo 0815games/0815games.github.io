@@ -32,6 +32,16 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.39',
+    datum: '2026-11-24',
+    title: '3D-Diorama-Feinschliff: POI-Vorschauen, Karawanen-Brahmin, Handwaffen & Spezial-Rucksäcke',
+    punkte: [
+      '3D-POI-, Karawanen- & Koch-Vorschauen (`src/game/world3d/preview_models.js`): Die Karawanen-Händler-Vorschau erhält jetzt das zweiköpfige Zug-Brahmin mit Deichsel und Packtaschen; Kochstationen (`grill`, `kettle`, `chemistry`) zeigen einen 6-Steine-Feuerring, Dreibein/Bunsenständer, Zwillingskolben und eine 2-Schicht-Flamme; Welt-POIs (`water`, `camp`, `terminal`, `chest`, `wanderer`) werden als vollwertige 3D-Mini-Dioramen mit Steinbrunnen-Eimer, Lager-Dreibein, Terminal-Tastaturpult und gefüllter Beutekiste dargestellt.',
+      'Overworld-Handwaffen & Spezial-Rucksäcke (`src/game/world3d/characters.js`): Der 3D-Spieler-Avatar trägt nun eigene Silhouetten für Schrotflinten (Doppellauf), Scharfschützengewehre, Bögen (`bow`), `shishkebab`, `ripper`/`chainsaw` und Raketen-/Fatman-Werfer sowie Spezial-Rucksäcke (`jetpack` mit Schubdüsen, `medic_pack` mit Rotkreuz, `stealth_pack` mit Tarnprisma).',
+      'Sektor-Abstiege & Ghost-City-Wahrzeichen (`src/game/world3d_engine.js`, `src/game/world3d/scenes_diorama.js`): Bunkerluke (`v`) mit Leitersprossen und Vault-Ausgang (`E`) mit Stahltorbogen ersetzen schlichte Platzhalter-Kristalle; die Geisterstadt-Props (`spring`, `ghost_reactor`, `ghost_terminal`) erhalten Wasserbecken, Kühlrippen und Tastaturpulte.'
+    ]
+  },
+  {
     version: '15.38',
     datum: '2026-11-24',
     title: '3D-Vorschau komplettiert: Spezialwaffen, Bauteile, lebendige Wanderer & Begleiter-Laufzyklus',
@@ -313,7 +323,7 @@ window.GameData.RELEASED_PATCHES = [
     punkte: [
       'Kein Schwarzbild mehr nach Kampf-Reload (`src/game/game_core.js`, `src/ui/ui_render_core.js`, `src/game/game_combat.js`): Lädt ein Spielstand mit aktivem Kampf (`view === \'combat\'` und lebendem Gegner), stellt `Game.init()` den Kampf direkt im `#view-container` wieder her statt in `UI.isCombatLocked(\'map\')` hängen zu bleiben; defekte Kampfstände ohne Gegner oder bei gescheitertem Template-Load fallen sauber auf die Karte zurück.',
       'Leer-Container-Schutz in `UI.switchView` & Abbruch-Cleanup in `Combat.start`: Blockiert ein laufender Kampf den Wechsel zu einer anderen Ansicht bei leerem `#view-container`, wird automatisch die Kampf-Ansicht nachgeladen; schlägt der Kampf-Template-Aufruf fehl, wird der Kampf-Lock wieder zurückgesetzt.',
-      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.38`, `app.css?v=15.38`, `app.js?v=15.38` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
+      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.39`, `app.css?v=15.39`, `app.js?v=15.39` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
     ]
   },
   {
