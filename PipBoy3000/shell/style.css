@@ -2417,6 +2417,11 @@ body.reduced-fx * {
     will-change: transform;
     animation: city-kamera 5s cubic-bezier(.4,0,.2,1) both;
 }
+.city-cinematic-3d {
+    position: absolute;
+    top: 0; right: 0; bottom: 0; left: 0;
+    background: #06100a;
+}
 .city-cinematic-vignette {
     position: absolute;
     top: 0; right: 0; bottom: 0; left: 0;

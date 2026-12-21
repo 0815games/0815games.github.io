@@ -595,7 +595,7 @@ Object.assign(UI, {
                 actionHtml = `<span class="text-[10px] font-mono text-green-700 border border-green-900/60 px-2 py-0.5 shrink-0">${t.hasLvl ? 'MATERIAL FEHLT' : `AB LVL ${t.reqLvl}`}</span>`;
             }
             return `
-                <div class="border ${t.isEquipped ? 'border-[#39ff14] bg-green-950/30' : (t.canBuild ? 'border-cyan-600/80 bg-black/70' : 'border-green-900/60 bg-black/45 opacity-85')} p-2 flex flex-col gap-1">
+                <div data-bp-preview="${t.id}" class="border ${t.isEquipped ? 'border-[#39ff14] bg-green-950/30' : (t.canBuild ? 'border-cyan-600/80 bg-black/70' : 'border-green-900/60 bg-black/45 opacity-85')} p-2 flex flex-col gap-1">
                     <div class="flex items-center justify-between gap-2">
                         <div class="flex items-center gap-2 min-w-0">
                             ${UI.itemSymbol(t.id, 'back', 'klein')}
@@ -613,6 +613,7 @@ Object.assign(UI, {
             `;
         }).join('');
 
+        const bp3dOn = Boolean(typeof window !== 'undefined' && window.World3D && window.World3D.isEnabled && window.World3D.isEnabled());
         box.innerHTML = `
             <div class="flex items-center justify-between border-b border-green-800 pb-2">
                 <div>
@@ -621,6 +622,15 @@ Object.assign(UI, {
                 </div>
                 <button type="button" onclick="UI.leaveDialog()" class="action-button pip-header-btn border-red-700 text-red-400" aria-label="Rucksack-System schließen">✕</button>
             </div>
+            ${bp3dOn ? `
+            <div class="border border-green-700/80 bg-[#020c03] rounded p-2 flex items-center gap-3 shrink-0">
+                <div id="backpack-3d-stage" class="w-24 h-20 shrink-0 border border-green-800/80 bg-black rounded overflow-hidden"></div>
+                <div class="min-w-0 flex-1">
+                    <div class="text-[10px] font-mono text-cyan-400 tracking-widest uppercase">🔮 3D-RUCKSACK-SCANNER</div>
+                    <div id="backpack-3d-label" class="text-base font-vt323 font-bold text-[#39ff14] truncate">${eqName || tiers[0]?.name || 'Rucksack-Gestell'}</div>
+                    <div id="backpack-3d-sub" class="text-[11px] font-mono text-green-400/85 truncate">Überfahre eine Ausbaustufe für 3D-Vergleich</div>
+                </div>
+            </div>` : ''}
             <div class="flex flex-wrap gap-1 text-[10px] font-mono">${breakdownChips}</div>
             ${activeBpHtml}
             <div class="text-[10px] font-mono text-cyan-300/90">💡 Direkter Ausbau übernimmt +1..+5 Upgrades und eingebaute Mods automatisch vom angelegten Rucksack!</div>
@@ -631,6 +641,31 @@ Object.assign(UI, {
         `;
 
         overlay.appendChild(box);
+
+        if (bp3dOn && typeof window.World3D.ensureReadyForPreview === 'function') {
+            const bpStage = document.getElementById('backpack-3d-stage');
+            const bpLabel = document.getElementById('backpack-3d-label');
+            const bpSub = document.getElementById('backpack-3d-sub');
+            const showBp3d = (bpId, invObj = null, tierMeta = null) => {
+                if (!bpStage || !bpId) return;
+                const def = (Game.items && Game.items[bpId]) || { id: bpId, type: 'back', name: tierMeta?.name || bpId };
+                if (bpLabel) bpLabel.textContent = (invObj?.props?.name) || def.name || bpId;
+                if (bpSub) bpSub.textContent = tierMeta ? `Tier ${tierMeta.tier} (${tierMeta.branch}) · +${tierMeta.slots} Plätze` : `Angelegter Rucksack (+${upgLvl})`;
+                window.World3D.ensureReadyForPreview(bpStage, { ...def, id: bpId, type: 'back' }, invObj);
+            };
+            if (eqBp && eqBp.id) {
+                showBp3d(eqBp.id, eqBp, tiers.find(t => t.id === eqBp.id) || null);
+            } else if (tiers[0]) {
+                showBp3d(tiers[0].id, null, tiers[0]);
+            }
+            box.querySelectorAll('[data-bp-preview]').forEach(row => {
+                const bpId = row.getAttribute('data-bp-preview');
+                const tMeta = tiers.find(t => t.id === bpId);
+                row.addEventListener('mouseenter', () => {
+                    showBp3d(bpId, eqBp && eqBp.id === bpId ? eqBp : null, tMeta);
+                });
+            });
+        }
 
         const upgBtn = box.querySelector('[data-bp-upgrade]');
         if (upgBtn) {

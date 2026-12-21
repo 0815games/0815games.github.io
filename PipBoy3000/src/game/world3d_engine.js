@@ -36,7 +36,8 @@ import {
     buildCharPreviewContent,
     buildItemPreviewContent,
     buildCaravanPreviewContent,
-    buildWorldPoiPreviewContent
+    buildWorldPoiPreviewContent,
+    buildCookingPotPreviewContent
 } from './world3d/preview_models.js';
 import {
     getDungeonTheme,
@@ -181,6 +182,8 @@ class World3DController {
             duelCompanionGroup: null,
             duelPlayerSig: '',
             beamGroup: null,
+            fxGroup: null,
+            particles: [],
             ringMesh: null,
             playerRingMesh: null,
             healRingMesh: null,
@@ -1741,6 +1744,18 @@ class World3DController {
                     this.fxGroup.add(spore);
                     this.entityCache.ambientSparks.push({ mesh: spore, life: 1.0, vy: 0.018, drift: (Math.random() - 0.5) * 0.015 });
                 }
+            } else if (this._lastDarkness > 0.35 && this.playerGroup && ['forest', 'jungle', 'swamp'].includes(String(this._lastBiome || '')) && (timeMs % 7 === 0)) {
+                const firefly = new THREE.Mesh(
+                    new THREE.OctahedronGeometry(0.04, 0),
+                    new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.9 })
+                );
+                firefly.position.set(
+                    this.playerGroup.position.x + (Math.random() - 0.5) * 9,
+                    0.35 + Math.random() * 1.1,
+                    this.playerGroup.position.z + (Math.random() - 0.5) * 9
+                );
+                this.fxGroup.add(firefly);
+                this.entityCache.ambientSparks.push({ mesh: firefly, life: 1.0, vy: 0.008, drift: (Math.random() - 0.5) * 0.02 });
             }
         }
         for (let i = this.entityCache.ambientSparks.length - 1; i >= 0; i--) {
@@ -1773,6 +1788,8 @@ class World3DController {
             else if (mins >= 360 && mins < 480) darkness = 0.85 - ((mins - 360) / 120) * 0.85;
             else if (mins >= 1080 && mins < 1200) darkness = ((mins - 1080) / 120) * 0.85;
         }
+        this._lastDarkness = darkness;
+        this._lastBiome = st?.currentBiome || 'wasteland';
         const dayCol = new THREE.Color(dTheme ? dTheme.skyCol : pal.skyDay);
         const nightCol = new THREE.Color(dTheme ? dTheme.skyCol : pal.skyNight);
         const duskCol = new THREE.Color(dTheme ? dTheme.skyCol : pal.skyDusk);
@@ -2615,6 +2632,23 @@ class World3DController {
         grid.material.opacity = 0.25;
         h.terrainGroup.add(grid);
 
+        // 4 Himmelsrichtungs-Kompass-Marker am Hologramm-Sockel (Nordspitze hervorgehoben)
+        const compassSpecs = [
+            { x: 0, z: -(size * 0.5 + 0.55), col: 0x22d3ee, isNorth: true },
+            { x: size * 0.5 + 0.55, z: 0, col: 0x39ff14, isNorth: false },
+            { x: 0, z: size * 0.5 + 0.55, col: 0xfacc15, isNorth: false },
+            { x: -(size * 0.5 + 0.55), z: 0, col: 0x39ff14, isNorth: false }
+        ];
+        for (const cp of compassSpecs) {
+            const beacon = new THREE.Mesh(
+                cp.isNorth ? new THREE.ConeGeometry(0.42, 1.05, 4) : new THREE.BoxGeometry(0.45, 0.32, 0.45),
+                new THREE.MeshStandardMaterial({ color: cp.col, emissive: cp.col, emissiveIntensity: cp.isNorth ? 1.5 : 0.9, flatShading: true })
+            );
+            beacon.position.set(cp.x, cp.isNorth ? 0.12 : -0.25, cp.z);
+            if (cp.isNorth) beacon.rotation.x = -Math.PI / 2;
+            h.terrainGroup.add(beacon);
+        }
+
         const toHoloPos = (sx, sy, subX = 0.5, subY = 0.5) => {
             const gx = Math.max(0, Math.min(totalW - 1, Math.floor((sx + subX) * mw)));
             const gy = Math.max(0, Math.min(totalH - 1, Math.floor((sy + subY) * mh)));
@@ -3094,6 +3128,8 @@ class World3DController {
 
         const beamGroup = new THREE.Group();
         scene.add(beamGroup);
+        const fxGroup = new THREE.Group();
+        scene.add(fxGroup);
 
         this.vats.container = stage;
         this.vats.renderer = renderer;
@@ -3107,6 +3143,8 @@ class World3DController {
         this.vats.scanRing = scanRing;
         this.vats.targetBracket = targetBracket;
         this.vats.beamGroup = beamGroup;
+        this.vats.fxGroup = fxGroup;
+        this.vats.particles = [];
         this.vats.camKick = 0;
         this.vats.enemySig = '';
         this.vats.duelPlayerSig = '';
@@ -3162,6 +3200,8 @@ class World3DController {
         this.vats.scanRing = null;
         this.vats.targetBracket = null;
         this.vats.beamGroup = null;
+        this.vats.fxGroup = null;
+        this.vats.particles = [];
         this.vats.camKick = 0;
         this.vats.playerAction = null;
         this.vats.enemyAttackUntil = 0;
@@ -3738,6 +3778,7 @@ class World3DController {
                 if (v.beamGroup) this._clearGroup(v.beamGroup);
             }, 220);
         }
+        this._spawnVatsBurst(new THREE.Vector3(-0.92, -0.18, 1.02), 0xef4444, 8, 0.055);
         return true;
     }
 
@@ -3745,7 +3786,38 @@ class World3DController {
         const v = this.vats;
         if (!this.isVatsMounted()) return false;
         v.playerHealUntil = Date.now() + 650;
+        this._spawnVatsBurst(new THREE.Vector3(-0.92, -0.45, 1.05), 0x39ff14, 10, 0.04, true);
         return true;
+    }
+
+    _spawnVatsBurst(origin, colorHex, count = 8, speed = 0.055, floatUp = false) {
+        const v = this.vats;
+        if (!v.fxGroup || !origin) return;
+        const particlesOn = !(typeof window !== 'undefined' && window.PipSettings && !window.PipSettings.get('particles'));
+        if (!particlesOn) return;
+        if (!Array.isArray(v.particles)) v.particles = [];
+        while (v.particles.length > 40) {
+            const old = v.particles.shift();
+            if (old && old.mesh) v.fxGroup.remove(old.mesh);
+        }
+        for (let i = 0; i < count; i++) {
+            const m = new THREE.Mesh(
+                new THREE.OctahedronGeometry(0.042 + Math.random() * 0.025, 0),
+                new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.95 })
+            );
+            m.position.copy(origin);
+            const ang = (i / Math.max(1, count)) * Math.PI * 2 + Math.random() * 0.5;
+            const spread = speed * (0.6 + Math.random() * 0.7);
+            v.fxGroup.add(m);
+            v.particles.push({
+                mesh: m,
+                vx: Math.cos(ang) * spread * (floatUp ? 0.35 : 1),
+                vy: floatUp ? (0.025 + Math.random() * 0.025) : ((Math.random() - 0.15) * spread),
+                vz: Math.sin(ang) * spread * (floatUp ? 0.35 : 1),
+                gravity: floatUp ? -0.0004 : 0.0022,
+                life: 1.0
+            });
+        }
     }
 
     _getMeshWorldPoint(mesh, outVec) {
@@ -3978,6 +4050,13 @@ class World3DController {
             setTimeout(() => {
                 if (v.beamGroup) this._clearGroup(v.beamGroup);
             }, 220);
+            const burstCol = outcome === 'miss'
+                ? 0x94a3b8
+                : (outcome === 'crit' ? 0xfacc15
+                : (kind === 'plasma' ? 0x39ff14
+                : (kind === 'emp' ? 0x22d3ee
+                : (kind === 'flame' ? 0xf97316 : 0xef4444))));
+            this._spawnVatsBurst(targetPt, burstCol, outcome === 'crit' ? 14 : (outcome === 'miss' ? 5 : 9), outcome === 'crit' ? 0.075 : 0.055, kind === 'flame');
         }
         return true;
     }
@@ -4021,12 +4100,23 @@ class World3DController {
             }
             const baseEx = isDuel ? 0.20 : 0;
             const baseEz = isDuel ? -0.22 : 0;
-            v.enemyGroup.position.set(
-                baseEx + shakeX - enemyAtk * 0.34,
-                Math.sin(timeMs * 0.003) * 0.03 + enemyAtk * 0.06,
-                baseEz + enemyAtk * 0.38
-            );
-            v.enemyGroup.rotation.y = isDuel ? -0.58 : 0;
+            const liveEnemy = (typeof Combat !== 'undefined' && Combat.enemy) ? Combat.enemy : (typeof Game !== 'undefined' && Game.state ? Game.state.enemy : null);
+            const enemyKo = Boolean(liveEnemy && Number(liveEnemy.hp) <= 0);
+            if (enemyKo) {
+                v.enemyGroup.position.set(baseEx + shakeX * 0.4, -0.52, baseEz);
+                v.enemyGroup.rotation.x = -1.32;
+                v.enemyGroup.rotation.z = 0.22;
+                v.enemyGroup.rotation.y = isDuel ? -0.58 : 0;
+            } else {
+                v.enemyGroup.position.set(
+                    baseEx + shakeX - enemyAtk * 0.34,
+                    Math.sin(timeMs * 0.003) * 0.03 + enemyAtk * 0.06,
+                    baseEz + enemyAtk * 0.38
+                );
+                v.enemyGroup.rotation.x = 0;
+                v.enemyGroup.rotation.z = 0;
+                v.enemyGroup.rotation.y = isDuel ? -0.58 : 0;
+            }
             if (v.enemyGroup.userData.wingL && v.enemyGroup.userData.wingR) {
                 const flap = Math.sin(timeMs * 0.03) * 0.28;
                 const baseL = v.enemyGroup.userData.wingL.userData?.baseRotZ ?? (Math.PI / 2.6);
@@ -4155,6 +4245,22 @@ class World3DController {
             const anchors = this.getVatsProjectedAnchors(Combat.bodyParts);
             if (anchors) UI.updateVats3dAnchors(anchors);
         }
+        if (v.fxGroup && Array.isArray(v.particles) && v.particles.length > 0) {
+            for (let i = v.particles.length - 1; i >= 0; i--) {
+                const pt = v.particles[i];
+                pt.life -= 0.045;
+                pt.vy -= pt.gravity;
+                pt.mesh.position.x += pt.vx;
+                pt.mesh.position.y += pt.vy;
+                pt.mesh.position.z += pt.vz;
+                pt.mesh.rotation.y += 0.14;
+                if (pt.mesh.material) pt.mesh.material.opacity = Math.max(0, pt.life);
+                if (pt.life <= 0) {
+                    v.fxGroup.remove(pt.mesh);
+                    v.particles.splice(i, 1);
+                }
+            }
+        }
         v.renderer.render(v.scene, v.camera);
         return true;
     }
@@ -4264,12 +4370,40 @@ class World3DController {
         return null;
     }
 
+    _findMinigameInteractiveAt(clientX, clientY) {
+        const s = this.sceneStage;
+        if (!s.mounted || !s.renderer || !s.camera || !s.rootGroup || s.kind !== 'minigame') return null;
+        const rect = s.renderer.domElement.getBoundingClientRect();
+        if (!rect || rect.width <= 0 || rect.height <= 0) return null;
+        const ndc = new THREE.Vector2(
+            ((clientX - rect.left) / rect.width) * 2 - 1,
+            -((clientY - rect.top) / rect.height) * 2 + 1
+        );
+        this.raycaster.setFromCamera(ndc, s.camera);
+        if (typeof this.raycaster.intersectObjects !== 'function') return null;
+        const hits = this.raycaster.intersectObjects(s.rootGroup.children, true);
+        for (const h of hits) {
+            let cur = h.object;
+            while (cur && cur !== s.rootGroup) {
+                if (cur.userData && cur.userData.mgAction) {
+                    return cur.userData.mgAction;
+                }
+                cur = cur.parent;
+            }
+        }
+        return null;
+    }
+
     _bindSceneInput(dom) {
         const s = this.sceneStage;
         const setBadge = (hit) => {
             if (!s.hoverBadge) return;
             if (hit && hit.townLabel) {
                 s.hoverBadge.textContent = `🏛️ ${hit.townLabel} · KLICKEN`;
+                s.hoverBadge.classList.remove('hidden');
+                dom.style.cursor = 'pointer';
+            } else if (hit && hit.label) {
+                s.hoverBadge.textContent = `🎮 ${hit.label}`;
                 s.hoverBadge.classList.remove('hidden');
                 dom.style.cursor = 'pointer';
             } else {
@@ -4289,6 +4423,8 @@ class World3DController {
             if (!s.pointer.down) {
                 if (s.kind === 'town' || s.kind === 'ghost_city') {
                     setBadge(this._findTownInteractiveAt(x, y));
+                } else if (s.kind === 'minigame') {
+                    setBadge(this._findMinigameInteractiveAt(x, y));
                 }
                 return;
             }
@@ -4311,10 +4447,25 @@ class World3DController {
             const wasDown = s.pointer.down;
             s.pointer.down = false;
             s.pointer.dragging = false;
-            if (wasDown && !wasDrag && e && (s.kind === 'town' || s.kind === 'ghost_city')) {
-                const hit = this._findTownInteractiveAt(e.clientX, e.clientY);
-                if (hit && hit.townAction && typeof UI !== 'undefined' && typeof UI.openTownBuildingAction === 'function') {
-                    UI.openTownBuildingAction(hit.townAction);
+            if (wasDown && !wasDrag && e) {
+                if (s.kind === 'town' || s.kind === 'ghost_city') {
+                    const hit = this._findTownInteractiveAt(e.clientX, e.clientY);
+                    if (hit && hit.townAction && typeof UI !== 'undefined' && typeof UI.openTownBuildingAction === 'function') {
+                        UI.openTownBuildingAction(hit.townAction);
+                    }
+                } else if (s.kind === 'minigame' && typeof MiniGames !== 'undefined') {
+                    const mgHit = this._findMinigameInteractiveAt(e.clientX, e.clientY);
+                    if (mgHit) {
+                        if (mgHit.type === 'memory' && MiniGames.memory && typeof MiniGames.memory.input === 'function') {
+                            MiniGames.memory.input(mgHit.index);
+                        } else if (mgHit.type === 'wiring' && MiniGames.wiring && typeof MiniGames.wiring.rotate === 'function') {
+                            MiniGames.wiring.rotate(mgHit.r, mgHit.c);
+                        } else if (mgHit.type === 'safecracker' && MiniGames.safecracker && typeof MiniGames.safecracker.stepDigit === 'function') {
+                            MiniGames.safecracker.stepDigit(mgHit.index, 1);
+                        } else if (mgHit.type === 'dice' && MiniGames.dice && !MiniGames.dice.rolling && typeof MiniGames.dice.roll === 'function') {
+                            MiniGames.dice.roll();
+                        }
+                    }
                 }
             }
         };
@@ -4703,6 +4854,8 @@ class World3DController {
         let anim;
         if (itemDef.__dungeonPortal) {
             anim = buildDungeonPortalPreviewContent(rootGroup, itemDef.dungeonType);
+        } else if (itemDef.__cookingPreview) {
+            anim = buildCookingPotPreviewContent(rootGroup, itemDef.cookMethod);
         } else if (itemDef.__caravanPreview) {
             anim = buildCaravanPreviewContent(rootGroup);
         } else if (itemDef.__worldPoi) {
@@ -4831,6 +4984,10 @@ class World3DController {
             }
             if (!p.pointer.down) {
                 p.anim.itemMesh.rotation.y = t * 0.0011;
+            }
+            if (p.anim.flame) {
+                const flk = 0.88 + Math.sin(t * 0.018) * 0.18;
+                p.anim.flame.scale.set(flk, 0.9 + Math.cos(t * 0.022) * 0.24, flk);
             }
         }
         // Abstand dynamisch an Aspect anpassen, damit Podest & Scan-Kreis unten und seitlich nie abgeschnitten werden

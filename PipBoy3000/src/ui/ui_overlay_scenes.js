@@ -347,6 +347,9 @@ Object.assign(UI, {
     _cancelCityCinematic: function() {
         if (this._cityTimer) clearTimeout(this._cityTimer);
         this._cityTimer = null;
+        if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.unmountScene === 'function') {
+            window.World3D.unmountScene();
+        }
         const layer = document.getElementById('city-anim-layer');
         if (layer) layer.remove();
     },
@@ -402,6 +405,7 @@ Object.assign(UI, {
         animLayer.setAttribute('aria-label', gateMeta.aria);
         animLayer.innerHTML = `
             <div class="city-cinematic-street" aria-hidden="true"></div>
+            <div id="city-3d-backdrop" class="city-cinematic-3d hidden" aria-hidden="true"></div>
             <div class="city-cinematic-vignette" aria-hidden="true"></div>
             <div class="city-cinematic-door-left" aria-hidden="true"></div>
             <div class="city-cinematic-door-right" aria-hidden="true"></div>
@@ -410,6 +414,14 @@ Object.assign(UI, {
         `;
 
         document.body.appendChild(animLayer);
+
+        if (typeof window !== 'undefined' && window.World3D && window.World3D.isEnabled?.() && typeof window.World3D.ensureReadyForScene === 'function') {
+            const backdrop = document.getElementById('city-3d-backdrop');
+            if (backdrop) {
+                backdrop.classList.remove('hidden');
+                window.World3D.ensureReadyForScene(backdrop, 'town', { cityId: cityId || 'rusty_springs', subView: 'city' });
+            }
+        }
 
         const abschliessen = () => {
             if (document.getElementById('city-anim-layer') !== animLayer) return;

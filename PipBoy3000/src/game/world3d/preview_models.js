@@ -309,15 +309,101 @@ function buildArmorOrGearMesh(itemDef, invItem, accentCol) {
         crest.position.set(0, 0.12, -0.32);
         g.add(crest);
     } else if (type === 'back') {
-        const pack = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.62, 0.30), mat);
-        g.add(pack);
-        const pocket = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.26, 0.12), trimMat);
-        pocket.position.set(0, -0.12, -0.18);
-        g.add(pocket);
-        const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.10, 0.56, 8), glowMat);
-        roll.rotation.z = Math.PI / 2;
-        roll.position.set(0, 0.36, 0);
-        g.add(roll);
+        if (id.includes('frame')) {
+            // Tier 0: Offenes Aluminium-/Rohr-Tragegestell mit Querstreben & Spanngurt
+            const frameMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.72, roughness: 0.35, flatShading: true });
+            for (const sx of [-0.22, 0.22]) {
+                const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.68, 8), frameMat);
+                rail.position.set(sx, 0.02, 0.06);
+                g.add(rail);
+            }
+            for (const sy of [-0.24, 0.02, 0.28]) {
+                const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.48, 8), frameMat);
+                bar.rotation.z = Math.PI / 2;
+                bar.position.set(0, sy, 0.06);
+                g.add(bar);
+            }
+            const shelf = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.06, 0.28), trimMat);
+            shelf.position.set(0, -0.26, -0.06);
+            g.add(shelf);
+            const strap = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.08, 0.05), glowMat);
+            strap.position.set(0, 0.06, -0.02);
+            g.add(strap);
+        } else if (id.includes('expedition')) {
+            // Tier 4: Großer Endgame-Expeditions-Rucksack mit Solar-Kern, Funkantenne & Schlafrolle
+            const expMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, metalness: 0.35, roughness: 0.55, flatShading: true });
+            const pack = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.68, 0.34), expMat);
+            g.add(pack);
+            for (const sx of [-0.34, 0.34]) {
+                const sidePod = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.10, 0.44, 8), trimMat);
+                sidePod.position.set(sx, -0.04, 0);
+                g.add(sidePod);
+            }
+            const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.12, 0), glowMat);
+            core.position.set(0, 0.08, -0.20);
+            g.add(core);
+            const antenna = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.022, 0.42, 6), trimMat);
+            antenna.position.set(0.24, 0.48, 0.08);
+            g.add(antenna);
+            const tip = new THREE.Mesh(new THREE.SphereGeometry(0.038, 6, 5), glowMat);
+            tip.position.set(0.24, 0.70, 0.08);
+            g.add(tip);
+            const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.58, 8), glowMat);
+            roll.rotation.z = Math.PI / 2;
+            roll.position.set(0, 0.39, 0);
+            g.add(roll);
+        } else if (id.includes('cargo')) {
+            // Tier 3 Lastesel: Breiter Doppel-Pack-Rucksack mit Seitenkisten
+            const cargoMat = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.78, flatShading: true });
+            const pack = new THREE.Mesh(new THREE.BoxGeometry(0.60, 0.64, 0.36), cargoMat);
+            g.add(pack);
+            for (const sx of [-0.36, 0.36]) {
+                const crate = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.40, 0.28), trimMat);
+                crate.position.set(sx, -0.06, -0.02);
+                g.add(crate);
+            }
+            const topBag = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.64, 8), glowMat);
+            topBag.rotation.z = Math.PI / 2;
+            topBag.position.set(0, 0.38, 0);
+            g.add(topBag);
+        } else if (id.includes('military')) {
+            // Tier 3 Taktik: Olivgrüner Militär-Rucksack mit Molle-Taschen & Feldflasche
+            const milMat = new THREE.MeshStandardMaterial({ color: 0x365314, roughness: 0.68, flatShading: true });
+            const pack = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.66, 0.32), milMat);
+            g.add(pack);
+            for (const sy of [-0.14, 0.12]) {
+                const pouch = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.18, 0.12), trimMat);
+                pouch.position.set(0, sy, -0.20);
+                g.add(pouch);
+            }
+            const canteen = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.22, 8), glowMat);
+            canteen.position.set(-0.31, -0.10, 0);
+            g.add(canteen);
+        } else if (id.includes('metal')) {
+            // Tier 2 Verstärkt: Leder-Rucksack mit verschraubten Stahlplatten
+            const pack = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.62, 0.30), mat);
+            g.add(pack);
+            const steelPlate = new THREE.Mesh(
+                new THREE.BoxGeometry(0.42, 0.44, 0.08),
+                new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.72, roughness: 0.35, flatShading: true })
+            );
+            steelPlate.position.set(0, 0.04, -0.17);
+            g.add(steelPlate);
+            const clasp = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.08, 0.06), glowMat);
+            clasp.position.set(0, 0.12, -0.21);
+            g.add(clasp);
+        } else {
+            // Tier 1 Standard: Leder-Feldrucksack mit Schlafrolle
+            const pack = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.60, 0.28), mat);
+            g.add(pack);
+            const pocket = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.24, 0.12), trimMat);
+            pocket.position.set(0, -0.12, -0.17);
+            g.add(pocket);
+            const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.54, 8), glowMat);
+            roll.rotation.z = Math.PI / 2;
+            roll.position.set(0, 0.35, 0);
+            g.add(roll);
+        }
     } else if (type === 'feet') {
         for (const sx of [-0.20, 0.20]) {
             const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.38, 8), mat);
@@ -346,7 +432,19 @@ function buildSupplyOrMiscMesh(itemDef, invItem, accentCol) {
     const id = String(invItem?.id || itemDef?.id || '').toLowerCase();
     const type = String(itemDef?.type || '');
 
-    if (id.includes('stimpack') || id.includes('radaway') || id.includes('radx') || (type === 'consumable' && !id.includes('cola') && !id.includes('water') && !itemDef?.raw)) {
+    const isFood = Boolean(
+        itemDef?.raw ||
+        id.includes('cooked') ||
+        id.includes('burnt') ||
+        id.includes('steak') ||
+        id.includes('meat') ||
+        id.includes('stew') ||
+        id.includes('cake') ||
+        id.includes('roast') ||
+        id.includes('ration')
+    );
+
+    if (id.includes('stimpack') || id.includes('radaway') || id.includes('radx') || (type === 'consumable' && !id.includes('cola') && !id.includes('water') && !id.includes('quantum') && !isFood)) {
         if (id.includes('radaway')) {
             // Infusionsbeutel mit Schlauch & Strahlen-Emblem
             const bag = new THREE.Mesh(
@@ -456,15 +554,21 @@ function buildSupplyOrMiscMesh(itemDef, invItem, accentCol) {
     }
 
     if (id.includes('cola') || id.includes('water') || id.includes('quantum')) {
-        const col = id.includes('quantum') ? 0x38bdf8 : (id.includes('water') ? 0x60a5fa : 0xdc2626);
+        const isQuantum = id.includes('quantum');
+        const isCherry = id.includes('cherry');
+        const isQuartz = id.includes('quartz');
+        const isBoost = id.includes('boost');
+        const isDirtyWater = id.includes('dirty');
+        const col = isQuantum ? 0x38bdf8 : (isCherry ? 0xf43f5e : (isQuartz ? 0xe2e8f0 : (isBoost ? 0xf59e0b : (isDirtyWater ? 0x84cc16 : (id.includes('water') ? 0x60a5fa : 0xdc2626)))));
+        const emIntensity = (isQuantum || isQuartz) ? 1.4 : (isBoost ? 0.95 : 0.45);
         const body = new THREE.Mesh(
             new THREE.CylinderGeometry(0.18, 0.22, 0.55, 10),
-            new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: id.includes('quantum') ? 1.4 : 0.45, roughness: 0.25 })
+            new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: emIntensity, roughness: 0.25 })
         );
         g.add(body);
         const neck = new THREE.Mesh(
             new THREE.CylinderGeometry(0.08, 0.16, 0.26, 10),
-            new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.5, roughness: 0.25 })
+            new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: emIntensity * 0.85, roughness: 0.25 })
         );
         neck.position.y = 0.38;
         g.add(neck);
@@ -791,20 +895,92 @@ function buildSupplyOrMiscMesh(itemDef, invItem, accentCol) {
         return g;
     }
 
-    if (itemDef?.raw || id.includes('steak') || id.includes('meat') || id.includes('stew') || id.includes('cake') || id.includes('roast')) {
+    if (isFood) {
         const plate = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.42, 0.36, 0.08, 12),
+            new THREE.CylinderGeometry(0.44, 0.36, 0.08, 12),
             new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.5, roughness: 0.4 })
         );
         plate.position.y = -0.18;
         g.add(plate);
+
+        if (id.includes('burnt')) {
+            // Verschmortes Gericht: dunkle Holzkohle-Stücke + glühende Glut
+            const charMat = new THREE.MeshStandardMaterial({ color: 0x1c1917, roughness: 0.95, flatShading: true });
+            const emberMat = new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xea580c, emissiveIntensity: 1.5 });
+            for (const [cx, cz, s] of [[-0.10, 0.04, 0.18], [0.12, -0.05, 0.15], [0.0, 0.10, 0.13]]) {
+                const chunk = new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0), charMat);
+                chunk.position.set(cx, -0.05, cz);
+                g.add(chunk);
+            }
+            const ember = new THREE.Mesh(new THREE.OctahedronGeometry(0.07, 0), emberMat);
+            ember.position.set(0.03, 0.06, 0.02);
+            g.add(ember);
+            return g;
+        }
+
+        if (id.includes('cazador') || id.includes('nightstalker') || id.includes('gulper') || id.includes('stew')) {
+            // Schmortopf / Suppenkessel mit kräftiger Brühe
+            const bowl = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.32, 0.22, 0.24, 12),
+                new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.55, roughness: 0.45, flatShading: true })
+            );
+            bowl.position.y = -0.03;
+            g.add(bowl);
+            const brothCol = id.includes('cazador') ? 0x22d3ee : (id.includes('gulper') ? 0x84cc16 : 0xd97706);
+            const broth = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.28, 0.28, 0.04, 12),
+                new THREE.MeshStandardMaterial({ color: brothCol, emissive: brothCol, emissiveIntensity: 0.75, roughness: 0.2 })
+            );
+            broth.position.y = 0.08;
+            g.add(broth);
+            return g;
+        }
+
+        if (id.includes('roach') || id.includes('fly') || id.includes('scorp')) {
+            // Knusprig gegrillter Ödland-Spieß auf Metallstab
+            const skewer = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.018, 0.018, 0.72, 6),
+                new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.85, roughness: 0.2 })
+            );
+            skewer.rotation.z = Math.PI / 2.3;
+            skewer.position.y = 0.04;
+            g.add(skewer);
+            const meatCol = id.includes('scorp') ? 0xb45309 : 0x78350f;
+            for (const sx of [-0.16, 0, 0.16]) {
+                const bit = new THREE.Mesh(
+                    new THREE.DodecahedronGeometry(0.11, 0),
+                    new THREE.MeshStandardMaterial({ color: meatCol, roughness: 0.72, flatShading: true })
+                );
+                bit.position.set(sx, 0.04 - sx * 0.22, 0);
+                g.add(bit);
+            }
+            return g;
+        }
+
+        // Saftiges Steak / Deathclaw-Braten
+        const isLegend = id.includes('deathclaw');
         const food = new THREE.Mesh(
-            new THREE.DodecahedronGeometry(0.26, 0),
-            new THREE.MeshStandardMaterial({ color: itemDef?.raw ? 0xb91c1c : 0x92400e, roughness: 0.78, flatShading: true })
+            new THREE.DodecahedronGeometry(isLegend ? 0.30 : 0.26, 0),
+            new THREE.MeshStandardMaterial({
+                color: itemDef?.raw ? 0xb91c1c : (isLegend ? 0xb45309 : 0x92400e),
+                emissive: isLegend ? 0x78350f : 0x000000,
+                emissiveIntensity: isLegend ? 0.55 : 0,
+                roughness: 0.78,
+                flatShading: true
+            })
         );
         food.scale.set(1.25, 0.62, 0.95);
         food.position.y = -0.02;
         g.add(food);
+        if (!itemDef?.raw) {
+            // Grillstreifen / Kräuter-Garnitur
+            const herb = new THREE.Mesh(
+                new THREE.OctahedronGeometry(0.065, 0),
+                new THREE.MeshStandardMaterial({ color: 0x39ff14, emissive: 0x16a34a, emissiveIntensity: 0.6 })
+            );
+            herb.position.set(0.04, 0.14, 0.02);
+            g.add(herb);
+        }
         return g;
     }
 
@@ -820,6 +996,91 @@ function buildSupplyOrMiscMesh(itemDef, invItem, accentCol) {
     );
     g.add(band);
     return g;
+}
+
+export function buildCookingPotPreviewContent(root, cookMethod = 'grill') {
+    disposeGroup(root);
+    const method = String(cookMethod || 'grill').toLowerCase();
+    const g = new THREE.Group();
+
+    const plinth = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.76, 0.88, 0.14, 16),
+        new THREE.MeshStandardMaterial({ color: 0x292524, roughness: 0.9, flatShading: true })
+    );
+    plinth.position.y = -0.52;
+    g.add(plinth);
+
+    const flameCol = method === 'chemistry' ? 0x39ff14 : 0xf97316;
+    const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(0.72, 0.024, 8, 24),
+        new THREE.MeshStandardMaterial({ color: flameCol, emissive: flameCol, emissiveIntensity: 1.6 })
+    );
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = -0.43;
+    g.add(ring);
+
+    // Holzscheite + Glut
+    const logMat = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.92, flatShading: true });
+    for (let i = 0; i < 4; i++) {
+        const log = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.62, 6), logMat);
+        log.rotation.z = Math.PI / 2;
+        log.rotation.y = (i * Math.PI) / 4;
+        log.position.y = -0.36;
+        g.add(log);
+    }
+
+    const flame = new THREE.Mesh(
+        new THREE.ConeGeometry(0.24, 0.44, 6),
+        new THREE.MeshStandardMaterial({ color: flameCol, emissive: flameCol, emissiveIntensity: 1.8, transparent: true, opacity: 0.9 })
+    );
+    flame.position.y = -0.12;
+    g.add(flame);
+
+    if (method === 'chemistry') {
+        const stand = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.26, 0.30, 0.08, 12),
+            new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.7, roughness: 0.3 })
+        );
+        stand.position.y = 0.08;
+        g.add(stand);
+        const flask = new THREE.Mesh(
+            new THREE.SphereGeometry(0.24, 12, 10),
+            new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x06b6d4, emissiveIntensity: 1.1, roughness: 0.2 })
+        );
+        flask.position.y = 0.32;
+        g.add(flask);
+    } else if (method === 'kettle' || method === 'smoker') {
+        const pot = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.36, 0.28, 0.36, 12),
+            new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.6, roughness: 0.4, flatShading: true })
+        );
+        pot.position.y = 0.22;
+        g.add(pot);
+        const lid = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.24, 0.37, 0.12, 12),
+            new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.65, roughness: 0.35 })
+        );
+        lid.position.y = 0.44;
+        g.add(lid);
+    } else {
+        // Grillrost + Steak
+        const grate = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.46, 0.46, 0.04, 14),
+            new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.7, roughness: 0.35 })
+        );
+        grate.position.y = 0.08;
+        g.add(grate);
+        const steak = new THREE.Mesh(
+            new THREE.DodecahedronGeometry(0.22, 0),
+            new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.72, flatShading: true })
+        );
+        steak.scale.set(1.25, 0.52, 0.92);
+        steak.position.y = 0.18;
+        g.add(steak);
+    }
+
+    root.add(g);
+    return { kind: 'cooking', itemMesh: g, flame };
 }
 
 export function buildItemPreviewContent(root, itemDef, invItem = null) {

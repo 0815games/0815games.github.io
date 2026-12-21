@@ -32,6 +32,18 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.28',
+    datum: '2026-11-24',
+    title: 'Taktile 3D-Minispiele, 3D-Kochritual, 3D-Rucksack-Evolution, 3D-Stadttor & Kampf-Partikel',
+    punkte: [
+      'Direkt klickbare 3D-Minispiele (`src/game/world3d/minigame_scenes.js`, `src/game/world3d_engine.js`): `memory`, `wiring`, `safecracker` und `dice` reagieren per Raycasting direkt auf Klicks im 3D-Fenster samt Hover-Badge; das Schaltkreis-Minispiel (`wiring`) rendert jetzt echte 3D-Leitungssegmente entsprechend der aktuellen Drehung.',
+      '3D-Kochritual & alle Gerichte in 3D (`templates/camp.html`, `src/ui/ui_view_camp.js`, `src/game/world3d/preview_models.js`): Während des Kochens zeigt `#camp-cook-3d-stage` ein flackerndes 3D-Kochfeuer/Kessel/Labor-Setup (`buildCookingPotPreviewContent`), danach dreht sich das frisch gekochte Gericht (oder verkohltes `burnt_meat` samt Glut) direkt auf dem 3D-Podest; zudem erhalten Nuka-Sorten (`cherry`, `quartz`, `boost`) und Eintöpfe/Spieße/Steaks eigene 3D-Meshes.',
+      '3D-Rucksack-Manager & 6 distinkte Tier-Modelle (`src/ui/ui_render_overlays.js`, `src/game/world3d/preview_models.js`): `openBackpackManager()` erhält den interaktiven `#backpack-3d-stage`-Scanner mit Live-Vergleich beim Überfahren aller Stufen von `backpack_frame` (Rohrgestell) bis `backpack_expedition` (Solar-Antennen-Pack).',
+      '3D-Kampf-Partikel & K.O.-Effekt (`src/game/world3d_engine.js`): V.A.T.S.- & Duell-Bühne besitzen einen animierten 3D-Partikelpool (`_spawnVatsBurst`) für Treffer-, Crit-, Plasma-, EMP-, Feuer-, Stimpack- und Gegentreffer-Funken sowie eine K.O.-Kipp-Animation für besiegte Gegner.',
+      '3D-Stadt-Eingangscinematic, Hologramm-Kompass & Nacht-Glühwürmchen (`src/ui/ui_overlay_scenes.js`, `shell/style.css`, `src/game/world3d_engine.js`): Hinter den öffnenden Stadttoren läuft nun live das 3D-Stadt-Diorama (`#city-3d-backdrop`); das Weltkarten-Hologramm zeigt 4 leuchtende Himmelsrichtungs-Marker (`N/O/S/W`), und nächtliche Wald-/Sumpf-/Dschungel-Sektoren lassen Glühwürmchen schweben.'
+    ]
+  },
+  {
     version: '15.27',
     datum: '2026-11-24',
     title: '3D-Bugfixes, Live-Screenshots, 3D-Munitionsmodelle, Tutorial-/Menüsperre & Wiki-Ortsscanner',
@@ -194,7 +206,7 @@ window.GameData.RELEASED_PATCHES = [
     punkte: [
       'Kein Schwarzbild mehr nach Kampf-Reload (`src/game/game_core.js`, `src/ui/ui_render_core.js`, `src/game/game_combat.js`): Lädt ein Spielstand mit aktivem Kampf (`view === \'combat\'` und lebendem Gegner), stellt `Game.init()` den Kampf direkt im `#view-container` wieder her statt in `UI.isCombatLocked(\'map\')` hängen zu bleiben; defekte Kampfstände ohne Gegner oder bei gescheitertem Template-Load fallen sauber auf die Karte zurück.',
       'Leer-Container-Schutz in `UI.switchView` & Abbruch-Cleanup in `Combat.start`: Blockiert ein laufender Kampf den Wechsel zu einer anderen Ansicht bei leerem `#view-container`, wird automatisch die Kampf-Ansicht nachgeladen; schlägt der Kampf-Template-Aufruf fehl, wird der Kampf-Lock wieder zurückgesetzt.',
-      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.27`, `app.css?v=15.27`, `app.js?v=15.27` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
+      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.28`, `app.css?v=15.28`, `app.js?v=15.28` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
     ]
   },
   {
