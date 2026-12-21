@@ -408,6 +408,8 @@ class World3DController {
         stage.appendChild(hint);
 
         mapView.insertBefore(stage, mapView.firstChild);
+        const gameCanvas = mapView.querySelector('#game-canvas');
+        if (gameCanvas) gameCanvas.classList.add('hidden');
 
         const scene = new THREE.Scene();
         scene.background = new THREE.Color(0x16241d);
@@ -599,6 +601,8 @@ class World3DController {
         if (this.container && this.container.id === 'world3d-stage' && this.container.parentElement) {
             this.container.parentElement.removeChild(this.container);
         }
+        const gameCanvas = typeof document !== 'undefined' ? document.getElementById('game-canvas') : null;
+        if (gameCanvas) gameCanvas.classList.remove('hidden');
         this.container = null;
         this.scene = null;
         this.camera = null;
@@ -693,8 +697,20 @@ class World3DController {
         if (!this.raycaster.ray.intersectPlane(this.groundPlane, hit)) return null;
         const tx = Math.floor(hit.x + mw / 2);
         const ty = Math.floor(hit.z + mh / 2);
-        if (tx < 0 || tx >= mw || ty < 0 || ty >= mh) return null;
-        return { x: tx, y: ty };
+        if (tx >= 0 && tx < mw && ty >= 0 && ty < mh) return { x: tx, y: ty };
+
+        const inDungeon = (Game.state?.dungeonLevel || 0) > 0;
+        const inCityHub = Boolean(typeof window !== 'undefined' && window.TownHub && window.TownHub.isActive(Game.state));
+        if (!inDungeon && !inCityHub && tx >= -14 && tx < mw + 14 && ty >= -14 && ty < mh + 14) {
+            const cx = Math.max(0, Math.min(mw - 1, tx));
+            const cy = Math.max(0, Math.min(mh - 1, ty));
+            const overX = tx < 0 ? tx : (tx >= mw ? tx - (mw - 1) : 0);
+            const overY = ty < 0 ? ty : (ty >= mh ? ty - (mh - 1) : 0);
+            const exitDx = Math.abs(overX) >= Math.abs(overY) ? (overX < 0 ? -1 : 1) : 0;
+            const exitDy = exitDx !== 0 ? 0 : (overY < 0 ? -1 : 1);
+            return { x: cx, y: cy, exitDx, exitDy, isBorderExit: true };
+        }
+        return null;
     }
 
     // Bug-Fix 4: Saubere Multi-Touch-Pinch- & Drag-Verwaltung
@@ -770,15 +786,20 @@ class World3DController {
                 const hoverY = this._sampleTerrainHeight(tile.x + 0.5, tile.y + 0.5, Game) + 0.08;
                 this.hoverRing.position.set(tile.x - mw / 2 + 0.5, hoverY, tile.y - mh / 2 + 0.5);
                 if (this.hoverRing.material && this.hoverRing.material.color) {
-                    const ringCol = ch === 'M' ? 0xef4444
+                    const ringCol = tile.isBorderExit ? 0x22d3ee
+                        : (ch === 'M' ? 0xef4444
                         : (ch === 'D' ? 0xf97316
                         : (['C', 'N', 'W', 'U', 'V', 'O', 'R', 'T', 'B', 'K', 'A', 'L', 'I', 'J', 'Z', 'G', 'H', 'X', '!', 'v', 'E'].includes(ch) ? 0xfacc15
-                        : (ch === '~' ? 0x38bdf8 : ((ch === '#' || ch === 'Y') ? 0x94a3b8 : 0x39ff14))));
+                        : (ch === '~' ? 0x38bdf8 : ((ch === '#' || ch === 'Y') ? 0x94a3b8 : 0x39ff14)))));
                     this.hoverRing.material.color.setHex(ringCol);
                 }
                 this.hoverRing.visible = true;
             }
-            if (typeof UI !== 'undefined' && typeof UI._describeMapTile === 'function') {
+            if (tile.isBorderExit && tipEl) {
+                const dirLabel = tile.exitDx > 0 ? 'Ost' : (tile.exitDx < 0 ? 'West' : (tile.exitDy > 0 ? 'Süd' : 'Nord'));
+                tipEl.textContent = `🚪 Sektor verlassen (${dirLabel})`;
+                tipEl.classList.remove('hidden');
+            } else if (typeof UI !== 'undefined' && typeof UI._describeMapTile === 'function') {
                 const info = UI._describeMapTile(tile.x, tile.y);
                 if (info && info.label && tipEl) {
                     tipEl.textContent = info.label;
@@ -804,7 +825,7 @@ class World3DController {
                 const tile = this._screenToMapTile(e.clientX, e.clientY);
                 if (tile) {
                     this.targetPulseState = { x: tile.x, y: tile.y, until: Date.now() + 2000 };
-                    UI._startSectorAutoWalk(tile.x, tile.y);
+                    UI._startSectorAutoWalk(tile.x, tile.y, tile.isBorderExit ? { exitDx: tile.exitDx, exitDy: tile.exitDy } : undefined);
                 }
             }
         };
@@ -890,34 +911,22 @@ class World3DController {
         plinthCore.position.set(0, -3.5, 0);
         this.staticGroup.add(plinthCore);
 
+        // Keine schwebenden Deko-Inseln am Himmel — geerdete Diorama-Ecksäulen direkt auf der Sockelkante
         if (!isDungeon) {
-            const islets = [
-                { x: -34, y: 2.2, z: -26, s: 2.6 },
-                { x: 35, y: 3.4, z: -22, s: 2.1 },
-                { x: 32, y: 1.6, z: 29, s: 1.9 }
+            const borderCairnMat = new THREE.MeshStandardMaterial({ color: pal.plinth, roughness: 0.94, flatShading: true });
+            const beaconCairnMat = new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x0891b2, emissiveIntensity: 0.7, flatShading: true });
+            const corners = [
+                [-mw * 0.5 - 0.15, -mh * 0.5 - 0.15],
+                [mw * 0.5 + 0.15, -mh * 0.5 - 0.15],
+                [-mw * 0.5 - 0.15, mh * 0.5 + 0.15],
+                [mw * 0.5 + 0.15, mh * 0.5 + 0.15]
             ];
-            for (const il of islets) {
-                const g = new THREE.Group();
-                const rock = new THREE.Mesh(
-                    new THREE.ConeGeometry(il.s, il.s * 1.4, 6),
-                    new THREE.MeshStandardMaterial({ color: pal.plinth, roughness: 0.95, flatShading: true })
-                );
-                rock.rotation.x = Math.PI;
-                g.add(rock);
-                const cap = new THREE.Mesh(
-                    new THREE.CylinderGeometry(il.s * 0.98, il.s * 0.98, 0.4, 6),
-                    new THREE.MeshStandardMaterial({ color: pal.hill, roughness: 0.9, flatShading: true })
-                );
-                cap.position.y = il.s * 0.7;
-                g.add(cap);
-                const miniTree = new THREE.Mesh(
-                    this._sharedGeo.pineLow,
-                    new THREE.MeshStandardMaterial({ color: pal.tree, roughness: 0.85, flatShading: true })
-                );
-                miniTree.position.y = il.s * 1.15;
-                g.add(miniTree);
-                g.position.set(il.x, il.y, il.z);
-                this.staticGroup.add(g);
+            for (const [cx, cz] of corners) {
+                const post = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 0.72, 6), borderCairnMat);
+                post.position.set(cx, -0.18, cz);
+                const cap = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, 0.14), beaconCairnMat);
+                cap.position.set(cx, 0.22, cz);
+                this.staticGroup.add(post, cap);
             }
         }
 
@@ -1706,19 +1715,39 @@ class World3DController {
             bunker.position.y = 0.48;
             bunker.castShadow = true;
             g.add(bunker);
+            const roofRim = new THREE.Mesh(
+                new THREE.BoxGeometry(1.04, 0.10, 1.04),
+                new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.72, metalness: 0.3, flatShading: true })
+            );
+            roofRim.position.y = 0.97;
+            const vent = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.10, 0.12, 0.28, 6),
+                new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.45, flatShading: true })
+            );
+            vent.position.set(-0.26, 1.14, -0.22);
+            const ramp = new THREE.Mesh(
+                new THREE.BoxGeometry(0.72, 0.08, 0.34),
+                new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.85, flatShading: true })
+            );
+            ramp.position.set(0, 0.04, 0.56);
             const gear = new THREE.Mesh(
                 new THREE.CylinderGeometry(0.38, 0.38, 0.14, 10),
                 new THREE.MeshStandardMaterial({ color: 0xeab308, emissive: 0x713f12, emissiveIntensity: 0.5, roughness: 0.4, flatShading: true })
             );
             gear.rotation.x = Math.PI / 2;
             gear.position.set(0, 0.5, 0.46);
-            g.add(gear);
+            const gearHub = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.14, 0.14, 0.18, 8),
+                new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, flatShading: true })
+            );
+            gearHub.rotation.x = Math.PI / 2;
+            gearHub.position.set(0, 0.5, 0.48);
             const lamp = new THREE.Mesh(
                 new THREE.BoxGeometry(0.24, 0.08, 0.08),
                 new THREE.MeshStandardMaterial({ color: 0x39ff14, emissive: 0x39ff14, emissiveIntensity: 1.4 })
             );
             lamp.position.set(0, 0.92, 0.44);
-            g.add(lamp);
+            g.add(roofRim, vent, ramp, gear, gearHub, lamp);
             return g;
         }
         if (ch === 'X' || ch === 'B') {
@@ -1729,13 +1758,22 @@ class World3DController {
             );
             c.position.y = 0.22;
             c.castShadow = true;
-            g.add(c);
+            const lid = new THREE.Mesh(
+                new THREE.BoxGeometry(0.56, 0.07, 0.48),
+                new THREE.MeshStandardMaterial({ color: ch === 'B' ? 0xd97706 : 0x78350f, roughness: 0.68, flatShading: true })
+            );
+            lid.position.y = 0.44;
+            const strapMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.55, roughness: 0.45, flatShading: true });
+            const strapL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.46, 0.47), strapMat);
+            strapL.position.set(-0.18, 0.24, 0);
+            const strapR = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.46, 0.47), strapMat);
+            strapR.position.set(0.18, 0.24, 0);
             const clasp = new THREE.Mesh(
                 new THREE.BoxGeometry(0.16, 0.10, 0.46),
                 new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xca8a04, emissiveIntensity: 0.75, metalness: 0.6 })
             );
             clasp.position.y = 0.28;
-            g.add(clasp);
+            g.add(c, lid, strapL, strapR, clasp);
             return g;
         }
         if (ch === '!') {
@@ -1779,18 +1817,36 @@ class World3DController {
             return g;
         }
         if (ch === 'b') {
-            // 3D-Steinbrunnen mit Holzgestell & kleinem Dach
+            // 3D-Steinbrunnen mit Holzgestell, Kurbel, Hänge-Eimer, Wasseroberfläche & kleinem Dach
             const rim = new THREE.Mesh(
                 new THREE.CylinderGeometry(0.34, 0.38, 0.28, 8),
                 new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9, flatShading: true })
             );
             rim.position.y = 0.14;
             rim.castShadow = true;
+            const wellWater = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.26, 0.26, 0.04, 8),
+                new THREE.MeshStandardMaterial({ color: 0x0ea5e9, emissive: 0x0369a1, emissiveIntensity: 0.65, roughness: 0.25 })
+            );
+            wellWater.position.y = 0.22;
             const postMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.85, flatShading: true });
             const pL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.54, 0.06), postMat);
             pL.position.set(-0.26, 0.42, 0);
             const pR = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.54, 0.06), postMat);
             pR.position.set(0.26, 0.42, 0);
+            const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.58, 6), postMat);
+            axle.rotation.z = Math.PI / 2;
+            axle.position.y = 0.52;
+            const rope = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.012, 0.012, 0.22, 4),
+                new THREE.MeshStandardMaterial({ color: 0xd6d3d1, roughness: 0.95 })
+            );
+            rope.position.y = 0.40;
+            const bucket = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.07, 0.055, 0.11, 6),
+                new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.85, flatShading: true })
+            );
+            bucket.position.y = 0.29;
             const cap = new THREE.Mesh(
                 new THREE.ConeGeometry(0.46, 0.28, 4),
                 new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.85, flatShading: true })
@@ -1798,11 +1854,11 @@ class World3DController {
             cap.rotation.y = Math.PI / 4;
             cap.position.y = 0.78;
             cap.castShadow = true;
-            g.add(rim, pL, pR, cap);
+            g.add(rim, wellWater, pL, pR, axle, rope, bucket, cap);
             return g;
         }
         if (ch === 'S') {
-            // Super-Duper-Mart: Flachdach, Schaufenster, grünes Dachschild & Rolltor-Status
+            // Super-Duper-Mart: Flachdach, Klimagerät, Vordach, Schaufenster, grünes Dachschild & Rolltor-Status
             const body = new THREE.Mesh(
                 new THREE.BoxGeometry(1.06, 0.78, 0.90),
                 new THREE.MeshStandardMaterial({ color: 0x1e3a2f, roughness: 0.82, flatShading: true })
@@ -1814,6 +1870,17 @@ class World3DController {
                 new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.85, flatShading: true })
             );
             roof.position.y = 0.84;
+            const acUnit = new THREE.Mesh(
+                new THREE.BoxGeometry(0.32, 0.18, 0.28),
+                new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.75, metalness: 0.3, flatShading: true })
+            );
+            acUnit.position.set(-0.24, 0.98, -0.14);
+            const awning = new THREE.Mesh(
+                new THREE.BoxGeometry(0.84, 0.06, 0.26),
+                new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.85, flatShading: true })
+            );
+            awning.rotation.x = 0.22;
+            awning.position.set(0, 0.56, 0.52);
             const sign = new THREE.Mesh(
                 new THREE.BoxGeometry(0.76, 0.22, 0.08),
                 new THREE.MeshStandardMaterial({ color: 0x16a34a, emissive: 0x39ff14, emissiveIntensity: 0.85 })
@@ -1824,7 +1891,7 @@ class World3DController {
                 new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.45, roughness: 0.3 })
             );
             glass.position.set(0, 0.34, 0.45);
-            g.add(body, roof, sign, glass);
+            g.add(body, roof, acUnit, awning, sign, glass);
             addDoorStatusLamp(0.34, 0.62, 0.46, doorLocked('market'));
             return g;
         }
@@ -1909,7 +1976,7 @@ class World3DController {
             return g;
         }
         if (ch === 'K') {
-            // 3D-Funkturm (Dungeon): hoher Stahlgitter-Mast, Parabolschüssel & Flugwarnleuchte
+            // 3D-Funkturm (Dungeon): hoher Stahlgitter-Mast mit Verstrebungen, Parabolschüssel & Flugwarnleuchte
             const steelMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.45, roughness: 0.55, flatShading: true });
             const shack = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.42, 0.76), steelMat);
             shack.position.y = 0.21;
@@ -1918,24 +1985,35 @@ class World3DController {
             mast.rotation.y = Math.PI / 4;
             mast.position.y = 1.18;
             mast.castShadow = true;
+            for (const ry of [0.85, 1.38, 1.85]) {
+                const collar = new THREE.Mesh(new THREE.BoxGeometry(0.34 - ry * 0.08, 0.05, 0.34 - ry * 0.08), steelMat);
+                collar.position.y = ry;
+                g.add(collar);
+            }
             const dish = new THREE.Mesh(
                 new THREE.BoxGeometry(0.56, 0.10, 0.14),
                 new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.5 })
             );
             dish.position.set(0, 1.62, 0.12);
+            const microDrum = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.11, 0.11, 0.14, 8),
+                new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.5, flatShading: true })
+            );
+            microDrum.rotation.x = Math.PI / 2;
+            microDrum.position.set(0.12, 1.36, 0.14);
             const warn = new THREE.Mesh(
                 this._sharedGeo.beacon,
                 new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 1.6 })
             );
             warn.scale.setScalar(0.45);
             warn.position.y = 2.24;
-            g.add(shack, mast, dish, warn);
+            g.add(shack, mast, dish, microDrum, warn);
             this.entityCache.towerLights.push({ mesh: warn, baseY: 2.24, phase: 2.1 });
             addDoorStatusLamp(0, 0.36, 0.40, doorLocked('tower'));
             return g;
         }
         if (ch === 'G') {
-            // 3D-Geisterstadt: verfallene Ruine mit schiefem Dach & grünem Rad-Glimmen
+            // 3D-Geisterstadt: verfallene Ruine mit schiefem Dach, vernagelten Brettern, Schornstein & grünem Rad-Glimmen
             const ruinMat = new THREE.MeshStandardMaterial({ color: 0x3f3f46, roughness: 0.92, flatShading: true });
             const base = new THREE.Mesh(new THREE.BoxGeometry(0.90, 0.88, 0.86), ruinMat);
             base.position.y = 0.44;
@@ -1947,12 +2025,21 @@ class World3DController {
             slantRoof.rotation.set(0.18, Math.PI / 4, -0.16);
             slantRoof.position.set(0.04, 1.08, 0);
             slantRoof.castShadow = true;
+            const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.46, 0.18), ruinMat);
+            chimney.position.set(-0.26, 1.06, -0.20);
+            const plankMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.9, flatShading: true });
+            const plankA = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.05, 0.05), plankMat);
+            plankA.rotation.z = 0.26;
+            plankA.position.set(0.20, 0.52, 0.44);
+            const plankB = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.05, 0.05), plankMat);
+            plankB.rotation.z = -0.22;
+            plankB.position.set(0.20, 0.42, 0.44);
             const radWin = new THREE.Mesh(
                 new THREE.BoxGeometry(0.22, 0.22, 0.05),
                 new THREE.MeshStandardMaterial({ color: 0x84cc16, emissive: 0x39ff14, emissiveIntensity: 1.1 })
             );
             radWin.position.set(-0.18, 0.50, 0.44);
-            g.add(base, slantRoof, radWin);
+            g.add(base, slantRoof, chimney, plankA, plankB, radWin);
             return g;
         }
         if (ch === 'O') {

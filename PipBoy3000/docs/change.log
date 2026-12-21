@@ -20,6 +20,13 @@
 
 # CHANGELOG
 
+## v15.33 (3D-Live-Screenshot, Click-Sektorwechsel, Wasser-Blockierung & feinere 3D-POIs, 2026-11-24)
+- **3D-Live-Screenshot (`src/ui/ui_bug_report.js`, `src/game/world3d_engine.js`)**: `collectSameOriginCss()` filtert nicht-`data:` `url(...)`-Regeln für Safari-`<foreignObject>`; `#game-canvas` wird bei aktivem `#world3d-canvas` ausgeblendet und nicht mehr darübergezeichnet; frischer 3D-Render mit realer Tageszeit/Wetter.
+- **Click-Sektorwechsel (`src/ui/ui_input.js`, `src/game/world3d_engine.js`)**: Klicks hinter den Sektorrand oder erneuter Klick auf das eigene Randfeld wechseln direkt per Auto-Walk in den Nachbarsektor.
+- **Geerdeter 3D-Diorama-Rand (`src/game/world3d_engine.js`)**: Schwebende Himmel-Inseln (`islets`) entfernt und durch geerdete Ecksäulen auf der Sockelkante ersetzt.
+- **Tiefes Wasser (`~`) gesperrt (`src/game/game_map.js`, `src/ui/ui_input.js`)**: `~` ist in der Oberwelt nun blockiert (Brücken `+` bleiben begehbar; `ensureWalkableSpawn()` legt bei Flussblockaden eine `+`-Brücke).
+- **3D-POI-Details (`src/game/world3d_engine.js`)**: Erweiterte Geometrie für `V`, `b`, `S`, `K`, `G` und `X`/`B`.
+
 ## v15.32 (Mehr 3D-Detailgenauigkeit: Brückengeländer, Ruinen-Trümmer, Feldlager & V.A.T.S.-Kulisse, 2026-11-24)
 - **3D-Straßen, Laternen & Brücken (`src/game/world3d_engine.js`, `world3d/palette.js`)**: Mittelstreifen (`roadStripe`), mehrteilige Rostwracks, Ausleger-Straßenlaternen mit Lampenschirm sowie echte 3D-Brücken (`+`) mit Querbohlen, Eckpfosten und Geländer.
 - **Ruinen-Trümmer, Berggrate & Flora**: Zerfallene Zinnen & Bewehrungseisen auf `#`-Ruinen, Schulterfelsen (`rockSpur`) & zweistufige Schneekappen auf `^`/`Y`, 3-fach verzweigte tote Bäume, mehrteilige Kronen, 6-Wedel-Palmen & Rohrkolben (`cattailHead`).
@@ -133,7 +140,7 @@
 ## v15.12 (Kampf-Reload-Rettung, Cache-Busting & CRT-Monitor-Politur, 2026-11-24)
 - **Kampf-Reload-Schwarzbild behoben (`src/game/game_core.js`, `src/ui/ui_render_core.js`, `src/game/game_combat.js`)**: `Game.init()` prüft beim Laden gespeicherte aktive Kämpfe (`view === 'combat'` mit lebendem Gegner) und stellt die Kampfansicht samt V.A.T.S.-Zustand wieder her, statt `UI.switchView('map')` in `UI.isCombatLocked('map')` mit leerem/schwarzem `#view-container` zu blockieren; verwaiste oder fehlgeschlagene Kampf-Saves setzen sauber auf `'map'` zurück.
 - **`UI.switchView` & `Combat.start` abgesichert**: Bei leerem `#view-container` während aktiver Kampfsperre lenkt `UI.switchView` auf `'combat'` um und liefert explizite `true`/`false`-Rückgaben; `Combat.start` räumt bei fehlgeschlagenem View-Wechsel `Game.state.view`/`enemy` sowie `Combat.enemy` wieder auf.
-- **Cache-Busting (`15.12`) & Firebase-Rules-Test-Pfad**: Version `15.12` erzwingt frische `style.css?v=15.32`/`sw.js`-Caches (Behebung von gestylten CRT-Header-Restcaches auf iOS Safari) und `firebase/rules-test/guest-save-integration.test.mjs` verweist korrigiert auf `../../src/coop/coop_guards.js`.
+- **Cache-Busting (`15.12`) & Firebase-Rules-Test-Pfad**: Version `15.12` erzwingt frische `style.css?v=15.33`/`sw.js`-Caches (Behebung von gestylten CRT-Header-Restcaches auf iOS Safari) und `firebase/rules-test/guest-save-integration.test.mjs` verweist korrigiert auf `../../src/coop/coop_guards.js`.
 
 ## v15.11 (Aufgeräumtes Karten-HUD, Radar-Weltkarte, 60-FPS-Schleife, Mobil-V.A.T.S., Weltkarten-Buttons & Perk-Scrollschutz, 2026-11-24)
 - **Sektor-HUD rechts am Radar & Radar-Tap (`src/ui/ui_render_core.js`, `src/game/game_render.js`, `src/ui/ui_input.js`, `shell/style.css`)**: `.sector-hud-top` (`#val-sector-display` + `#nav-pfeil`) sitzt kompakt unter dem Sektor-Radar oben rechts und gibt die obere Bildschirmmitte frei; ein Klick/Tap aufs Radar (`UI._isClientInRadar`) öffnet direkt die Weltkarte (`UI.switchView('worldmap')`).

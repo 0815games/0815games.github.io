@@ -65,7 +65,8 @@ test('v15.22: Höhen (h/^/Y) und Tiefen (~) sind in 2D und 3D begehbar und alte 
   map[25][26] = 'h';
   map[25][27] = '^';
   map[25][28] = 'Y';
-  map[25][29] = '~';
+  map[25][29] = '+';
+  map[25][30] = '~';
 
   Game.worldData = { '2,2': { layout: map, biome: 'mountain' } };
   Game.state = {
@@ -104,8 +105,10 @@ test('v15.22: Höhen (h/^/Y) und Tiefen (~) sind in 2D und 3D begehbar und alte 
     assert.equal(Game.state.player.x, 28, 'Y (Gipfel) muss in der Oberwelt begehbar sein');
     assert.equal(TerrainSystem.getTacticalElevation(Game.state).label, 'GIPFEL');
     Game.move(1, 0);
-    assert.equal(Game.state.player.x, 29, '~ (Furt/Senke) muss in der Oberwelt begehbar sein');
-    assert.equal(TerrainSystem.getTacticalElevation(Game.state).isDepth, true);
+    assert.equal(Game.state.player.x, 29, '+ (Brücke) muss über Wasser begehbar sein');
+    Game.move(1, 0);
+    assert.equal(Game.state.player.x, 29, '~ (tiefes Wasser) darf in der Oberwelt nicht ohne Brücke betretbar sein');
+    assert.equal(TerrainSystem.getTacticalElevation(Game.state, 30, 25).isDepth, true);
   } finally {
     Game.startCombat = origStartCombat;
   }

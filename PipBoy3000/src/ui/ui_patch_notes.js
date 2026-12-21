@@ -32,6 +32,18 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.33',
+    datum: '2026-11-24',
+    title: '3D-Live-Screenshot, Click-Sektorwechsel, Wasser-Blockierung & feinere 3D-POIs',
+    punkte: [
+      '3D-Live-Screenshot im Bug-Report repariert (`src/ui/ui_bug_report.js`, `src/game/world3d_engine.js`): `collectSameOriginCss()` filtert nun alle externen/relativen `url(...)`-Regeln für Safari-`<foreignObject>` heraus, `World3DEngine.mount()` blendet das darunterliegende 2D-`#game-canvas` sauber aus, `collectVisibleCanvases()` unterdrückt `#game-canvas` bei aktivem `#world3d-canvas` und sortiert nach `z-index`, und vor der Aufnahme wird mit echter Tageszeit & Wetter frisch gerendert.',
+      'Sektorwechsel per Click-Lauf (`src/ui/ui_input.js`, `src/game/world3d_engine.js`): Ein Klick hinter den Sektorrand (3D & 2D) oder ein erneuter Klick auf das eigene nicht-interaktive Randfeld führt den Auto-Walk bis zum Rand und tritt sauber in den Nachbarsektor über.',
+      'Keine schwebenden Objekte im 3D-Hintergrund (`src/game/world3d_engine.js`): Die 3 schwebenden Deko-Inseln am Himmel wurden entfernt und durch 4 geerdete Eckpfosten direkt auf der Diorama-Sockelkante ersetzt.',
+      'Tiefes Wasser (`~`) unpassierbar & Brücken-Garantie (`src/game/game_map.js`, `src/ui/ui_input.js`): Flüsse und Seen (`~`) sind nun auch in der Oberwelt unpassierbar (mit Wasserspritzer-Feedback & Hinweis auf Brücken `+`); `ensureWalkableSpawn()` schlägt bei Bedarf eine minimale `+`-Brücke.',
+      'Mehr 3D-POI-Details (`src/game/world3d_engine.js`): Vault 101 erhält Dachrahmen, Lüfter & Eingangsrampe; Steinbrunnen zeigen Kurbel, Seil, Hänge-Eimer & Wasserspiegel; Super-Duper-Mart erhält Klimagerät & Vordach; Funkturm zeigt Verstrebungsringe & Richtfunk-Trommel; Geisterstadt ergänzt Schornstein & vernagelte Bretter; Truhen zeigen Stufendeckel & Eckbeschläge.'
+    ]
+  },
+  {
     version: '15.32',
     datum: '2026-11-24',
     title: 'Mehr 3D-Detailgenauigkeit: Brückengeländer, Ruinen-Trümmer, Feldlager & V.A.T.S.-Kulisse',
@@ -250,7 +262,7 @@ window.GameData.RELEASED_PATCHES = [
     punkte: [
       'Kein Schwarzbild mehr nach Kampf-Reload (`src/game/game_core.js`, `src/ui/ui_render_core.js`, `src/game/game_combat.js`): Lädt ein Spielstand mit aktivem Kampf (`view === \'combat\'` und lebendem Gegner), stellt `Game.init()` den Kampf direkt im `#view-container` wieder her statt in `UI.isCombatLocked(\'map\')` hängen zu bleiben; defekte Kampfstände ohne Gegner oder bei gescheitertem Template-Load fallen sauber auf die Karte zurück.',
       'Leer-Container-Schutz in `UI.switchView` & Abbruch-Cleanup in `Combat.start`: Blockiert ein laufender Kampf den Wechsel zu einer anderen Ansicht bei leerem `#view-container`, wird automatisch die Kampf-Ansicht nachgeladen; schlägt der Kampf-Template-Aufruf fehl, wird der Kampf-Lock wieder zurückgesetzt.',
-      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.32`, `app.css?v=15.32`, `app.js?v=15.32` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
+      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.33`, `app.css?v=15.33`, `app.js?v=15.33` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
     ]
   },
   {
