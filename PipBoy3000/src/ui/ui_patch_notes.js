@@ -32,6 +32,16 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.36',
+    datum: '2026-11-24',
+    title: '3D-Ausbau Block 2 (Prio 2): Prozedurale CanvasTexturen, CRT-Terminals, Rad-Sporen & Instancing',
+    punkte: [
+      'Prozedurale `CanvasTexture`-Materialien (`src/game/world3d/palette.js`, `minigame_scenes.js`, `preview_models.js`): Ohne externe Bilddateien (und JSDOM-sicher) erhalten Asphaltstraßen (`=`) Körnung & Risse, Ruinen (`#`) Beton-/Backstein-Fugen, Wasser (`~`) scrollende Kaustik-Wellen, Brücken/Stämme Holzmaserung, Wracks Roststruktur sowie 3D-Terminals (`hacking` & Scanner) leuchtende grüne Pip-Boy-CRT-Scanlines.',
+      'Sektor-Strahlungswolken mit Bodenring & Sporen (`src/game/world3d_engine.js`): Wandernde Rad-Wolken sitzen nun exakt auf Terrainhöhe und besitzen einen pulsierenden Boden-Verstrahlungsring samt 3 umkreisenden Leuchtsporen.',
+      'Lebendigere Animation & GPU-Instancing (`src/game/world3d_engine.js`): Straßen-Ausleger-Laternen werden nun gebündelt als 4 `InstancedMesh`-Draws statt einzelner Gruppen gerendert; stehende Avatare atmen leicht mit Pip-Boy-Armbewegung, Wasser-Kaustik driftet im Loop und Signal-Beacons pulsieren phasenversetzt.'
+    ]
+  },
+  {
     version: '15.35',
     datum: '2026-11-24',
     title: '3D-Ausbau Block 1 (Prio 1): Rusty Springs, Medkit, Biom-Flora, Dungeon-5-Themes & Rüstungs-Slots',
@@ -283,7 +293,7 @@ window.GameData.RELEASED_PATCHES = [
     punkte: [
       'Kein Schwarzbild mehr nach Kampf-Reload (`src/game/game_core.js`, `src/ui/ui_render_core.js`, `src/game/game_combat.js`): Lädt ein Spielstand mit aktivem Kampf (`view === \'combat\'` und lebendem Gegner), stellt `Game.init()` den Kampf direkt im `#view-container` wieder her statt in `UI.isCombatLocked(\'map\')` hängen zu bleiben; defekte Kampfstände ohne Gegner oder bei gescheitertem Template-Load fallen sauber auf die Karte zurück.',
       'Leer-Container-Schutz in `UI.switchView` & Abbruch-Cleanup in `Combat.start`: Blockiert ein laufender Kampf den Wechsel zu einer anderen Ansicht bei leerem `#view-container`, wird automatisch die Kampf-Ansicht nachgeladen; schlägt der Kampf-Template-Aufruf fehl, wird der Kampf-Lock wieder zurückgesetzt.',
-      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.35`, `app.css?v=15.35`, `app.js?v=15.35` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
+      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.36`, `app.css?v=15.36`, `app.js?v=15.36` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
     ]
   },
   {

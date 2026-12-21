@@ -1217,26 +1217,39 @@ class World3DController {
             }
         }
         if (!isDungeon && roadPos.length) {
-            const poleMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.55, roughness: 0.45, flatShading: true });
-            const hoodMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.65, roughness: 0.4, flatShading: true });
-            const lampMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 1.25 });
-            for (const rp of roadPos) {
-                if (((rp.tx * 13 + rp.ty * 7) & 31) === 3) {
-                    const post = new THREE.Group();
-                    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.045, 1.12, 6), poleMat);
-                    pole.position.set(0.36, 0.56, 0.36);
-                    pole.castShadow = true;
-                    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.04, 0.04), poleMat);
-                    arm.position.set(0.24, 1.10, 0.36);
-                    const hood = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.08, 6), hoodMat);
-                    hood.position.set(0.14, 1.07, 0.36);
-                    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 5), lampMat);
-                    lamp.position.set(0.14, 1.01, 0.36);
-                    post.add(pole, arm, hood, lamp);
+            const roadLampItems = roadPos.filter((rp) => ((rp.tx * 13 + rp.ty * 7) & 31) === 3);
+            if (roadLampItems.length) {
+                const poleMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.55, roughness: 0.45, flatShading: true });
+                const hoodMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.65, roughness: 0.4, flatShading: true });
+                const lampMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 1.25 });
+                const poleGeo = new THREE.CylinderGeometry(0.03, 0.045, 1.12, 6);
+                const armGeo = new THREE.BoxGeometry(0.28, 0.04, 0.04);
+                const hoodGeo = new THREE.ConeGeometry(0.11, 0.08, 6);
+                const bulbGeo = new THREE.SphereGeometry(0.06, 6, 5);
+                buildInstances(roadLampItems, poleGeo, poleMat, (rp, d) => {
                     const rpY = rp.hInfo ? rp.hInfo.center : 0;
-                    post.position.set(rp.x, rpY, rp.z);
-                    this.staticGroup.add(post);
-                }
+                    d.position.set(rp.x + 0.36, rpY + 0.56, rp.z + 0.36);
+                    d.scale.set(1, 1, 1);
+                    d.rotation.set(0, 0, 0);
+                }, true, true);
+                buildInstances(roadLampItems, armGeo, poleMat, (rp, d) => {
+                    const rpY = rp.hInfo ? rp.hInfo.center : 0;
+                    d.position.set(rp.x + 0.24, rpY + 1.10, rp.z + 0.36);
+                    d.scale.set(1, 1, 1);
+                    d.rotation.set(0, 0, 0);
+                }, false, true);
+                buildInstances(roadLampItems, hoodGeo, hoodMat, (rp, d) => {
+                    const rpY = rp.hInfo ? rp.hInfo.center : 0;
+                    d.position.set(rp.x + 0.14, rpY + 1.07, rp.z + 0.36);
+                    d.scale.set(1, 1, 1);
+                    d.rotation.set(0, 0, 0);
+                }, false, true);
+                buildInstances(roadLampItems, bulbGeo, lampMat, (rp, d) => {
+                    const rpY = rp.hInfo ? rp.hInfo.center : 0;
+                    d.position.set(rp.x + 0.14, rpY + 1.01, rp.z + 0.36);
+                    d.scale.set(1, 1, 1);
+                    d.rotation.set(0, 0, 0);
+                }, false, false);
             }
             if (biome === 'city') {
                 const hydrants = roadPos.filter((rp) => ((rp.tx * 19 + rp.ty * 23) & 31) === 11);
@@ -2803,6 +2816,12 @@ class World3DController {
 
         for (const cl of clouds) {
             const r = Math.max(1.2, Number(cl.radius) || 2.5);
+            const hLift = this._sampleTerrainHeight(cl.x + 0.5, cl.y + 0.5, game);
+            const cx = cl.x - mw / 2 + 0.5;
+            const cz = cl.y - mh / 2 + 0.5;
+            const cloudGrp = new THREE.Group();
+            cloudGrp.position.set(cx, hLift, cz);
+
             const orb = new THREE.Mesh(
                 this._sharedGeo.orb,
                 new THREE.MeshStandardMaterial({
@@ -2810,15 +2829,34 @@ class World3DController {
                     emissive: 0x39ff14,
                     emissiveIntensity: 0.75,
                     transparent: true,
-                    opacity: 0.26,
+                    opacity: 0.24,
                     roughness: 0.2,
                     depthWrite: false
                 })
             );
             orb.scale.set(r * 1.5, r * 0.75, r * 1.5);
-            orb.position.set(cl.x - mw / 2 + 0.5, 0.45, cl.y - mh / 2 + 0.5);
-            this.dynamicGroup.add(orb);
-            this.entityCache.radOrbs.push({ mesh: orb, baseScale: r, phase: cl.x + cl.y });
+            orb.position.y = 0.45;
+            cloudGrp.add(orb);
+
+            const ring = new THREE.Mesh(
+                new THREE.RingGeometry(Math.max(0.4, r * 0.65), r * 0.85, 24),
+                new THREE.MeshBasicMaterial({ color: 0x39ff14, side: THREE.DoubleSide, transparent: true, opacity: 0.34, depthWrite: false })
+            );
+            ring.rotation.x = -Math.PI / 2;
+            ring.position.y = 0.06;
+            cloudGrp.add(ring);
+
+            const spores = [];
+            const sporeMat = new THREE.MeshStandardMaterial({ color: 0xbef264, emissive: 0x39ff14, emissiveIntensity: 1.7 });
+            for (let sp = 0; sp < 3; sp++) {
+                const sm = new THREE.Mesh(this._sharedGeo.beacon, sporeMat);
+                sm.scale.setScalar(0.32);
+                cloudGrp.add(sm);
+                spores.push(sm);
+            }
+
+            this.dynamicGroup.add(cloudGrp);
+            this.entityCache.radOrbs.push({ mesh: orb, ring, spores, baseScale: r, phase: cl.x + cl.y });
         }
     }
 
@@ -3264,9 +3302,9 @@ class World3DController {
                 this.playerGroup.userData.legR.rotation.x = -swing;
             }
             if (this.playerGroup.userData.armL && this.playerGroup.userData.armR) {
-                const armSwing = isMoving ? Math.sin(timeMs * 0.02) * 0.32 : 0;
-                this.playerGroup.userData.armL.rotation.x = -armSwing;
-                this.playerGroup.userData.armR.rotation.x = armSwing * 0.5;
+                const armSwing = isMoving ? Math.sin(timeMs * 0.02) * 0.32 : Math.sin(timeMs * 0.0028) * 0.04;
+                this.playerGroup.userData.armL.rotation.x = isMoving ? -armSwing : (-0.08 + armSwing);
+                this.playerGroup.userData.armR.rotation.x = isMoving ? (armSwing * 0.5) : (-0.05 - armSwing * 0.6);
             }
         }
 
@@ -3306,15 +3344,34 @@ class World3DController {
                 this.waterMesh.setMatrixAt(w.i, d.matrix);
             }
             this.waterMesh.instanceMatrix.needsUpdate = true;
+            if (this._sharedMat?.water?.map?.offset) {
+                this._sharedMat.water.map.offset.x = (timeMs * 0.00018) % 1;
+                this._sharedMat.water.map.offset.y = (timeMs * 0.00011) % 1;
+            }
         }
         for (const tl of this.entityCache.towerLights) {
             tl.mesh.rotation.y = timeMs * 0.002 + tl.phase;
             tl.mesh.position.y = tl.baseY + Math.sin(timeMs * 0.004 + tl.phase) * 0.06;
+            if (tl.mesh.material && typeof tl.mesh.material.emissiveIntensity === 'number') {
+                tl.mesh.material.emissiveIntensity = 1.15 + Math.sin(timeMs * 0.009 + tl.phase * 2.3) * 0.45;
+            }
         }
         for (const ro of this.entityCache.radOrbs) {
             const s = 1 + Math.sin(timeMs * 0.0025 + ro.phase) * 0.08;
             ro.mesh.scale.set(ro.baseScale * 1.5 * s, ro.baseScale * 0.75 * s, ro.baseScale * 1.5 * s);
             ro.mesh.rotation.y = timeMs * 0.0005;
+            if (ro.ring) {
+                const rs = 1 + Math.sin(timeMs * 0.003 + ro.phase) * 0.06;
+                ro.ring.scale.set(rs, rs, 1);
+            }
+            if (Array.isArray(ro.spores)) {
+                ro.spores.forEach((sm, idx) => {
+                    const ang = timeMs * 0.0018 + ro.phase + (idx * Math.PI * 2) / ro.spores.length;
+                    const rad = ro.baseScale * 0.55;
+                    sm.position.set(Math.cos(ang) * rad, 0.48 + Math.sin(timeMs * 0.004 + idx * 1.7) * 0.22, Math.sin(ang) * rad);
+                    sm.rotation.y = ang * 1.5;
+                });
+            }
         }
         for (const fl of this.entityCache.campFlames) {
             fl.scale.setScalar(0.85 + Math.sin(timeMs * 0.015) * 0.25);

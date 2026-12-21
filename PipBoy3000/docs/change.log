@@ -20,6 +20,11 @@
 
 # CHANGELOG
 
+## v15.36 (3D-Ausbau Block 2 (Prio 2): Prozedurale CanvasTexturen, CRT-Terminals, Rad-Sporen & Instancing, 2026-11-24)
+- **Prozedurale Oberflächen & CRT-Screens (`world3d/palette.js`, `minigame_scenes.js`, `preview_models.js`)**: `createProceduralTexture` & `createTerminalCrtTexture` statten Asphalt (`road`), Ruinen (`wall`), Wasser (`water` inkl. Kaustik-Scroll), Holz (`bridge`/`trunk`), Rost (`rust`) sowie 3D-Terminals mit echten Strukturen/Scanlines aus.
+- **Rad-Wolken & Animation (`world3d_engine.js`)**: Sektor-Strahlungswolken auf Terrainhöhe mit Verstrahlungs-Bodenring & 3 rotierenden Leuchtsporen; Avatar-Idle-Atmung & Beacon-Flackern.
+- **Performance-Instancing (`world3d_engine.js`)**: Straßen-Ausleger-Laternen gebündelt über `InstancedMesh` (`roadLampItems`).
+
 ## v15.35 (3D-Ausbau Block 1 (Prio 1): Rusty Springs, Medkit, Biom-Flora, Dungeon-5-Themes & Rüstungs-Slots, 2026-11-24)
 - **POIs `C`, `P`, `D`, `H`, `A`, `R` (`src/game/world3d_engine.js`)**: Eigenes Rusty-Springs-Wahrzeichen (`C`) mit Wellblech-Halle & Wasserturm, Sanitätsstation (`P`) mit rotem Leuchtkreuz sowie detailliertere Eingänge/Bunker/Lager (`D`, `H`, `A`, `R`).
 - **Biom-Flora & Dungeons (`palette.js`, `world3d_engine.js`, `dungeon_props.js`)**: Saguaro-Kakteen (`desert`), Stelzwurzeln + leuchtende Pilze (`swamp`), Stadt-Hydranten (`city`) sowie eigene Requisiten für alle 5 Dungeon-Themes (`cave`, `raider`, `military`, `tower`, `market`).
@@ -149,7 +154,7 @@
 ## v15.12 (Kampf-Reload-Rettung, Cache-Busting & CRT-Monitor-Politur, 2026-11-24)
 - **Kampf-Reload-Schwarzbild behoben (`src/game/game_core.js`, `src/ui/ui_render_core.js`, `src/game/game_combat.js`)**: `Game.init()` prüft beim Laden gespeicherte aktive Kämpfe (`view === 'combat'` mit lebendem Gegner) und stellt die Kampfansicht samt V.A.T.S.-Zustand wieder her, statt `UI.switchView('map')` in `UI.isCombatLocked('map')` mit leerem/schwarzem `#view-container` zu blockieren; verwaiste oder fehlgeschlagene Kampf-Saves setzen sauber auf `'map'` zurück.
 - **`UI.switchView` & `Combat.start` abgesichert**: Bei leerem `#view-container` während aktiver Kampfsperre lenkt `UI.switchView` auf `'combat'` um und liefert explizite `true`/`false`-Rückgaben; `Combat.start` räumt bei fehlgeschlagenem View-Wechsel `Game.state.view`/`enemy` sowie `Combat.enemy` wieder auf.
-- **Cache-Busting (`15.12`) & Firebase-Rules-Test-Pfad**: Version `15.12` erzwingt frische `style.css?v=15.35`/`sw.js`-Caches (Behebung von gestylten CRT-Header-Restcaches auf iOS Safari) und `firebase/rules-test/guest-save-integration.test.mjs` verweist korrigiert auf `../../src/coop/coop_guards.js`.
+- **Cache-Busting (`15.12`) & Firebase-Rules-Test-Pfad**: Version `15.12` erzwingt frische `style.css?v=15.36`/`sw.js`-Caches (Behebung von gestylten CRT-Header-Restcaches auf iOS Safari) und `firebase/rules-test/guest-save-integration.test.mjs` verweist korrigiert auf `../../src/coop/coop_guards.js`.
 
 ## v15.11 (Aufgeräumtes Karten-HUD, Radar-Weltkarte, 60-FPS-Schleife, Mobil-V.A.T.S., Weltkarten-Buttons & Perk-Scrollschutz, 2026-11-24)
 - **Sektor-HUD rechts am Radar & Radar-Tap (`src/ui/ui_render_core.js`, `src/game/game_render.js`, `src/ui/ui_input.js`, `shell/style.css`)**: `.sector-hud-top` (`#val-sector-display` + `#nav-pfeil`) sitzt kompakt unter dem Sektor-Radar oben rechts und gibt die obere Bildschirmmitte frei; ein Klick/Tap aufs Radar (`UI._isClientInRadar`) öffnet direkt die Weltkarte (`UI.switchView('worldmap')`).

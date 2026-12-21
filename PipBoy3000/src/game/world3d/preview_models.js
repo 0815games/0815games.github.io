@@ -1,6 +1,6 @@
 // Pip-Boy 3003 — Phase 1B: 3D-Charakter-Biometrie & Waffen-/Item-Vorschau
 import * as THREE from 'three';
-import { getArmorColors } from './palette.js';
+import { getArmorColors, createTerminalCrtTexture } from './palette.js';
 import { buildPlayerGroup, buildCompanionGroup, buildWandererGroup } from './characters.js';
 import { tryAttachOptionalGlb } from './asset_loader.js';
 
@@ -1171,9 +1171,16 @@ export function buildWorldPoiPreviewContent(root, poiKind = 'chest') {
             new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.45, roughness: 0.45, flatShading: true })
         );
         head.position.set(0, 0.46, 0.02);
+        const crtTex = createTerminalCrtTexture();
         const crt = new THREE.Mesh(
             new THREE.BoxGeometry(0.42, 0.28, 0.04),
-            new THREE.MeshStandardMaterial({ color: 0x39ff14, emissive: 0x39ff14, emissiveIntensity: 1.8 })
+            new THREE.MeshStandardMaterial({
+                color: crtTex ? 0xffffff : 0x39ff14,
+                map: crtTex || null,
+                emissive: 0x39ff14,
+                emissiveMap: crtTex || null,
+                emissiveIntensity: 1.5
+            })
         );
         crt.position.set(0, 0.46, 0.24);
         g.add(stand, head, crt);

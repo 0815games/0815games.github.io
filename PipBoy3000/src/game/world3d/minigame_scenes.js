@@ -1,5 +1,6 @@
 // Pip-Boy 3003 — Phase 1D: Taktile 3D-Minispiel-Bühnen für alle 7 Minispiele
 import * as THREE from 'three';
+import { createTerminalCrtTexture } from './palette.js';
 
 function disposeGroup(group) {
     if (!group) return;
@@ -122,7 +123,14 @@ export function buildMinigameSceneContent(root, opts = {}) {
         crtBody.position.set(0, 0.56, -0.15);
         root.add(crtBody);
 
-        const screenMat = new THREE.MeshStandardMaterial({ color: 0x052e16, emissive: 0x39ff14, emissiveIntensity: 0.75 });
+        const crtTex = createTerminalCrtTexture();
+        const screenMat = new THREE.MeshStandardMaterial({
+            color: crtTex ? 0xffffff : 0x052e16,
+            map: crtTex || null,
+            emissive: 0x39ff14,
+            emissiveMap: crtTex || null,
+            emissiveIntensity: crtTex ? 0.95 : 0.75
+        });
         const screen = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.82, 0.06), screenMat);
         screen.position.set(0, 0.60, 0.30);
         root.add(screen);
