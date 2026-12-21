@@ -174,9 +174,30 @@ function buildWeaponGroup(state) {
         const pilot = new THREE.Mesh(new THREE.OctahedronGeometry(0.034, 0), glowMat);
         pilot.position.set(0, 0.05, -0.41);
         weaponGroup.add(pilot);
+    } else if (style.kind === 'pistol') {
+        const grip = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.072, 0.042), gripMat);
+        grip.position.set(0, -0.022, 0.015);
+        grip.rotation.x = 0.24;
+        weaponGroup.add(grip);
+        const magFoot = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.016, 0.046), brassMat);
+        magFoot.position.set(0, -0.058, 0.022);
+        weaponGroup.add(magFoot);
+        const guard = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.028, 0.044), gunMat);
+        guard.position.set(0, -0.002, -0.032);
+        weaponGroup.add(guard);
+        const slide = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.052, 0.175), gunMat);
+        slide.position.set(0, 0.036, -0.068);
+        weaponGroup.add(slide);
+        const muzzle = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.016, 0.055, 8), brassMat);
+        muzzle.rotation.x = Math.PI / 2;
+        muzzle.position.set(0, 0.040, -0.172);
+        weaponGroup.add(muzzle);
+        const sight = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.014, 0.022), glowMat);
+        sight.position.set(0, 0.066, -0.135);
+        weaponGroup.add(sight);
     } else {
-        const isLong = style.kind === 'rifle' || (style.kind === 'energy' && (wId.includes('rifle') || wId.includes('gauss')));
-        const len = isLong ? 0.42 : 0.22;
+        const isLong = style.kind === 'rifle' || (style.kind === 'energy' && (wId.includes('rifle') || wId.includes('gauss') || wId.includes('laser')));
+        const len = isLong ? 0.42 : 0.23;
         const grip = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.075, 0.044), gripMat);
         grip.position.set(0, -0.02, 0.02);
         grip.rotation.x = 0.2;
@@ -185,6 +206,9 @@ function buildWeaponGroup(state) {
             const stock = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.068, 0.14), gripMat);
             stock.position.set(0, 0.02, 0.07);
             weaponGroup.add(stock);
+            const handguard = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.046, 0.14), gripMat);
+            handguard.position.set(0, 0.024, -0.22);
+            weaponGroup.add(handguard);
         }
         const receiver = new THREE.Mesh(new THREE.BoxGeometry(0.046, 0.072, len * 0.55), gunMat);
         receiver.position.set(0, 0.036, -len * 0.22);
@@ -200,9 +224,17 @@ function buildWeaponGroup(state) {
             weaponGroup.add(scope);
         }
         if (style.glow) {
-            const coil = new THREE.Mesh(new THREE.BoxGeometry(0.056, 0.045, 0.12), glowMat);
-            coil.position.set(0, 0.045, -len * 0.42);
-            weaponGroup.add(coil);
+            if (wId.includes('plasma')) {
+                for (const sx of [-1, 1]) {
+                    const sidePod = new THREE.Mesh(new THREE.SphereGeometry(0.026, 6, 5), glowMat);
+                    sidePod.position.set(sx * 0.040, 0.048, -len * 0.56);
+                    weaponGroup.add(sidePod);
+                }
+            } else {
+                const coil = new THREE.Mesh(new THREE.BoxGeometry(0.056, 0.045, 0.12), glowMat);
+                coil.position.set(0, 0.045, -len * 0.42);
+                weaponGroup.add(coil);
+            }
             const tip = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 6), glowMat);
             tip.position.set(0, 0.048, -len * 0.96);
             weaponGroup.add(tip);
@@ -340,8 +372,28 @@ export function buildPlayerGroup(state) {
         const vest = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.21, 0.06), trimMat);
         vest.position.set(0, 0.49, -0.10);
         g.add(vest);
+    } else if (armor.style === 'metal') {
+        // Genietete Stahlbrustplatte mit Schulter-Querstrebe
+        const steelBreast = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.20, 0.075), mkStd(0x94a3b8, { metalness: 0.65, roughness: 0.34 }));
+        steelBreast.position.set(0, 0.50, -0.104);
+        g.add(steelBreast);
+        for (const rx of [-0.085, 0.085]) {
+            const rivet = new THREE.Mesh(new THREE.SphereGeometry(0.015, 6, 5), accentMat);
+            rivet.position.set(rx, 0.56, -0.142);
+            g.add(rivet);
+        }
+    } else if (armor.style === 'combat') {
+        // Taktische Kampfweste mit 3 Brusttaschen
+        const tacVest = new THREE.Mesh(new THREE.BoxGeometry(0.245, 0.205, 0.07), trimMat);
+        tacVest.position.set(0, 0.495, -0.102);
+        g.add(tacVest);
+        for (const px of [-0.072, 0, 0.072]) {
+            const magPouch = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.078, 0.032), mkStd(0x1a2e05, { roughness: 0.72 }));
+            magPouch.position.set(px, 0.445, -0.144);
+            g.add(magPouch);
+        }
     } else {
-        // Brustharnisch / Taktische Weste / Schultergurt
+        // Brustharnisch / Leder-Weste / Schultergurt
         const chestPlate = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.19, 0.06), trimMat);
         chestPlate.position.set(0, 0.50, -0.102);
         g.add(chestPlate);
@@ -439,6 +491,16 @@ export function buildPlayerGroup(state) {
     foreR.rotation.x = 0.65;
     foreR.castShadow = true;
     armR.add(foreR);
+    if (armId || isPower) {
+        const bracerR = new THREE.Mesh(new THREE.CylinderGeometry(0.047, 0.044, 0.10, 7), pauldronMat);
+        bracerR.position.set(0, -0.175, -0.055);
+        bracerR.rotation.x = 0.65;
+        armR.add(bracerR);
+        const bracerL = new THREE.Mesh(new THREE.CylinderGeometry(0.047, 0.044, 0.09, 7), pauldronMat);
+        bracerL.position.set(0.008, -0.185, -0.025);
+        bracerL.rotation.x = 0.28;
+        armL.add(bracerL);
+    }
     const handR = new THREE.Mesh(new THREE.SphereGeometry(0.036, 7, 5), isPower ? padMat : skinMat);
     handR.position.set(0, -0.215, -0.115);
     armR.add(handR);

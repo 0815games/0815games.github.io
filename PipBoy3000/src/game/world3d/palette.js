@@ -175,7 +175,12 @@ export function createSharedAssets() {
             orb: new THREE.IcosahedronGeometry(0.5, 1),
             beacon: new THREE.OctahedronGeometry(0.22, 0),
             crate: new THREE.BoxGeometry(0.46, 0.36, 0.46),
-            ring: new THREE.RingGeometry(0.38, 0.48, 24)
+            ring: new THREE.RingGeometry(0.38, 0.48, 24),
+            cactusTrunk: new THREE.CylinderGeometry(0.10, 0.12, 0.94, 7),
+            cactusArm: new THREE.CylinderGeometry(0.06, 0.068, 0.36, 6),
+            shroomStem: new THREE.CylinderGeometry(0.032, 0.048, 0.24, 6),
+            shroomCap: new THREE.ConeGeometry(0.18, 0.14, 7),
+            hydrantBody: new THREE.CylinderGeometry(0.075, 0.09, 0.34, 7)
         },
         mat: {
             water: new THREE.MeshStandardMaterial({
@@ -203,6 +208,9 @@ export function createSharedAssets() {
             snowCap: new THREE.MeshStandardMaterial({ color: 0xdbeafe, roughness: 0.65, flatShading: true }),
             fogTile: new THREE.MeshStandardMaterial({ color: 0x07120a, roughness: 1, flatShading: true }),
             pebble: new THREE.MeshStandardMaterial({ color: 0x6b7280, roughness: 0.9, flatShading: true }),
+            cactusMat: new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.85, flatShading: true }),
+            shroomMat: new THREE.MeshStandardMaterial({ color: 0x84cc16, emissive: 0x39ff14, emissiveIntensity: 0.55, roughness: 0.65, flatShading: true }),
+            hydrantMat: new THREE.MeshStandardMaterial({ color: 0xb91c1c, metalness: 0.35, roughness: 0.65, flatShading: true }),
             hover: new THREE.MeshBasicMaterial({ color: 0x39ff14, side: THREE.DoubleSide, transparent: true, opacity: 0.9 })
         }
     };

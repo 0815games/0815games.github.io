@@ -1049,7 +1049,7 @@ class World3DController {
                     } else {
                         treePos.push({ x: wx, z: wz, y: tileY, tx: x, ty: y });
                     }
-                } else if (['V', 'C', 'O', 'Z', 'G', 'S', 'H', 'A', 'R', 'K', 'N', 'X', 'B', '!', 'v', 'E'].includes(ch)) {
+                } else if (['V', 'C', 'O', 'Z', 'G', 'S', 'H', 'A', 'R', 'K', 'N', 'X', 'B', '!', 'P', 'v', 'E'].includes(ch)) {
                     poiList.push({ ch, x: wx, z: wz, y: tileY, tx: x, ty: y });
                 }
             }
@@ -1236,6 +1236,17 @@ class World3DController {
                     const rpY = rp.hInfo ? rp.hInfo.center : 0;
                     post.position.set(rp.x, rpY, rp.z);
                     this.staticGroup.add(post);
+                }
+            }
+            if (biome === 'city') {
+                const hydrants = roadPos.filter((rp) => ((rp.tx * 19 + rp.ty * 23) & 31) === 11);
+                if (hydrants.length) {
+                    buildInstances(hydrants, this._sharedGeo.hydrantBody, this._sharedMat.hydrantMat, (it, d) => {
+                        const hC = it.hInfo ? it.hInfo.center : 0;
+                        d.position.set(it.x - 0.38, hC + 0.17, it.z + 0.38);
+                        d.scale.set(1, 1, 1);
+                        d.rotation.set(0, 0, 0);
+                    }, true, true);
                 }
             }
         }
@@ -1462,19 +1473,41 @@ class World3DController {
         if (treePos.length) {
             const foliageMat = new THREE.MeshStandardMaterial({ color: pal.tree, roughness: 0.85, flatShading: true });
             if (biome === 'desert') {
-                buildInstances(treePos, this._sharedGeo.trunk, this._sharedMat.trunk, (it, d) => {
-                    d.position.set(it.x, it.y + 0.45, it.z);
-                    d.scale.set(0.8, 1.9, 0.8);
-                    d.rotation.set(0.08, pseudoRand(it.tx, it.ty) * Math.PI, 0);
-                }, true, true);
-                for (let f = 0; f < 6; f++) {
-                    const ang = (f * Math.PI) / 3;
-                    buildInstances(treePos, this._sharedGeo.palmLeaf, foliageMat, (it, d) => {
-                        const baseRot = pseudoRand(it.tx, it.ty) * Math.PI + ang;
-                        d.position.set(it.x + Math.sin(baseRot) * 0.25, it.y + 0.92, it.z + Math.cos(baseRot) * 0.25);
-                        d.scale.set(1, 1, 0.4);
-                        d.rotation.set(0.95, baseRot, 0);
+                const cactusTrees = treePos.filter((it) => pseudoRand(it.tx * 11, it.ty * 7) < 0.65);
+                const palmTrees = treePos.filter((it) => pseudoRand(it.tx * 11, it.ty * 7) >= 0.65);
+                if (cactusTrees.length) {
+                    buildInstances(cactusTrees, this._sharedGeo.cactusTrunk, this._sharedMat.cactusMat, (it, d) => {
+                        const s = 0.85 + pseudoRand(it.tx, it.ty) * 0.45;
+                        d.position.set(it.x, it.y + 0.45 * s, it.z);
+                        d.scale.set(s, s, s);
+                        d.rotation.set(0, pseudoRand(it.tx, it.ty) * Math.PI, 0);
                     }, true, true);
+                    for (const sx of [-1, 1]) {
+                        buildInstances(cactusTrees, this._sharedGeo.cactusArm, this._sharedMat.cactusMat, (it, d) => {
+                            const s = 0.85 + pseudoRand(it.tx, it.ty) * 0.45;
+                            const rotY = pseudoRand(it.tx, it.ty) * Math.PI;
+                            const hOff = sx < 0 ? 0.56 : 0.42;
+                            d.position.set(it.x + Math.cos(rotY) * sx * 0.16 * s, it.y + hOff * s, it.z - Math.sin(rotY) * sx * 0.16 * s);
+                            d.scale.set(s, s, s);
+                            d.rotation.set(0, rotY, sx * 0.48);
+                        }, true, true);
+                    }
+                }
+                if (palmTrees.length) {
+                    buildInstances(palmTrees, this._sharedGeo.trunk, this._sharedMat.trunk, (it, d) => {
+                        d.position.set(it.x, it.y + 0.45, it.z);
+                        d.scale.set(0.8, 1.9, 0.8);
+                        d.rotation.set(0.08, pseudoRand(it.tx, it.ty) * Math.PI, 0);
+                    }, true, true);
+                    for (let f = 0; f < 6; f++) {
+                        const ang = (f * Math.PI) / 3;
+                        buildInstances(palmTrees, this._sharedGeo.palmLeaf, foliageMat, (it, d) => {
+                            const baseRot = pseudoRand(it.tx, it.ty) * Math.PI + ang;
+                            d.position.set(it.x + Math.sin(baseRot) * 0.25, it.y + 0.92, it.z + Math.cos(baseRot) * 0.25);
+                            d.scale.set(1, 1, 0.4);
+                            d.rotation.set(0.95, baseRot, 0);
+                        }, true, true);
+                    }
                 }
             } else if (biome === 'wasteland' || biome === 'city') {
                 buildInstances(treePos, this._sharedGeo.trunk, this._sharedMat.trunk, (it, d) => {
@@ -1520,6 +1553,29 @@ class World3DController {
                     d.scale.set(s, s * 0.8, s);
                     d.rotation.set(0, 0, 0);
                 }, true, true);
+                if (biome === 'swamp') {
+                    // Stelzwurzeln & leuchtende Sumpf-Pilze unter den Bäumen
+                    for (const sx of [-1, 1]) {
+                        buildInstances(treePos, this._sharedGeo.deadTrunk, this._sharedMat.trunk, (it, d) => {
+                            d.position.set(it.x + sx * 0.16, it.y + 0.16, it.z + sx * 0.08);
+                            d.scale.set(0.38, 0.42, 0.38);
+                            d.rotation.set(0.12, 0, sx * -0.45);
+                        }, true, true);
+                    }
+                    const shroomSpots = treePos.filter((it) => pseudoRand(it.tx * 5, it.ty * 9) > 0.45);
+                    if (shroomSpots.length) {
+                        buildInstances(shroomSpots, this._sharedGeo.shroomStem, this._sharedMat.milestone, (it, d) => {
+                            d.position.set(it.x - 0.24, it.y + 0.12, it.z + 0.24);
+                            d.scale.set(1, 1, 1);
+                            d.rotation.set(0, 0, 0);
+                        }, false, true);
+                        buildInstances(shroomSpots, this._sharedGeo.shroomCap, this._sharedMat.shroomMat, (it, d) => {
+                            d.position.set(it.x - 0.24, it.y + 0.26, it.z + 0.24);
+                            d.scale.set(1, 1, 1);
+                            d.rotation.set(0, pseudoRand(it.tx, it.ty) * Math.PI, 0);
+                        }, false, true);
+                    }
+                }
             } else {
                 buildInstances(treePos, this._sharedGeo.trunk, this._sharedMat.trunk, (it, d) => {
                     d.position.set(it.x, it.y + 0.24, it.z);
@@ -1755,7 +1811,7 @@ class World3DController {
         };
 
         if (ch === 'D') {
-            // 3D-Dungeon-Eingang mit Steinportal & orange leuchtendem Portal-Scanner-Ring
+            // 3D-Dungeon-Eingang mit Steinportal, Stahltürträger, Treppenstufen & Scanner-Ring
             const frameMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.78, flatShading: true });
             const archL = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.95, 0.36), frameMat);
             archL.position.set(-0.34, 0.48, 0);
@@ -1763,6 +1819,15 @@ class World3DController {
             archR.position.set(0.34, 0.48, 0);
             const lintel = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.24, 0.42), frameMat);
             lintel.position.set(0, 1.0, 0);
+            const crossBeam = new THREE.Mesh(
+                new THREE.BoxGeometry(0.92, 0.08, 0.12),
+                new THREE.MeshStandardMaterial({ color: 0xb45309, metalness: 0.45, roughness: 0.6 })
+            );
+            crossBeam.position.set(0, 0.86, 0.20);
+            const stepA = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.08, 0.22), frameMat);
+            stepA.position.set(0, 0.04, 0.26);
+            const stepB = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.14, 0.16), frameMat);
+            stepB.position.set(0, 0.07, 0.10);
             const voidCore = new THREE.Mesh(
                 new THREE.BoxGeometry(0.46, 0.78, 0.14),
                 new THREE.MeshStandardMaterial({ color: 0x0f172a, emissive: 0xf97316, emissiveIntensity: 0.75 })
@@ -1774,7 +1839,37 @@ class World3DController {
             );
             portalRing.rotation.x = Math.PI / 2;
             portalRing.position.y = 0.05;
-            g.add(archL, archR, lintel, voidCore, portalRing);
+            g.add(archL, archR, lintel, crossBeam, stepA, stepB, voidCore, portalRing);
+            return g;
+        }
+        if (ch === 'P') {
+            // 3D-Sanitätsstation / Erste-Hilfe-Podest mit rotem Kreuz & Notfall-LED
+            const plinth = new THREE.Mesh(
+                new THREE.BoxGeometry(0.58, 0.14, 0.52),
+                new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.45, roughness: 0.55, flatShading: true })
+            );
+            plinth.position.y = 0.07;
+            const medBox = new THREE.Mesh(
+                new THREE.BoxGeometry(0.50, 0.34, 0.36),
+                new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.55, flatShading: true })
+            );
+            medBox.position.y = 0.31;
+            medBox.castShadow = true;
+            const handle = new THREE.Mesh(
+                new THREE.BoxGeometry(0.22, 0.06, 0.08),
+                new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.6 })
+            );
+            handle.position.y = 0.51;
+            const crossMat = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 1.35 });
+            const c1 = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.07, 0.38), crossMat);
+            c1.position.y = 0.32;
+            const c2 = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.22, 0.38), crossMat);
+            c2.position.y = 0.32;
+            const statusOrb = new THREE.Mesh(this._sharedGeo.beacon, crossMat);
+            statusOrb.scale.setScalar(0.28);
+            statusOrb.position.set(0.20, 0.56, 0);
+            g.add(plinth, medBox, handle, c1, c2, statusOrb);
+            this.entityCache.towerLights.push({ mesh: statusOrb, baseY: 0.56, phase: 0.9 });
             return g;
         }
         if (ch === 'V') {
@@ -1966,8 +2061,9 @@ class World3DController {
             return g;
         }
         if (ch === 'H') {
-            // 3D-Höhlenmaul: Felsbogen, dunkler Schacht & flackernde Höhlenlaterne
+            // 3D-Höhlenmaul: Felsbogen, Holz-Stollenstütze, Loren-Schienen & flackernde Höhlenlaterne
             const rockMat = new THREE.MeshStandardMaterial({ color: 0x374151, roughness: 0.92, flatShading: true });
+            const timberMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.88, flatShading: true });
             const mound = new THREE.Mesh(new THREE.DodecahedronGeometry(0.62, 0), rockMat);
             mound.scale.set(1.05, 0.88, 0.92);
             mound.position.set(0, 0.46, -0.06);
@@ -1976,6 +2072,20 @@ class World3DController {
             jawL.position.set(-0.34, 0.34, 0.24);
             const jawR = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.62, 5), rockMat);
             jawR.position.set(0.34, 0.31, 0.24);
+            const beamL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.56, 0.08), timberMat);
+            beamL.position.set(-0.22, 0.28, 0.40);
+            const beamR = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.56, 0.08), timberMat);
+            beamR.position.set(0.22, 0.28, 0.40);
+            const crossTimber = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.08, 0.10), timberMat);
+            crossTimber.position.set(0, 0.56, 0.40);
+            for (const rx of [-0.11, 0.11]) {
+                const rail = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.03, 0.03, 0.38),
+                    new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.55 })
+                );
+                rail.position.set(rx, 0.02, 0.46);
+                g.add(rail);
+            }
             const caveVoid = new THREE.Mesh(
                 new THREE.BoxGeometry(0.42, 0.50, 0.16),
                 new THREE.MeshStandardMaterial({ color: 0x030712, emissive: 0x451a03, emissiveIntensity: 0.45 })
@@ -1986,13 +2096,14 @@ class World3DController {
                 new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xf59e0b, emissiveIntensity: 1.25 })
             );
             lantern.scale.setScalar(0.32);
-            lantern.position.set(-0.22, 0.56, 0.40);
-            g.add(mound, jawL, jawR, caveVoid, lantern);
+            lantern.position.set(-0.22, 0.66, 0.42);
+            g.add(mound, jawL, jawR, beamL, beamR, crossTimber, caveVoid, lantern);
             return g;
         }
         if (ch === 'A') {
-            // 3D-Militärbunker: abgeschrägter Stahlbeton, Panzerschott & Schleusen-Statusleuchte
+            // 3D-Militärbunker: Stahlbeton, Panzerschott, Sandsackwall, Funkmast & Schleusen-Statusleuchte
             const concreteMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.88, flatShading: true });
+            const sandbagMat = new THREE.MeshStandardMaterial({ color: 0xa16207, roughness: 0.92, flatShading: true });
             const bunker = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.72, 0.68, 4), concreteMat);
             bunker.rotation.y = Math.PI / 4;
             bunker.position.y = 0.34;
@@ -2002,18 +2113,28 @@ class World3DController {
                 new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.55, roughness: 0.5 })
             );
             door.position.set(0, 0.24, 0.46);
+            for (const sx of [-0.34, 0.34]) {
+                const bag = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.16, 0.18), sandbagMat);
+                bag.position.set(sx, 0.08, 0.48);
+                g.add(bag);
+            }
             const dish = new THREE.Mesh(
                 new THREE.CylinderGeometry(0.18, 0.04, 0.16, 6),
                 new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.45 })
             );
             dish.rotation.x = 0.45;
             dish.position.set(-0.18, 0.78, -0.10);
-            g.add(bunker, door, dish);
+            const whip = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.015, 0.02, 0.48, 4),
+                new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.6 })
+            );
+            whip.position.set(0.22, 0.90, -0.16);
+            g.add(bunker, door, dish, whip);
             addDoorStatusLamp(0, 0.56, 0.48, doorLocked('military'));
             return g;
         }
         if (ch === 'R') {
-            // 3D-Raider-Lager: Schrott-Barrikade, Stachelpfähle, Feuertonne & Totenkopf-Banner
+            // 3D-Raider-Lager: Schrott-Barrikade, Stachelpfähle, Reifenstapel, Rauchrohr, Feuertonne & Banner
             const scrapMat = new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.88, flatShading: true });
             const wall = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.56, 0.68), scrapMat);
             wall.position.y = 0.28;
@@ -2025,6 +2146,16 @@ class World3DController {
                 sp.rotation.x = 0.25;
                 g.add(sp);
             }
+            const wireBar = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.04, 0.04), spikeMat);
+            wireBar.position.set(0, 0.66, 0.34);
+            const tire = new THREE.Mesh(
+                new THREE.TorusGeometry(0.14, 0.055, 6, 10),
+                new THREE.MeshStandardMaterial({ color: 0x1c1917, roughness: 0.95 })
+            );
+            tire.rotation.x = Math.PI / 2;
+            tire.position.set(-0.34, 0.08, 0.42);
+            const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.44, 6), spikeMat);
+            pipe.position.set(0.24, 0.74, -0.16);
             const banner = new THREE.Mesh(
                 new THREE.BoxGeometry(0.06, 0.96, 0.06),
                 spikeMat
@@ -2041,7 +2172,7 @@ class World3DController {
             );
             barrelGlow.scale.setScalar(0.38);
             barrelGlow.position.set(0.34, 0.32, 0.40);
-            g.add(wall, banner, flag, barrelGlow);
+            g.add(wall, wireBar, tire, pipe, banner, flag, barrelGlow);
             addDoorStatusLamp(0, 0.62, 0.36, doorLocked('raider'));
             return g;
         }
@@ -2284,6 +2415,40 @@ class World3DController {
             trader.scale.setScalar(0.86);
             g.add(trader);
             tryAttachOptionalGlb('poi:caravan', g, { targetHeight: 1.45, baseY: 0 });
+            return g;
+        }
+        if (ch === 'C') {
+            // 3D-Rusty Springs: Wellblech-Torbogen, Marktdach, Wasserturm auf 4 Stahlbeinen & warme Stadtlaterne
+            const rustMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.85, flatShading: true });
+            const sheetMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.45, roughness: 0.55, flatShading: true });
+            const hall = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.68, 0.66), rustMat);
+            hall.position.set(-0.10, 0.34, -0.06);
+            hall.castShadow = true;
+            const roof = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.10, 0.78), sheetMat);
+            roof.position.set(-0.10, 0.72, -0.06);
+            const awning = new THREE.Mesh(
+                new THREE.BoxGeometry(0.56, 0.06, 0.26),
+                new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.85 })
+            );
+            awning.rotation.x = 0.24;
+            awning.position.set(-0.10, 0.48, 0.36);
+            for (const [lx, lz] of [[0.20, 0.12], [0.42, 0.12], [0.20, 0.34], [0.42, 0.34]]) {
+                const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.03, 0.76, 5), sheetMat);
+                leg.position.set(lx, 0.38, lz);
+                g.add(leg);
+            }
+            const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.20, 0.32, 8), rustMat);
+            tank.position.set(0.31, 0.88, 0.23);
+            tank.castShadow = true;
+            const tankCap = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.16, 8), sheetMat);
+            tankCap.position.set(0.31, 1.12, 0.23);
+            const townLantern = new THREE.Mesh(
+                this._sharedGeo.beacon,
+                new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xfacc15, emissiveIntensity: 1.45 })
+            );
+            townLantern.scale.setScalar(0.34);
+            townLantern.position.set(-0.34, 0.56, 0.38);
+            g.add(hall, roof, awning, tank, tankCap, townLantern);
             return g;
         }
         const cityCol = ch === 'O' ? 0x0ea5e9 : (ch === 'Z' ? 0x94a3b8 : 0x64748b);

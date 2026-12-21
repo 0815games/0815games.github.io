@@ -32,6 +32,17 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.35',
+    datum: '2026-11-24',
+    title: '3D-Ausbau Block 1 (Prio 1): Rusty Springs, Medkit, Biom-Flora, Dungeon-5-Themes & Rüstungs-Slots',
+    punkte: [
+      'Rusty Springs (`C`) & Sanitätsstation (`P`) als eigene 3D-POIs (`src/game/world3d_engine.js`): `C` besitzt nun ein Wellblech-Rathaus mit Marktdach, 4-beinigen Wasserturm & Stadtlaterne (statt generischem Fallback); `P` zeigt ein weiß-rotes Erste-Hilfe-Podest mit Tragegriff, rotem Leuchtkreuz & Notfall-LED. `D`, `H`, `A` und `R` wurden um Treppenstufen, Stollen-Holzrahmen, Sandsackwälle, Reifenstapel & Stacheldraht erweitert.',
+      'Biom-spezifische 3D-Natur (`src/game/world3d_engine.js`, `src/game/world3d/palette.js`): In `desert` wachsen abgewinkelte Saguaro-Kakteen, in `swamp` stehen Stelzwurzel-Mangroven samt leuchtenden Pilzclustern und in `city` stehen rote Hydranten an den Straßen.',
+      'Spieler-Rüstungs- & Waffen-Slots (`src/game/world3d/characters.js`): Dedizierter Einhand-`pistol`-Zweig mit Schlitten & Magazinboden, differenzierte Plasma-Spulen, genietete `metal`-Brustplatte, taktische `combat`-Brusttaschen sowie Unterarm-Armschienen (`armId`).',
+      'Alle 5 Dungeon-Themes & Geisterstadt-Boss (`src/game/world3d/dungeon_props.js`, `src/game/world3d/scenes_diorama.js`): `military`, `tower` und `market` erhalten Waffenspinde, Sandsäcke, Server-Racks mit LEDs und Warenregale; begehbare Stadt-Props (`ghost_locker`, `ghost_meds`, `companions`, `supply_crate`, `ghost_ruin`) wurden ausgebaut und `ghost_boss` bekommt ein eigenes 3D-Reaktor-Wächter-Modell.'
+    ]
+  },
+  {
     version: '15.34',
     datum: '2026-11-24',
     title: 'Noch mehr 3D-Details: Oase Neu-Arroyo, Stahl-Zitadelle, Zug-Brahmin & Ruinen-Fenster',
@@ -272,7 +283,7 @@ window.GameData.RELEASED_PATCHES = [
     punkte: [
       'Kein Schwarzbild mehr nach Kampf-Reload (`src/game/game_core.js`, `src/ui/ui_render_core.js`, `src/game/game_combat.js`): Lädt ein Spielstand mit aktivem Kampf (`view === \'combat\'` und lebendem Gegner), stellt `Game.init()` den Kampf direkt im `#view-container` wieder her statt in `UI.isCombatLocked(\'map\')` hängen zu bleiben; defekte Kampfstände ohne Gegner oder bei gescheitertem Template-Load fallen sauber auf die Karte zurück.',
       'Leer-Container-Schutz in `UI.switchView` & Abbruch-Cleanup in `Combat.start`: Blockiert ein laufender Kampf den Wechsel zu einer anderen Ansicht bei leerem `#view-container`, wird automatisch die Kampf-Ansicht nachgeladen; schlägt der Kampf-Template-Aufruf fehl, wird der Kampf-Lock wieder zurückgesetzt.',
-      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.34`, `app.css?v=15.34`, `app.js?v=15.34` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
+      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.35`, `app.css?v=15.35`, `app.js?v=15.35` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
     ]
   },
   {
