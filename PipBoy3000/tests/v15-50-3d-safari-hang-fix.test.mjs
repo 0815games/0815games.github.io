@@ -56,6 +56,12 @@ test('v15.50 drawLoop Backpressure verhindert Main-Thread-Freeze & drosselt ruhi
     let interacting = false;
     w.World3D.isActive = () => true;
     w.World3D.isInteracting = () => interacting;
+    w.SectorCreatures = { tickLive() {} };
+    w.Game._creatureAnimUntil = 0;
+    w.Game.particles = [];
+    w.Game.state._departingNPCs = [];
+    w.__pipMapAnimUntil = 0;
+    w.__pipMapPath = [];
     nowVal = 7000; // > 1.5s nach letzter Aktivität bei 1000..1290
     w.Game.drawLoop();
     assert.equal(draws, 3);
