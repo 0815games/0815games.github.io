@@ -84,6 +84,9 @@
                     if (typeof window.World3DEngine.setQuality === 'function' && window.World3D && typeof window.World3D.getQuality === 'function') {
                         window.World3DEngine.setQuality(window.World3D.getQuality());
                     }
+                    if (typeof window.World3DEngine.setAutoQuality === 'function' && window.World3D && typeof window.World3D.isAutoQualityEnabled === 'function') {
+                        window.World3DEngine.setAutoQuality(window.World3D.isAutoQualityEnabled());
+                    }
                     resolve(window.World3DEngine);
                 } else {
                     _loadFailed = true;
@@ -770,6 +773,30 @@
                 return window.World3DEngine.setQuality(q);
             }
             return q;
+        },
+
+        isAutoQualityEnabled: function() {
+            try {
+                if (typeof window !== 'undefined' && window.PipSettings && typeof window.PipSettings.get === 'function') {
+                    return window.PipSettings.get('autoQuality3d') !== false;
+                }
+            } catch (_) {}
+            return true;
+        },
+
+        setAutoQuality: function(enabled) {
+            const next = Boolean(enabled);
+            if (typeof window !== 'undefined' && window.World3DEngine && typeof window.World3DEngine.setAutoQuality === 'function') {
+                return window.World3DEngine.setAutoQuality(next);
+            }
+            return next;
+        },
+
+        getPerfStats: function() {
+            if (typeof window !== 'undefined' && window.World3DEngine && typeof window.World3DEngine.getPerfStats === 'function') {
+                return window.World3DEngine.getPerfStats();
+            }
+            return null;
         }
     };
 })();

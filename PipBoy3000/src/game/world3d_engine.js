@@ -53,6 +53,25 @@ import {
     tryAttachOptionalGlb
 } from './world3d/asset_loader.js';
 import {
+    PerfQualityMonitor,
+    collectSharedAssetSet,
+    disposeObjectTree,
+    tagPoiLodDetails,
+    applySectorLodAndCulling
+} from './world3d/perf_manager.js';
+import {
+    buildVatsEnemyModel
+} from './world3d/vats_models.js';
+import {
+    mountVaultStage,
+    resizeVaultStage,
+    renderVaultStageFrame,
+    unmountVaultStage,
+    populatePreviewContent,
+    renderPreviewStageFrame,
+    unmountPreviewStage
+} from './world3d/stage_runners.js';
+import {
     WATER_SHADER_TIME,
     TERRAIN_DETAIL_UNIFORMS,
     FOLIAGE_WIND_UNIFORMS,
@@ -302,6 +321,20 @@ class World3DController {
             rafId: null,
             boundResize: () => this.resizePreview()
         };
+
+        const autoPref = (typeof window !== 'undefined' && window.PipSettings && typeof window.PipSettings.get === 'function')
+            ? (window.PipSettings.get('autoQuality3d') !== false)
+            : true;
+        this.perfMonitor = new PerfQualityMonitor(this.qualityTier, autoPref);
+        this._sharedAssetSet = null;
+    }
+
+    _getSharedAssetSet() {
+        if (this._sharedAssetSet) return this._sharedAssetSet;
+        let pbrMaps = null;
+        try { pbrMaps = getPbrSurfaceMaps(); } catch (_) {}
+        this._sharedAssetSet = collectSharedAssetSet(this._sharedGeo, this._sharedMat, pbrMaps, null);
+        return this._sharedAssetSet;
     }
 
     _getTileElevationY(ch, isDungeon = false) {
@@ -355,9 +388,10 @@ class World3DController {
         const assets = createSharedAssets();
         this._sharedGeo = assets.geo;
         this._sharedMat = assets.mat;
+        this._sharedAssetSet = null;
     }
 
-    setQuality(tier) {
+    _applyTierHardware(tier) {
         const q = resolveQualitySetting(tier || this.qualityTier);
         this.qualityTier = q.tier;
         const dpr = (typeof window !== 'undefined' && window.devicePixelRatio) ? window.devicePixelRatio : 1;
@@ -393,6 +427,36 @@ class World3DController {
             this.entityCache.weatherKind = '';
         }
         return this.qualityTier;
+    }
+
+    setQuality(tier, opts = {}) {
+        const q = resolveQualitySetting(tier || this.qualityTier);
+        if (this.perfMonitor && !opts.isAuto) {
+            this.perfMonitor.setPreferredTier(q.tier, true);
+        }
+        return this._applyTierHardware(q.tier);
+    }
+
+    setAutoQuality(enabled) {
+        if (!this.perfMonitor) return false;
+        const next = this.perfMonitor.setAutoEnabled(enabled);
+        if (this.perfMonitor.activeTier !== this.qualityTier) {
+            this._applyTierHardware(this.perfMonitor.activeTier);
+        }
+        return next;
+    }
+
+    getPerfStats() {
+        return this.perfMonitor ? this.perfMonitor.getStats() : null;
+    }
+
+    _recordPerfFrame(nowMs, explicitDtMs = null) {
+        if (!this.perfMonitor) return null;
+        const res = this.perfMonitor.recordFrame(nowMs, explicitDtMs);
+        if (res && res.changed) {
+            this._applyTierHardware(res.nextTier);
+        }
+        return res;
     }
 
     mount() {
@@ -811,6 +875,10 @@ class World3DController {
             try { this.bloomComposer.dispose(); } catch (_) {}
             this.bloomComposer = null;
         }
+        if (this.scene) {
+            const disposed = disposeObjectTree(this.scene, this._getSharedAssetSet(), false);
+            if (this.perfMonitor) this.perfMonitor.disposedObjects += disposed;
+        }
         if (this.renderer) {
             try { this.renderer.dispose(); } catch (_) {}
             this.renderer = null;
@@ -1078,10 +1146,8 @@ class World3DController {
 
     _clearGroup(group) {
         if (!group) return;
-        while (group.children.length > 0) {
-            const child = group.children.pop();
-            group.remove(child);
-        }
+        const disposed = disposeObjectTree(group, this._getSharedAssetSet(), true);
+        if (this.perfMonitor) this.perfMonitor.disposedObjects += disposed;
     }
 
     // Bug-Fix 2: Echter Map-Hash + Erkundungs-Tail in Signatur gegen veraltetes Terrain
@@ -1988,6 +2054,7 @@ class World3DController {
                 ? buildDungeonPoiProp(p.ch, st.dungeonType)
                 : this._createPoiProp(p.ch, st);
             g.position.set(p.x, p.y ?? 0, p.z);
+            tagPoiLodDetails(g);
             this.staticGroup.add(g);
         }
 
@@ -4327,6 +4394,13 @@ class World3DController {
                 }
             }
         }
+        const lodStats = applySectorLodAndCulling(this.staticGroup, wx, wz, this.qualityTier);
+        if (this.perfMonitor) {
+            this.perfMonitor.culledPois = lodStats.culled;
+            this.perfMonitor.lodTrimmedDetails = lodStats.trimmed;
+        }
+        const nowPerf = (typeof performance !== 'undefined' && performance.now) ? performance.now() : timeMs;
+        this._recordPerfFrame(nowPerf);
         if (this.bloomComposer) {
             this.bloomComposer.render();
         } else {
@@ -4516,6 +4590,10 @@ class World3DController {
         if (this.holo.bloomComposer) {
             try { this.holo.bloomComposer.dispose(); } catch (_) {}
             this.holo.bloomComposer = null;
+        }
+        if (this.holo.scene) {
+            const disposed = disposeObjectTree(this.holo.scene, this._getSharedAssetSet(), false);
+            if (this.perfMonitor) this.perfMonitor.disposedObjects += disposed;
         }
         if (this.holo.renderer) {
             try { this.holo.renderer.dispose(); } catch (_) {}
@@ -5128,6 +5206,7 @@ class World3DController {
             h.orbit.targetZ + Math.cos(h.orbit.yaw) * horiz
         );
         h.camera.lookAt(h.orbit.targetX, 0.8, h.orbit.targetZ);
+        this._recordPerfFrame((typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now());
         if (h.bloomComposer) {
             h.bloomComposer.render();
         } else {
@@ -5558,6 +5637,10 @@ class World3DController {
             try { this.vats.bloomComposer.dispose(); } catch (_) {}
             this.vats.bloomComposer = null;
         }
+        if (this.vats.scene) {
+            const disposed = disposeObjectTree(this.vats.scene, this._getSharedAssetSet(), false);
+            if (this.perfMonitor) this.perfMonitor.disposedObjects += disposed;
+        }
         if (this.vats.renderer) {
             try { this.vats.renderer.dispose(); } catch (_) {}
             this.vats.renderer = null;
@@ -5672,510 +5755,7 @@ class World3DController {
     }
 
     _buildVatsEnemyModel(enemy) {
-        const arch = resolveEnemyArchId(enemy);
-        const g = new THREE.Group();
-        const partMap = new Map();
-        const reg = (key, mesh) => {
-            mesh.castShadow = true;
-            mesh.receiveShadow = true;
-            mesh.userData.vatsPartKey = key;
-            if (!partMap.has(key)) partMap.set(key, []);
-            partMap.get(key).push(mesh);
-            if (mesh.material && mesh.material.emissive) {
-                mesh.userData.baseEmissive = mesh.material.emissive.getHex();
-                mesh.userData.baseEmissiveIntensity = mesh.material.emissiveIntensity || 0;
-            }
-            return mesh;
-        };
-        const mkMat = (col, em = 0x052e16, ei = 0.22, extra = null) => new THREE.MeshStandardMaterial({
-            color: col,
-            emissive: em,
-            emissiveIntensity: ei,
-            roughness: extra?.roughness ?? 0.55,
-            metalness: extra?.metalness ?? 0.08,
-            transparent: Boolean(extra?.transparent),
-            opacity: extra?.opacity ?? 1,
-            flatShading: extra?.flatShading ?? true
-        });
-        const place = (key, geo, x, y, z, col, em = 0x052e16, ei = 0.22, opts = null) => {
-            const m = new THREE.Mesh(geo, mkMat(col, em, ei, opts));
-            m.position.set(x, y, z);
-            if (opts?.rot) m.rotation.set(opts.rot[0] || 0, opts.rot[1] || 0, opts.rot[2] || 0);
-            if (opts?.scale) m.scale.set(opts.scale[0] || 1, opts.scale[1] || 1, opts.scale[2] || 1);
-            g.add(m);
-            return reg(key, m);
-        };
-        const addEyes = (key, xOff, y, z, col = 0xef4444, r = 0.042) => {
-            const eyeGeo = new THREE.SphereGeometry(r, 8, 6);
-            place(key, eyeGeo, -xOff, y, z, col, col, 1.5);
-            place(key, eyeGeo, xOff, y, z, col, col, 1.5);
-        };
-
-        if (arch === 'mirelurk') {
-            // Mirelurk: Aufrechter gedrungener Krabben-Mutant mit gewölbtem Rippenschild, gestielten Augen & ungleichen Hummerschere-Klauen
-            const shellCol = 0x134e4a;
-            const shellHigh = 0x14b8a6;
-            const fleshCol = 0x0f766e;
-            const clawCol = 0xd97706;
-
-            // Großer gewölbter Rückenpanzer mit Chitin-Rippen & Zackenrand
-            place('shell', new THREE.SphereGeometry(0.56, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.68), 0, -0.02, -0.08, shellCol, 0x042f2e, 0.25, {
-                scale: [1.14, 1.05, 1.18], rot: [-0.28, 0, 0]
-            });
-            for (const rz of [-0.24, 0.02, 0.24]) {
-                place('shell', new THREE.TorusGeometry(0.46, 0.042, 6, 14, Math.PI), 0, 0.14 + rz * 0.35, rz - 0.08, shellHigh, 0x042f2e, 0.28, { rot: [-0.25, 0, 0] });
-            }
-            for (const sx of [-1, 1]) {
-                place('shell', new THREE.ConeGeometry(0.06, 0.22, 5), sx * 0.48, 0.06, 0.16, shellHigh, 0x042f2e, 0.2, { rot: [0.4, 0, sx * -0.5] });
-            }
-
-            // Gepanzerter Bauch + verletzliches Gesicht unter dem Panzerhelm
-            place('belly', new THREE.CylinderGeometry(0.28, 0.34, 0.56, 10), 0, -0.18, 0.08, fleshCol, 0x042f2e, 0.2, { scale: [1.05, 1, 0.72] });
-            place('head', new THREE.IcosahedronGeometry(0.22, 1), 0, 0.16, 0.36, fleshCol, 0x042f2e, 0.24, { scale: [1.18, 0.78, 1.0] });
-            place('weak', new THREE.SphereGeometry(0.11, 8, 6), 0, 0.10, 0.52, 0xfef08a, 0xca8a04, 0.75, { scale: [1.2, 0.65, 0.8] });
-            // Gestielte Krabbenaugen + Mandibeln
-            for (const sx of [-1, 1]) {
-                place('head', new THREE.CylinderGeometry(0.022, 0.028, 0.14, 6), sx * 0.13, 0.28, 0.44, shellHigh, 0x042f2e, 0.2, { rot: [0.35, 0, sx * -0.25] });
-                place('head', new THREE.SphereGeometry(0.048, 8, 6), sx * 0.15, 0.34, 0.48, 0xfacc15, 0xfacc15, 1.5);
-                place('head', new THREE.ConeGeometry(0.032, 0.16, 4), sx * 0.09, 0.02, 0.54, 0xfef3c7, 0x713f12, 0.2, { rot: [Math.PI / 2, 0, sx * -0.2] });
-            }
-
-            // Asymmetrische Hummerschere (links Brecher, rechts Zangen-Schneider)
-            for (const sx of [-1, 1]) {
-                const big = sx === -1 ? 1.28 : 0.96;
-                place('arms', new THREE.CylinderGeometry(0.075, 0.06, 0.36, 7), sx * 0.42, -0.02, 0.24, clawCol, 0x042f2e, 0.2, { rot: [0.85, sx * -0.35, sx * 0.2] });
-                place('claws', new THREE.SphereGeometry(0.16 * big, 9, 7), sx * 0.50, -0.14, 0.52, clawCol, 0x451a03, 0.25, { scale: [0.85, 0.72, 1.45] });
-                place('claws', new THREE.ConeGeometry(0.065 * big, 0.28, 6), sx * 0.44, -0.10, 0.74, 0xfef3c7, 0x713f12, 0.2, { rot: [Math.PI / 2, 0, sx * 0.22] });
-                place('claws', new THREE.ConeGeometry(0.052 * big, 0.24, 6), sx * 0.56, -0.18, 0.72, 0xfef3c7, 0x713f12, 0.2, { rot: [Math.PI / 2, 0, sx * -0.22] });
-            }
-            // 4 kräftige Krabben-Schreitbeine
-            for (const [lx, lz] of [[-0.30, 0.14], [0.30, 0.14], [-0.36, -0.14], [0.36, -0.14]]) {
-                const sx = Math.sign(lx);
-                place('legs', new THREE.CylinderGeometry(0.055, 0.042, 0.34, 6), lx, -0.40, lz, fleshCol, 0x042f2e, 0.2, { rot: [0, 0, sx * 0.25] });
-                place('legs', new THREE.ConeGeometry(0.045, 0.26, 5), lx * 1.2, -0.62, lz + 0.04, clawCol, 0x042f2e, 0.2, { rot: [Math.PI, 0, 0] });
-            }
-        } else if (arch === 'radRoach' || arch === 'radScorpion') {
-            const isScorp = arch === 'radScorpion';
-            const colMain = isScorp ? 0x991b1b : 0x78350f;
-            const colShell = isScorp ? 0x450a0a : 0x451a03;
-            const colHigh = isScorp ? 0xdc2626 : 0xb45309;
-
-            // Flacher gegliederter Insekten/Arachniden-Körper
-            place('shell', new THREE.SphereGeometry(0.42, 12, 8), 0, -0.24, -0.02, colShell, 0x041208, 0.2, {
-                scale: [isScorp ? 0.92 : 0.80, 0.46, 1.38]
-            });
-            for (const rz of [-0.32, -0.10, 0.12, 0.30]) {
-                place('shell', new THREE.TorusGeometry(0.30, 0.036, 6, 12, Math.PI), 0, -0.22, rz, colHigh, 0x052e16, 0.22);
-            }
-            place('belly', new THREE.CylinderGeometry(0.24, 0.30, 0.84, 10), 0, -0.40, 0.02, colMain, 0x052e16, 0.2, {
-                rot: [Math.PI / 2, 0, 0], scale: [1.0, 1, 0.5]
-            });
-            place('head', new THREE.IcosahedronGeometry(0.19, 1), 0, -0.28, 0.56, colMain, 0x052e16, 0.2, { scale: [1.1, 0.72, 1.0] });
-            addEyes('head', 0.10, -0.22, 0.68, isScorp ? 0xfacc15 : 0xef4444, 0.038);
-            for (const sx of [-1, 1]) {
-                place('head', new THREE.ConeGeometry(0.028, 0.16, 4), sx * 0.09, -0.34, 0.72, 0xfef3c7, 0x713f12, 0.2, { rot: [Math.PI / 2.2, 0, sx * -0.25] });
-            }
-
-            // 6–8 gewinkelte Gliederbeine
-            const legZs = isScorp ? [-0.36, -0.14, 0.08, 0.28] : [-0.30, -0.02, 0.26];
-            for (const sz of legZs) {
-                for (const sx of [-1, 1]) {
-                    place('legs', new THREE.CylinderGeometry(0.030, 0.024, 0.34, 6), sx * 0.42, -0.34, sz, colMain, 0x052e16, 0.2, { rot: [0, 0, sx * 0.92] });
-                    place('legs', new THREE.ConeGeometry(0.024, 0.28, 5), sx * 0.58, -0.52, sz, colShell, 0x052e16, 0.2, { rot: [Math.PI, 0, sx * 0.18] });
-                }
-            }
-
-            if (!isScorp) {
-                // Rad-Kakerlake: gespaltene halb-transluzente Flügeldecken + 2 lange geschwungene Fühler
-                for (const sx of [-1, 1]) {
-                    place('wings', new THREE.SphereGeometry(0.24, 8, 6), sx * 0.12, -0.13, -0.14, 0xa16207, 0x451a03, 0.25, {
-                        scale: [0.68, 0.24, 1.65], rot: [0.08, sx * 0.14, 0], transparent: true, opacity: 0.85
-                    });
-                    place('head', new THREE.CylinderGeometry(0.010, 0.018, 0.62, 5), sx * 0.20, -0.10, 0.88, 0x84cc16, 0x365314, 0.45, { rot: [0.85, 0, sx * 0.42] });
-                }
-            } else {
-                // Rad-Skorpion: zweigliedrige Scherenarme + 5-segmentiger Bogenschwanz + Giftblase & Stachel
-                for (const sx of [-1, 1]) {
-                    place('arms', new THREE.CylinderGeometry(0.052, 0.044, 0.36, 7), sx * 0.36, -0.24, 0.52, colMain, 0x052e16, 0.2, { rot: [1.1, sx * -0.4, 0] });
-                    place('claws', new THREE.SphereGeometry(0.13, 8, 6), sx * 0.46, -0.18, 0.74, colHigh, 0x052e16, 0.25, { scale: [0.92, 0.72, 1.45] });
-                    place('claws', new THREE.ConeGeometry(0.052, 0.24, 6), sx * 0.41, -0.16, 0.94, 0xfef3c7, 0x713f12, 0.2, { rot: [Math.PI / 2, 0, sx * 0.25] });
-                    place('claws', new THREE.ConeGeometry(0.042, 0.20, 6), sx * 0.52, -0.20, 0.92, 0xfef3c7, 0x713f12, 0.2, { rot: [Math.PI / 2, 0, sx * -0.2] });
-                }
-                const tailPts = [[0, -0.12, -0.50], [0, 0.08, -0.62], [0, 0.32, -0.54], [0, 0.50, -0.32], [0, 0.58, -0.12]];
-                for (const [tx, ty, tz] of tailPts) {
-                    place('stinger', new THREE.SphereGeometry(0.092, 8, 6), tx, ty, tz, colMain, 0x052e16, 0.25);
-                }
-                place('stinger', new THREE.SphereGeometry(0.135, 10, 8), 0, 0.60, 0.06, 0xfacc15, 0xca8a04, 1.1);
-                place('stinger', new THREE.ConeGeometry(0.048, 0.32, 6), 0, 0.54, 0.28, 0x18181b, 0x000000, 0.2, { rot: [Math.PI / 1.75, 0, 0] });
-            }
-        } else if (arch === 'bloatfly' || arch === 'cazador') {
-            const isCaz = arch === 'cazador';
-            const bodyCol = isCaz ? 0x1c1917 : 0x3f6212;
-            const accentCol = isCaz ? 0xf97316 : 0xa3e635;
-
-            // Thorax + Wespen-Taille bei Cazador
-            place('torso', new THREE.SphereGeometry(0.26, 10, 8), 0, 0.10, 0.08, bodyCol, 0x052e16, 0.25, { scale: [0.92, 0.85, 1.25] });
-            if (isCaz) {
-                place('torso', new THREE.CylinderGeometry(0.07, 0.09, 0.22, 6), 0, 0.06, -0.22, bodyCol, 0x000000, 0.2, { rot: [Math.PI / 2, 0, 0] });
-                for (let i = 0; i < 4; i++) {
-                    place('belly', new THREE.SphereGeometry(0.22 - i * 0.032, 10, 8), 0, 0.02 - i * 0.06, -0.38 - i * 0.18, i % 2 === 0 ? 0xf97316 : 0x1c1917, i % 2 === 0 ? 0x7c2d12 : 0x000000, 0.45);
-                }
-                // Gebogene Cazador-Hörner / Fühler
-                for (const sx of [-1, 1]) {
-                    place('head', new THREE.CylinderGeometry(0.015, 0.022, 0.32, 5), sx * 0.12, 0.30, 0.62, 0xf97316, 0x7c2d12, 0.3, { rot: [0.7, 0, sx * 0.35] });
-                }
-            } else {
-                // Aufgeblähter leuchtend-grüner Larven-Hinterleib der Blähfliege
-                place('belly', new THREE.SphereGeometry(0.38, 12, 10), 0, -0.06, -0.40, 0x84cc16, 0x39ff14, 0.72, { scale: [1.02, 0.94, 1.25], transparent: true, opacity: 0.92 });
-            }
-            // Kopf + große Facettenaugen + Stechrüssel
-            place('head', new THREE.SphereGeometry(0.19, 10, 8), 0, 0.14, 0.48, bodyCol, 0x052e16, 0.25);
-            addEyes('sensor', 0.12, 0.18, 0.56, isCaz ? 0xf97316 : 0xef4444, 0.095);
-            place('head', new THREE.ConeGeometry(0.03, 0.30, 5), 0, 0.01, 0.70, 0x1c1917, 0x000000, 0.1, { rot: [Math.PI / 1.7, 0, 0] });
-            // 4 schimmernde Insektenflügel mit Schulter-Pivot direkt am Thorax
-            const wingCol = isCaz ? 0xfb923c : 0xd9f99d;
-            const wingEm = isCaz ? 0xea580c : 0x365314;
-            const foreWingGeo = new THREE.CylinderGeometry(0.15, 0.06, 0.96, 6);
-            const hindWingGeo = new THREE.CylinderGeometry(0.11, 0.05, 0.66, 6);
-            const buildWingPivot = (side) => {
-                const pivot = new THREE.Group();
-                pivot.position.set(side * 0.22, 0.18, 0.08);
-                const baseZ = side * (-Math.PI / 2.6);
-                pivot.rotation.set(0.18, side * -0.22, baseZ);
-                pivot.userData.baseRotZ = baseZ;
-
-                const fore = new THREE.Mesh(foreWingGeo, mkMat(wingCol, wingEm, 0.55, {
-                    transparent: true,
-                    opacity: 0.74
-                }));
-                fore.position.set(0, 0.48, 0);
-                fore.scale.set(1.25, 1.0, 0.14);
-                pivot.add(fore);
-                reg('wings', fore);
-
-                const hind = new THREE.Mesh(hindWingGeo, mkMat(wingCol, wingEm, 0.42, {
-                    transparent: true,
-                    opacity: 0.64
-                }));
-                hind.position.set(side * -0.06, 0.32, -0.18);
-                hind.rotation.x = -0.35;
-                hind.scale.set(1.15, 1.0, 0.12);
-                pivot.add(hind);
-                reg('wings', hind);
-
-                g.add(pivot);
-                return pivot;
-            };
-            g.userData.wingL = buildWingPivot(-1);
-            g.userData.wingR = buildWingPivot(1);
-            for (const sx of [-1, 1]) {
-                place('legs', new THREE.CylinderGeometry(0.02, 0.015, 0.36, 5), sx * 0.22, -0.22, 0.22, bodyCol, 0x052e16, 0.2, { rot: [0.6, 0, sx * 0.25] });
-                place('legs', new THREE.CylinderGeometry(0.02, 0.015, 0.36, 5), sx * 0.24, -0.25, -0.05, bodyCol, 0x052e16, 0.2, { rot: [0.7, 0, sx * 0.3] });
-            }
-            place('stinger', new THREE.ConeGeometry(0.055, 0.44, 6), 0, -0.20, -1.02, accentCol, 0x854d0e, 0.85, { rot: [-Math.PI / 2.1, 0, 0] });
-        } else if (arch === 'protectron' || arch === 'sentryBot') {
-            const isSentry = arch === 'sentryBot';
-            const metal = isSentry ? 0x475569 : 0x94a3b8;
-            const darkMetal = 0x1e293b;
-            const mOpts = { metalness: 0.68, roughness: 0.32 };
-
-            if (isSentry) {
-                // Wachbot: Schweres Dreibein-Radfahrwerk mit Kotflügeln, Schulter-Raketenwerfer-Pods, 6-Lauf-Gatling & Fusions-Kühlrippen
-                place('shell', new THREE.CylinderGeometry(0.46, 0.56, 0.62, 10), 0, 0.14, 0, metal, 0x052e16, 0.15, mOpts);
-                place('torso', new THREE.CylinderGeometry(0.38, 0.42, 0.52, 10), 0, 0.12, 0.05, darkMetal, 0x052e16, 0.2, mOpts);
-                for (const sx of [-1, 1]) {
-                    place('shell', new THREE.SphereGeometry(0.24, 9, 7), sx * 0.54, 0.34, 0, metal, 0x052e16, 0.15, mOpts);
-                }
-                // Gepanzerter Helm + glühender roter Zyklopen-Visor-Schlitz
-                place('head', new THREE.CylinderGeometry(0.23, 0.28, 0.26, 8), 0, 0.54, 0.08, darkMetal, 0x052e16, 0.2, mOpts);
-                place('sensor', new THREE.BoxGeometry(0.28, 0.075, 0.12), 0, 0.55, 0.28, 0xef4444, 0xef4444, 1.7);
-                // Rechter Arm: 6-läufige Gatling-Minigun
-                place('arms', new THREE.CylinderGeometry(0.12, 0.12, 0.42, 8), 0.62, 0.12, 0.16, darkMetal, 0x052e16, 0.2, { ...mOpts, rot: [Math.PI / 2, 0, 0] });
-                for (let bIdx = 0; bIdx < 6; bIdx++) {
-                    const ang = (bIdx * Math.PI) / 3;
-                    place('arms', new THREE.CylinderGeometry(0.020, 0.020, 0.60, 6), 0.62 + Math.cos(ang) * 0.065, 0.12 + Math.sin(ang) * 0.065, 0.50, 0x94a3b8, 0x000000, 0.1, { ...mOpts, rot: [Math.PI / 2, 0, 0] });
-                }
-                place('arms', new THREE.TorusGeometry(0.075, 0.018, 6, 12), 0.62, 0.12, 0.72, darkMetal, 0x000000, 0.1, mOpts);
-                // Linker Arm: 4-fach Raketenwerfer-Pod
-                place('arms', new THREE.BoxGeometry(0.28, 0.28, 0.48), -0.62, 0.16, 0.22, 0x3f6212, 0x052e16, 0.2, mOpts);
-                for (const [rx, ry] of [[-0.56, 0.22], [-0.68, 0.22], [-0.56, 0.10], [-0.68, 0.10]]) {
-                    place('arms', new THREE.SphereGeometry(0.042, 6, 5), rx, ry, 0.46, 0xef4444, 0x991b1b, 0.7);
-                }
-                // Fusionskern + Kühlrippen hinten
-                place('core', new THREE.CylinderGeometry(0.18, 0.18, 0.28, 10), 0, 0.22, -0.44, 0x39ff14, 0x39ff14, 1.7, { rot: [Math.PI / 2, 0, 0] });
-                for (const sx of [-1, 1]) {
-                    place('core', new THREE.BoxGeometry(0.05, 0.26, 0.18), sx * 0.24, 0.22, -0.44, metal, 0x052e16, 0.2, mOpts);
-                }
-                // 3 gepanzerte Rad-Beine mit Kotflügeln
-                for (const [lx, lz] of [[-0.36, 0.24], [0.36, 0.24], [0, -0.34]]) {
-                    place('legs', new THREE.CylinderGeometry(0.09, 0.11, 0.48, 6), lx, -0.42, lz, metal, 0x052e16, 0.2, mOpts);
-                    place('legs', new THREE.CylinderGeometry(0.16, 0.16, 0.14, 12), lx, -0.66, lz, 0x111827, 0x000000, 0.1, { rot: [0, 0, Math.PI / 2] });
-                    place('legs', new THREE.BoxGeometry(0.20, 0.08, 0.34), lx, -0.52, lz, metal, 0x052e16, 0.15, mOpts);
-                }
-            } else {
-                // Retro-Protectron: Glasdom mit CPU-Kern, Brust-CRT-Monitor, gelbe Warnstreifen, Ziehharmonika-Arme & Greifzangen
-                place('torso', new THREE.CylinderGeometry(0.32, 0.28, 0.64, 14), 0, 0.06, 0, metal, 0x052e16, 0.2, mOpts);
-                place('shell', new THREE.TorusGeometry(0.32, 0.045, 6, 16), 0, 0.22, 0, 0xeab308, 0x713f12, 0.4, { rot: [Math.PI / 2, 0, 0] });
-                place('shell', new THREE.BoxGeometry(0.36, 0.24, 0.12), 0, 0.04, 0.28, darkMetal, 0x052e16, 0.25, mOpts);
-                place('shell', new THREE.BoxGeometry(0.24, 0.14, 0.04), 0, 0.06, 0.34, 0x39ff14, 0x39ff14, 1.3);
-                // Transparenter Glasdom + sichtbarer Cyan-CPU-Kern
-                place('sensor', new THREE.SphereGeometry(0.24, 14, 12), 0, 0.58, 0.02, 0xbae6fd, 0x0ea5e9, 0.55, { transparent: true, opacity: 0.44, metalness: 0.2, roughness: 0.08 });
-                place('sensor', new THREE.CylinderGeometry(0.09, 0.10, 0.20, 8), 0, 0.56, 0.04, 0x0284c7, 0x38bdf8, 1.5);
-                place('head', new THREE.CylinderGeometry(0.25, 0.26, 0.12, 12), 0, 0.42, 0.02, darkMetal, 0x052e16, 0.2, mOpts);
-                // Ziehharmonika-Schultern + Greifzangen-Klauen + rote Laseremitter
-                for (const sx of [-1, 1]) {
-                    place('arms', new THREE.TorusGeometry(0.085, 0.032, 6, 10), sx * 0.39, 0.24, 0, darkMetal, 0x052e16, 0.2, { ...mOpts, rot: [0, Math.PI / 2, 0] });
-                    place('arms', new THREE.CylinderGeometry(0.08, 0.07, 0.38, 8), sx * 0.44, 0.06, 0.12, metal, 0x052e16, 0.2, { ...mOpts, rot: [-0.55, 0, 0] });
-                    place('claws', new THREE.ConeGeometry(0.042, 0.18, 5), sx * 0.40, -0.08, 0.34, darkMetal, 0x000000, 0.1, { rot: [Math.PI / 2, 0, sx * 0.25] });
-                    place('claws', new THREE.ConeGeometry(0.042, 0.18, 5), sx * 0.48, -0.14, 0.34, darkMetal, 0x000000, 0.1, { rot: [Math.PI / 2, 0, sx * -0.25] });
-                    place('arms', new THREE.SphereGeometry(0.034, 6, 5), sx * 0.44, -0.11, 0.28, 0xef4444, 0xef4444, 1.4);
-                }
-                place('core', new THREE.CylinderGeometry(0.13, 0.13, 0.24, 8), 0, 0.14, -0.32, 0x39ff14, 0x39ff14, 1.4, { rot: [Math.PI / 2, 0, 0] });
-                for (const sx of [-1, 1]) {
-                    place('legs', new THREE.CylinderGeometry(0.11, 0.12, 0.48, 8), sx * 0.19, -0.48, 0, darkMetal, 0x052e16, 0.2, mOpts);
-                    place('legs', new THREE.BoxGeometry(0.22, 0.10, 0.32), sx * 0.19, -0.72, 0.06, metal, 0x052e16, 0.2, mOpts);
-                }
-            }
-        } else if (arch === 'wildDog' || arch === 'moleRat' || arch === 'gecko' || arch === 'nightstalker') {
-            const isGecko = arch === 'gecko';
-            const isNight = arch === 'nightstalker';
-            const isMole = arch === 'moleRat';
-            const coat = isGecko ? 0x65a30d : (isNight ? 0x4c1d95 : (isMole ? 0xb47b5c : 0x78350f));
-            const under = isGecko ? 0xd9f99d : (isNight ? 0x16a34a : (isMole ? 0xd6b4a1 : 0x451a03));
-
-            place('torso', new THREE.CylinderGeometry(0.20, 0.24, 0.78, 10), 0, -0.14, 0, coat, 0x052e16, 0.2, { rot: [Math.PI / 2, 0, 0], scale: [1.0, 1.0, 0.85] });
-            place('belly', new THREE.SphereGeometry(0.21, 8, 6), 0, -0.22, 0.02, under, 0x052e16, 0.15, { scale: [0.9, 0.65, 1.65] });
-            place('head', new THREE.SphereGeometry(0.19, 10, 8), 0, 0.08, 0.48, coat, 0x052e16, 0.22);
-            place('head', new THREE.CylinderGeometry(0.08, 0.14, 0.28, 8), 0, 0.02, 0.68, coat, 0x052e16, 0.22, { rot: [Math.PI / 2, 0, 0] });
-            addEyes('head', 0.09, 0.14, 0.60, isNight ? 0x39ff14 : (isGecko ? 0xfacc15 : 0xef4444), 0.038);
-
-            if (isMole) {
-                // Maulwurfsratte: Nackte faltige Haut, riesige weiße Nagezähne & breite Grabklauen
-                for (const sx of [-1, 1]) {
-                    place('head', new THREE.BoxGeometry(0.042, 0.14, 0.032), sx * 0.042, -0.09, 0.82, 0xfef3c7, 0x713f12, 0.2);
-                    place('head', new THREE.SphereGeometry(0.04, 6, 5), sx * 0.15, 0.18, 0.42, 0xd6b4a1, 0x052e16, 0.15);
-                }
-            } else if (isGecko) {
-                // Kragenechse: Großer leuchtend-oranger gespreizter Halskragen & Rückenkamm
-                place('head', new THREE.CylinderGeometry(0.36, 0.22, 0.045, 12), 0, 0.06, 0.36, 0xf97316, 0x9a3412, 0.55, { rot: [Math.PI / 2.25, 0, 0] });
-                for (const rz of [-0.28, -0.08, 0.12, 0.28]) {
-                    place('torso', new THREE.ConeGeometry(0.05, 0.20, 4), 0, 0.14, rz, 0xfacc15, 0x713f12, 0.35);
-                }
-            } else if (isNight) {
-                // Nachtpirscher: Kojoten-Ohren + grüne Kobra-Halskrause + Giftzähne + gespaltene Zunge
-                place('head', new THREE.SphereGeometry(0.28, 10, 8), 0, 0.06, 0.34, 0x16a34a, 0x14532d, 0.35, { scale: [1.35, 1.05, 0.28] });
-                place('head', new THREE.BoxGeometry(0.04, 0.015, 0.20), 0, -0.03, 0.86, 0xef4444, 0x991b1b, 0.6);
-                for (const sx of [-1, 1]) {
-                    place('head', new THREE.ConeGeometry(0.025, 0.15, 5), sx * 0.06, -0.09, 0.78, 0xfef3c7, 0x000000, 0.1, { rot: [Math.PI, 0, 0] });
-                    place('head', new THREE.ConeGeometry(0.055, 0.18, 4), sx * 0.13, 0.26, 0.44, 0x4c1d95, 0x052e16, 0.2);
-                }
-            } else {
-                // Wilder Hund: Fletschende Zähne, Spitzohren & rotes Stachelhalsband
-                place('torso', new THREE.TorusGeometry(0.18, 0.035, 6, 12), 0, 0.00, 0.34, 0xdc2626, 0x450a0a, 0.35, { rot: [0.4, 0, 0] });
-                for (const sx of [-1, 1]) {
-                    place('head', new THREE.ConeGeometry(0.055, 0.18, 4), sx * 0.11, 0.26, 0.44, coat, 0x052e16, 0.2);
-                    place('head', new THREE.ConeGeometry(0.022, 0.09, 4), sx * 0.05, -0.06, 0.76, 0xffffff, 0x000000, 0.1, { rot: [Math.PI, 0, 0] });
-                }
-            }
-            for (const [lx, lz, key] of [[-0.19, 0.28, 'arms'], [0.19, 0.28, 'arms'], [-0.19, -0.28, 'legs'], [0.19, -0.28, 'legs']]) {
-                place(key, new THREE.CylinderGeometry(0.065, 0.05, 0.44, 7), lx, -0.44, lz, coat, 0x052e16, 0.2);
-                place(key, new THREE.SphereGeometry(isMole ? 0.095 : 0.075, 6, 5), lx, -0.68, lz + 0.04, under, 0x052e16, 0.2, { scale: [1, 0.6, 1.35] });
-            }
-            place('stinger', new THREE.CylinderGeometry(0.035, 0.065, 0.56, 6), 0, -0.06, -0.60, isMole ? 0xd6b4a1 : coat, 0x052e16, 0.2, { rot: [Math.PI / 2.6, 0, 0] });
-            if (isNight) {
-                for (let k = 0; k < 4; k++) {
-                    place('stinger', new THREE.SphereGeometry(0.068 - k * 0.01, 7, 5), 0, 0.06 + k * 0.04, -0.84 - k * 0.08, 0xfacc15, 0x854d0e, 0.75);
-                }
-            }
-        } else if (arch === 'yaoGuai') {
-            // Yao Guai: Massiver vernarbter Mutanten-Grizzly mit Fellkragen, Brüllmaul, Reißzähnen & Prankenklauen
-            const fur = 0x78350f;
-            const darkFur = 0x451a03;
-            place('torso', new THREE.SphereGeometry(0.42, 12, 9), 0, -0.02, -0.06, fur, 0x052e16, 0.2, { scale: [1.1, 0.95, 1.35] });
-            place('shell', new THREE.SphereGeometry(0.32, 10, 8), 0, 0.22, 0.22, darkFur, 0x052e16, 0.2, { scale: [1.15, 0.92, 0.9] });
-            place('belly', new THREE.SphereGeometry(0.32, 10, 8), 0, -0.18, 0.02, darkFur, 0x052e16, 0.15, { scale: [0.95, 0.75, 1.25] });
-
-            place('head', new THREE.SphereGeometry(0.24, 12, 9), 0, 0.26, 0.44, fur, 0x052e16, 0.22);
-            place('head', new THREE.CylinderGeometry(0.11, 0.15, 0.26, 8), 0, 0.18, 0.64, darkFur, 0x000000, 0.1, { rot: [Math.PI / 2, 0, 0] });
-            addEyes('head', 0.10, 0.30, 0.60, 0xef4444, 0.042);
-            for (const sx of [-1, 1]) {
-                place('head', new THREE.SphereGeometry(0.065, 6, 5), sx * 0.19, 0.45, 0.38, darkFur, 0x052e16, 0.2);
-                place('head', new THREE.ConeGeometry(0.028, 0.12, 4), sx * 0.065, 0.08, 0.72, 0xfef3c7, 0x000000, 0.1, { rot: [Math.PI, 0, 0] });
-            }
-            for (const [lx, lz, key] of [[-0.34, 0.28, 'arms'], [0.34, 0.28, 'arms'], [-0.30, -0.32, 'legs'], [0.30, -0.32, 'legs']]) {
-                place(key, new THREE.CylinderGeometry(0.12, 0.095, 0.54, 8), lx, -0.34, lz, fur, 0x052e16, 0.2);
-                place('claws', new THREE.SphereGeometry(0.12, 7, 5), lx, -0.62, lz + 0.06, darkFur, 0x000000, 0.15);
-                for (const cx of [-0.05, 0, 0.05]) {
-                    place('claws', new THREE.ConeGeometry(0.022, 0.18, 4), lx + cx, -0.66, lz + 0.18, 0xfef3c7, 0x713f12, 0.2, { rot: [Math.PI / 2, 0, 0] });
-                }
-            }
-        } else if (arch === 'gulper') {
-            // Schlinger (Gulper): Riesiger Axolotl/Salamander-Mutant mit pink/grünen Kiemenbüscheln, breitem Froschmaul, leuchtendem Bauch & Ruderschwanz
-            const skin = 0x15803d;
-            const glowBelly = 0xa3e635;
-            const gillCol = 0xf43f5e;
-            place('torso', new THREE.CylinderGeometry(0.24, 0.30, 0.78, 10), 0, -0.02, -0.05, skin, 0x052e16, 0.25, { rot: [Math.PI / 2.6, 0, 0] });
-            place('belly', new THREE.SphereGeometry(0.26, 10, 8), 0, -0.14, 0.06, glowBelly, 0x39ff14, 0.55, { scale: [0.95, 0.8, 1.3] });
-            place('head', new THREE.SphereGeometry(0.28, 12, 9), 0, 0.30, 0.32, skin, 0x14532d, 0.35, { scale: [1.4, 0.65, 1.15] });
-            addEyes('head', 0.20, 0.38, 0.44, 0xfacc15, 0.055);
-            // 6 gefiederte Axolotl-Kiemen an den Halsseiten
-            for (const sx of [-1, 1]) {
-                for (let gi = 0; gi < 3; gi++) {
-                    place('head', new THREE.ConeGeometry(0.042, 0.26, 5), sx * (0.36 + gi * 0.04), 0.26 - gi * 0.08, 0.18 - gi * 0.05, gillCol, 0xbe123c, 0.55, { rot: [0, 0, sx * (-1.15 - gi * 0.15)] });
-                }
-            }
-            for (const [lx, lz, key] of [[-0.28, 0.20, 'arms'], [0.28, 0.20, 'arms'], [-0.26, -0.24, 'legs'], [0.26, -0.24, 'legs']]) {
-                place(key, new THREE.CylinderGeometry(0.07, 0.055, 0.42, 7), lx, -0.36, lz, skin, 0x052e16, 0.2);
-                place('claws', new THREE.SphereGeometry(0.095, 6, 5), lx, -0.58, lz + 0.06, glowBelly, 0x39ff14, 0.3, { scale: [1.2, 0.45, 1.3] });
-            }
-            // Breiter Ruderschwanz
-            place('stinger', new THREE.BoxGeometry(0.10, 0.26, 0.72), 0, -0.22, -0.64, skin, 0x14532d, 0.3, { rot: [-0.25, 0, 0] });
-        } else if (arch === 'centaur') {
-            // Zentaur: Entstellter Fleischkriecher mit Brüllmaul, 3 peitschenden Zungen, 6 Hand-Tentakeln & grünen Giftpusteln
-            const flesh = 0x9f1239;
-            const sore = 0x84cc16;
-            place('torso', new THREE.SphereGeometry(0.36, 12, 9), 0, -0.08, 0, flesh, 0x4c0519, 0.3, { scale: [1.15, 0.85, 1.35] });
-            place('belly', new THREE.SphereGeometry(0.28, 10, 8), 0, -0.22, 0.08, 0xbe123c, 0x4c0519, 0.25);
-            // Giftpusteln auf dem Rücken
-            for (const [px, py, pz] of [[-0.14, 0.24, -0.10], [0.16, 0.22, -0.18], [0, 0.28, 0.05]]) {
-                place('shell', new THREE.SphereGeometry(0.11, 8, 6), px, py, pz, sore, 0x39ff14, 0.85);
-            }
-            // Schiefes Doppelgesicht + 3 Peitschenzungen
-            place('head', new THREE.IcosahedronGeometry(0.23, 1), 0, 0.22, 0.32, 0xbe123c, 0x4c0519, 0.35, { scale: [1.2, 0.9, 1.0] });
-            addEyes('head', 0.11, 0.28, 0.48, 0xfacc15, 0.048);
-            for (const tx of [-0.09, 0, 0.09]) {
-                place('head', new THREE.CylinderGeometry(0.025, 0.012, 0.48, 5), tx, 0.02, 0.56, 0xf43f5e, 0x881337, 0.5, { rot: [1.05, 0, tx * 2.2] });
-            }
-            // 6 kriechende Menschenarm-Tentakel
-            for (const [ax, az] of [[-0.36, 0.32], [0.36, 0.32], [-0.42, 0], [0.42, 0], [-0.34, -0.30], [0.34, -0.30]]) {
-                const sx = Math.sign(ax);
-                place('arms', new THREE.CylinderGeometry(0.06, 0.045, 0.52, 6), ax, -0.32, az, flesh, 0x4c0519, 0.25, { rot: [0, 0, sx * 0.55] });
-                place('claws', new THREE.SphereGeometry(0.075, 6, 5), ax * 1.25, -0.56, az + 0.05, 0xe11d48, 0x4c0519, 0.25);
-            }
-        } else {
-            // Humanoide Riesen & Kämpfer: Deathclaw, Supermutant, Ghul, Raider, Gunner
-            const isDeath = arch === 'deathclaw';
-            const isMutant = arch === 'superMutant';
-            const isGhoul = arch === 'ghoul';
-            const isGunner = arch === 'gunner';
-
-            const skinCol = isDeath ? 0x7f1d1d
-                : (isMutant ? 0x4d7c0f
-                : (isGhoul ? 0x92400e : (isGunner ? 0x365314 : 0x57534e)));
-            const armorCol = isDeath ? 0x450a0a
-                : (isMutant ? 0x3f3f46
-                : (isGunner ? 0x334155 : 0x713f12));
-            const s = isDeath ? 1.20 : (isMutant ? 1.15 : 1.0);
-
-            place('torso', new THREE.CylinderGeometry(0.29 * s, 0.23 * s, 0.62 * s, 10), 0, 0.08, 0, skinCol, 0x052e16, 0.2, { scale: [1.08, 1, 0.72] });
-            place('belly', new THREE.SphereGeometry(0.24 * s, 8, 6), 0, -0.14, 0.06, skinCol, 0x052e16, 0.2, { scale: [1.0, 0.85, 0.8] });
-
-            if (isDeath) {
-                // Deathclaw: Rückendornen + langer Stachelschwanz
-                for (let i = 0; i < 5; i++) {
-                    place('shell', new THREE.ConeGeometry(0.065, 0.28, 5), 0, 0.42 - i * 0.16, -0.22 - i * 0.03, 0xfef3c7, 0x713f12, 0.35, { rot: [-0.85, 0, 0] });
-                }
-                place('stinger', new THREE.ConeGeometry(0.11, 0.88, 7), 0, -0.34, -0.52, skinCol, 0x450a0a, 0.25, { rot: [-1.15, 0, 0] });
-            } else if (isGhoul) {
-                // Ghul: Freiliegende Rippen & Nekrose-Flecken
-                for (const ry of [0.18, 0.06, -0.06]) {
-                    place('belly', new THREE.TorusGeometry(0.20, 0.022, 5, 10, Math.PI), 0, ry, 0.08, 0xe7e5e4, 0x000000, 0.15, { rot: [Math.PI / 2, 0, 0] });
-                }
-            } else {
-                // Schulterpanzer & Brustplatte (Raider / Gunner / Supermutant)
-                place('shell', new THREE.BoxGeometry(0.56 * s, 0.34 * s, 0.38 * s), 0, 0.16, 0, armorCol, 0x052e16, 0.18, { metalness: 0.38, roughness: 0.52 });
-                place('shell', new THREE.SphereGeometry(0.16 * s, 8, 6), -0.34 * s, 0.28, 0, armorCol, 0x052e16, 0.2, { metalness: 0.42 });
-                place('shell', new THREE.SphereGeometry(0.16 * s, 8, 6), 0.34 * s, 0.28, 0, armorCol, 0x052e16, 0.2, { metalness: 0.42 });
-                if (arch === 'raider') {
-                    // Raider: Schulterstacheln + diagonaler Patronengurt
-                    place('shell', new THREE.ConeGeometry(0.038, 0.22, 5), -0.40, 0.45, 0, 0xd4d4d8, 0x000000, 0.1, { rot: [0, 0, 0.35] });
-                    place('shell', new THREE.ConeGeometry(0.038, 0.22, 5), 0.40, 0.45, 0, 0xd4d4d8, 0x000000, 0.1, { rot: [0, 0, -0.35] });
-                    place('shell', new THREE.BoxGeometry(0.08, 0.46, 0.42), 0, 0.14, 0, 0xb45309, 0x000000, 0.15, { rot: [0, 0, 0.55] });
-                } else if (isMutant) {
-                    // Supermutant: Gekreuzte Eisenketten über Brust
-                    place('shell', new THREE.BoxGeometry(0.08, 0.52, 0.44), 0, 0.14, 0, 0x94a3b8, 0x000000, 0.2, { metalness: 0.7, rot: [0, 0, 0.55] });
-                    place('shell', new THREE.BoxGeometry(0.08, 0.52, 0.44), 0, 0.14, 0, 0x94a3b8, 0x000000, 0.2, { metalness: 0.7, rot: [0, 0, -0.55] });
-                }
-            }
-
-            // Kopf, Kiefer, Augen & Kopfschmuck
-            const headY = 0.56 * s;
-            if (isDeath) {
-                place('head', new THREE.IcosahedronGeometry(0.21, 1), 0, headY, 0.10, skinCol, 0x450a0a, 0.3, { scale: [0.95, 0.9, 1.32] });
-                place('head', new THREE.BoxGeometry(0.18, 0.08, 0.24), 0, headY - 0.10, 0.24, armorCol, 0x000000, 0.1);
-                addEyes('head', 0.09, headY + 0.04, 0.26, 0xef4444, 0.044);
-                for (const sx of [-1, 1]) {
-                    place('head', new THREE.ConeGeometry(0.06, 0.48, 6), sx * 0.22, headY + 0.24, -0.06, 0xfef3c7, 0x713f12, 0.25, { rot: [0.55, 0, sx * -0.45] });
-                    place('head', new THREE.ConeGeometry(0.025, 0.11, 4), sx * 0.06, headY - 0.06, 0.34, 0xffffff, 0x000000, 0.1, { rot: [Math.PI, 0, 0] });
-                }
-            } else {
-                const headCol = isMutant ? 0x65a30d : (isGhoul ? 0xa16207 : 0xd6d3d1);
-                place('head', new THREE.SphereGeometry(0.18 * s, 10, 8), 0, headY, 0.04, headCol, 0x052e16, 0.2);
-                if (isMutant) {
-                    // Supermutant: Wuchtiger Überaugenwulst + vorstehende Unterkiefer-Hauer
-                    place('head', new THREE.BoxGeometry(0.28, 0.06, 0.12), 0, headY + 0.07, 0.18, 0x4d7c0f, 0x052e16, 0.2);
-                    for (const sx of [-1, 1]) {
-                        place('head', new THREE.ConeGeometry(0.025, 0.09, 4), sx * 0.07, headY - 0.06, 0.20, 0xfef3c7, 0x000000, 0.1);
-                    }
-                    addEyes('head', 0.075 * s, headY + 0.02, 0.20 * s, 0xfacc15, 0.036);
-                } else if (isGunner || arch === 'raider') {
-                    place('head', new THREE.SphereGeometry(0.20, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), 0, headY + 0.02, 0.04, isGunner ? 0x1e293b : 0x57534e, 0x052e16, 0.2);
-                    place('head', new THREE.BoxGeometry(0.22, 0.08, 0.12), 0, headY + 0.01, 0.18, isGunner ? 0x38bdf8 : 0xef4444, isGunner ? 0x0284c7 : 0x991b1b, 1.2);
-                    if (arch === 'raider') {
-                        // Roter Irokese auf Raider-Helm
-                        place('head', new THREE.BoxGeometry(0.045, 0.15, 0.24), 0, headY + 0.22, 0.02, 0xef4444, 0x991b1b, 0.4);
-                    } else {
-                        // NVG-Nachtsichtgerät hochgeklappt auf Gunner-Helm
-                        for (const sx of [-1, 1]) {
-                            place('head', new THREE.CylinderGeometry(0.032, 0.032, 0.09, 6), sx * 0.055, headY + 0.14, 0.20, 0x39ff14, 0x166534, 0.9, { rot: [Math.PI / 2, 0, 0] });
-                        }
-                    }
-                } else {
-                    addEyes('head', 0.075 * s, headY + 0.02, 0.19 * s, 0x39ff14, 0.040);
-                }
-            }
-
-            // Gegliederte Arme + Hände/Klauen + Waffe für Bewaffnete
-            for (const sx of [-1, 1]) {
-                place('arms', new THREE.CylinderGeometry(0.095 * s, 0.08 * s, 0.46 * s, 8), sx * 0.40 * s, 0.08, 0.06, skinCol, 0x052e16, 0.2, { rot: [-0.25, 0, sx * 0.12] });
-                if (isDeath) {
-                    place('claws', new THREE.SphereGeometry(0.11 * s, 7, 5), sx * 0.43 * s, -0.18, 0.16, skinCol, 0x052e16, 0.2);
-                    for (const cx of [-0.06, 0, 0.06]) {
-                        place('claws', new THREE.ConeGeometry(0.028 * s, 0.30 * s, 5), sx * 0.43 * s + cx, -0.26, 0.30, 0xfef3c7, 0x713f12, 0.3, { rot: [Math.PI / 2.2, 0, 0] });
-                    }
-                } else {
-                    place('claws', new THREE.SphereGeometry(0.09 * s, 7, 5), sx * 0.42 * s, -0.16, 0.16, skinCol, 0x052e16, 0.2);
-                }
-            }
-            if (arch === 'raider' || isGunner || isMutant) {
-                const gunLen = isMutant ? 0.72 : 0.56;
-                place('arms', new THREE.BoxGeometry(0.09, 0.12, gunLen), 0.42 * s, -0.10, 0.38, 0x27272a, 0x000000, 0.1, { metalness: 0.65, roughness: 0.38 });
-                place('arms', new THREE.CylinderGeometry(0.022, 0.022, 0.26, 6), 0.42 * s, -0.07, 0.68, 0x94a3b8, 0x000000, 0.1, { metalness: 0.7, rot: [Math.PI / 2, 0, 0] });
-                if (isGunner) {
-                    place('arms', new THREE.BoxGeometry(0.05, 0.05, 0.16), 0.42 * s, -0.04, 0.54, 0x38bdf8, 0x38bdf8, 1.4);
-                }
-            }
-
-            // Kräftige Beine + Stiefel/Füße
-            for (const sx of [-1, 1]) {
-                place('legs', new THREE.CylinderGeometry(0.11 * s, 0.09 * s, 0.52 * s, 8), sx * 0.17 * s, -0.46, 0, isDeath ? skinCol : 0x334155, 0x052e16, 0.2);
-                place('legs', new THREE.BoxGeometry(0.18 * s, 0.11, 0.28 * s), sx * 0.17 * s, -0.72, 0.05, isDeath ? 0xfef3c7 : 0x1e293b, 0x000000, 0.15);
-            }
-        }
-
-        // Boss- / Legendär-Krone bzw. Signatur-Aura
-        if (enemy && (enemy.isBoss || enemy.isLegendary)) {
-            const auraCol = enemy.isBoss ? 0xef4444 : 0xfacc15;
-            const halo = new THREE.Mesh(
-                new THREE.TorusGeometry(0.46, 0.025, 6, 24),
-                new THREE.MeshBasicMaterial({ color: auraCol, transparent: true, opacity: 0.85 })
-            );
-            halo.rotation.x = Math.PI / 2;
-            halo.position.y = 0.92;
-            g.add(halo);
-        }
-
-        return { group: g, partMap };
+        return buildVatsEnemyModel(enemy);
     }
 
     syncVatsEnemy(enemy) {
@@ -6185,6 +5765,8 @@ class World3DController {
             this.vats.enemySig = sig;
             if (this.vats.enemyGroup) {
                 this.vats.stageGroup.remove(this.vats.enemyGroup);
+                const disposed = disposeObjectTree(this.vats.enemyGroup, this._getSharedAssetSet(), true);
+                if (this.perfMonitor) this.perfMonitor.disposedObjects += disposed;
             }
             const built = this._buildVatsEnemyModel(enemy);
             if (!built.group.userData.contactShadow) {
@@ -6980,6 +6562,7 @@ class World3DController {
                 }
             }
         }
+        this._recordPerfFrame((typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now());
         if (v.bloomComposer) {
             v.bloomComposer.render();
         } else {
@@ -7303,6 +6886,7 @@ class World3DController {
         if (sig !== s.sig) {
             s.sig = sig;
             s.kind = kind;
+            this._clearGroup(s.rootGroup);
             if (kind === 'minigame') {
                 s.anim = buildMinigameSceneContent(s.rootGroup, { minigameType: mgType, mgState: opts.mgState });
             } else if (kind === 'char') {
@@ -7455,6 +7039,7 @@ class World3DController {
         );
         s.camera.position.lerp(targetCamPos, 0.12);
         s.camera.lookAt(s.lookTarget);
+        this._recordPerfFrame(t);
 
         if (s.bloomComposer) {
             s.bloomComposer.render();
@@ -7476,6 +7061,10 @@ class World3DController {
         if (s.bloomComposer) {
             try { s.bloomComposer.dispose(); } catch (_) {}
             s.bloomComposer = null;
+        }
+        if (s.scene) {
+            const disposed = disposeObjectTree(s.scene, this._getSharedAssetSet(), false);
+            if (this.perfMonitor) this.perfMonitor.disposedObjects += disposed;
         }
         if (s.renderer) {
             try { s.renderer.dispose(); } catch (_) {}
@@ -7502,115 +7091,20 @@ class World3DController {
     // === PHASE 1A: 3D-VAULT-101-TOR CINEMATIC ============
     // =====================================================
     mountVault(hostEl) {
-        if (typeof document === 'undefined' || !hostEl) return false;
-        this.unmountVault();
-
-        const canvas = document.createElement('canvas');
-        canvas.id = 'vault-3d-canvas';
-        canvas.className = 'absolute inset-0 w-full h-full block z-[2] pointer-events-none';
-
-        let renderer;
-        try {
-            renderer = createSceneWebGLRenderer(canvas);
-        } catch (_) {
-            return false;
-        }
-
-        const scene = new THREE.Scene();
-        scene.background = new THREE.Color(0x040906);
-        scene.fog = new THREE.FogExp2(0x040906, 0.055);
-
-        const w = Math.max(320, hostEl.clientWidth || (typeof window !== 'undefined' ? window.innerWidth : 640) || 640);
-        const h = Math.max(240, hostEl.clientHeight || (typeof window !== 'undefined' ? window.innerHeight : 480) || 480);
-        const camera = new THREE.PerspectiveCamera(48, w / h, 0.1, 60);
-        camera.position.set(0, 0.3, 6.2);
-
-        scene.add(new THREE.HemisphereLight(0x86efac, 0x0f172a, 0.85));
-        const keyLight = new THREE.DirectionalLight(0xfef08a, 1.3);
-        keyLight.position.set(3, 5, 6);
-        scene.add(keyLight);
-
-        const parts = buildVaultSceneContent(scene);
-        hostEl.appendChild(canvas);
-        renderer.setSize(w, h, false);
-
-        const v = this.vaultStage;
-        v.mounted = true;
-        v.container = hostEl;
-        v.renderer = renderer;
-        v.scene = scene;
-        v.camera = camera;
-        v.parts = parts;
-        v.startedAt = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
-
-        if (typeof window !== 'undefined') window.addEventListener('resize', v.boundResize);
-        this.renderVaultFrame();
-        const tick = () => {
-            if (!v.mounted) { v.rafId = null; return; }
-            this.renderVaultFrame();
-            if (typeof requestAnimationFrame === 'function') {
-                v.rafId = requestAnimationFrame(tick);
-            }
-        };
-        if (typeof requestAnimationFrame === 'function') {
-            v.rafId = requestAnimationFrame(tick);
-        }
-        return true;
+        return mountVaultStage(this.vaultStage, hostEl, () => this.renderVaultFrame());
     }
 
     resizeVault() {
-        const v = this.vaultStage;
-        if (!v.mounted || !v.container || !v.renderer || !v.camera) return;
-        const w = Math.max(320, v.container.clientWidth || (typeof window !== 'undefined' ? window.innerWidth : 640) || 640);
-        const h = Math.max(240, v.container.clientHeight || (typeof window !== 'undefined' ? window.innerHeight : 480) || 480);
-        v.camera.aspect = w / h;
-        v.camera.updateProjectionMatrix();
-        v.renderer.setSize(w, h, false);
+        resizeVaultStage(this.vaultStage);
     }
 
     renderVaultFrame() {
-        const v = this.vaultStage;
-        if (!v.mounted || !v.renderer || !v.scene || !v.camera || !v.parts) return false;
-        const now = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
-        const elapsed = Math.max(0, (now - v.startedAt) / 1000);
-
-        // 0..0.7s Rütteln/Entriegeln, 0.7..3.4s Wegrollen nach links, 2.2..4.8s Kamerafahrt hinein
-        const shake = elapsed < 0.7 ? Math.sin(elapsed * 42) * 0.035 : 0;
-        const openT = Math.max(0, Math.min(1, (elapsed - 0.65) / 2.7));
-        const ease = openT < 0.5 ? 2 * openT * openT : 1 - Math.pow(-2 * openT + 2, 2) / 2;
-        v.parts.doorPivot.position.x = -ease * 3.15 + shake;
-        v.parts.doorPivot.position.z = 0.15 + Math.sin(openT * Math.PI) * 0.35;
-        v.parts.doorPivot.rotation.z = ease * 2.15;
-
-        const camT = Math.max(0, Math.min(1, (elapsed - 1.9) / 2.8));
-        const camEase = camT * camT * (3 - 2 * camT);
-        v.camera.position.set(shake * 0.5, 0.3 - camEase * 0.1, 6.2 - camEase * 8.4);
-        v.camera.lookAt(0, 0.2, -5.0);
-
-        if (v.parts.warnLight) {
-            v.parts.warnLight.intensity = 2.0 + Math.max(0, Math.sin(elapsed * 9.0)) * 3.2;
-        }
-
-        v.renderer.render(v.scene, v.camera);
-        return true;
+        return renderVaultStageFrame(this.vaultStage);
     }
 
     unmountVault() {
-        const v = this.vaultStage;
-        if (v.rafId && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(v.rafId);
-        v.rafId = null;
-        if (typeof window !== 'undefined') window.removeEventListener('resize', v.boundResize);
-        if (v.renderer) {
-            try { v.renderer.dispose(); } catch (_) {}
-        }
-        const c = document.getElementById('vault-3d-canvas');
-        if (c && c.parentElement) c.parentElement.removeChild(c);
-        v.mounted = false;
-        v.container = null;
-        v.renderer = null;
-        v.scene = null;
-        v.camera = null;
-        v.parts = null;
+        const disposed = unmountVaultStage(this.vaultStage, this._getSharedAssetSet());
+        if (this.perfMonitor) this.perfMonitor.disposedObjects += disposed;
     }
 
     // =====================================================
@@ -7655,60 +7149,7 @@ class World3DController {
 
         const rootGroup = new THREE.Group();
         scene.add(rootGroup);
-
-        let anim;
-        if (itemDef.__dungeonPortal) {
-            anim = buildDungeonPortalPreviewContent(rootGroup, itemDef.dungeonType);
-        } else if (itemDef.__cookingPreview) {
-            anim = buildCookingPotPreviewContent(rootGroup, itemDef.cookMethod);
-        } else if (itemDef.__caravanPreview) {
-            anim = buildCaravanPreviewContent(rootGroup);
-        } else if (itemDef.__worldPoi) {
-            anim = buildWorldPoiPreviewContent(rootGroup, itemDef.poiKind);
-        } else if (itemDef.__monsterPreview) {
-            const accentCol = itemDef.isApex ? 0xf59e0b : (itemDef.isBoss ? 0xef4444 : 0x39ff14);
-            const turntable = new THREE.Group();
-            const plinth = new THREE.Mesh(
-                new THREE.CylinderGeometry(0.85, 0.98, 0.14, 16),
-                new THREE.MeshStandardMaterial({ color: 0x071a0c, roughness: 0.72, metalness: 0.25, flatShading: true })
-            );
-            plinth.position.y = -0.58;
-            turntable.add(plinth);
-            const ring = new THREE.Mesh(
-                new THREE.TorusGeometry(0.82, 0.024, 8, 24),
-                new THREE.MeshStandardMaterial({ color: accentCol, emissive: accentCol, emissiveIntensity: 1.6 })
-            );
-            ring.rotation.x = Math.PI / 2;
-            ring.position.y = -0.49;
-            turntable.add(ring);
-
-            const built = this._buildVatsEnemyModel({ id: itemDef.enemyId || 'raider', name: itemDef.name || '' });
-            const mGroup = built?.group || new THREE.Group();
-            try {
-                const box = new THREE.Box3().setFromObject(mGroup);
-                const size = new THREE.Vector3();
-                const center = new THREE.Vector3();
-                box.getSize(size);
-                box.getCenter(center);
-                const maxDim = Math.max(0.5, size.x, size.y, size.z);
-                const sc = 1.18 / maxDim;
-                mGroup.scale.setScalar(sc);
-                mGroup.position.set(-center.x * sc, -box.min.y * sc - 0.50, -center.z * sc);
-            } catch (_) {
-                mGroup.scale.setScalar(0.55);
-                mGroup.position.set(0, -0.48, 0);
-            }
-            const spinWrap = new THREE.Group();
-            spinWrap.add(mGroup);
-            const archKey = resolveEnemyArchId({ id: itemDef.enemyId || 'raider', name: itemDef.name || '' });
-            tryAttachOptionalGlb(`enemy:${itemDef.enemyId || archKey}`, spinWrap, { targetHeight: 1.18, baseY: -0.50 })
-                || tryAttachOptionalGlb(`enemy:${archKey}`, spinWrap, { targetHeight: 1.18, baseY: -0.50 });
-            turntable.add(spinWrap);
-            rootGroup.add(turntable);
-            anim = { kind: 'monster', turntable, itemMesh: spinWrap, staticY: true };
-        } else {
-            anim = buildItemPreviewContent(rootGroup, itemDef, invItem);
-        }
+        const anim = populatePreviewContent(rootGroup, itemDef, invItem, (en) => this._buildVatsEnemyModel(en));
 
         hostEl.innerHTML = '';
         hostEl.appendChild(canvas);
@@ -7780,58 +7221,12 @@ class World3DController {
     }
 
     renderPreviewFrame() {
-        const p = this.previewStage;
-        if (!p.mounted || !p.renderer || !p.scene || !p.camera) return false;
-        const t = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
-        if (p.anim && p.anim.itemMesh) {
-            if (!p.anim.staticY) {
-                p.anim.itemMesh.position.y = 0.08 + Math.sin(t * 0.0028) * 0.04;
-            }
-            if (!p.pointer.down) {
-                p.anim.itemMesh.rotation.y = t * 0.0011;
-            }
-            if (p.anim.flame) {
-                const flk = 0.88 + Math.sin(t * 0.018) * 0.18;
-                p.anim.flame.scale.set(flk, 0.9 + Math.cos(t * 0.022) * 0.24, flk);
-            }
-        }
-        // Abstand dynamisch an Aspect anpassen, damit Podest & Scan-Kreis unten und seitlich nie abgeschnitten werden
-        const aspect = Math.max(0.65, Math.min(1.6, Number(p.camera.aspect) || 1));
-        const dist = aspect < 1.05 ? (3.05 / Math.max(0.75, aspect)) : 2.95;
-        const cp = Math.cos(p.orbitPitch);
-        p.camera.position.set(
-            Math.sin(p.orbitYaw) * cp * dist,
-            Math.sin(p.orbitPitch) * dist + 0.14,
-            Math.cos(p.orbitYaw) * cp * dist
-        );
-        p.camera.lookAt(0, -0.06, 0);
-        p.renderer.render(p.scene, p.camera);
-        return true;
+        return renderPreviewStageFrame(this.previewStage);
     }
 
     unmountPreview() {
-        const p = this.previewStage;
-        if (p.rafId && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(p.rafId);
-        p.rafId = null;
-        if (typeof window !== 'undefined') window.removeEventListener('resize', p.boundResize);
-        if (p.resizeObserver) {
-            try { p.resizeObserver.disconnect(); } catch (_) {}
-            p.resizeObserver = null;
-        }
-        if (p.renderer) {
-            try { p.renderer.dispose(); } catch (_) {}
-        }
-        if (p.container) {
-            try { p.container.innerHTML = ''; } catch (_) {}
-        }
-        p.mounted = false;
-        p.container = null;
-        p.renderer = null;
-        p.scene = null;
-        p.camera = null;
-        p.rootGroup = null;
-        p.anim = null;
-        p.sig = '';
+        const disposed = unmountPreviewStage(this.previewStage, this._getSharedAssetSet());
+        if (this.perfMonitor) this.perfMonitor.disposedObjects += disposed;
     }
 }
 

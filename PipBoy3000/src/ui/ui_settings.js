@@ -22,13 +22,14 @@
         animations: true,
         dayNightLighting: true,
         renderMode: '2d',
-        quality3d: 'medium'
+        quality3d: 'medium',
+        autoQuality3d: true
     };
 
     function sanitize(raw) {
         const out = { ...DEFAULTS };
         if (!raw || typeof raw !== 'object') return out;
-        for (const key of ['notifications', 'questBanners', 'socialPopups', 'combatLog', 'sound', 'haptics', 'particles', 'crtEffects', 'crtArtworkTint', 'highContrast', 'animations', 'dayNightLighting']) {
+        for (const key of ['notifications', 'questBanners', 'socialPopups', 'combatLog', 'sound', 'haptics', 'particles', 'crtEffects', 'crtArtworkTint', 'highContrast', 'animations', 'dayNightLighting', 'autoQuality3d']) {
             if (typeof raw[key] === 'boolean') out[key] = raw[key];
         }
         if (['green', 'amber', 'cyan'].includes(raw.pipTheme)) {
@@ -126,6 +127,9 @@
             }
             if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.applyQuality === 'function') {
                 window.World3D.applyQuality(current.quality3d || 'medium');
+            }
+            if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.setAutoQuality === 'function') {
+                window.World3D.setAutoQuality(current.autoQuality3d !== false);
             }
         }
     };
@@ -694,6 +698,7 @@ Object.assign(UI, {
                                     <button type="button" data-setting-quality3d="medium" class="action-button text-xs py-1 ${(s.quality3d || 'medium') === 'medium' ? 'border-cyan-400 text-cyan-300 bg-cyan-950/50 font-bold' : 'border-cyan-800 text-cyan-500'}">AUSGEWOGEN</button>
                                     <button type="button" data-setting-quality3d="high" class="action-button text-xs py-1 ${s.quality3d === 'high' ? 'border-yellow-400 text-yellow-300 bg-yellow-950/50 font-bold' : 'border-yellow-800 text-yellow-500'}">ULTRA</button>
                                 </div>
+                                <button type="button" data-setting-autoquality3d="1" class="action-button text-xs py-1 mt-1 ${s.autoQuality3d !== false ? 'border-green-400 text-[#39ff14] bg-green-950/60 font-bold' : 'border-green-800 text-green-500'}">AUTO-FPS-SKALIERUNG & LOD: ${s.autoQuality3d !== false ? 'AKTIV' : 'AUS'}</button>
                             </div>
                             <div class="pip-card flex flex-col gap-2 p-3">
                                 <div class="text-green-300 font-bold text-base tracking-wide">PHOSPHOR-FARBSCHEMA</div>
@@ -814,6 +819,18 @@ Object.assign(UI, {
                     window.PipSettings.set('quality3d', next);
                     if (window.World3D && typeof window.World3D.applyQuality === 'function') {
                         window.World3D.applyQuality(next);
+                    }
+                    if (window.PipAudio) window.PipAudio.play('click');
+                    renderBody();
+                };
+            });
+
+            box.querySelectorAll('[data-setting-autoquality3d]').forEach(btn => {
+                btn.onclick = () => {
+                    const next = window.PipSettings.get('autoQuality3d') === false;
+                    window.PipSettings.set('autoQuality3d', next);
+                    if (window.World3D && typeof window.World3D.setAutoQuality === 'function') {
+                        window.World3D.setAutoQuality(next);
                     }
                     if (window.PipAudio) window.PipAudio.play('click');
                     renderBody();
