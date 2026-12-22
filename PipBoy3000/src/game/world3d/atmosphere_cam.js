@@ -186,3 +186,49 @@ export function computeCampDomeOpacity(darkness = 0, weatherKind = 'clear', time
     const pulse = 0.03 * Math.sin((Number(timeMs) || 0) * 0.0032);
     return Math.max(0.06, Math.min(0.32, 0.08 + darkBoost + stormBoost + pulse));
 }
+
+function normalizeDeg360(deg) {
+    const m = Number(deg) % 360;
+    const r = m < 0 ? m + 360 : m;
+    return r === 0 ? 0 : r;
+}
+
+export function computeCompassHudState({
+    cameraYaw = 0,
+    sectorX = 0,
+    sectorY = 0,
+    navTargetX = null,
+    navTargetY = null
+} = {}) {
+    const northDeg = Math.round(normalizeDeg360((-(Number(cameraYaw) || 0) * 180) / Math.PI)) % 360 || 0;
+    const hasCoords = navTargetX !== null && navTargetX !== undefined && navTargetY !== null && navTargetY !== undefined
+        && sectorX !== null && sectorX !== undefined && sectorY !== null && sectorY !== undefined
+        && Number.isFinite(Number(navTargetX)) && Number.isFinite(Number(navTargetY))
+        && Number.isFinite(Number(sectorX)) && Number.isFinite(Number(sectorY));
+    if (!hasCoords) {
+        return { northDeg, hasNavTarget: false, navBearingDeg: 0, navDist: 0 };
+    }
+    const dx = Number(navTargetX) - Number(sectorX);
+    const dy = Number(navTargetY) - Number(sectorY);
+    if (dx === 0 && dy === 0) {
+        return { northDeg, hasNavTarget: false, navBearingDeg: 0, navDist: 0 };
+    }
+    // Sektor-Raster: Osten = +dx, Norden = -dy; relative Bildschirmpeilung = Weltpeilung + Kompass-Norden
+    const worldBearingDeg = (Math.atan2(dx, -dy) * 180) / Math.PI;
+    const navBearingDeg = Math.round(normalizeDeg360(worldBearingDeg + northDeg)) % 360 || 0;
+    const navDist = Math.round(Math.hypot(dx, dy) * 10) / 10;
+    return {
+        northDeg,
+        hasNavTarget: true,
+        navBearingDeg,
+        navDist
+    };
+}
+
+export function computeCampFlickerIntensity(timeMs = 0, baseIntensity = 2.1, phase = 0) {
+    const t = Number(timeMs) || 0;
+    const p = Number(phase) || 0;
+    const primary = Math.sin(t * 0.017 + p) * 0.28;
+    const secondary = Math.sin(t * 0.031 + p * 1.7 + 1.1) * 0.14;
+    return Math.max(0.4, Number(baseIntensity) + primary + secondary);
+}

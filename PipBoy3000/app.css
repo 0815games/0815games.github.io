@@ -237,6 +237,9 @@
 .bottom-\[20\%\] {
     bottom: 20%
 }
+.bottom-\[4\.75rem\] {
+    bottom: 4.75rem
+}
 .left-0 {
     left: 0px
 }
@@ -3525,6 +3528,11 @@
 }
 .shadow-\[0_0_8px_rgba\(34\2c 211\2c 238\2c 0\.3\)\] {
     --tw-shadow: 0 0 8px rgba(34,211,238,0.3);
+    --tw-shadow-colored: 0 0 8px var(--tw-shadow-color);
+    box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)
+}
+.shadow-\[0_0_8px_rgba\(57\2c 255\2c 20\2c 0\.24\)\] {
+    --tw-shadow: 0 0 8px rgba(57,255,20,0.24);
     --tw-shadow-colored: 0 0 8px var(--tw-shadow-color);
     box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)
 }
