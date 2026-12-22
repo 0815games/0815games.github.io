@@ -32,6 +32,16 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.43',
+    datum: '2026-11-24',
+    title: 'Bombastisches 3D-Grafik-Overhaul: HDR-Tone-Mapping, Wolken, Nebel & V.A.T.S.-Trefferlicht',
+    punkte: [
+      'ACES-Filmic-HDR-Tone-Mapping (`src/game/world3d_engine.js`, `src/game/world3d/scenes_diorama.js`): Alle 3D-Renderer (Overworld, V.A.T.S., Weltkarten-Hologramm, Lager/Städte/Minispiele & Item-Vorschauen) nutzen jetzt `THREE.ACESFilmicToneMapping` mit tageszeitabhängiger Exposure für satte Highlights ohne Ausbrennen.',
+      'Atmosphärische Overworld-Tiefe (`src/game/world3d_engine.js`): 7 ziehende Low-Poly-3D-Himmelswolken mit Tageszeit-/Sturm-Tönung, biom- und wetterabhängiger Bodennebel (`mistPts`), additive Sonnen-/Mond-Korona (`celestialOuterGlow`), glitzernde Wasser-Spitzlichter (`waterGlints`) und ein taktisches Spieler-Nahlicht (`playerFillLight`) für Dunkelheit & Dungeons.',
+      'V.A.T.S.-, Diorama- & Hologramm-FX (`src/game/world3d_engine.js`, `src/game/world3d/scenes_diorama.js`): Dynamisches Treffer-Punktlicht (`fxLight`) in Waffenfarbe, expandierende Boden-Schockwellen, mehrteiliges holographisches 3D-Zielkreuz und Arena-Glutstaub im V.A.T.S.; echte lokale `PointLight`s + Rim-Light + schwebender Staub in Rusty Springs, New Arroyo und der Stählernen Zitadelle sowie ein laufender Scan-Sweep im Weltkarten-Hologramm.'
+    ]
+  },
+  {
     version: '15.42',
     datum: '2026-11-24',
     title: '3D-Regenstriche, V.A.T.S.-Teileschäden & Zitadellen-Banner',
@@ -353,7 +363,7 @@ window.GameData.RELEASED_PATCHES = [
     punkte: [
       'Kein Schwarzbild mehr nach Kampf-Reload (`src/game/game_core.js`, `src/ui/ui_render_core.js`, `src/game/game_combat.js`): Lädt ein Spielstand mit aktivem Kampf (`view === \'combat\'` und lebendem Gegner), stellt `Game.init()` den Kampf direkt im `#view-container` wieder her statt in `UI.isCombatLocked(\'map\')` hängen zu bleiben; defekte Kampfstände ohne Gegner oder bei gescheitertem Template-Load fallen sauber auf die Karte zurück.',
       'Leer-Container-Schutz in `UI.switchView` & Abbruch-Cleanup in `Combat.start`: Blockiert ein laufender Kampf den Wechsel zu einer anderen Ansicht bei leerem `#view-container`, wird automatisch die Kampf-Ansicht nachgeladen; schlägt der Kampf-Template-Aufruf fehl, wird der Kampf-Lock wieder zurückgesetzt.',
-      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.42`, `app.css?v=15.42`, `app.js?v=15.42` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
+      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.43`, `app.css?v=15.43`, `app.js?v=15.43` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
     ]
   },
   {

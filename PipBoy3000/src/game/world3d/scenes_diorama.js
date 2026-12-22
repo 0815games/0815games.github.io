@@ -38,6 +38,10 @@ export function createSceneWebGLRenderer(canvas = null, quality = null) {
     if ('outputColorSpace' in r && THREE.SRGBColorSpace) {
         r.outputColorSpace = THREE.SRGBColorSpace;
     }
+    if ('toneMapping' in r && THREE.ACESFilmicToneMapping !== undefined) {
+        r.toneMapping = THREE.ACESFilmicToneMapping;
+        r.toneMappingExposure = 1.14;
+    }
     return r;
 }
 
@@ -1138,6 +1142,19 @@ export function buildTownSceneContent(root, opts = {}, state = null) {
             }
             root.add(rotor);
             anim.windRotors.push(rotor);
+
+            const oasisLight = new THREE.PointLight(0x22d3ee, 2.2, 7.5);
+            oasisLight.position.set(0, 1.35, 0.25);
+            root.add(oasisLight);
+            anim.lights.push(oasisLight);
+
+            const flyMat = new THREE.MeshBasicMaterial({ color: 0xa7f3d0, transparent: true, opacity: 0.85 });
+            for (let fi = 0; fi < 10; fi++) {
+                const ff = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.06), flyMat);
+                ff.position.set(Math.sin(fi * 1.4) * 1.8, 0.35 + (fi % 4) * 0.22, Math.cos(fi * 1.9) * 1.6);
+                root.add(ff);
+                anim.spores.push({ mesh: ff, phase: fi * 0.75, baseY: ff.position.y });
+            }
         } else if (isCitadel) {
             // Stählerner Arena-Ring im Zentrum + Radar-Schüssel auf Wachturm
             const ring = new THREE.Mesh(
@@ -1183,6 +1200,16 @@ export function buildTownSceneContent(root, opts = {}, state = null) {
                 root.add(clothPivot);
                 anim.banners.push(clothPivot);
             }
+
+            const arenaLight = new THREE.PointLight(0x38bdf8, 2.1, 8.5);
+            arenaLight.position.set(0, 2.1, 0.4);
+            root.add(arenaLight);
+            anim.lights.push(arenaLight);
+
+            const forgeBeacon = new THREE.PointLight(0xef4444, 1.4, 6.0);
+            forgeBeacon.position.set(-1.4, 1.5, 1.3);
+            root.add(forgeBeacon);
+            anim.lights.push(forgeBeacon);
         } else {
             // Rusty Springs: Wasserturm + Stadtplatz-Feuer
             const wtLegMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.8 });
@@ -1221,6 +1248,11 @@ export function buildTownSceneContent(root, opts = {}, state = null) {
             tagTownInteractive(plazaFire, 'town_square', 'STADTPLATZ & BEWOHNER');
             root.add(plazaFire);
             anim.beacons.push(plazaFire);
+
+            const plazaLight = new THREE.PointLight(0xfb923c, 2.5, 7.8);
+            plazaLight.position.set(0, 1.05, 0.35);
+            root.add(plazaLight);
+            anim.lights.push(plazaLight);
 
             // Aufsteigende Rauchwölkchen über dem Stadtplatzfeuer
             const smokeMat = new THREE.MeshBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.34 });
