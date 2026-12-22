@@ -101,6 +101,16 @@ import {
     computeCampFlickerIntensity
 } from './world3d/atmosphere_cam.js';
 
+function disposeRendererWithContextLoss(renderer) {
+    if (!renderer) return;
+    try {
+        if (typeof renderer.forceContextLoss === 'function') renderer.forceContextLoss();
+    } catch (_) {}
+    try {
+        if (typeof renderer.dispose === 'function') renderer.dispose();
+    } catch (_) {}
+}
+
 class World3DController {
     constructor() {
         this.mounted = false;
@@ -528,6 +538,8 @@ class World3DController {
             throw new Error('WebGLRenderer init failed: ' + (err && err.message));
         }
 
+        const gameCanvas = mapView.querySelector('#game-canvas');
+        try {
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, pxCap));
         renderer.shadowMap.enabled = shadowsOn;
         renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -541,6 +553,10 @@ class World3DController {
         if (typeof renderer.domElement.addEventListener === 'function') {
             renderer.domElement.addEventListener('webglcontextlost', (ev) => {
                 if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+                if (!this.mounted || this.renderer !== renderer) return;
+                if (typeof console !== 'undefined' && typeof console.warn === 'function') {
+                    console.warn('[World3D:webglcontextlost] WebGL-Kontext verloren auf #world3d-canvas');
+                }
                 if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.setMode === 'function') {
                     window.World3D.setMode('2d', { silent: true });
                 }
@@ -609,7 +625,6 @@ class World3DController {
         stage.appendChild(hint);
 
         mapView.insertBefore(stage, mapView.firstChild);
-        const gameCanvas = mapView.querySelector('#game-canvas');
         if (gameCanvas) gameCanvas.classList.add('hidden');
 
         const scene = new THREE.Scene();
@@ -963,6 +978,19 @@ class World3DController {
             requestAnimationFrame(() => { if (this.mounted) this.resize(); });
         }
         return true;
+        } catch (mountErr) {
+            this.mounted = false;
+            this.renderer = null;
+            if (typeof bloomComposer !== 'undefined' && bloomComposer) {
+                try { bloomComposer.dispose(); } catch (_) {}
+            }
+            disposeRendererWithContextLoss(renderer);
+            if (stage && stage.parentElement) {
+                try { stage.parentElement.removeChild(stage); } catch (_) {}
+            }
+            if (gameCanvas) gameCanvas.classList.remove('hidden');
+            throw mountErr;
+        }
     }
 
     unmount(destroyAll = false) {
@@ -986,8 +1014,9 @@ class World3DController {
             if (this.perfMonitor) this.perfMonitor.disposedObjects += disposed;
         }
         if (this.renderer) {
-            try { this.renderer.dispose(); } catch (_) {}
+            const r = this.renderer;
             this.renderer = null;
+            disposeRendererWithContextLoss(r);
         }
         if (this.container && this.container.id === 'world3d-stage' && this.container.parentElement) {
             this.container.parentElement.removeChild(this.container);
@@ -5061,8 +5090,9 @@ class World3DController {
             if (this.perfMonitor) this.perfMonitor.disposedObjects += disposed;
         }
         if (this.holo.renderer) {
-            try { this.holo.renderer.dispose(); } catch (_) {}
+            const r = this.holo.renderer;
             this.holo.renderer = null;
+            disposeRendererWithContextLoss(r);
         }
         if (this.holo.container && this.holo.container.id === 'worldmap-holo-stage' && this.holo.container.parentElement) {
             this.holo.container.parentElement.removeChild(this.holo.container);
@@ -6127,8 +6157,9 @@ class World3DController {
             if (this.perfMonitor) this.perfMonitor.disposedObjects += disposed;
         }
         if (this.vats.renderer) {
-            try { this.vats.renderer.dispose(); } catch (_) {}
+            const r = this.vats.renderer;
             this.vats.renderer = null;
+            disposeRendererWithContextLoss(r);
         }
         if (this.vats.container && this.vats.container.id === 'vats-3d-stage' && this.vats.container.parentElement) {
             this.vats.container.parentElement.removeChild(this.vats.container);
@@ -7569,7 +7600,9 @@ class World3DController {
             if (this.perfMonitor) this.perfMonitor.disposedObjects += disposed;
         }
         if (s.renderer) {
-            try { s.renderer.dispose(); } catch (_) {}
+            const r = s.renderer;
+            s.renderer = null;
+            disposeRendererWithContextLoss(r);
         }
         if (s.container) {
             try { s.container.innerHTML = ''; } catch (_) {}

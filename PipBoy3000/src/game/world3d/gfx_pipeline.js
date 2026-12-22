@@ -199,8 +199,8 @@ export function applyWaterWaveShader(material, timeUniform = WATER_SHADER_TIME) 
                     `#include <emissivemap_fragment>
                     float c1 = sin(vWaterWorldPos.x * 3.4 + uWaterTime * 2.3) * cos(vWaterWorldPos.z * 3.1 - uWaterTime * 1.8);
                     float c2 = cos(vWaterWorldPos.x * 5.2 - uWaterTime * 1.7 + vWaterWorldPos.z * 4.3);
-                    float crest = pow(max(0.0, (c1 + c2) * 0.5), 2.4);
-                    float fresnel = pow(1.0 - clamp(abs(normalize(vViewPosition).z), 0.0, 1.0), 2.6);
+                    float crest = pow(max(0.0001, (c1 + c2) * 0.5), 2.4);
+                    float fresnel = pow(max(0.0001, 1.0 - clamp(abs(normalize(vViewPosition).z), 0.0, 1.0)), 2.6);
                     totalEmissiveRadiance += vec3(0.09, 0.34, 0.42) * crest + vec3(0.06, 0.22, 0.28) * fresnel;`
                 );
         };
@@ -617,7 +617,7 @@ export function applyHoloTerrainShader(material, uniforms = HOLO_TERRAIN_UNIFORM
                     float gridX = smoothstep(0.96, 1.0, abs(cos(vHoloWorldPos.x * 1.0472)));
                     float gridZ = smoothstep(0.96, 1.0, abs(cos(vHoloWorldPos.z * 1.0472)));
                     float gridLine = max(gridX, gridZ) * 0.42;
-                    float sweepWave = pow(max(0.0, sin(vHoloWorldPos.z * 0.35 - uHoloTime * 2.1)), 10.0);
+                    float sweepWave = pow(max(0.0001, sin(vHoloWorldPos.z * 0.35 - uHoloTime * 2.1)), 10.0);
                     totalEmissiveRadiance += vec3(0.08, 0.52, 0.22) * (contour * 0.42 + gridLine * 0.32) + vec3(0.18, 0.92, 0.42) * sweepWave * 0.38;`
                 );
         };
@@ -663,9 +663,9 @@ export function createSkyDomeMesh(radius = 88, uniforms = SKY_DOME_UNIFORMS) {
             void main() {
                 vec3 dir = normalize(vWorldDir);
                 float h = clamp(dir.y * 0.5 + 0.5, 0.0, 1.0);
-                float skyCurve = pow(clamp(dir.y + 0.06, 0.0, 1.0), 0.58);
+                float skyCurve = pow(max(0.0001, clamp(dir.y + 0.06, 0.0, 1.0)), 0.58);
                 vec3 col = mix(uHorizonColor, uTopColor, skyCurve);
-                float sunDot = max(0.0, dot(dir, normalize(uSunDir)));
+                float sunDot = max(0.0001, dot(dir, normalize(uSunDir)));
                 float halo = pow(sunDot, 7.0) * 0.55 + pow(sunDot, 48.0) * 0.85;
                 col += uSunColor * halo * uSunGlow;
                 float auroraBand = sin(dir.x * 4.5 + uTime * 0.35) * cos(dir.z * 3.8 - uTime * 0.25);

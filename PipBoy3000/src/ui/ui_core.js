@@ -696,10 +696,13 @@ const UI = {
         if (this.charSelectMode && !(options && options.skipRenderModePrompt) && typeof this.promptRenderModeOnStart === 'function') {
             const chosenMode = await this.promptRenderModeOnStart();
             if (!chosenMode) return false;
-            if (window.World3D && typeof window.World3D.setMode === 'function') {
-                await window.World3D.setMode(chosenMode, { silent: chosenMode === '2d' });
-            } else if (window.PipSettings) {
-                window.PipSettings.set('renderMode', chosenMode);
+            if (chosenMode === '3d' && window.World3D && typeof window.World3D.supportsWebGL === 'function' && !window.World3D.supportsWebGL()) {
+                if (window.PipSettings) window.PipSettings.set('renderMode', '2d');
+                if (typeof window.World3D.syncButtons === 'function') window.World3D.syncButtons();
+                if (typeof this.log === 'function') this.log('ℹ️ 3D-Ansicht benötigt WebGL — bleibe bei klassischem 2D.', 'text-yellow-400');
+            } else {
+                if (window.PipSettings) window.PipSettings.set('renderMode', chosenMode);
+                if (window.World3D && typeof window.World3D.syncButtons === 'function') window.World3D.syncButtons();
             }
             if ((guard && (guard.isLocked() || guard.generation()!==guardGeneration)) ||
                 (window.CoopReloadBarrier && window.CoopReloadBarrier.isBlocked())) {
@@ -709,11 +712,21 @@ const UI = {
         }
         this.charSelectMode = false;
         this.els.charSelectScreen.style.display = 'none';
+        if (window.World3D && typeof window.World3D.unmountScene === 'function') {
+            window.World3D.unmountScene();
+        }
+        let preloadPromise = null;
         if (window.World3D && typeof window.World3D.preload === 'function' && typeof window.World3D.isEnabled === 'function' && window.World3D.isEnabled()) {
-            window.World3D.preload();
+            preloadPromise = window.World3D.preload();
         }
         
         await this.showLoadingSequence();
+        if (preloadPromise && typeof window !== 'undefined' && !window.World3DEngine) {
+            await Promise.race([
+                preloadPromise,
+                new Promise((resolve) => setTimeout(resolve, 1200))
+            ]);
+        }
         if ((guard && (guard.isLocked() || guard.generation()!==guardGeneration)) ||
             (window.CoopReloadBarrier && window.CoopReloadBarrier.isBlocked())) {
             if (typeof this.log==='function') this.log('SPIELSTART WEGEN GAST-SPEICHERSCHUTZ ABGEBROCHEN', 'text-red-500');

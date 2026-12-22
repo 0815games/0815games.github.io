@@ -62,9 +62,14 @@ self.addEventListener('fetch', (event) => {
     const isCore = req.mode === 'navigate'
         || url.pathname.endsWith('/index.html')
         || url.pathname.endsWith('/app.js')
+        || url.pathname.endsWith('/world3d.js')
+        || url.pathname.endsWith('/patch_notes_archive.js')
         || url.pathname.endsWith('/app.css')
         || url.pathname.endsWith('/style.css')
         || url.pathname.endsWith('/Version');
+
+    const matchWithIgnoreSearch = () => caches.match(req)
+        .then((hit) => hit || caches.match(req, { ignoreSearch: true }));
 
     if (isCore) {
         // Network-First: Updates greifen sofort, offline dient die gecachte App-Shell.
@@ -74,17 +79,21 @@ self.addEventListener('fetch', (event) => {
                     if (res && res.ok) {
                         const clone = res.clone();
                         caches.open(CACHE_NAME).then((c) => c.put(req, clone)).catch(() => {});
+                        return res;
                     }
-                    return res;
+                    return matchWithIgnoreSearch().then((hit) => hit || res);
                 })
-                .catch(() => caches.match(req).then((hit) => hit || caches.match('./index.html')))
+                .catch(() => matchWithIgnoreSearch().then((hit) => {
+                    if (hit) return hit;
+                    return req.mode === 'navigate' ? caches.match('./index.html') : Response.error();
+                }))
         );
         return;
     }
 
     // Cache-First für Bilder, Templates & statische Icons.
     event.respondWith(
-        caches.match(req).then((cached) => {
+        matchWithIgnoreSearch().then((cached) => {
             if (cached) return cached;
             return fetch(req).then((res) => {
                 if (res && res.ok) {

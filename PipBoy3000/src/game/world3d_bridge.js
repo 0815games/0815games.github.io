@@ -6,11 +6,36 @@
 
 (() => {
     let _loadPromise = null;
-    let _loadFailed = false;
     let _webglSupported = null;
     let _loading = false;
     let _holoOverride = null;
     let _vats3dOverride = null;
+    let _lastError = null;
+    let _loadTimeoutMs = 15000;
+
+    function formatDiagMsg(err) {
+        if (!err) return 'Unbekannter Fehler';
+        if (typeof err === 'string') return err;
+        return err.message || String(err);
+    }
+
+    function recordDiag(stage, err, opts = {}) {
+        const message = formatDiagMsg(err);
+        _lastError = {
+            at: new Date().toISOString(),
+            stage: String(stage || 'unknown'),
+            message
+        };
+        const line = `[World3D:${_lastError.stage}] ${message}`;
+        try {
+            if (opts.level === 'warn' && typeof console !== 'undefined' && typeof console.warn === 'function') {
+                console.warn(line);
+            } else if (typeof console !== 'undefined' && typeof console.error === 'function') {
+                console.error(line);
+            }
+        } catch (_) {}
+        return _lastError;
+    }
 
     function getVersion() {
         try {
@@ -33,14 +58,25 @@
             const testCanvas = document.createElement('canvas');
             if (!testCanvas || typeof testCanvas.getContext !== 'function') {
                 _webglSupported = false;
+                recordDiag('detectWebGL', 'canvas.getContext nicht verfügbar', { level: 'warn' });
                 return false;
             }
             const gl = testCanvas.getContext('webgl2', { failIfMajorPerformanceCaveat: false })
                 || testCanvas.getContext('webgl', { failIfMajorPerformanceCaveat: false })
                 || testCanvas.getContext('experimental-webgl', { failIfMajorPerformanceCaveat: false });
             _webglSupported = Boolean(gl);
-        } catch (_) {
+            if (gl && typeof gl.getExtension === 'function') {
+                try {
+                    const loseExt = gl.getExtension('WEBGL_lose_context');
+                    if (loseExt && typeof loseExt.loseContext === 'function') loseExt.loseContext();
+                } catch (_) {}
+            }
+            if (!_webglSupported) {
+                recordDiag('detectWebGL', 'Kein WebGL/WebGL2-Kontext verfügbar', { level: 'warn' });
+            }
+        } catch (err) {
             _webglSupported = false;
+            recordDiag('detectWebGL', err, { level: 'warn' });
         }
         return _webglSupported;
     }
@@ -64,42 +100,82 @@
         return next;
     }
 
+    function applyEngineSettings(engine) {
+        if (!engine) return;
+        if (typeof engine.setQuality === 'function' && window.World3D && typeof window.World3D.getQuality === 'function') {
+            engine.setQuality(window.World3D.getQuality());
+        }
+        if (typeof engine.setAutoQuality === 'function' && window.World3D && typeof window.World3D.isAutoQualityEnabled === 'function') {
+            engine.setAutoQuality(window.World3D.isAutoQualityEnabled());
+        }
+        if (typeof engine.setCameraPreset === 'function' && window.World3D && typeof window.World3D.getCameraPreset === 'function') {
+            engine.setCameraPreset(window.World3D.getCameraPreset(), { silent: true });
+        }
+    }
+
     function loadEngineScript() {
         if (typeof window !== 'undefined' && window.World3DEngine) {
+            applyEngineSettings(window.World3DEngine);
             return Promise.resolve(window.World3DEngine);
         }
-        if (_loadFailed) return Promise.reject(new Error('world3d.js failed earlier'));
         if (_loadPromise) return _loadPromise;
         if (typeof document === 'undefined' || !document.head) {
-            return Promise.reject(new Error('No DOM document for world3d.js'));
+            const err = new Error('No DOM document for world3d.js');
+            recordDiag('loadEngineScript:dom', err);
+            return Promise.reject(err);
         }
         _loading = true;
         _loadPromise = new Promise((resolve, reject) => {
             const script = document.createElement('script');
-            script.src = `world3d.js?v=${encodeURIComponent(getVersion())}`;
+            const src = `world3d.js?v=${encodeURIComponent(getVersion())}`;
+            script.src = src;
             script.async = true;
-            script.onload = () => {
+            let settled = false;
+            let timeoutId = null;
+
+            const cleanupScript = (removeEl) => {
+                if (timeoutId) {
+                    clearTimeout(timeoutId);
+                    timeoutId = null;
+                }
+                script.onload = null;
+                script.onerror = null;
+                if (removeEl && script.parentElement) {
+                    try { script.parentElement.removeChild(script); } catch (_) {}
+                }
+            };
+
+            const failLoad = (stage, msg) => {
+                if (settled) return;
+                settled = true;
                 _loading = false;
+                _loadPromise = null;
+                cleanupScript(true);
+                const err = new Error(msg);
+                recordDiag(stage, err);
+                reject(err);
+            };
+
+            timeoutId = setTimeout(() => {
+                failLoad('loadEngineScript:timeout', `Zeitüberschreitung (${_loadTimeoutMs} ms) beim Laden von ${src}`);
+            }, Math.max(10, Number(_loadTimeoutMs) || 15000));
+
+            script.onload = () => {
+                if (settled) return;
                 if (window.World3DEngine) {
-                    if (typeof window.World3DEngine.setQuality === 'function' && window.World3D && typeof window.World3D.getQuality === 'function') {
-                        window.World3DEngine.setQuality(window.World3D.getQuality());
-                    }
-                    if (typeof window.World3DEngine.setAutoQuality === 'function' && window.World3D && typeof window.World3D.isAutoQualityEnabled === 'function') {
-                        window.World3DEngine.setAutoQuality(window.World3D.isAutoQualityEnabled());
-                    }
-                    if (typeof window.World3DEngine.setCameraPreset === 'function' && window.World3D && typeof window.World3D.getCameraPreset === 'function') {
-                        window.World3DEngine.setCameraPreset(window.World3D.getCameraPreset(), { silent: true });
-                    }
+                    settled = true;
+                    _loading = false;
+                    _loadPromise = null;
+                    _lastError = null;
+                    cleanupScript(false);
+                    applyEngineSettings(window.World3DEngine);
                     resolve(window.World3DEngine);
                 } else {
-                    _loadFailed = true;
-                    reject(new Error('World3DEngine missing after script load'));
+                    failLoad('loadEngineScript:missing_engine', 'World3DEngine fehlt nach Laden von world3d.js');
                 }
             };
             script.onerror = () => {
-                _loading = false;
-                _loadFailed = true;
-                reject(new Error('Could not load world3d.js'));
+                failLoad('loadEngineScript:network', `Skriptfehler beim Laden von ${src}`);
             };
             document.head.appendChild(script);
         });
@@ -186,11 +262,23 @@
             if (typeof window !== 'undefined' && window.World3DEngine) {
                 return Promise.resolve(window.World3DEngine);
             }
-            return loadEngineScript().catch(() => null);
+            return loadEngineScript().catch((err) => {
+                recordDiag('preload', err, { level: 'warn' });
+                return null;
+            });
         },
 
         supportsWebGL: function() {
             return detectWebGL();
+        },
+
+        getLastError: function() {
+            return _lastError ? { ..._lastError } : null;
+        },
+
+        _setLoadTimeoutMs: function(ms) {
+            const n = Number(ms);
+            if (Number.isFinite(n) && n > 0) _loadTimeoutMs = n;
         },
 
         syncButtons: function() {
@@ -230,11 +318,15 @@
                 const engine = await loadEngineScript();
                 updateUiIndicators();
                 if (this.getMode() === '3d' && typeof Game !== 'undefined' && Game.state && Game.state.view === 'map') {
-                    if (engine && typeof engine.mount === 'function') engine.mount();
+                    if (engine && typeof engine.mount === 'function') {
+                        const mounted = engine.mount();
+                        if (!mounted) throw new Error('World3DEngine.mount() lieferte false');
+                    }
                     if (typeof Game.draw === 'function') Game.draw();
                 }
                 return '3d';
             } catch (err) {
+                recordDiag('setMode', err);
                 writeConfiguredMode('2d');
                 this.unmount();
                 updateUiIndicators();
@@ -302,21 +394,39 @@
                     if (b && b.parentElement) b.remove();
                 }
             };
+            const fallbackTo2d = (stage, err, toastMsg) => {
+                clearBadge();
+                recordDiag(stage, err);
+                writeConfiguredMode('2d');
+                this.unmount();
+                updateUiIndicators();
+                if (typeof Game !== 'undefined' && Game.state && Game.state.view === 'map') {
+                    if (typeof Game.renderStaticMap === 'function') Game.renderStaticMap();
+                    if (typeof Game.draw === 'function') Game.draw();
+                }
+                if (toastMsg && typeof UI !== 'undefined' && typeof UI.log === 'function') {
+                    UI.log(toastMsg, 'text-yellow-400');
+                }
+            };
             if (!this.isEnabled()) {
                 clearBadge();
                 this.unmount();
                 return;
             }
             if (!detectWebGL()) {
-                clearBadge();
-                writeConfiguredMode('2d');
-                this.unmount();
-                updateUiIndicators();
+                fallbackTo2d('ensureReadyForMapView:no_webgl', 'WebGL nicht unterstützt', 'ℹ️ 3D-Ansicht benötigt WebGL — bleibe bei klassischem 2D.');
                 return;
             }
             if (typeof window !== 'undefined' && window.World3DEngine) {
                 clearBadge();
-                window.World3DEngine.mount();
+                try {
+                    const mounted = window.World3DEngine.mount();
+                    if (!mounted) {
+                        fallbackTo2d('ensureReadyForMapView:mount_false', 'World3DEngine.mount() lieferte false', 'ℹ️ 3D-Karte konnte nicht initialisiert werden — auf 2D umgeschaltet.');
+                    }
+                } catch (err) {
+                    fallbackTo2d('ensureReadyForMapView:mount_error', err, 'ℹ️ 3D-Initialisierung fehlgeschlagen — auf 2D umgeschaltet.');
+                }
                 return;
             }
             if (typeof document !== 'undefined') {
@@ -334,15 +444,22 @@
                     clearBadge();
                     updateUiIndicators();
                     if (this.isEnabled() && typeof Game !== 'undefined' && Game.state && Game.state.view === 'map') {
-                        if (engine && typeof engine.mount === 'function') engine.mount();
-                        if (typeof Game.draw === 'function') Game.draw();
+                        try {
+                            if (engine && typeof engine.mount === 'function') {
+                                const mounted = engine.mount();
+                                if (!mounted) {
+                                    fallbackTo2d('ensureReadyForMapView:async_mount_false', 'World3DEngine.mount() nach Laden lieferte false', 'ℹ️ 3D-Karte konnte nicht initialisiert werden — auf 2D umgeschaltet.');
+                                    return;
+                                }
+                            }
+                            if (typeof Game.draw === 'function') Game.draw();
+                        } catch (err) {
+                            fallbackTo2d('ensureReadyForMapView:async_mount_error', err, 'ℹ️ 3D-Initialisierung fehlgeschlagen — auf 2D umgeschaltet.');
+                        }
                     }
                 })
-                .catch(() => {
-                    clearBadge();
-                    writeConfiguredMode('2d');
-                    this.unmount();
-                    updateUiIndicators();
+                .catch((err) => {
+                    fallbackTo2d('ensureReadyForMapView:load_error', err, 'ℹ️ 3D-Modul konnte nicht geladen werden — zurück zu klassischem 2D.');
                 });
         },
 
@@ -352,13 +469,24 @@
             if (!game || !game.state || game.state.view !== 'map') return false;
             try {
                 if (!window.World3DEngine.isMounted()) {
-                    window.World3DEngine.mount();
+                    const mounted = window.World3DEngine.mount();
+                    if (!mounted) {
+                        recordDiag('sync:mount_false', 'mount() in sync() lieferte false', { level: 'warn' });
+                        writeConfiguredMode('2d');
+                        this.unmount();
+                        updateUiIndicators();
+                        return false;
+                    }
                 }
                 return window.World3DEngine.sync(game, visualPos, timePhase, weatherStatus);
-            } catch (_) {
+            } catch (err) {
+                recordDiag('sync:error', err);
                 writeConfiguredMode('2d');
                 this.unmount();
                 updateUiIndicators();
+                if (typeof UI !== 'undefined' && typeof UI.log === 'function') {
+                    UI.log('ℹ️ 3D-Darstellung fehlgeschlagen — auf 2D umgeschaltet.', 'text-yellow-400');
+                }
                 return false;
             }
         },
@@ -496,7 +624,8 @@
                     if (typeof UI !== 'undefined' && typeof UI.renderWorldMap === 'function') UI.renderWorldMap();
                 }
                 return true;
-            } catch (_) {
+            } catch (err) {
+                recordDiag('setWorldMapHolo', err);
                 _holoOverride = false;
                 this.unmountWorldMap();
                 updateUiIndicators();
@@ -521,7 +650,14 @@
                 return;
             }
             if (typeof window !== 'undefined' && window.World3DEngine) {
-                window.World3DEngine.mountWorldMap();
+                try {
+                    window.World3DEngine.mountWorldMap();
+                } catch (err) {
+                    recordDiag('ensureReadyForWorldMap:mount', err);
+                    _holoOverride = false;
+                    this.unmountWorldMap();
+                    updateUiIndicators();
+                }
                 return;
             }
             loadEngineScript()
@@ -532,7 +668,8 @@
                         if (typeof UI !== 'undefined' && typeof UI.renderWorldMap === 'function') UI.renderWorldMap();
                     }
                 })
-                .catch(() => {
+                .catch((err) => {
+                    recordDiag('ensureReadyForWorldMap:load', err);
                     _holoOverride = false;
                     this.unmountWorldMap();
                     updateUiIndicators();
@@ -547,7 +684,8 @@
                     window.World3DEngine.mountWorldMap();
                 }
                 return window.World3DEngine.syncWorldMap(ui, game);
-            } catch (_) {
+            } catch (err) {
+                recordDiag('syncWorldMap', err);
                 _holoOverride = false;
                 this.unmountWorldMap();
                 updateUiIndicators();
@@ -608,7 +746,8 @@
                     if (engine && typeof engine.mountVats === 'function') engine.mountVats(enemy);
                 }
                 return true;
-            } catch (_) {
+            } catch (err) {
+                recordDiag('setVats3d', err);
                 _vats3dOverride = false;
                 this.unmountVats();
                 updateUiIndicators();
@@ -633,7 +772,14 @@
                 return;
             }
             if (typeof window !== 'undefined' && window.World3DEngine && typeof window.World3DEngine.mountVats === 'function') {
-                window.World3DEngine.mountVats(enemy);
+                try {
+                    window.World3DEngine.mountVats(enemy);
+                } catch (err) {
+                    recordDiag('ensureReadyForVats:mount', err);
+                    _vats3dOverride = false;
+                    this.unmountVats();
+                    updateUiIndicators();
+                }
                 return;
             }
             loadEngineScript()
@@ -645,7 +791,8 @@
                         if (engine && typeof engine.mountVats === 'function') engine.mountVats(curEnemy);
                     }
                 })
-                .catch(() => {
+                .catch((err) => {
+                    recordDiag('ensureReadyForVats:load', err);
                     _vats3dOverride = false;
                     this.unmountVats();
                     updateUiIndicators();
@@ -756,7 +903,8 @@
             }
             loadEngineScript()
                 .then((engine) => applyMount(engine))
-                .catch(() => {
+                .catch((err) => {
+                    recordDiag('ensureReadyForScene:load', err, { level: 'warn' });
                     hostEl.classList.add('hidden');
                     this.unmountScene();
                 });
@@ -788,7 +936,9 @@
             }
             loadEngineScript()
                 .then((engine) => applyMount(engine))
-                .catch(() => {});
+                .catch((err) => {
+                    recordDiag('ensureReadyForVault:load', err, { level: 'warn' });
+                });
         },
 
         unmountVault: function() {
@@ -838,7 +988,8 @@
             }
             loadEngineScript()
                 .then((engine) => applyMount(engine))
-                .catch(() => {
+                .catch((err) => {
+                    recordDiag('ensureReadyForPreview:load', err, { level: 'warn' });
                     hostEl.classList.add('hidden');
                     if (fallbackEl) fallbackEl.classList.remove('hidden');
                     this.unmountPreview();
