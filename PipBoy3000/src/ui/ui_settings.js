@@ -778,9 +778,9 @@ Object.assign(UI, {
                                     <span class="text-green-300 font-bold">RADIO-LAUTSTÄRKE</span>
                                     <span id="settings-radio-vol-label" class="text-cyan-300 font-mono font-bold">${radioPct}%</span>
                                 </div>
-                                <div class="flex items-center gap-3">
-                                    <input id="settings-radio-vol-range" type="range" min="0" max="100" step="5" value="${radioPct}" class="w-full accent-[#39ff14] cursor-pointer" ${s.sound ? '' : 'disabled'}>
-                                    <button type="button" id="btn-settings-radio-track" class="action-button shrink-0 text-xs px-2 py-1 border-cyan-500 text-cyan-300 max-w-[155px] truncate" title="${curTrack.name}" ${s.sound ? '' : 'disabled'}>📻 ${curTrack.name}</button>
+                                <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
+                                    <input id="settings-radio-vol-range" type="range" min="0" max="100" step="5" value="${radioPct}" class="w-full min-w-0 accent-[#39ff14] cursor-pointer" ${s.sound ? '' : 'disabled'}>
+                                    <button type="button" id="btn-settings-radio-track" class="action-button pip-setting-btn shrink-0 w-full sm:w-auto sm:max-w-[235px] border-cyan-500 text-cyan-300" title="${curTrack.name}" ${s.sound ? '' : 'disabled'}><span class="block w-full truncate text-center">📻 ${curTrack.name}</span></button>
                                 </div>
                             </div>
                         </div>
@@ -792,33 +792,33 @@ Object.assign(UI, {
                                 <div class="text-green-300 font-bold text-base tracking-wide">KARTEN-ANSICHT (2D / 3D)</div>
                                 <div id="settings-rendermode-desc" class="text-green-600 font-mono text-xs">${renderModeDesc}</div>
                                 <div class="grid grid-cols-2 gap-2">
-                                    <button type="button" data-setting-rendermode="2d" ${canSwitchRenderMode ? '' : 'disabled'} class="action-button text-xs py-1 ${s.renderMode !== '3d' ? 'border-green-400 text-[#39ff14] bg-green-950/60 font-bold' : 'border-green-800 text-green-500'} ${canSwitchRenderMode ? '' : 'opacity-50 cursor-not-allowed'}">STANDARD 2D</button>
-                                    <button type="button" data-setting-rendermode="3d" ${canSwitchRenderMode ? '' : 'disabled'} class="action-button text-xs py-1 ${s.renderMode === '3d' ? 'border-cyan-400 text-cyan-300 bg-cyan-950/50 font-bold' : 'border-cyan-800 text-cyan-500'} ${canSwitchRenderMode ? '' : 'opacity-50 cursor-not-allowed'}">EXPERIMENTELLES 3D (BETA)</button>
+                                    <button type="button" data-setting-rendermode="2d" ${canSwitchRenderMode ? '' : 'disabled'} class="action-button pip-setting-btn ${s.renderMode !== '3d' ? 'border-green-400 text-[#39ff14] bg-green-950/60 font-bold' : 'border-green-800 text-green-500'} ${canSwitchRenderMode ? '' : 'opacity-50 cursor-not-allowed'}">STANDARD 2D</button>
+                                    <button type="button" data-setting-rendermode="3d" ${canSwitchRenderMode ? '' : 'disabled'} class="action-button pip-setting-btn ${s.renderMode === '3d' ? 'border-cyan-400 text-cyan-300 bg-cyan-950/50 font-bold' : 'border-cyan-800 text-cyan-500'} ${canSwitchRenderMode ? '' : 'opacity-50 cursor-not-allowed'}">EXPERIMENTELLES 3D (BETA)</button>
                                 </div>
                             </div>
                             <div class="pip-card flex flex-col gap-2 p-3">
                                 <div class="text-green-300 font-bold text-base tracking-wide">3D-GRAFIKQUALITÄT</div>
                                 <div class="text-green-600 font-mono text-xs">Steuert Schatten, Auflösung und Partikeldichte (sofort aktiv, ohne Neustart).</div>
-                                <div class="grid grid-cols-3 gap-2">
-                                    <button type="button" data-setting-quality3d="low" class="action-button text-xs py-1 ${s.quality3d === 'low' ? 'border-green-400 text-[#39ff14] bg-green-950/60 font-bold' : 'border-green-800 text-green-500'}">LEISTUNG</button>
-                                    <button type="button" data-setting-quality3d="medium" class="action-button text-xs py-1 ${(s.quality3d || 'medium') === 'medium' ? 'border-cyan-400 text-cyan-300 bg-cyan-950/50 font-bold' : 'border-cyan-800 text-cyan-500'}">AUSGEWOGEN</button>
-                                    <button type="button" data-setting-quality3d="high" class="action-button text-xs py-1 ${s.quality3d === 'high' ? 'border-yellow-400 text-yellow-300 bg-yellow-950/50 font-bold' : 'border-yellow-800 text-yellow-500'}">ULTRA</button>
+                                <div class="grid grid-cols-3 gap-1.5 sm:gap-2">
+                                    <button type="button" data-setting-quality3d="low" class="action-button pip-setting-btn ${s.quality3d === 'low' ? 'border-green-400 text-[#39ff14] bg-green-950/60 font-bold' : 'border-green-800 text-green-500'}">LEISTUNG</button>
+                                    <button type="button" data-setting-quality3d="medium" class="action-button pip-setting-btn ${(s.quality3d || 'medium') === 'medium' ? 'border-cyan-400 text-cyan-300 bg-cyan-950/50 font-bold' : 'border-cyan-800 text-cyan-500'}">AUSGEWOGEN</button>
+                                    <button type="button" data-setting-quality3d="high" class="action-button pip-setting-btn ${s.quality3d === 'high' ? 'border-yellow-400 text-yellow-300 bg-yellow-950/50 font-bold' : 'border-yellow-800 text-yellow-500'}">ULTRA</button>
                                 </div>
-                                <button type="button" data-setting-autoquality3d="1" class="action-button text-xs py-1 mt-1 ${s.autoQuality3d !== false ? 'border-green-400 text-[#39ff14] bg-green-950/60 font-bold' : 'border-green-800 text-green-500'}">AUTO-FPS-SKALIERUNG & LOD: ${s.autoQuality3d !== false ? 'AKTIV' : 'AUS'}</button>
+                                <button type="button" data-setting-autoquality3d="1" class="action-button pip-setting-btn mt-1 ${s.autoQuality3d !== false ? 'border-green-400 text-[#39ff14] bg-green-950/60 font-bold' : 'border-green-800 text-green-500'}">AUTO-FPS-SKALIERUNG & LOD: ${s.autoQuality3d !== false ? 'AKTIV' : 'AUS'}</button>
                                 <div class="text-green-600 font-mono text-[11px] pt-1 border-t border-green-900/50">3D-Kameramodus auf der Sektorkarte (Taste V):</div>
-                                <div class="grid grid-cols-3 gap-2">
-                                    <button type="button" data-setting-cam3d="iso" class="action-button text-xs py-1 ${(s.camera3dPreset || 'iso') === 'iso' ? 'border-green-400 text-[#39ff14] bg-green-950/60 font-bold' : 'border-green-800 text-green-500'}">ISOMETRISCH</button>
-                                    <button type="button" data-setting-cam3d="chase" class="action-button text-xs py-1 ${s.camera3dPreset === 'chase' ? 'border-cyan-400 text-cyan-300 bg-cyan-950/50 font-bold' : 'border-cyan-800 text-cyan-500'}">VERFOLGER</button>
-                                    <button type="button" data-setting-cam3d="top" class="action-button text-xs py-1 ${s.camera3dPreset === 'top' ? 'border-yellow-400 text-yellow-300 bg-yellow-950/50 font-bold' : 'border-yellow-800 text-yellow-500'}">TAKTIK</button>
+                                <div class="grid grid-cols-3 gap-1.5 sm:gap-2">
+                                    <button type="button" data-setting-cam3d="iso" class="action-button pip-setting-btn ${(s.camera3dPreset || 'iso') === 'iso' ? 'border-green-400 text-[#39ff14] bg-green-950/60 font-bold' : 'border-green-800 text-green-500'}">ISOMETRISCH</button>
+                                    <button type="button" data-setting-cam3d="chase" class="action-button pip-setting-btn ${s.camera3dPreset === 'chase' ? 'border-cyan-400 text-cyan-300 bg-cyan-950/50 font-bold' : 'border-cyan-800 text-cyan-500'}">VERFOLGER</button>
+                                    <button type="button" data-setting-cam3d="top" class="action-button pip-setting-btn ${s.camera3dPreset === 'top' ? 'border-yellow-400 text-yellow-300 bg-yellow-950/50 font-bold' : 'border-yellow-800 text-yellow-500'}">TAKTIK</button>
                                 </div>
                             </div>
                             <div class="pip-card flex flex-col gap-2 p-3">
                                 <div class="text-green-300 font-bold text-base tracking-wide">PHOSPHOR-FARBSCHEMA</div>
                                 <div class="text-green-600 font-mono text-xs">Wähle die klassische Röhrenfarbe deines Pip-Boy.</div>
-                                <div class="grid grid-cols-3 gap-2">
-                                    <button type="button" data-setting-theme="green" class="action-button text-xs py-1 ${s.pipTheme === 'green' ? 'border-green-400 text-[#39ff14] bg-green-950/60 font-bold' : 'border-green-800 text-green-500'}">VAULT-GRÜN</button>
-                                    <button type="button" data-setting-theme="amber" class="action-button text-xs py-1 ${s.pipTheme === 'amber' ? 'border-yellow-400 text-yellow-300 bg-yellow-950/50 font-bold' : 'border-yellow-800 text-yellow-500'}">MOJAVE-AMBER</button>
-                                    <button type="button" data-setting-theme="cyan" class="action-button text-xs py-1 ${s.pipTheme === 'cyan' ? 'border-cyan-400 text-cyan-300 bg-cyan-950/50 font-bold' : 'border-cyan-800 text-cyan-500'}">VAULT-CYAN</button>
+                                <div class="grid grid-cols-3 gap-1.5 sm:gap-2">
+                                    <button type="button" data-setting-theme="green" class="action-button pip-setting-btn ${s.pipTheme === 'green' ? 'border-green-400 text-[#39ff14] bg-green-950/60 font-bold' : 'border-green-800 text-green-500'}">VAULT-GRÜN</button>
+                                    <button type="button" data-setting-theme="amber" class="action-button pip-setting-btn ${s.pipTheme === 'amber' ? 'border-yellow-400 text-yellow-300 bg-yellow-950/50 font-bold' : 'border-yellow-800 text-yellow-500'}">MOJAVE-AMBER</button>
+                                    <button type="button" data-setting-theme="cyan" class="action-button pip-setting-btn ${s.pipTheme === 'cyan' ? 'border-cyan-400 text-cyan-300 bg-cyan-950/50 font-bold' : 'border-cyan-800 text-cyan-500'}">VAULT-CYAN</button>
                                 </div>
                             </div>
                             ${row('particles', 'PARTIKEL & WETTER', 'Asche, Regen, Rad-Stürme und Treffer-Funken.', s.particles)}
@@ -835,10 +835,10 @@ Object.assign(UI, {
                             <div class="pip-card flex flex-col gap-2 p-3">
                                 <div class="text-green-300 font-bold text-base tracking-wide">SCHRIFTGRÖSSE</div>
                                 <div class="text-green-600 font-mono text-xs">Skaliert Texte und Menüs für bessere Lesbarkeit.</div>
-                                <div class="grid grid-cols-3 gap-2">
-                                    <button type="button" data-setting-fontsize="normal" class="action-button text-xs py-1 ${s.fontSize === 'normal' ? 'border-green-400 text-[#39ff14] bg-green-950/60 font-bold' : 'border-green-800 text-green-500'}">NORMAL</button>
-                                    <button type="button" data-setting-fontsize="large" class="action-button text-xs py-1 ${s.fontSize === 'large' ? 'border-green-400 text-[#39ff14] bg-green-950/60 font-bold' : 'border-green-800 text-green-500'}">GROSS (+12%)</button>
-                                    <button type="button" data-setting-fontsize="xlarge" class="action-button text-xs py-1 ${s.fontSize === 'xlarge' ? 'border-green-400 text-[#39ff14] bg-green-950/60 font-bold' : 'border-green-800 text-green-500'}">EXTRA (+24%)</button>
+                                <div class="grid grid-cols-3 gap-1.5 sm:gap-2">
+                                    <button type="button" data-setting-fontsize="normal" class="action-button pip-setting-btn ${s.fontSize === 'normal' ? 'border-green-400 text-[#39ff14] bg-green-950/60 font-bold' : 'border-green-800 text-green-500'}">NORMAL</button>
+                                    <button type="button" data-setting-fontsize="large" class="action-button pip-setting-btn ${s.fontSize === 'large' ? 'border-green-400 text-[#39ff14] bg-green-950/60 font-bold' : 'border-green-800 text-green-500'}">GROSS (+12%)</button>
+                                    <button type="button" data-setting-fontsize="xlarge" class="action-button pip-setting-btn ${s.fontSize === 'xlarge' ? 'border-green-400 text-[#39ff14] bg-green-950/60 font-bold' : 'border-green-800 text-green-500'}">EXTRA (+24%)</button>
                                 </div>
                             </div>
                             ${row('highContrast', 'HOHER KONTRAST', 'Verstärkt Rahmen, Texthelligkeit und Fokus-Markierungen.', s.highContrast)}
@@ -849,16 +849,16 @@ Object.assign(UI, {
                         <div class="pip-card flex flex-col gap-2 p-3">
                             <div class="text-green-600 font-mono text-xs">Sichere deinen Spielstand lokal als JSON-Datei oder stelle ein Backup wieder her.</div>
                             <div class="grid grid-cols-2 gap-2">
-                                <button type="button" id="btn-save-export" class="action-button text-xs py-1.5 border-cyan-500 text-cyan-300 font-bold">💾 EXPORTIEREN</button>
-                                <button type="button" id="btn-save-import" class="action-button text-xs py-1.5 border-yellow-500 text-yellow-300 font-bold">📂 IMPORTIEREN</button>
+                                <button type="button" id="btn-save-export" class="action-button pip-setting-btn border-cyan-500 text-cyan-300 font-bold">💾 EXPORTIEREN</button>
+                                <button type="button" id="btn-save-import" class="action-button pip-setting-btn border-yellow-500 text-yellow-300 font-bold">📂 IMPORTIEREN</button>
                             </div>
                             <input id="input-save-import" type="file" accept="application/json,.json" class="hidden" aria-label="Spielstand-JSON importieren">
                         </div>
                     </div>
                 </div>
                 <div class="flex gap-2 mt-4 pt-3 border-t border-green-900/60 shrink-0">
-                    <button type="button" id="btn-settings-reset" class="action-button flex-1 text-yellow-400 border-yellow-600 text-sm">STANDARD</button>
-                    <button type="button" id="btn-settings-close" class="action-button flex-1 border-red-500 text-red-400 text-sm">SCHLIESSEN (ESC)</button>
+                    <button type="button" id="btn-settings-reset" class="action-button pip-setting-btn flex-1 text-yellow-400 border-yellow-600">STANDARD</button>
+                    <button type="button" id="btn-settings-close" class="action-button pip-setting-btn flex-1 border-red-500 text-red-400">SCHLIESSEN (ESC)</button>
                 </div>
             `;
 

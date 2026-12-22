@@ -375,7 +375,10 @@ export function createBloomComposer(renderer, scene, camera, opts = {}) {
             magFilter: THREE.LinearFilter,
             format: THREE.RGBAFormat
         };
-        const hdrOpts = THREE.HalfFloatType ? { ...rtOpts, type: THREE.HalfFloatType } : rtOpts;
+        const uaStr = typeof navigator !== 'undefined' ? String(navigator.userAgent || '') : '';
+        const isSafari = /Safari/i.test(uaStr) && !/Chrome|Chromium|CriOS|Edg|OPR|Firefox|FxiOS|Android/i.test(uaStr);
+        // Safari WebGL2 / iOS Metal rendert bei HalfFloatType-Targets ohne EXT_color_buffer_half_float oft still schwarz.
+        const hdrOpts = (THREE.HalfFloatType && !isSafari) ? { ...rtOpts, type: THREE.HalfFloatType } : rtOpts;
 
         const rtScene = new THREE.WebGLRenderTarget(w, h, hdrOpts);
         const bw = Math.max(32, Math.floor(w / 2));

@@ -102,12 +102,13 @@ window.Game = {
             }
         }
         
-        if (keepLoop && this.loopId) {
+        if (keepLoop && (this.loopId || this._drawYieldTimer)) {
             this._lastDrawAt = 0;
             this._lastDrawDurationMs = 0;
             return;
         }
         if(this.loopId) cancelAnimationFrame(this.loopId); 
+        if(this._drawYieldTimer) { clearTimeout(this._drawYieldTimer); this._drawYieldTimer = null; }
         this._lastDrawAt = 0;
         this._lastDrawDurationMs = 0;
         this.drawLoop(); 
@@ -171,9 +172,21 @@ window.Game = {
                     this._lastDrawDurationMs = Math.max(0, drawEnd - drawStart);
                 }
             }
-            this.loopId = requestAnimationFrame(() => this.drawLoop());
+            if (this._lastDrawDurationMs > 50 && typeof setTimeout === 'function') {
+                const yieldMs = Math.min(180, Math.max(24, Math.round(this._lastDrawDurationMs * 0.6)));
+                this.loopId = null;
+                this._drawYieldTimer = setTimeout(() => {
+                    this._drawYieldTimer = null;
+                    if (this.state && this.state.view === 'map' && !this.state.isGameOver) {
+                        this.loopId = requestAnimationFrame(() => this.drawLoop());
+                    }
+                }, yieldMs);
+            } else {
+                this.loopId = requestAnimationFrame(() => this.drawLoop());
+            }
         } else {
             this.loopId = null;
+            if (this._drawYieldTimer) { clearTimeout(this._drawYieldTimer); this._drawYieldTimer = null; }
         }
     },
 

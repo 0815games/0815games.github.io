@@ -1187,6 +1187,21 @@ body[data-pip-theme="cyan"] .action-button:focus-visible {
 .action-button:active { transform: scale(0.95); }
 .action-button:disabled { opacity: 0.5; cursor: not-allowed; filter: grayscale(100%); }
 
+/* Kompakte System-Einstellungs-Buttons: verhindern Abschneiden bei 2/3-Spalten und schmalen Mobilscreens */
+.action-button.pip-setting-btn {
+    padding: 6px 6px;
+    min-height: 2.35rem;
+    margin: 0;
+    font-size: clamp(0.88rem, 2.7vw, 1.05rem);
+    line-height: 1.15;
+    letter-spacing: 0.02em;
+    min-width: 0;
+    max-width: 100%;
+    white-space: normal;
+    word-break: break-word;
+    text-align: center;
+}
+
 .header-btn { padding: 5px 15px; font-size: 1.25rem; display: flex; align-items: center; justify-content: center; border: 2px solid var(--pip-green); background: rgba(0, 20, 0, 0.8); color: var(--pip-green); text-transform: uppercase; font-weight: bold; min-width: 100px; transition: all 0.2s; }
 .header-btn:hover { background-color: var(--pip-green); color: black; }
 

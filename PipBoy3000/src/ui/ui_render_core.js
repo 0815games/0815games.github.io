@@ -483,17 +483,34 @@ Object.assign(UI, {
             return 'minigame';
         }
         if (Game.state.inDialog) {
-            const dlg = typeof document !== 'undefined' ? document.getElementById('ui-dialog-overlay') : null;
-            const manual = typeof document !== 'undefined' ? document.getElementById('manual-overlay') : null;
-            const patch = typeof document !== 'undefined' ? document.getElementById('patch-notes-overlay') : null;
-            const bug = typeof document !== 'undefined' ? document.getElementById('bug-report-overlay') : null;
+            const doc = typeof document !== 'undefined' ? document : null;
+            const dlg = doc ? doc.getElementById('ui-dialog-overlay') : null;
+            const inlineDlg = doc ? doc.getElementById('dialog-overlay') : null;
+            const manual = doc ? doc.getElementById('manual-overlay') : null;
+            const patch = doc ? doc.getElementById('patch-notes-overlay') : null;
+            const bug = doc ? doc.getElementById('bug-report-overlay') : null;
+            const navDlg = doc ? doc.getElementById('nav-eingabe') : null;
+            const poiDlg = doc ? doc.getElementById('worldmap-poi-overlay') : null;
+            const playerDlg = doc ? doc.getElementById('player-list-overlay') : null;
+            const sysDlg = doc ? doc.querySelector('.pip-system-dialog-layer, #pip-dialog-overlay') : null;
             const isSystemSubwindow = Boolean(
                 (dlg && dlg.style.display !== 'none' && dlg.dataset && dlg.dataset.menuSubwindow === '1') ||
                 (manual && !manual.classList.contains('hidden') && manual.style.display !== 'none') ||
                 (patch && !patch.classList.contains('hidden') && patch.style.display !== 'none') ||
                 bug
             );
-            if (!isSystemSubwindow) return 'dialog';
+            if (!isSystemSubwindow) {
+                const hasVisibleDialog = Boolean(
+                    !doc ||
+                    (dlg && dlg.style.display !== 'none') ||
+                    (inlineDlg && inlineDlg.style.display !== 'none' && inlineDlg.innerHTML.trim() !== '') ||
+                    (navDlg && !navDlg.classList.contains('hidden') && navDlg.style.display !== 'none') ||
+                    (poiDlg && !poiDlg.classList.contains('hidden') && poiDlg.style.display !== 'none') ||
+                    (playerDlg && !playerDlg.classList.contains('hidden') && playerDlg.style.display !== 'none') ||
+                    sysDlg
+                );
+                if (hasVisibleDialog) return 'dialog';
+            }
         }
         if (Game.state.isGameOver || Game.state.view === 'dead') return 'dead';
         return null;
@@ -649,7 +666,9 @@ Object.assign(UI, {
             if (typeof html !== 'string') {
                 let pending = _templateInflight.get(cacheKey);
                 if (!pending) {
-                    pending = fetch(path).then(async (res) => {
+                    const ac = typeof AbortController === 'function' ? new AbortController() : null;
+                    const fetchTimer = ac ? setTimeout(() => { try { ac.abort(); } catch (_) {} }, 8000) : null;
+                    pending = fetch(path, ac ? { signal: ac.signal } : undefined).then(async (res) => {
                         if (!res || !res.ok) throw new Error(`View '${name}' not found`);
                         const txt = await res.text();
                         if (typeof txt === 'string' && txt.length > 0) {
@@ -657,6 +676,7 @@ Object.assign(UI, {
                         }
                         return txt;
                     }).finally(() => {
+                        if (fetchTimer) clearTimeout(fetchTimer);
                         _templateInflight.delete(cacheKey);
                     });
                     _templateInflight.set(cacheKey, pending);
@@ -773,7 +793,7 @@ Object.assign(UI, {
             ? 'Tippe auf ein <strong class="text-[#39ff14]">3D-Feld</strong> zum Hinlaufen · Ziehe über die Karte zum <strong class="text-[#39ff14]">Kamera-Drehen</strong> · Zwei Finger zum <strong class="text-[#39ff14]">Zoomen</strong>.<span class="block text-xs text-green-400/90 mt-2">(Joystick im 3D-Modus: Im Log gedrückt halten · Im 2D-Modus direkt auf der Karte.)</span>'
             : 'Tippe und halte IRGENDWO auf dem Hauptschirm (auch im Log), um den Touch-Joystick zu aktivieren, oder tippe kurz auf ein Feld zum Hinlaufen.';
         const hintHTML = `
-            <div id="mobile-hint" class="absolute inset-0 z-[100] flex flex-col justify-center items-center bg-black/88 pointer-events-auto opacity-0 transition-opacity duration-500" onclick="this.style.opacity='0'; setTimeout(() => this.remove(), 500)">
+            <div id="mobile-hint" class="absolute inset-0 z-[100] flex flex-col justify-center items-center bg-black/88 pointer-events-auto opacity-0 transition-opacity duration-500" onclick="this.style.pointerEvents='none'; this.style.opacity='0'; setTimeout(() => this.remove(), 500)">
                 <div class="border-2 border-[#39ff14] bg-black p-6 text-center shadow-[0_0_20px_#39ff14] max-w-sm mx-4">
                     <div class="text-5xl mb-4 animate-bounce">👆</div>
                     <h2 class="text-2xl font-bold text-[#39ff14] mb-2 tracking-widest border-b border-[#39ff14] pb-2">${title}</h2>

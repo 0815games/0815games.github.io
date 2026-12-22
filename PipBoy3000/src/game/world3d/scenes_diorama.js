@@ -18,6 +18,14 @@ export function isSafariWebKit() {
     return /Safari/i.test(ua) && !/Chrome|Chromium|CriOS|Edg|OPR|Firefox|FxiOS|Android/i.test(ua);
 }
 
+export function isMobileSafari() {
+    if (!isSafariWebKit()) return false;
+    const ua = String(navigator.userAgent || '');
+    if (/iPhone|iPad|iPod/i.test(ua)) return true;
+    const touchPts = typeof navigator.maxTouchPoints === 'number' ? navigator.maxTouchPoints : 0;
+    return touchPts > 1 && /Macintosh/i.test(ua);
+}
+
 export function resolveQualitySetting(tier) {
     let q = tier;
     if (!q && typeof window !== 'undefined') {
@@ -48,16 +56,19 @@ export function resolveQualitySetting(tier) {
 
 export function createSceneWebGLRenderer(canvas = null, quality = null) {
     const q = resolveQualitySetting(quality);
+    const mobileSafari = isMobileSafari();
+    const shadowsOn = mobileSafari ? (q.tier === 'high' && q.shadowsEnabled) : q.shadowsEnabled;
+    const pxCap = mobileSafari ? Math.min(q.pixelRatioCap, q.tier === 'high' ? 1.35 : 1.05) : q.pixelRatioCap;
     const opts = {
-        antialias: q.tier !== 'low',
+        antialias: !mobileSafari && q.tier !== 'low',
         powerPreference: 'high-performance',
         alpha: false,
         preserveDrawingBuffer: true
     };
     if (canvas) opts.canvas = canvas;
     const r = new THREE.WebGLRenderer(opts);
-    r.setPixelRatio(Math.min(typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1, q.pixelRatioCap));
-    r.shadowMap.enabled = q.shadowsEnabled;
+    r.setPixelRatio(Math.min(typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1, pxCap));
+    r.shadowMap.enabled = shadowsOn;
     r.shadowMap.type = THREE.PCFShadowMap;
     if ('outputColorSpace' in r && THREE.SRGBColorSpace) {
         r.outputColorSpace = THREE.SRGBColorSpace;
