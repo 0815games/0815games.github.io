@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { getBiomePalette, createVaultNumberTexture, createHazardStripeTexture } from './palette.js';
 import { buildPlayerGroup, buildCompanionGroup, buildWandererGroup } from './characters.js';
-import { getPbrSurfaceMaps, applyTerrainDetailShader, applyFoliageWindShader } from './gfx_pipeline.js';
+import { getPbrSurfaceMaps, applyTerrainDetailShader, applyFoliageWindShader, applyWaterWaveShader } from './gfx_pipeline.js';
 
 function tagTownInteractive(obj, action, label) {
     if (!obj) return obj;
@@ -1148,9 +1148,21 @@ export function buildTownSceneContent(root, opts = {}, state = null) {
         // 6) STADT-SPEZIFISCHES ZENTRUM
         if (isArroyo) {
             // Oasen-Quelle & Hydroponik-Kuppel
+            const poolMat = new THREE.MeshStandardMaterial({
+                color: 0x0ea5e9,
+                emissive: 0x0369a1,
+                emissiveIntensity: 0.55,
+                bumpMap: pbrTownMaps.waterWaveBump,
+                bumpScale: 0.024,
+                roughness: 0.18,
+                metalness: 0.15,
+                transparent: true,
+                opacity: 0.9
+            });
+            applyWaterWaveShader(poolMat);
             const pool = new THREE.Mesh(
                 new THREE.CylinderGeometry(1.05, 1.05, 0.14, 14),
-                new THREE.MeshStandardMaterial({ color: 0x0ea5e9, emissive: 0x0369a1, emissiveIntensity: 0.55, roughness: 0.2, transparent: true, opacity: 0.9 })
+                poolMat
             );
             pool.position.set(0, 0.04, 0.25);
             tagTownInteractive(pool, 'town_square', 'STADTPLATZ & OASE');

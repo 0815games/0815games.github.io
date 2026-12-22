@@ -32,6 +32,16 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.47',
+    datum: '2026-11-24',
+    title: '3D-Dungeon-, Item- & Kampf-Feinschliff: PBR-Architektur, Wellen-Oase & V.A.T.S.-Rauch',
+    punkte: [
+      'Dungeon- & Waffen-PBR-Relief (`src/game/world3d/dungeon_props.js`, `src/game/world3d/preview_models.js`): Dungeon-Schleusen, Torbögen, Kisten sowie alle 3D-Waffen- & Biometrie-Vorschaumodelle nutzen jetzt `metalBump`, `masonryBump` und `woodBump` samt Terrain-Detailshader auf den Podesten.',
+      'Animierte Oasenquelle in New Arroyo (`src/game/world3d/scenes_diorama.js`, `src/game/world3d_engine.js`): Das Stadtplatz-Oasenbecken von New Arroyo schimmert und wellt sich per `applyWaterWaveShader` in Echtzeit.',
+      'V.A.T.S.-Kontakt-Schatten, Treffer-Rauch & Heil-/Begleiter-Bloom (`src/game/world3d_engine.js`): Kämpfer und Gegner stehen im 3D-V.A.T.S. auf weichen Kontakt-Schatten; Treffer erzeugen zusätzlichen Rauch/Debris und auch Stimpak-Heilung sowie Begleiter-Crits lösen passende Bloom-Lichtblitze aus.'
+    ]
+  },
+  {
     version: '15.46',
     datum: '2026-11-24',
     title: '3D-Himmel- & Holo-Shader: Atmosphärische Sky-Dome, WorldMap-Scan-Grid & Regen-Platschringe',
@@ -393,7 +403,7 @@ window.GameData.RELEASED_PATCHES = [
     punkte: [
       'Kein Schwarzbild mehr nach Kampf-Reload (`src/game/game_core.js`, `src/ui/ui_render_core.js`, `src/game/game_combat.js`): Lädt ein Spielstand mit aktivem Kampf (`view === \'combat\'` und lebendem Gegner), stellt `Game.init()` den Kampf direkt im `#view-container` wieder her statt in `UI.isCombatLocked(\'map\')` hängen zu bleiben; defekte Kampfstände ohne Gegner oder bei gescheitertem Template-Load fallen sauber auf die Karte zurück.',
       'Leer-Container-Schutz in `UI.switchView` & Abbruch-Cleanup in `Combat.start`: Blockiert ein laufender Kampf den Wechsel zu einer anderen Ansicht bei leerem `#view-container`, wird automatisch die Kampf-Ansicht nachgeladen; schlägt der Kampf-Template-Aufruf fehl, wird der Kampf-Lock wieder zurückgesetzt.',
-      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.46`, `app.css?v=15.46`, `app.js?v=15.46` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
+      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.47`, `app.css?v=15.47`, `app.js?v=15.47` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
     ]
   },
   {

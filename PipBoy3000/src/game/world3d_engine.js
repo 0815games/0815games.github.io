@@ -6187,6 +6187,12 @@ class World3DController {
                 this.vats.stageGroup.remove(this.vats.enemyGroup);
             }
             const built = this._buildVatsEnemyModel(enemy);
+            if (!built.group.userData.contactShadow) {
+                const cs = createContactShadowMesh(0.56, 0.36);
+                cs.position.y = -0.74;
+                built.group.add(cs);
+                built.group.userData.contactShadow = cs;
+            }
             this.vats.enemyGroup = built.group;
             this.vats.partMap = built.partMap;
             this.vats.stageGroup.add(built.group);
@@ -6216,6 +6222,12 @@ class World3DController {
             pg.scale.setScalar(1.08);
             pg.position.set(-0.92, -0.82, 1.05);
             pg.rotation.y = -0.72;
+            if (!pg.userData.contactShadow) {
+                const pcs = createContactShadowMesh(0.42, 0.32);
+                pcs.position.y = 0.02;
+                pg.add(pcs);
+                pg.userData.contactShadow = pcs;
+            }
             v.stageGroup.add(pg);
             v.duelPlayerGroup = pg;
             v.duelCompanionGroup = null;
@@ -6295,6 +6307,9 @@ class World3DController {
             if (v.fxLight.position && typeof v.fxLight.position.set === 'function') v.fxLight.position.set(-0.92, -0.25, 1.05);
             v.fxLight.intensity = 2.8;
         }
+        if (v.bloomComposer && typeof v.bloomComposer.triggerFlash === 'function') {
+            v.bloomComposer.triggerFlash(0x39ff14, 0.16);
+        }
         return true;
     }
 
@@ -6332,6 +6347,9 @@ class World3DController {
             v.fxLight.intensity = isCrit ? 3.8 : 2.6;
         }
         v.hitShake = Math.max(v.hitShake || 0, isCrit ? 0.75 : 0.4);
+        if (v.bloomComposer && typeof v.bloomComposer.triggerFlash === 'function') {
+            v.bloomComposer.triggerFlash(isCrit ? 0xfacc15 : 0x22d3ee, isCrit ? 0.24 : 0.12);
+        }
         return true;
     }
 
@@ -6639,6 +6657,9 @@ class World3DController {
                 : (kind === 'emp' ? 0x22d3ee
                 : (kind === 'flame' ? 0xf97316 : 0xef4444))));
             this._spawnVatsBurst(targetPt, burstCol, outcome === 'crit' ? 14 : (outcome === 'miss' ? 5 : 9), outcome === 'crit' ? 0.075 : 0.055, kind === 'flame');
+            if (outcome !== 'miss') {
+                this._spawnVatsBurst(targetPt, 0x64748b, outcome === 'crit' ? 6 : 3, 0.032, true);
+            }
             if (outcome === 'crit' || kind === 'emp' || kind === 'plasma') {
                 this._spawnVatsShockwave(targetPt, burstCol, outcome === 'crit' ? 1.35 : 0.85);
             }
@@ -7420,6 +7441,7 @@ class World3DController {
             s.ambientDust.rotation.y = t * 0.00018;
         }
         FOLIAGE_WIND_UNIFORMS.uTime.value = t * 0.001;
+        WATER_SHADER_TIME.value = t * 0.001;
         s.lookTarget.lerp(s.desiredLook, 0.12);
         const yaw = s.orbitYawOffset + Math.sin(t * 0.00035) * 0.07;
         const cosY = Math.cos(yaw);

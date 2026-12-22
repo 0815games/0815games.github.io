@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { getArmorColors, createTerminalCrtTexture, createCircuitBoardTexture, createHazardStripeTexture } from './palette.js';
 import { buildPlayerGroup, buildCompanionGroup, buildWandererGroup } from './characters.js';
 import { tryAttachOptionalGlb } from './asset_loader.js';
+import { getPbrSurfaceMaps, applyTerrainDetailShader } from './gfx_pipeline.js';
 
 function disposeGroup(group) {
     if (!group) return;
@@ -43,10 +44,20 @@ export function buildCharPreviewContent(root, opts = {}, state = null) {
     const turntable = new THREE.Group();
     root.add(turntable);
 
+    const pbr = getPbrSurfaceMaps();
     // Biometrie-Podest
+    const baseMat = new THREE.MeshStandardMaterial({
+        color: 0x0b1f10,
+        bumpMap: pbr.masonryBump,
+        bumpScale: 0.028,
+        roughness: 0.75,
+        metalness: 0.25,
+        flatShading: true
+    });
+    applyTerrainDetailShader(baseMat);
     const base = new THREE.Mesh(
         new THREE.CylinderGeometry(1.15, 1.32, 0.22, 16),
-        new THREE.MeshStandardMaterial({ color: 0x0b1f10, roughness: 0.75, metalness: 0.25, flatShading: true })
+        baseMat
     );
     base.position.y = -0.11;
     base.receiveShadow = true;
@@ -102,9 +113,10 @@ function buildWeaponMesh(itemDef, invItem, accentCol) {
     const upg = Number(invItem?.upgradeLevel || invItem?.props?.upgradeLevel || 0);
     const modCount = Number(invItem?.props?.modCount || 0);
 
-    const metalDark = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.65, roughness: 0.35, flatShading: true });
-    const metalLight = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.72, roughness: 0.3, flatShading: true });
-    const woodMat = new THREE.MeshStandardMaterial({ color: 0x7c3f1c, roughness: 0.8, flatShading: true });
+    const pbr = getPbrSurfaceMaps();
+    const metalDark = new THREE.MeshStandardMaterial({ color: 0x334155, bumpMap: pbr.metalBump, bumpScale: 0.022, metalness: 0.65, roughness: 0.35, flatShading: true });
+    const metalLight = new THREE.MeshStandardMaterial({ color: 0x94a3b8, bumpMap: pbr.metalBump, bumpScale: 0.022, metalness: 0.72, roughness: 0.3, flatShading: true });
+    const woodMat = new THREE.MeshStandardMaterial({ color: 0x7c3f1c, bumpMap: pbr.woodBump, bumpScale: 0.025, roughness: 0.8, flatShading: true });
     const isEnergy = id.includes('laser') || id.includes('plasma') || id.includes('gauss') || id.includes('alien') || id.includes('tesla') || id.includes('cryo');
     const isHeavy = id.includes('minigun') || id.includes('launcher') || id.includes('flamer') || id.includes('fatman') || id.includes('gatling');
     const isMelee = !itemDef?.ammoType && (id.includes('knife') || id.includes('sword') || id.includes('machete') || id.includes('bat') || id.includes('hammer') || id.includes('sledge') || id.includes('club') || id.includes('blade') || id.includes('fist') || id.includes('ripper') || id.includes('chainsaw') || id.includes('axe') || id.includes('wrench') || id.includes('iron') || id.includes('pin') || id.includes('knuckle') || id.includes('gauntlet') || id.includes('shishkebab') || id.includes('spear') || (!id.includes('gun') && !id.includes('pistol') && !id.includes('rifle') && !isEnergy));
