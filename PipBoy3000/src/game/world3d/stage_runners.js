@@ -108,7 +108,10 @@ export function unmountVaultStage(v, sharedSet = null) {
     if (typeof window !== 'undefined') window.removeEventListener('resize', v.boundResize);
     const disposed = v.scene ? disposeObjectTree(v.scene, sharedSet) : 0;
     if (v.renderer) {
-        try { v.renderer.dispose(); } catch (_) {}
+        const r = v.renderer;
+        v.renderer = null;
+        try { if (typeof r.forceContextLoss === 'function') r.forceContextLoss(); } catch (_) {}
+        try { r.dispose(); } catch (_) {}
     }
     const c = typeof document !== 'undefined' ? document.getElementById('vault-3d-canvas') : null;
     if (c && c.parentElement) c.parentElement.removeChild(c);
@@ -217,7 +220,10 @@ export function unmountPreviewStage(p, sharedSet = null) {
     }
     const disposed = p.scene ? disposeObjectTree(p.scene, sharedSet) : 0;
     if (p.renderer) {
-        try { p.renderer.dispose(); } catch (_) {}
+        const r = p.renderer;
+        p.renderer = null;
+        try { if (typeof r.forceContextLoss === 'function') r.forceContextLoss(); } catch (_) {}
+        try { r.dispose(); } catch (_) {}
     }
     if (p.container) {
         try { p.container.innerHTML = ''; } catch (_) {}

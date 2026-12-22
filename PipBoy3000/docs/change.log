@@ -20,6 +20,11 @@
 
 # CHANGELOG
 
+## v15.54 (Bugfix: Zuverlässigeres 3D-Laden auf iOS Safari, Service-Worker-Sync & WebGL-Kontextschutz, 2026-11-24)
+- **3D-Script-Loader & Diagnose (`world3d_bridge.js`)**: `15 s`-Timeout gegen hängendes `world3d.js`, Script-Cleanup und Retry-Fähigkeit ohne dauerhafte `_loadFailed`-Sperre; `WEBGL_lose_context`-Freigabe in `detectWebGL()`; lückenlose `console.warn`/`console.error`-Protokollierung in `window.logBuffer` + `World3D.getLastError()` statt stummer 2D-Fallbacks.
+- **Service Worker (`shell/sw.js`)**: `world3d.js` und `patch_notes_archive.js` in `isCore` (Network-First) mit `{ ignoreSearch: true }`-Offline-Fallback; Navigations-Fallback nur noch für `navigate`-Requests.
+- **Start-Flow & WebGL-Kontext-Hygiene (`ui_core.js`, `ui_render_core.js`, `world3d_engine.js`, `world3d/stage_runners.js`, `world3d/gfx_pipeline.js`)**: Paralleles 3D-Preloading während `showLoadingSequence()` statt Blockieren auf der Charakterwahl; automatischer WebGL-Abbau fremder Stages beim Wechsel auf `'map'`; `forceContextLoss()` + Partial-Mount-Schutz und `pow(max(0.0001, ...))` für Apple Metal.
+
 ## v15.53 (Monat 2 · 3D-Sektor-Kompass, Live-Welt-Events im Sektor & Organisches Licht, 2026-11-24)
 - **3D-Sektor-Kompass (`world3d/atmosphere_cam.js`, `world3d_engine.js`)**: `#world3d-compass-btn` (direkt über `#world3d-cam-btn`) rotiert Nadel `N` und aktiven `Navigation`-Peilpfeil (`➤ [x,y]`) live mit der 3D-Kamera und richtet die Sektor-Kamera per Klick wieder nach Norden (`yaw = 0`) aus.
 - **Aktive `SectorEvents` als 3D-Sektor-Landmarks (`world3d_engine.js`)**: Ungelöste Welt-Events (`sector_vertibird`, `sector_caravan`, `sector_emp`) spawnen beim Sektor-Eintritt eigene animierte 3D-Diorama-Szenen (Vertibird-Wrack mit Funkfeuer, Karawanen-Wagen mit Laterne, EMP-Pylon mit Plasmaring) und erscheinen zusätzlich im 3D-Weltkarten-Hover-Tooltip.
@@ -240,7 +245,7 @@
 ## v15.12 (Kampf-Reload-Rettung, Cache-Busting & CRT-Monitor-Politur, 2026-11-24)
 - **Kampf-Reload-Schwarzbild behoben (`src/game/game_core.js`, `src/ui/ui_render_core.js`, `src/game/game_combat.js`)**: `Game.init()` prüft beim Laden gespeicherte aktive Kämpfe (`view === 'combat'` mit lebendem Gegner) und stellt die Kampfansicht samt V.A.T.S.-Zustand wieder her, statt `UI.switchView('map')` in `UI.isCombatLocked('map')` mit leerem/schwarzem `#view-container` zu blockieren; verwaiste oder fehlgeschlagene Kampf-Saves setzen sauber auf `'map'` zurück.
 - **`UI.switchView` & `Combat.start` abgesichert**: Bei leerem `#view-container` während aktiver Kampfsperre lenkt `UI.switchView` auf `'combat'` um und liefert explizite `true`/`false`-Rückgaben; `Combat.start` räumt bei fehlgeschlagenem View-Wechsel `Game.state.view`/`enemy` sowie `Combat.enemy` wieder auf.
-- **Cache-Busting (`15.12`) & Firebase-Rules-Test-Pfad**: Version `15.12` erzwingt frische `style.css?v=15.53`/`sw.js`-Caches (Behebung von gestylten CRT-Header-Restcaches auf iOS Safari) und `firebase/rules-test/guest-save-integration.test.mjs` verweist korrigiert auf `../../src/coop/coop_guards.js`.
+- **Cache-Busting (`15.12`) & Firebase-Rules-Test-Pfad**: Version `15.12` erzwingt frische `style.css?v=15.54`/`sw.js`-Caches (Behebung von gestylten CRT-Header-Restcaches auf iOS Safari) und `firebase/rules-test/guest-save-integration.test.mjs` verweist korrigiert auf `../../src/coop/coop_guards.js`.
 
 ## v15.11 (Aufgeräumtes Karten-HUD, Radar-Weltkarte, 60-FPS-Schleife, Mobil-V.A.T.S., Weltkarten-Buttons & Perk-Scrollschutz, 2026-11-24)
 - **Sektor-HUD rechts am Radar & Radar-Tap (`src/ui/ui_render_core.js`, `src/game/game_render.js`, `src/ui/ui_input.js`, `shell/style.css`)**: `.sector-hud-top` (`#val-sector-display` + `#nav-pfeil`) sitzt kompakt unter dem Sektor-Radar oben rechts und gibt die obere Bildschirmmitte frei; ein Klick/Tap aufs Radar (`UI._isClientInRadar`) öffnet direkt die Weltkarte (`UI.switchView('worldmap')`).

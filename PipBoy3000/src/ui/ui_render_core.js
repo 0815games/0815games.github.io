@@ -612,6 +612,12 @@ Object.assign(UI, {
         const ver = (rawVer && rawVer !== '...' && rawVer !== 'UNBEKANNT') ? rawVer : (metaVer || 'local');
 
         if (name === 'map') {
+            if (typeof window !== 'undefined' && window.World3D) {
+                if (typeof window.World3D.unmountWorldMap === 'function') window.World3D.unmountWorldMap();
+                if (typeof window.World3D.unmountVats === 'function') window.World3D.unmountVats();
+                if (typeof window.World3D.unmountScene === 'function') window.World3D.unmountScene();
+                if (typeof window.World3D.unmountPreview === 'function') window.World3D.unmountPreview();
+            }
             this.mountMapView(this.els.view);
             if (typeof Game !== 'undefined' && Game.state) {
                 Game.state.view = name;
