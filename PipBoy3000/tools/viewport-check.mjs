@@ -220,7 +220,7 @@ export async function runWebGL3dSmokeCheck(browser, baseUrl, errors) {
     if (mapState.loopLagMs > 1200) errors.push(`[webgl-3d] Event-Loop blockiert (${Math.round(mapState.loopLagMs)} ms)`);
     if (!(mapState.lastDrawAt > 0)) errors.push('[webgl-3d] Game._lastDrawAt wurde nicht aktualisiert');
 
-    // v15.51: 3D-Kameramodus-Pill (#world3d-cam-btn) & Preset-Zyklus (ISO -> FOLGE -> TAKTIK) prüfen
+    // 3D-Kameramodus-Pill (#world3d-cam-btn) & Preset-Zyklus (ISO -> FOLGE -> TAKTIK) prüfen
     await page.waitForSelector('#world3d-cam-btn', {timeout: 10000});
     await page.click('#world3d-cam-btn');
     await page.waitForTimeout(120);
