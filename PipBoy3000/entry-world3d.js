@@ -1,4 +1,5 @@
 import './src/game/world3d/gfx_pipeline.js';
+import './src/game/world3d/atmosphere_cam.js';
 import './src/game/world3d/palette.js';
 import './src/game/world3d/perf_manager.js';
 import './src/game/world3d/asset_loader.js';

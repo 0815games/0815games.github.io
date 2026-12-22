@@ -87,6 +87,16 @@ import {
     createBloomComposer,
     createContactShadowMesh
 } from './world3d/gfx_pipeline.js';
+import {
+    CAMERA_PRESETS,
+    normalizeCameraPreset,
+    getCameraPresetMeta,
+    nextCameraPreset,
+    computeSectorCameraPose,
+    createLightningState,
+    stepWeatherLightning,
+    computeCampDomeOpacity
+} from './world3d/atmosphere_cam.js';
 
 class World3DController {
     constructor() {
@@ -123,6 +133,11 @@ class World3DController {
         this._monsterVisualPos = new Map();
         this._lastNonMonsterDynSig = '';
         this.campLight = null;
+        this._campDomeMesh = null;
+        this._campDomeRing = null;
+        this.cameraPreset = 'iso';
+        this.lightningState = createLightningState();
+        this._lastManualOrbitMs = 0;
         this.hoverRing = null;
         this.targetPulseRing = null;
         this.targetPulseState = null;
@@ -531,9 +546,29 @@ class World3DController {
         };
         stage.appendChild(radarWrap);
 
+        const camBtn = document.createElement('button');
+        camBtn.id = 'world3d-cam-btn';
+        camBtn.type = 'button';
+        const activeMeta = getCameraPresetMeta(this.cameraPreset);
+        const camLabels = { iso: '🎥 ISO', chase: '🎥 FOLGE', top: '🛰️ TAKTIK' };
+        camBtn.className = 'no-joystick absolute bottom-11 right-3 z-20 px-2.5 py-1 bg-black/85 border border-[#39ff14]/70 rounded-full text-[11px] font-mono text-[#39ff14] shadow-[0_0_10px_rgba(57,255,20,0.28)] cursor-pointer hover:border-yellow-400 hover:text-yellow-300';
+        camBtn.textContent = camLabels[activeMeta.id] || '🎥 ISO';
+        camBtn.dataset.cameraPreset = activeMeta.id;
+        camBtn.title = '3D-Kameramodus wechseln (Taste V)';
+        camBtn.setAttribute('aria-label', `3D-Kameramodus wechseln (${activeMeta.id}, Taste V)`);
+        camBtn.onclick = (ev) => {
+            ev.stopPropagation();
+            if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.cycleCameraPreset === 'function') {
+                window.World3D.cycleCameraPreset();
+            } else {
+                this.cycleCameraPreset();
+            }
+        };
+        stage.appendChild(camBtn);
+
         const hint = document.createElement('div');
         hint.className = 'hidden md:flex items-center gap-2 absolute top-2 left-1/2 -translate-x-1/2 z-10 px-2.5 py-0.5 bg-black/75 border border-green-800/70 rounded-full text-[11px] font-mono text-green-300/90 pointer-events-none whitespace-nowrap';
-        hint.textContent = 'Ziehen: Kamera drehen · Scrollen: Zoom · Klick: Laufen';
+        hint.textContent = 'Ziehen: Kamera · Scrollen: Zoom · V: Kamera-Modus · Klick: Laufen';
         stage.appendChild(hint);
 
         mapView.insertBefore(stage, mapView.firstChild);
@@ -934,6 +969,8 @@ class World3DController {
         this.celestialHalo = null;
         this.celestialOuterGlow = null;
         this.campLight = null;
+        this._campDomeMesh = null;
+        this._campDomeRing = null;
         this.rimLight = null;
         this.horizonGroup = null;
         this.cloudGroup = null;
@@ -975,16 +1012,54 @@ class World3DController {
     }
 
     zoom(delta) {
-        const next = Math.max(8, Math.min(34, this.orbit.distance - (Number(delta) || 0) * 14));
+        const next = Math.max(7.2, Math.min(34, this.orbit.distance - (Number(delta) || 0) * 14));
         this.orbit.distance = next;
         return next;
     }
 
-    resetZoom() {
-        this.orbit.distance = 18;
+    getCameraPreset() {
+        return normalizeCameraPreset(this.cameraPreset);
+    }
+
+    setCameraPreset(preset, opts = {}) {
+        const meta = getCameraPresetMeta(preset);
+        this.cameraPreset = meta.id;
+        if (!opts.keepOrbit) {
+            this.orbit.pitch = meta.pitch;
+            this.orbit.distance = meta.distance;
+            if (meta.id === 'iso') this.orbit.yaw = 0.55;
+        }
+        if (typeof document !== 'undefined') {
+            const btn = document.getElementById('world3d-cam-btn');
+            if (btn) {
+                const labels = { iso: '🎥 ISO', chase: '🎥 FOLGE', top: '🛰️ TAKTIK' };
+                btn.textContent = labels[meta.id] || '🎥 ISO';
+                btn.dataset.cameraPreset = meta.id;
+                btn.setAttribute('aria-label', `3D-Kameramodus wechseln (${meta.id}, Taste V)`);
+            }
+        }
+        return meta.id;
+    }
+
+    cycleCameraPreset() {
+        return this.setCameraPreset(nextCameraPreset(this.cameraPreset));
+    }
+
+    resetCamera() {
+        const meta = getCameraPresetMeta(this.cameraPreset);
+        this.orbit.distance = meta.distance;
+        this.orbit.pitch = meta.pitch;
         this.orbit.yaw = 0.55;
-        this.orbit.pitch = 0.78;
-        return 18;
+        this._lastManualOrbitMs = 0;
+        return meta.distance;
+    }
+
+    resetZoom() {
+        return this.resetCamera();
+    }
+
+    getLightningState() {
+        return { ...(this.lightningState || createLightningState()) };
     }
 
     // Bug-Fix 1: Echtes Mesh-Raycasting auf Hügelplateaus (h) & Boden (statt flacher y=0-Ebene)
@@ -1086,9 +1161,11 @@ class World3DController {
                 const total = Math.hypot(e.clientX - this.pointer.startX, e.clientY - this.pointer.startY);
                 if (total > 5) this.pointer.dragging = true;
                 if (this.pointer.dragging) {
-                    this._lastInteractionMs = Date.now();
+                    const nowDrag = Date.now();
+                    this._lastInteractionMs = nowDrag;
+                    this._lastManualOrbitMs = nowDrag;
                     this.orbit.yaw -= dx * 0.008;
-                    this.orbit.pitch = Math.max(0.38, Math.min(1.26, this.orbit.pitch + dy * 0.006));
+                    this.orbit.pitch = Math.max(0.32, Math.min(1.28, this.orbit.pitch + dy * 0.006));
                 }
                 this.pointer.lastX = e.clientX;
                 this.pointer.lastY = e.clientY;
@@ -3113,6 +3190,8 @@ class World3DController {
         this._clearGroup(this.dynamicGroup);
         this.entityCache.radOrbs = [];
         this.entityCache.campFlames = [];
+        this._campDomeMesh = null;
+        this._campDomeRing = null;
         this.entityCache.monsters = [];
         this.entityCache.wanderers = [];
         this.entityCache.coopPings = [];
@@ -3336,6 +3415,36 @@ class World3DController {
             flame.add(flameCore);
             cg.add(tent, ridge, entry, bedroll, crate, crateBand, pot, flame);
             this.entityCache.campFlames.push(flame);
+
+            const domeRing = new THREE.Mesh(
+                new THREE.RingGeometry(1.12, 1.24, 24),
+                new THREE.MeshBasicMaterial({
+                    color: 0x39ff14,
+                    side: THREE.DoubleSide,
+                    transparent: true,
+                    opacity: 0.28,
+                    depthWrite: false
+                })
+            );
+            domeRing.rotation.x = -Math.PI / 2;
+            domeRing.position.set(0.1, 0.04, 0.1);
+            cg.add(domeRing);
+            this._campDomeRing = domeRing;
+
+            const domeMesh = new THREE.Mesh(
+                new THREE.SphereGeometry(1.22, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.5),
+                new THREE.MeshBasicMaterial({
+                    color: 0x4ade80,
+                    transparent: true,
+                    opacity: 0.1,
+                    wireframe: false,
+                    side: THREE.DoubleSide,
+                    depthWrite: false
+                })
+            );
+            domeMesh.position.set(0.1, 0.02, 0.1);
+            cg.add(domeMesh);
+            this._campDomeMesh = domeMesh;
 
             const hLift = this._sampleTerrainHeight(st.camp.x + 0.5, st.camp.y + 0.5, game);
             const cx = st.camp.x - mw / 2 + 0.5;
@@ -3683,6 +3792,23 @@ class World3DController {
             sky.lerp(new THREE.Color(0x5c4223), 0.45);
         }
 
+        const particlesAllowed = !(typeof window !== 'undefined' && window.PipSettings && !window.PipSettings.get('particles'));
+        const lightning = stepWeatherLightning(
+            this.lightningState,
+            Date.now(),
+            particlesAllowed ? (weatherStatus?.kind || 'clear') : 'clear',
+            isDungeon
+        );
+        if (lightning.intensity > 0.01) {
+            sky.lerp(new THREE.Color(lightning.colorHex), lightning.intensity * 0.65);
+            if (lightning.peakTrigger && this.bloomComposer && typeof this.bloomComposer.triggerFlash === 'function') {
+                this.bloomComposer.triggerFlash(0.28);
+            }
+            if (lightning.shouldPlayThunder && typeof window !== 'undefined' && window.PipAudio && typeof window.PipAudio.play === 'function') {
+                window.PipAudio.play('wind_gust');
+            }
+        }
+
         if (this.scene) {
             this.scene.background = sky;
             if (this.scene.fog) this.scene.fog.color.copy(sky);
@@ -3707,15 +3833,17 @@ class World3DController {
         if (this.renderer && typeof this.renderer.toneMappingExposure === 'number') {
             this.renderer.toneMappingExposure = isDungeon ? 1.24 : (1.12 + darkness * 0.12);
         }
-        if (this.ambientLight) this.ambientLight.intensity = dTheme ? dTheme.ambientInt : (1.15 - darkness * 0.72);
+        if (this.ambientLight) this.ambientLight.intensity = (dTheme ? dTheme.ambientInt : (1.15 - darkness * 0.72)) + lightning.intensity * 0.95;
         if (this.rimLight) {
-            const rimCol = isDungeon
-                ? (dTheme ? dTheme.wallAccent : 0x39ff14)
-                : (darkness > 0.42 ? 0x60a5fa : (String(st?.currentBiome || '') === 'glowing_sea' ? 0x84cc16 : 0xfde68a));
+            const rimCol = lightning.intensity > 0.15
+                ? lightning.colorHex
+                : (isDungeon
+                    ? (dTheme ? dTheme.wallAccent : 0x39ff14)
+                    : (darkness > 0.42 ? 0x60a5fa : (String(st?.currentBiome || '') === 'glowing_sea' ? 0x84cc16 : 0xfde68a)));
             if (this.rimLight.color && typeof this.rimLight.color.setHex === 'function') {
                 this.rimLight.color.setHex(rimCol);
             }
-            this.rimLight.intensity = isDungeon ? 0.52 : (0.28 + darkness * 0.28);
+            this.rimLight.intensity = (isDungeon ? 0.52 : (0.28 + darkness * 0.28)) + lightning.intensity * 1.45;
         }
         if (this.horizonGroup) {
             this.horizonGroup.visible = !isDungeon;
@@ -4203,6 +4331,13 @@ class World3DController {
         if (this.campLight && this.campLight.intensity > 0) {
             this.campLight.intensity = 2.1 + Math.sin(timeMs * 0.018) * 0.45;
         }
+        if (this._campDomeMesh && this._campDomeMesh.material) {
+            const domeAlpha = computeCampDomeOpacity(this._lastDarkness || 0, weatherStatus?.kind || 'clear', timeMs);
+            this._campDomeMesh.material.opacity = domeAlpha;
+            if (this._campDomeRing && this._campDomeRing.material) {
+                this._campDomeRing.material.opacity = Math.min(0.6, domeAlpha * 2.1);
+            }
+        }
         const pRot3d = st.player.rot || 0;
         const pDirX = Math.sin(pRot3d);
         const pDirZ = -Math.cos(pRot3d);
@@ -4392,21 +4527,30 @@ class World3DController {
                 }
             }
             this.dialogCam.blend = Math.min(1, this.dialogCam.blend + 0.12);
-            camPitch = this.orbit.pitch + (0.36 - this.orbit.pitch) * this.dialogCam.blend;
-            camDist = this.orbit.distance + (4.4 - this.orbit.distance) * this.dialogCam.blend;
         } else {
             this.dialogCam.blend = Math.max(0, this.dialogCam.blend - 0.12);
-            if (this.dialogCam.blend > 0.01) {
-                camPitch = this.orbit.pitch + (0.36 - this.orbit.pitch) * this.dialogCam.blend;
-                camDist = this.orbit.distance + (4.4 - this.orbit.distance) * this.dialogCam.blend;
-            }
         }
+
+        const camPose = computeSectorCameraPose({
+            preset: this.cameraPreset,
+            baseYaw: this.orbit.yaw,
+            basePitch: this.orbit.pitch,
+            baseDistance: this.orbit.distance,
+            playerRot: st.player.rot || 0,
+            manualDragging: this.pointer.dragging,
+            lastManualOrbitMs: this._lastManualOrbitMs,
+            nowMs: timeMs,
+            wantDialogCam,
+            dialogBlend: this.dialogCam.blend,
+            dialogYaw: camYaw
+        });
+        this.orbit.yaw = camPose.yaw;
+        camPitch = camPose.pitch;
+        camDist = camPose.distance;
 
         this.orbit.targetX += (camTargetX - this.orbit.targetX) * 0.16;
         this.orbit.targetZ += (camTargetZ - this.orbit.targetZ) * 0.16;
-        const effYaw = wantDialogCam
-            ? (this.orbit.yaw + (camYaw - this.orbit.yaw) * this.dialogCam.blend * 0.35)
-            : this.orbit.yaw;
+        const effYaw = camPose.effYaw;
         const horiz = Math.cos(camPitch) * camDist;
         const vert = Math.sin(camPitch) * camDist;
         this.camera.position.set(
@@ -4414,7 +4558,7 @@ class World3DController {
             playerLift + vert,
             this.orbit.targetZ + Math.cos(effYaw) * horiz
         );
-        this.camera.lookAt(this.orbit.targetX, playerLift + (wantDialogCam ? 0.52 : 0.35), this.orbit.targetZ);
+        this.camera.lookAt(this.orbit.targetX, playerLift + camPose.targetLift, this.orbit.targetZ);
 
         WATER_SHADER_TIME.value = timeMs * 0.001;
         FOLIAGE_WIND_UNIFORMS.uTime.value = timeMs * 0.001;
@@ -5021,27 +5165,32 @@ class World3DController {
             for (const poi of pois) {
                 if (poi.isSectorHint) continue;
                 const pos = toHoloPos(poi.x, poi.y, 0.5, 0.5);
-                const pinCol = poi.type === 'VAULT' ? 0x38bdf8 : (poi.type === 'CAMP' ? 0xfb923c : 0xfacc15);
+                let pinCol = poi.type === 'VAULT' ? 0x38bdf8 : (poi.type === 'CAMP' ? 0xfb923c : 0xfacc15);
+                if (poi.isSectorEvent && typeof poi.farbe === 'string' && /^#[0-9a-fA-F]{6}$/.test(poi.farbe)) {
+                    pinCol = parseInt(poi.farbe.slice(1), 16);
+                }
+                const stemH = poi.isSectorEvent ? 1.55 : 1.0;
                 const pin = new THREE.Mesh(
-                    new THREE.OctahedronGeometry(0.35, 0),
-                    new THREE.MeshStandardMaterial({ color: pinCol, emissive: pinCol, emissiveIntensity: 1.3 })
+                    new THREE.OctahedronGeometry(poi.isSectorEvent ? 0.42 : 0.35, 0),
+                    new THREE.MeshStandardMaterial({ color: pinCol, emissive: pinCol, emissiveIntensity: poi.isSectorEvent ? 1.65 : 1.3 })
                 );
-                pin.position.set(pos.x, pos.y + 1.1, pos.z);
+                pin.userData.wmKind = poi.isSectorEvent ? 'sectorEvent' : (poi.type || 'poi');
+                pin.position.set(pos.x, pos.y + stemH + 0.1, pos.z);
                 h.markerGroup.add(pin);
                 const stem = new THREE.Mesh(
-                    new THREE.CylinderGeometry(0.04, 0.04, 1.0, 5),
-                    new THREE.MeshBasicMaterial({ color: pinCol, transparent: true, opacity: 0.7 })
+                    new THREE.CylinderGeometry(0.04, 0.04, stemH, 5),
+                    new THREE.MeshBasicMaterial({ color: pinCol, transparent: true, opacity: 0.72 })
                 );
-                stem.position.set(pos.x, pos.y + 0.5, pos.z);
+                stem.position.set(pos.x, pos.y + stemH * 0.5, pos.z);
                 h.markerGroup.add(stem);
                 const halo = new THREE.Mesh(
-                    new THREE.RingGeometry(0.42, 0.56, 16),
-                    new THREE.MeshBasicMaterial({ color: pinCol, side: THREE.DoubleSide, transparent: true, opacity: 0.45 })
+                    new THREE.RingGeometry(poi.isSectorEvent ? 0.58 : 0.42, poi.isSectorEvent ? 0.78 : 0.56, 16),
+                    new THREE.MeshBasicMaterial({ color: pinCol, side: THREE.DoubleSide, transparent: true, opacity: poi.isSectorEvent ? 0.65 : 0.45 })
                 );
                 halo.rotation.x = -Math.PI / 2;
                 halo.position.set(pos.x, pos.y + 0.08, pos.z);
                 h.markerGroup.add(halo);
-                h.poiMeshes.push({ mesh: pin, halo, baseY: pos.y + 1.1 });
+                h.poiMeshes.push({ mesh: pin, halo, baseY: pos.y + stemH + 0.1 });
             }
         }
 
@@ -5297,7 +5446,9 @@ class World3DController {
             : null;
         const wxKind = wxStatus ? (wxStatus.kind || 'clear') : 'clear';
         const radCount = Array.isArray(st.radClouds) ? st.radClouds.length : 0;
-        const sig = `${seed}|${st.sector?.x},${st.sector?.y}|${st.player?.x},${st.player?.y}|${expCount}|${navSig}|${carSig}|${wxKind}|${radCount}`;
+        const campSig = (st.camp && st.camp.sector) ? `${st.camp.sector.x},${st.camp.sector.y}:${st.camp.level || 1}` : '';
+        const eventSig = Array.isArray(st.sectorEvents) ? st.sectorEvents.map(e => `${e.type}:${e.x},${e.y}`).join(';') : '';
+        const sig = `${seed}|${st.sector?.x},${st.sector?.y}|${st.player?.x},${st.player?.y}|${expCount}|${navSig}|${carSig}|${wxKind}|${radCount}|${campSig}|${eventSig}`;
         if (sig !== this.holo.lastSig) {
             this.holo.lastSig = sig;
             this._buildWorldMapRelief(ui, game);

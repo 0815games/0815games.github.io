@@ -23,7 +23,8 @@
         dayNightLighting: true,
         renderMode: '2d',
         quality3d: 'medium',
-        autoQuality3d: true
+        autoQuality3d: true,
+        camera3dPreset: 'iso'
     };
 
     function sanitize(raw) {
@@ -40,6 +41,9 @@
         }
         if (['low', 'medium', 'high'].includes(raw.quality3d)) {
             out.quality3d = raw.quality3d;
+        }
+        if (['iso', 'chase', 'top'].includes(raw.camera3dPreset)) {
+            out.camera3dPreset = raw.camera3dPreset;
         }
         if (['normal', 'large', 'xlarge'].includes(raw.fontSize)) {
             out.fontSize = raw.fontSize;
@@ -130,6 +134,9 @@
             }
             if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.setAutoQuality === 'function') {
                 window.World3D.setAutoQuality(current.autoQuality3d !== false);
+            }
+            if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.setCameraPreset === 'function') {
+                window.World3D.setCameraPreset(current.camera3dPreset || 'iso', { fromSettings: true });
             }
         }
     };
@@ -798,6 +805,12 @@ Object.assign(UI, {
                                     <button type="button" data-setting-quality3d="high" class="action-button text-xs py-1 ${s.quality3d === 'high' ? 'border-yellow-400 text-yellow-300 bg-yellow-950/50 font-bold' : 'border-yellow-800 text-yellow-500'}">ULTRA</button>
                                 </div>
                                 <button type="button" data-setting-autoquality3d="1" class="action-button text-xs py-1 mt-1 ${s.autoQuality3d !== false ? 'border-green-400 text-[#39ff14] bg-green-950/60 font-bold' : 'border-green-800 text-green-500'}">AUTO-FPS-SKALIERUNG & LOD: ${s.autoQuality3d !== false ? 'AKTIV' : 'AUS'}</button>
+                                <div class="text-green-600 font-mono text-[11px] pt-1 border-t border-green-900/50">3D-Kameramodus auf der Sektorkarte (Taste V):</div>
+                                <div class="grid grid-cols-3 gap-2">
+                                    <button type="button" data-setting-cam3d="iso" class="action-button text-xs py-1 ${(s.camera3dPreset || 'iso') === 'iso' ? 'border-green-400 text-[#39ff14] bg-green-950/60 font-bold' : 'border-green-800 text-green-500'}">ISOMETRISCH</button>
+                                    <button type="button" data-setting-cam3d="chase" class="action-button text-xs py-1 ${s.camera3dPreset === 'chase' ? 'border-cyan-400 text-cyan-300 bg-cyan-950/50 font-bold' : 'border-cyan-800 text-cyan-500'}">VERFOLGER</button>
+                                    <button type="button" data-setting-cam3d="top" class="action-button text-xs py-1 ${s.camera3dPreset === 'top' ? 'border-yellow-400 text-yellow-300 bg-yellow-950/50 font-bold' : 'border-yellow-800 text-yellow-500'}">TAKTIK</button>
+                                </div>
                             </div>
                             <div class="pip-card flex flex-col gap-2 p-3">
                                 <div class="text-green-300 font-bold text-base tracking-wide">PHOSPHOR-FARBSCHEMA</div>
@@ -930,6 +943,19 @@ Object.assign(UI, {
                     window.PipSettings.set('autoQuality3d', next);
                     if (window.World3D && typeof window.World3D.setAutoQuality === 'function') {
                         window.World3D.setAutoQuality(next);
+                    }
+                    if (window.PipAudio) window.PipAudio.play('click');
+                    renderBody();
+                };
+            });
+
+            box.querySelectorAll('[data-setting-cam3d]').forEach(btn => {
+                btn.onclick = () => {
+                    const raw = btn.getAttribute('data-setting-cam3d');
+                    const next = ['iso', 'chase', 'top'].includes(raw) ? raw : 'iso';
+                    window.PipSettings.set('camera3dPreset', next);
+                    if (window.World3D && typeof window.World3D.setCameraPreset === 'function') {
+                        window.World3D.setCameraPreset(next, { fromSettings: true });
                     }
                     if (window.PipAudio) window.PipAudio.play('click');
                     renderBody();

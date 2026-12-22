@@ -220,6 +220,25 @@ export async function runWebGL3dSmokeCheck(browser, baseUrl, errors) {
     if (mapState.loopLagMs > 1200) errors.push(`[webgl-3d] Event-Loop blockiert (${Math.round(mapState.loopLagMs)} ms)`);
     if (!(mapState.lastDrawAt > 0)) errors.push('[webgl-3d] Game._lastDrawAt wurde nicht aktualisiert');
 
+    // 3D-Kameramodus-Pill (#world3d-cam-btn) & Preset-Zyklus (ISO -> FOLGE -> TAKTIK) prüfen
+    await page.evaluate(() => {
+      if (window.UI && typeof window.UI.closeDialog === 'function') window.UI.closeDialog();
+      const ov = document.getElementById('ui-dialog-overlay');
+      if (ov) ov.style.display = 'none';
+      if (window.Game && window.Game.state) window.Game.state.inDialog = false;
+    });
+    await page.waitForSelector('#world3d-cam-btn', {timeout: 10000});
+    await page.click('#world3d-cam-btn');
+    await page.waitForTimeout(120);
+    const presetAfter1 = await page.evaluate(() => window.World3D && window.World3D.getCameraPreset && window.World3D.getCameraPreset());
+    await page.click('#world3d-cam-btn');
+    await page.waitForTimeout(120);
+    const presetAfter2 = await page.evaluate(() => window.World3D && window.World3D.getCameraPreset && window.World3D.getCameraPreset());
+    if (presetAfter1 !== 'chase' || presetAfter2 !== 'top') {
+      errors.push(`[webgl-3d] #world3d-cam-btn Zyklus unerwartet (${presetAfter1} -> ${presetAfter2})`);
+    }
+    await page.evaluate(() => window.World3D && window.World3D.setCameraPreset && window.World3D.setCameraPreset('iso'));
+
     // Weltkarte 3D-Hologramm prüfen
     await page.evaluate(() => window.UI && window.UI.switchView('worldmap'));
     await page.waitForSelector('#worldmap-holo-canvas', {timeout: 15000});
