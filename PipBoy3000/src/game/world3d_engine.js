@@ -28,6 +28,7 @@ import {
     createSceneWebGLRenderer,
     resolveSceneCameraPreset,
     resolveQualitySetting,
+    isSafariWebKit,
     buildCampSceneContent,
     buildTownSceneContent,
     buildVaultSceneContent,
@@ -419,14 +420,30 @@ class World3DController {
         applyR(this.sceneStage?.renderer, this.sceneStage?.sunLight);
         applyR(this.previewStage?.renderer, null);
         const bloomOn = q.tier !== 'low';
-        if (this.bloomComposer) this.bloomComposer.setEnabled(bloomOn);
+        if (this.bloomComposer) {
+            this.bloomComposer.setEnabled(bloomOn);
+            if (typeof this.bloomComposer.setParams === 'function') this.bloomComposer.setParams({ blurPasses: q.bloomBlurPasses || 2 });
+        }
         if (this.holo?.bloomComposer) this.holo.bloomComposer.setEnabled(bloomOn);
         if (this.vats?.bloomComposer) this.vats.bloomComposer.setEnabled(bloomOn);
         if (this.sceneStage?.bloomComposer) this.sceneStage.bloomComposer.setEnabled(bloomOn);
+        if (this.scene && 'environment' in this.scene && q.tier === 'low') {
+            this.scene.environment = null;
+        }
         if (this.entityCache && this.entityCache.weatherPts) {
             this.entityCache.weatherKind = '';
         }
         return this.qualityTier;
+    }
+
+    isInteracting() {
+        const now = Date.now();
+        return Boolean(
+            this.pointer.down
+            || this.pointer.dragging
+            || (this.pointer.active && this.pointer.active.size > 0)
+            || (this._lastInteractionMs && (now - this._lastInteractionMs) < 900)
+        );
     }
 
     setQuality(tier, opts = {}) {
@@ -450,9 +467,9 @@ class World3DController {
         return this.perfMonitor ? this.perfMonitor.getStats() : null;
     }
 
-    _recordPerfFrame(nowMs, explicitDtMs = null) {
+    _recordPerfFrame(nowMs, explicitDtMs = null, opts = null) {
         if (!this.perfMonitor) return null;
-        const res = this.perfMonitor.recordFrame(nowMs, explicitDtMs);
+        const res = this.perfMonitor.recordFrame(nowMs, explicitDtMs, opts);
         if (res && res.changed) {
             this._applyTierHardware(res.nextTier);
         }
@@ -800,7 +817,9 @@ class World3DController {
             localLightPool.push(pl);
         }
 
-        const envTex = getWastelandEnvMap(renderer, { isDungeon: false, darkness: 0 });
+        const envTex = q.tier !== 'low'
+            ? getWastelandEnvMap(renderer, { isDungeon: false, darkness: 0, compactMoods: isSafariWebKit() || q.tier !== 'high' })
+            : null;
         if (envTex && 'environment' in scene) {
             scene.environment = envTex;
             if ('environmentIntensity' in scene) scene.environmentIntensity = 0.85;
@@ -811,6 +830,7 @@ class World3DController {
             threshold: 0.78,
             strength: q.tier === 'high' ? 0.56 : 0.44,
             vignette: 0.22,
+            blurPasses: q.bloomBlurPasses || 2,
             enabled: q.tier !== 'low'
         });
 
@@ -1016,15 +1036,18 @@ class World3DController {
 
     // Bug-Fix 4: Saubere Multi-Touch-Pinch- & Drag-Verwaltung
     _bindCanvasInput(dom) {
+        this._lastHoverRaycastMs = 0;
         dom.addEventListener('wheel', (e) => {
             if (!this.isMounted()) return;
             e.preventDefault();
+            this._lastInteractionMs = Date.now();
             const step = e.deltaY < 0 ? 0.14 : -0.14;
             this.zoom(step);
         }, { passive: false });
 
         dom.addEventListener('pointerdown', (e) => {
             if (!this.isMounted() || e.button === 2) return;
+            this._lastInteractionMs = Date.now();
             this.pointer.active.set(e.pointerId, { x: e.clientX, y: e.clientY });
             if (this.pointer.active.size >= 2) {
                 const pts = [...this.pointer.active.values()];
@@ -1046,6 +1069,7 @@ class World3DController {
                 this.pointer.active.set(e.pointerId, { x: e.clientX, y: e.clientY });
             }
             if (this.pointer.active.size >= 2) {
+                this._lastInteractionMs = Date.now();
                 const pts = [...this.pointer.active.values()];
                 const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
                 if (this.pointer.pinchDist > 0) {
@@ -1062,6 +1086,7 @@ class World3DController {
                 const total = Math.hypot(e.clientX - this.pointer.startX, e.clientY - this.pointer.startY);
                 if (total > 5) this.pointer.dragging = true;
                 if (this.pointer.dragging) {
+                    this._lastInteractionMs = Date.now();
                     this.orbit.yaw -= dx * 0.008;
                     this.orbit.pitch = Math.max(0.38, Math.min(1.26, this.orbit.pitch + dy * 0.006));
                 }
@@ -1069,6 +1094,9 @@ class World3DController {
                 this.pointer.lastY = e.clientY;
                 return;
             }
+            const nowHover = Date.now();
+            if (nowHover - this._lastHoverRaycastMs < 55) return;
+            this._lastHoverRaycastMs = nowHover;
             const tile = this._screenToMapTile(e.clientX, e.clientY);
             const tipEl = document.getElementById('map-tile-tooltip');
             if (!tile) {
@@ -1526,7 +1554,7 @@ class World3DController {
             if (this._sharedMat?.road) applyTerrainDetailShader(this._sharedMat.road);
             const floorMesh = new THREE.Mesh(terrainGeo, floorMat);
             floorMesh.receiveShadow = true;
-            floorMesh.castShadow = !isDungeon;
+            floorMesh.castShadow = false;
             this.floorMesh = floorMesh;
             this.hillMesh = floorMesh;
             this.staticGroup.add(floorMesh);
@@ -3659,11 +3687,19 @@ class World3DController {
             this.scene.background = sky;
             if (this.scene.fog) this.scene.fog.color.copy(sky);
             if (this.renderer && 'environment' in this.scene) {
-                const envTex = getWastelandEnvMap(this.renderer, { isDungeon, darkness });
-                if (envTex) {
-                    this.scene.environment = envTex;
-                    if ('environmentIntensity' in this.scene) {
-                        this.scene.environmentIntensity = isDungeon ? 0.65 : (darkness > 0.45 ? 0.45 : 0.85);
+                if (this.qualityTier === 'low') {
+                    this.scene.environment = null;
+                } else {
+                    const envTex = getWastelandEnvMap(this.renderer, {
+                        isDungeon,
+                        darkness,
+                        compactMoods: isSafariWebKit() || this.qualityTier !== 'high'
+                    });
+                    if (envTex) {
+                        this.scene.environment = envTex;
+                        if ('environmentIntensity' in this.scene) {
+                            this.scene.environmentIntensity = isDungeon ? 0.65 : (darkness > 0.45 ? 0.45 : 0.85);
+                        }
                     }
                 }
             }
@@ -4422,13 +4458,18 @@ class World3DController {
             this.perfMonitor.culledPois = lodStats.culled;
             this.perfMonitor.lodTrimmedDetails = lodStats.trimmed;
         }
-        const nowPerf = (typeof performance !== 'undefined' && performance.now) ? performance.now() : timeMs;
-        this._recordPerfFrame(nowPerf);
+        const renderStart = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
         if (this.bloomComposer) {
             this.bloomComposer.render();
         } else {
             this.renderer.render(this.scene, this.camera);
         }
+        const renderEnd = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+        const renderMs = Math.max(0, renderEnd - renderStart);
+        this._recordPerfFrame(renderEnd, null, {
+            renderMs,
+            hidden: typeof document !== 'undefined' && Boolean(document.hidden)
+        });
         this._drawMinimapRadar(game, timeMs);
         return true;
     }

@@ -1504,6 +1504,9 @@
     --tw-border-opacity: 1;
     border-color: rgb(34 211 238 / var(--tw-border-opacity, 1))
 }
+.border-cyan-400\/70 {
+    border-color: rgb(34 211 238 / 0.7)
+}
 .border-cyan-400\/80 {
     border-color: rgb(34 211 238 / 0.8)
 }
@@ -3284,6 +3287,11 @@
 }
 .shadow-\[0_0_12px_rgba\(34\2c 211\2c 238\2c 0\.18\)\] {
     --tw-shadow: 0 0 12px rgba(34,211,238,0.18);
+    --tw-shadow-colored: 0 0 12px var(--tw-shadow-color);
+    box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)
+}
+.shadow-\[0_0_12px_rgba\(34\2c 211\2c 238\2c 0\.28\)\] {
+    --tw-shadow: 0 0 12px rgba(34,211,238,0.28);
     --tw-shadow-colored: 0 0 12px var(--tw-shadow-color);
     box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)
 }

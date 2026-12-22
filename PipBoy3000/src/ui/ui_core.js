@@ -653,6 +653,9 @@ const UI = {
         }
         this.charSelectMode = false;
         this.els.charSelectScreen.style.display = 'none';
+        if (window.World3D && typeof window.World3D.preload === 'function' && typeof window.World3D.isEnabled === 'function' && window.World3D.isEnabled()) {
+            window.World3D.preload();
+        }
         
         await this.showLoadingSequence();
         if ((guard && (guard.isLocked() || guard.generation()!==guardGeneration)) ||

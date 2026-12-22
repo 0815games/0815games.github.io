@@ -3,6 +3,7 @@ import * as THREE from 'three';
 
 let _pbrMapsCache = null;
 const _envMapWeakCache = new WeakMap();
+const _pmremWeakCache = new WeakMap();
 export const WATER_SHADER_TIME = { value: 0 };
 export const TERRAIN_DETAIL_UNIFORMS = {
     uRainWetness: { value: 0 },
@@ -50,10 +51,10 @@ function makeCanvasTex(w, h, drawFn, repeatX = 1, repeatY = 1, isColor = false) 
 export function getPbrSurfaceMaps() {
     if (_pbrMapsCache) return _pbrMapsCache;
 
-    const soilBump = makeCanvasTex(128, 128, (ctx, w, h) => {
+    const soilBump = makeCanvasTex(64, 64, (ctx, w, h) => {
         ctx.fillStyle = '#808080';
         ctx.fillRect(0, 0, w, h);
-        for (let i = 0; i < 650; i++) {
+        for (let i = 0; i < 220; i++) {
             const x = (i * 53 + (i * i) % 19) % w;
             const y = (i * 97 + (i * 7) % 23) % h;
             const v = 90 + ((i * 37) % 85);
@@ -62,85 +63,85 @@ export function getPbrSurfaceMaps() {
         }
         ctx.strokeStyle = 'rgba(40,40,40,0.55)';
         ctx.lineWidth = 1;
-        for (let c = 0; c < 10; c++) {
+        for (let c = 0; c < 6; c++) {
             const sx = (c * 31) % w;
             const sy = (c * 43) % h;
             ctx.beginPath();
             ctx.moveTo(sx, sy);
-            ctx.lineTo((sx + 14) % w, (sy + 9) % h);
-            ctx.lineTo((sx + 22) % w, (sy + 21) % h);
+            ctx.lineTo((sx + 10) % w, (sy + 7) % h);
+            ctx.lineTo((sx + 16) % w, (sy + 14) % h);
             ctx.stroke();
         }
     });
 
-    const rockBump = makeCanvasTex(128, 128, (ctx, w, h) => {
+    const rockBump = makeCanvasTex(64, 64, (ctx, w, h) => {
         ctx.fillStyle = '#787878';
         ctx.fillRect(0, 0, w, h);
-        for (let y = 0; y < h; y += 6) {
+        for (let y = 0; y < h; y += 4) {
             const shade = 95 + ((y * 19) % 65);
             ctx.fillStyle = `rgb(${shade},${shade},${shade})`;
-            ctx.fillRect(0, y, w, 4);
+            ctx.fillRect(0, y, w, 3);
         }
-        for (let i = 0; i < 240; i++) {
+        for (let i = 0; i < 90; i++) {
             const v = (i & 1) ? 185 : 55;
             ctx.fillStyle = `rgba(${v},${v},${v},0.35)`;
-            ctx.fillRect((i * 41) % w, (i * 29) % h, 5, 3);
+            ctx.fillRect((i * 41) % w, (i * 29) % h, 4, 2);
         }
     });
 
-    const asphaltBump = makeCanvasTex(128, 128, (ctx, w, h) => {
+    const asphaltBump = makeCanvasTex(64, 64, (ctx, w, h) => {
         ctx.fillStyle = '#828282';
         ctx.fillRect(0, 0, w, h);
-        for (let i = 0; i < 900; i++) {
+        for (let i = 0; i < 280; i++) {
             const v = 100 + ((i * 29) % 64);
             ctx.fillStyle = `rgb(${v},${v},${v})`;
             ctx.fillRect((i * 67) % w, (i * 89) % h, 2, 2);
         }
         ctx.strokeStyle = '#202020';
-        ctx.lineWidth = 1.5;
+        ctx.lineWidth = 1.25;
         ctx.beginPath();
-        ctx.moveTo(10, 18); ctx.lineTo(48, 52); ctx.lineTo(96, 44);
-        ctx.moveTo(28, 108); ctx.lineTo(76, 86); ctx.lineTo(118, 102);
+        ctx.moveTo(6, 10); ctx.lineTo(26, 28); ctx.lineTo(50, 22);
+        ctx.moveTo(14, 54); ctx.lineTo(38, 43); ctx.lineTo(58, 51);
         ctx.stroke();
     });
 
-    const masonryBump = makeCanvasTex(128, 128, (ctx, w, h) => {
+    const masonryBump = makeCanvasTex(64, 64, (ctx, w, h) => {
         ctx.fillStyle = '#b4b4b4';
         ctx.fillRect(0, 0, w, h);
         ctx.strokeStyle = '#323232';
-        ctx.lineWidth = 3;
-        for (let y = 0; y < h; y += 32) {
+        ctx.lineWidth = 2;
+        for (let y = 0; y < h; y += 16) {
             ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
-            const off = ((y / 32) & 1) ? 32 : 0;
-            for (let x = off; x < w; x += 64) {
-                ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 32); ctx.stroke();
+            const off = ((y / 16) & 1) ? 16 : 0;
+            for (let x = off; x < w; x += 32) {
+                ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 16); ctx.stroke();
             }
         }
-        for (let i = 0; i < 260; i++) {
+        for (let i = 0; i < 90; i++) {
             const v = 120 + ((i * 23) % 70);
             ctx.fillStyle = `rgba(${v},${v},${v},0.35)`;
-            ctx.fillRect((i * 37) % w, (i * 53) % h, 3, 3);
+            ctx.fillRect((i * 37) % w, (i * 53) % h, 2, 2);
         }
     });
 
-    const woodBump = makeCanvasTex(128, 128, (ctx, w, h) => {
+    const woodBump = makeCanvasTex(64, 64, (ctx, w, h) => {
         ctx.fillStyle = '#8c8c8c';
         ctx.fillRect(0, 0, w, h);
-        for (let y = 0; y < h; y += 4) {
-            const v = 110 + Math.round(Math.sin(y * 0.45) * 28);
+        for (let y = 0; y < h; y += 3) {
+            const v = 110 + Math.round(Math.sin(y * 0.6) * 28);
             ctx.fillStyle = `rgb(${v},${v},${v})`;
             ctx.fillRect(0, y, w, 2);
         }
         ctx.fillStyle = '#2c2c2c';
-        for (let y = 32; y < h; y += 32) ctx.fillRect(0, y, w, 2);
+        for (let y = 16; y < h; y += 16) ctx.fillRect(0, y, w, 1);
     });
 
-    const waterWaveBump = makeCanvasTex(128, 128, (ctx, w, h) => {
+    const waterWaveBump = makeCanvasTex(64, 64, (ctx, w, h) => {
         ctx.fillStyle = '#808080';
         ctx.fillRect(0, 0, w, h);
         for (let y = 0; y < h; y += 4) {
             for (let x = 0; x < w; x += 4) {
-                const wave = Math.sin(x * 0.14 + y * 0.08) * Math.cos(y * 0.16 - x * 0.06);
+                const wave = Math.sin(x * 0.24 + y * 0.14) * Math.cos(y * 0.26 - x * 0.12);
                 const v = Math.max(20, Math.min(240, Math.round(128 + wave * 68)));
                 ctx.fillStyle = `rgb(${v},${v},${v})`;
                 ctx.fillRect(x, y, 4, 4);
@@ -148,7 +149,7 @@ export function getPbrSurfaceMaps() {
         }
     });
 
-    const metalBump = makeCanvasTex(128, 128, (ctx, w, h) => {
+    const metalBump = makeCanvasTex(64, 64, (ctx, w, h) => {
         ctx.fillStyle = '#868686';
         ctx.fillRect(0, 0, w, h);
         for (let y = 0; y < h; y += 2) {
@@ -156,14 +157,14 @@ export function getPbrSurfaceMaps() {
             ctx.fillStyle = `rgb(${v},${v},${v})`;
             ctx.fillRect(0, y, w, 1);
         }
-        for (let i = 0; i < 140; i++) {
+        for (let i = 0; i < 60; i++) {
             const v = (i & 1) ? 168 : 88;
             ctx.fillStyle = `rgba(${v},${v},${v},0.28)`;
-            ctx.fillRect((i * 47) % w, (i * 31) % h, 3, 2);
+            ctx.fillRect((i * 47) % w, (i * 31) % h, 2, 2);
         }
         ctx.strokeStyle = 'rgba(42,42,42,0.5)';
         ctx.lineWidth = 1;
-        ctx.strokeRect(4, 4, w - 8, h - 8);
+        ctx.strokeRect(2, 2, w - 4, h - 4);
     });
 
     _pbrMapsCache = { soilBump, rockBump, asphaltBump, masonryBump, woodBump, waterWaveBump, metalBump };
@@ -287,12 +288,13 @@ export function applyFoliageWindShader(material, uniforms = FOLIAGE_WIND_UNIFORM
 }
 
 export function getWastelandEnvMap(renderer, opts = {}) {
+    if (opts.skipEnv) return null;
     if (!renderer || typeof THREE.PMREMGenerator !== 'function' || typeof THREE.DataTexture !== 'function') return null;
     if (typeof renderer.getContext !== 'function') return null;
     const mood = opts.isGhost ? 'ghost'
         : (opts.isDungeon ? 'dungeon'
         : (opts.darkness > 0.45 ? 'night'
-        : (opts.darkness > 0.16 ? 'dusk' : 'day')));
+        : (!opts.compactMoods && opts.darkness > 0.16 ? 'dusk' : 'day')));
     let mapByMood = _envMapWeakCache.get(renderer);
     if (!mapByMood) {
         mapByMood = new Map();
@@ -309,7 +311,7 @@ export function getWastelandEnvMap(renderer, opts = {}) {
             ghost:   { top: [38, 16, 66],   mid: [145, 72, 200],  bot: [14, 8, 22],  sun: [220, 140, 255] }
         };
         const pal = palettes[mood] || palettes.day;
-        const w = 64, h = 32;
+        const w = 32, h = 16;
         const data = new Uint8Array(w * h * 4);
         for (let y = 0; y < h; y++) {
             const v = y / (h - 1); // 0 = bottom, 1 = top
@@ -341,11 +343,14 @@ export function getWastelandEnvMap(renderer, opts = {}) {
         if (THREE.SRGBColorSpace) rawTex.colorSpace = THREE.SRGBColorSpace;
         rawTex.needsUpdate = true;
 
-        const pmrem = new THREE.PMREMGenerator(renderer);
-        if (typeof pmrem.compileEquirectangularShader === 'function') pmrem.compileEquirectangularShader();
+        let pmrem = _pmremWeakCache.get(renderer);
+        if (!pmrem) {
+            pmrem = new THREE.PMREMGenerator(renderer);
+            if (typeof pmrem.compileEquirectangularShader === 'function') pmrem.compileEquirectangularShader();
+            _pmremWeakCache.set(renderer, pmrem);
+        }
         const envRT = pmrem.fromEquirectangular(rawTex);
         rawTex.dispose();
-        pmrem.dispose();
         const envTex = envRT ? envRT.texture : null;
         if (envTex) mapByMood.set(mood, envTex);
         return envTex;
@@ -485,6 +490,7 @@ export function createBloomComposer(renderer, scene, camera, opts = {}) {
 
         let curW = w, curH = h;
         let enabled = opts.enabled !== false;
+        let blurPasses = Math.max(2, Math.min(3, Number(opts.blurPasses) || 2));
 
         return {
             enabled,
@@ -504,11 +510,12 @@ export function createBloomComposer(renderer, scene, camera, opts = {}) {
                 }
                 compMat.uniforms.uFlashStrength.value = Math.max(0, Math.min(0.65, Number(strength) || 0));
             },
-            setParams({ threshold, strength, vignette, vibrance } = {}) {
+            setParams({ threshold, strength, vignette, vibrance, blurPasses: nextPasses } = {}) {
                 if (Number.isFinite(threshold)) brightMat.uniforms.uThreshold.value = threshold;
                 if (Number.isFinite(strength)) compMat.uniforms.uStrength.value = strength;
                 if (Number.isFinite(vignette)) compMat.uniforms.uVignette.value = vignette;
                 if (Number.isFinite(vibrance)) compMat.uniforms.uVibrance.value = vibrance;
+                if (Number.isFinite(nextPasses)) blurPasses = Math.max(2, Math.min(3, Math.round(nextPasses)));
             },
             setSize(nw, nh) {
                 const sw = Math.max(64, Math.round(nw || 0));
@@ -539,7 +546,7 @@ export function createBloomComposer(renderer, scene, camera, opts = {}) {
 
                     const invW = 1 / Math.max(32, rtBlurA.width || 160);
                     const invH = 1 / Math.max(32, rtBlurA.height || 120);
-                    for (let pass = 0; pass < 3; pass++) {
+                    for (let pass = 0; pass < blurPasses; pass++) {
                         blurMat.uniforms.tDiffuse.value = rtBlurA.texture;
                         blurMat.uniforms.uDir.value.set(invW * (pass + 1), 0);
                         quad.material = blurMat;

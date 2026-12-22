@@ -160,6 +160,23 @@
             );
         },
 
+        isInteracting: function() {
+            return Boolean(
+                typeof window !== 'undefined' &&
+                window.World3DEngine &&
+                typeof window.World3DEngine.isInteracting === 'function' &&
+                window.World3DEngine.isInteracting()
+            );
+        },
+
+        preload: function() {
+            if (!this.isEnabled() || !detectWebGL()) return Promise.resolve(null);
+            if (typeof window !== 'undefined' && window.World3DEngine) {
+                return Promise.resolve(window.World3DEngine);
+            }
+            return loadEngineScript().catch(() => null);
+        },
+
         supportsWebGL: function() {
             return detectWebGL();
         },
@@ -267,22 +284,42 @@
 
         ensureReadyForMapView: function() {
             updateUiIndicators();
+            const clearBadge = () => {
+                if (typeof document !== 'undefined') {
+                    const b = document.getElementById('world3d-loading-badge');
+                    if (b && b.parentElement) b.remove();
+                }
+            };
             if (!this.isEnabled()) {
+                clearBadge();
                 this.unmount();
                 return;
             }
             if (!detectWebGL()) {
+                clearBadge();
                 writeConfiguredMode('2d');
                 this.unmount();
                 updateUiIndicators();
                 return;
             }
             if (typeof window !== 'undefined' && window.World3DEngine) {
+                clearBadge();
                 window.World3DEngine.mount();
                 return;
             }
+            if (typeof document !== 'undefined') {
+                const mv = document.getElementById('map-view');
+                if (mv && !document.getElementById('world3d-loading-badge')) {
+                    const badge = document.createElement('div');
+                    badge.id = 'world3d-loading-badge';
+                    badge.className = 'absolute top-2 left-1/2 -translate-x-1/2 z-30 px-3 py-1 bg-black/85 border border-cyan-400/70 rounded-full text-[11px] font-mono text-cyan-300 pointer-events-none whitespace-nowrap shadow-[0_0_12px_rgba(34,211,238,0.28)]';
+                    badge.textContent = '⏳ 3D-DIORAMA WIRD INITIALISIERT…';
+                    mv.appendChild(badge);
+                }
+            }
             loadEngineScript()
                 .then((engine) => {
+                    clearBadge();
                     updateUiIndicators();
                     if (this.isEnabled() && typeof Game !== 'undefined' && Game.state && Game.state.view === 'map') {
                         if (engine && typeof engine.mount === 'function') engine.mount();
@@ -290,6 +327,7 @@
                     }
                 })
                 .catch(() => {
+                    clearBadge();
                     writeConfiguredMode('2d');
                     this.unmount();
                     updateUiIndicators();

@@ -30,6 +30,7 @@ export class PerfQualityMonitor {
         this.lastFrameMs = 0;
         this.lastScaleChangeMs = 0;
         this.lowStreak = 0;
+        this.stallStreak = 0;
         this.highStreak = 0;
         this.totalFrames = 0;
         this.scaleDownCount = 0;
@@ -50,6 +51,7 @@ export class PerfQualityMonitor {
             if (actIdx > prefIdx) this.activeTier = norm;
         }
         this.lowStreak = 0;
+        this.stallStreak = 0;
         this.highStreak = 0;
         return this.activeTier;
     }
@@ -57,6 +59,7 @@ export class PerfQualityMonitor {
     setAutoEnabled(enabled) {
         this.autoEnabled = Boolean(enabled);
         this.lowStreak = 0;
+        this.stallStreak = 0;
         this.highStreak = 0;
         if (!this.autoEnabled) {
             this.activeTier = this.preferredTier;
@@ -64,7 +67,7 @@ export class PerfQualityMonitor {
         return this.autoEnabled;
     }
 
-    recordFrame(nowMs = Date.now(), explicitDtMs = null) {
+    recordFrame(nowMs = Date.now(), explicitDtMs = null, opts = null) {
         this.totalFrames++;
         let dt = Number.isFinite(explicitDtMs) ? explicitDtMs : 0;
         if (!Number.isFinite(explicitDtMs) || dt <= 0) {
@@ -77,11 +80,15 @@ export class PerfQualityMonitor {
         }
         this.lastFrameMs = nowMs;
 
-        // Ausreißer durch Tab-Wechsel oder doppelte Aufrufe im selben Frame ignorieren
-        if (dt > 450 || dt < 4) {
+        const renderMs = opts && Number.isFinite(opts.renderMs) ? opts.renderMs : 0;
+        const hidden = Boolean(opts && opts.hidden);
+
+        // Lange Tab-Pausen (> 2.5s) verwerfen, aktive Render-Stalls (450..2500ms) hingegen als Last werten
+        if (dt < 4 || dt > 2500 || (dt > 450 && hidden)) {
             return { changed: false, nextTier: this.activeTier, reason: dt < 4 ? 'same_frame' : 'pause_skip', emaFps: this.emaFps };
         }
-        const clampedDt = dt;
+        const isStall = dt > 450 || renderMs >= 110;
+        const clampedDt = Math.min(dt, 450);
         const instFps = Math.min(120, 1000 / clampedDt);
         this.lastFps = instFps;
         this.emaFps = this.emaFps * 0.88 + instFps * 0.12;
@@ -94,20 +101,36 @@ export class PerfQualityMonitor {
         const prefIdx = TIER_ORDER.indexOf(this.preferredTier);
         const sinceSwitch = this.lastScaleChangeMs > 0 ? (nowMs - this.lastScaleChangeMs) : Infinity;
 
-        if (instFps < 27 && this.emaFps < 28) {
+        if (isStall) {
+            this.stallStreak++;
+            this.lowStreak += 6;
+            this.highStreak = 0;
+            if ((this.stallStreak >= 4 || this.lowStreak >= 36) && curIdx > 0 && sinceSwitch >= 1800) {
+                const nextTier = TIER_ORDER[curIdx - 1];
+                this.activeTier = nextTier;
+                this.lastScaleChangeMs = nowMs;
+                this.lowStreak = 0;
+                this.stallStreak = 0;
+                this.scaleDownCount++;
+                return { changed: true, nextTier, reason: 'render_stall', emaFps: this.emaFps };
+            }
+        } else if (instFps < 27 && this.emaFps < 28) {
             this.lowStreak++;
+            this.stallStreak = Math.max(0, this.stallStreak - 1);
             this.highStreak = 0;
             if (this.lowStreak >= 36 && curIdx > 0 && sinceSwitch >= 3500) {
                 const nextTier = TIER_ORDER[curIdx - 1];
                 this.activeTier = nextTier;
                 this.lastScaleChangeMs = nowMs;
                 this.lowStreak = 0;
+                this.stallStreak = 0;
                 this.scaleDownCount++;
                 return { changed: true, nextTier, reason: 'fps_drop', emaFps: this.emaFps };
             }
         } else if (this.emaFps >= 52 && curIdx < prefIdx) {
             this.highStreak++;
             this.lowStreak = Math.max(0, this.lowStreak - 1);
+            this.stallStreak = 0;
             if (this.highStreak >= 120 && sinceSwitch >= 10000) {
                 const nextTier = TIER_ORDER[curIdx + 1];
                 this.activeTier = nextTier;
@@ -118,6 +141,7 @@ export class PerfQualityMonitor {
             }
         } else {
             this.lowStreak = Math.max(0, this.lowStreak - 1);
+            this.stallStreak = Math.max(0, this.stallStreak - 1);
             if (this.emaFps < 48) this.highStreak = 0;
         }
 
