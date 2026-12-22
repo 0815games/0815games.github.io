@@ -175,3 +175,13 @@ test('v15.50 Safari-WebKit-Profil, schlankerer Bloom-Composer, Preload & Terrain
     window.close();
   }
 });
+
+test('v15.50 Playwright-Viewport-Check enthält echten SwiftShader-WebGL-3D-E2E-Check', async () => {
+  const mod = await import('../tools/viewport-check.mjs');
+  assert.equal(typeof mod.runWebGL3dSmokeCheck, 'function');
+  const src = readFileSync(join(ROOT, 'tools/viewport-check.mjs'), 'utf8');
+  assert.match(src, /--use-angle=swiftshader/);
+  assert.match(src, /#world3d-canvas/);
+  assert.match(src, /#worldmap-holo-canvas/);
+  assert.match(src, /#vats-3d-canvas/);
+});
