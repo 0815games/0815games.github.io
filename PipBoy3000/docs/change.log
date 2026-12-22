@@ -21,7 +21,7 @@
 # CHANGELOG
 
 ## v15.53 (Monat 2 · 3D-Sektor-Kompass, Live-Welt-Events im Sektor & Organisches Licht, 2026-11-24)
-- **3D-Sektor-Kompass (`world3d/atmosphere_cam.js`, `world3d_engine.js`)**: `#world3d-compass-btn` rotiert Nadel `N` und aktiven `Navigation`-Peilpfeil (`➤ [x,y]`) live mit der 3D-Kamera und richtet die Sektor-Kamera per Klick wieder nach Norden (`yaw = 0`) aus.
+- **3D-Sektor-Kompass (`world3d/atmosphere_cam.js`, `world3d_engine.js`)**: `#world3d-compass-btn` (direkt über `#world3d-cam-btn`) rotiert Nadel `N` und aktiven `Navigation`-Peilpfeil (`➤ [x,y]`) live mit der 3D-Kamera und richtet die Sektor-Kamera per Klick wieder nach Norden (`yaw = 0`) aus.
 - **Aktive `SectorEvents` als 3D-Sektor-Landmarks (`world3d_engine.js`)**: Ungelöste Welt-Events (`sector_vertibird`, `sector_caravan`, `sector_emp`) spawnen beim Sektor-Eintritt eigene animierte 3D-Diorama-Szenen (Vertibird-Wrack mit Funkfeuer, Karawanen-Wagen mit Laterne, EMP-Pylon mit Plasmaring) und erscheinen zusätzlich im 3D-Weltkarten-Hover-Tooltip.
 - **Organisches Feuer- & Fackellicht (`computeCampFlickerIntensity`)**: Lagerfeuer, Straßenlaternen und Dungeon-Feuer nutzen eine weiche zweiharmonische Intensitätskurve (mit `animations === false`-Respekt).
 

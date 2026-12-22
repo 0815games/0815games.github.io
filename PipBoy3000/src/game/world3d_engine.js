@@ -570,7 +570,7 @@ class World3DController {
         const compassBtn = document.createElement('button');
         compassBtn.id = 'world3d-compass-btn';
         compassBtn.type = 'button';
-        compassBtn.className = 'no-joystick absolute top-[5.6rem] sm:top-[6.8rem] right-3 z-20 px-2 py-0.5 bg-black/85 border border-[#39ff14]/70 rounded-full text-[11px] font-mono text-[#39ff14] flex items-center gap-1.5 shadow-[0_0_8px_rgba(57,255,20,0.24)] cursor-pointer hover:border-yellow-400 hover:text-yellow-300';
+        compassBtn.className = 'no-joystick absolute bottom-[4.75rem] right-3 z-20 px-2 py-0.5 bg-black/85 border border-[#39ff14]/70 rounded-full text-[11px] font-mono text-[#39ff14] flex items-center gap-1.5 shadow-[0_0_8px_rgba(57,255,20,0.24)] cursor-pointer hover:border-yellow-400 hover:text-yellow-300';
         compassBtn.title = '3D-Kompass — Tippen richtet Kamera nach Norden aus';
         compassBtn.setAttribute('aria-label', '3D-Kompass nach Norden ausrichten');
         compassBtn.innerHTML = '<span id="world3d-compass-needle" class="inline-block font-bold text-yellow-300 transition-transform duration-100">▲</span><span>N</span><span id="world3d-compass-nav" class="hidden items-center gap-0.5 text-cyan-300"><span id="world3d-compass-nav-arrow" class="inline-block font-bold">➤</span><span id="world3d-compass-nav-label"></span></span>';

@@ -237,6 +237,9 @@
 .bottom-\[20\%\] {
     bottom: 20%
 }
+.bottom-\[4\.75rem\] {
+    bottom: 4.75rem
+}
 .left-0 {
     left: 0px
 }
@@ -320,9 +323,6 @@
 }
 .top-\[22\%\] {
     top: 22%
-}
-.top-\[5\.6rem\] {
-    top: 5.6rem
 }
 .top-\[98px\] {
     top: 98px
@@ -4089,9 +4089,6 @@
     }
     .sm\:top-\[118px\] {
         top: 118px
-    }
-    .sm\:top-\[6\.8rem\] {
-        top: 6.8rem
     }
     .sm\:col-span-2 {
         grid-column: span 2 / span 2
