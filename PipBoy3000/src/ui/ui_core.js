@@ -129,43 +129,70 @@ const UI = {
 
     showLoadingSequence: function() {
         return new Promise(resolve => {
+            const prevOverlay = document.getElementById('pip-loading-overlay');
+            if (prevOverlay) prevOverlay.remove();
+
+            const conn = (typeof navigator !== 'undefined' && (navigator.connection || navigator.mozConnection || navigator.webkitConnection)) || null;
+            const effType = conn && conn.effectiveType ? String(conn.effectiveType) : '';
+            const isSlowNet = Boolean(conn && (conn.saveData || /(^|-)2g$|3g/i.test(effType))) ||
+                Boolean(document.body && document.body.classList && document.body.classList.contains('reduced-fx'));
+
             const pipboyCase = document.getElementById('pipboy-case');
             const overlay = document.createElement('div');
+            overlay.id = 'pip-loading-overlay';
             overlay.className = (pipboyCase ? "pip-crt-overlay crt-effect-container " : "fixed inset-0 ") +
-                "z-[9999] bg-black flex flex-col items-center justify-center font-vt323 text-green-500 cursor-wait select-none";
+                "z-[9999] bg-black flex flex-col items-center justify-center p-3 sm:p-6 font-vt323 text-green-500 cursor-wait select-none";
+            const spinOuter = isSlowNet ? '' : 'animate-spin';
+            const spinInner = isSlowNet ? '' : 'animate-spin-reverse';
+            const pulseCore = isSlowNet ? '' : 'animate-pulse';
             overlay.innerHTML = `
                 <div class="scanline"></div>
                 <div class="crt-glass-sheen" aria-hidden="true"></div>
                 <div class="crt-vignette" aria-hidden="true"></div>
-                <div class="w-80 max-w-[94%] relative z-20 border-2 border-[#39ff14] bg-[#010901] p-4 shadow-[0_0_28px_rgba(57,255,20,0.25),inset_0_0_16px_rgba(57,255,20,0.08)]">
-                    <div class="boot-term-header mb-3">
+                <div class="w-[min(94vw,38rem)] max-h-[90dvh] overflow-y-auto relative z-20 border-2 border-[#39ff14] bg-[#010901] p-4 sm:p-6 shadow-[0_0_28px_rgba(57,255,20,0.25),inset_0_0_16px_rgba(57,255,20,0.08)] flex flex-col gap-3 sm:gap-4">
+                    <div class="boot-term-header">
                         <span class="boot-term-ident"><span class="boot-led" aria-hidden="true"></span>ROBCO-OS // UPLINK</span>
-                        <span class="boot-term-meta">CRT-3003</span>
+                        <span class="boot-term-meta">${isSlowNet ? 'LOW-BW' : 'CRT-3003'}</span>
                     </div>
-                    <div class="flex items-center gap-3 mb-3">
-                        <div class="relative w-12 h-12 shrink-0 flex items-center justify-center">
-                            <div class="absolute inset-0 rounded-full border-2 border-transparent border-t-[#39ff14] border-b-[#39ff14] animate-spin opacity-75"></div>
-                            <div class="absolute inset-1.5 rounded-full border border-dashed border-yellow-400/60 animate-spin-reverse"></div>
-                            <div class="w-5 h-5 rounded-full bg-[#39ff14] animate-pulse shadow-[0_0_12px_#39ff14]"></div>
+                    <div class="flex flex-col sm:flex-row items-center gap-3 sm:gap-4 border border-green-900/70 bg-[#021203]/85 p-3">
+                        <div class="flex items-center gap-3 w-full sm:w-auto">
+                            <div class="relative w-14 h-14 sm:w-16 sm:h-16 shrink-0 flex items-center justify-center border border-[#39ff14]/50 bg-[#031a04] rounded">
+                                <svg viewBox="0 0 64 64" class="w-11 h-11 sm:w-12 sm:h-12 text-[#39ff14]" fill="none" aria-hidden="true">
+                                    <circle cx="32" cy="32" r="24" stroke="currentColor" stroke-width="2" stroke-dasharray="6 4" opacity="0.65"/>
+                                    <circle cx="32" cy="24" r="9" stroke="currentColor" stroke-width="2.2" fill="rgba(57,255,20,0.12)"/>
+                                    <path d="M27 23h3m4 0h3M28 28c2.2 2 5.8 2 8 0" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                                    <path d="M18 47c1.8-8.5 7.2-13 14-13s12.2 4.5 14 13" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="rgba(57,255,20,0.1)"/>
+                                    <path d="M10 18c3-4 7-6 11-7M54 18c-3-4-7-6-11-7" stroke="#facc15" stroke-width="2" stroke-linecap="round" opacity="0.85"/>
+                                </svg>
+                            </div>
+                            <div class="relative w-12 h-12 sm:w-14 sm:h-14 shrink-0 flex items-center justify-center">
+                                <div class="absolute inset-0 rounded-full border-2 border-transparent border-t-[#39ff14] border-b-[#39ff14] ${spinOuter} opacity-75"></div>
+                                <div class="absolute inset-1.5 rounded-full border border-dashed border-yellow-400/60 ${spinInner}"></div>
+                                <div class="w-5 h-5 rounded-full bg-[#39ff14] ${pulseCore} shadow-[0_0_12px_#39ff14]"></div>
+                            </div>
                         </div>
-                        <div class="min-w-0 flex-1">
-                            <div class="text-xl font-bold text-yellow-400 tracking-widest leading-none">PLEASE STAND BY</div>
-                            <div id="load-text" class="text-xs text-green-400 font-mono mt-1 truncate">INITIALIZING...</div>
+                        <div class="min-w-0 flex-1 w-full text-center sm:text-left">
+                            <div class="text-xl sm:text-2xl font-bold text-yellow-400 tracking-widest leading-none">PLEASE STAND BY</div>
+                            <div id="load-text" class="text-xs sm:text-sm text-green-400 font-mono mt-1 truncate">INITIALIZING...</div>
                         </div>
-                        <div id="load-percent" class="text-2xl font-bold text-green-400 font-mono">0%</div>
+                        <div id="load-percent" class="text-2xl sm:text-3xl font-bold text-green-400 font-mono shrink-0">0%</div>
                     </div>
-                    <div class="boot-progress-track mb-3">
+                    <div class="boot-progress-track">
                         <div id="load-bar-fill" class="h-full bg-green-500 w-0 shadow-[0_0_10px_#39ff14] transition-all duration-200 ease-out"></div>
                         <div class="boot-progress-segments"></div>
                     </div>
                     <div class="boot-terminal-box">
                         <div class="boot-terminal-promptbar">
-                            <span>root@pipboy-3003:~# ./sync_wasteland</span>
-                            <span>[LIVE]</span>
+                            <span class="truncate">root@pipboy-3003:~# ./sync_wasteland</span>
+                            <span class="shrink-0">[LIVE]</span>
                         </div>
-                        <div id="load-term-log" class="px-2 py-1.5 font-mono text-[11px] leading-tight text-green-300 h-20 overflow-hidden flex flex-col justify-end">
+                        <div id="load-term-log" class="px-2.5 py-2 font-mono text-xs leading-snug text-green-300 h-24 sm:h-28 overflow-hidden flex flex-col justify-end">
                             <div>&gt; MOUNTING PIP-BOY BUS...</div>
                         </div>
+                    </div>
+                    <div class="flex items-center justify-between gap-2 text-[11px] font-mono text-green-500/90">
+                        <span class="truncate">${isSlowNet ? 'SPARMODUS AKTIV · SCHNELLE SYNCHRONISATION' : 'VAULT-TEC UPLINK BEREIT'}</span>
+                        <button type="button" id="btn-loading-skip" class="action-button shrink-0 text-xs px-2.5 py-1 min-h-0 m-0 border-green-700 text-green-300">WEITER ›</button>
                     </div>
                 </div>
             `;
@@ -181,27 +208,56 @@ const UI = {
             ];
 
             let step = 0;
+            let finished = false;
             const bar = overlay.querySelector('#load-bar-fill');
             const txt = overlay.querySelector('#load-text');
             const pct = overlay.querySelector('#load-percent');
             const termLog = overlay.querySelector('#load-term-log');
+            const skipBtn = overlay.querySelector('#btn-loading-skip');
 
-            const interval = setInterval(() => {
-                if(step >= steps.length) {
+            let interval = null;
+            let safetyTimer = null;
+            let fadeTimer = null;
+            let removeTimer = null;
+
+            const cleanupAndResolve = (immediate = false) => {
+                if (finished) return;
+                finished = true;
+                if (interval) { clearInterval(interval); interval = null; }
+                if (safetyTimer) { clearTimeout(safetyTimer); safetyTimer = null; }
+                if (fadeTimer) { clearTimeout(fadeTimer); fadeTimer = null; }
+                if (removeTimer) { clearTimeout(removeTimer); removeTimer = null; }
+                if (immediate) {
+                    overlay.remove();
+                    resolve();
+                    return;
+                }
+                overlay.classList.add('opacity-0', 'duration-300');
+                removeTimer = setTimeout(() => {
+                    overlay.remove();
+                    resolve();
+                }, 320);
+            };
+
+            if (skipBtn) {
+                skipBtn.onclick = () => cleanupAndResolve(true);
+            }
+
+            const stepDelay = isSlowNet ? 110 : 210;
+            safetyTimer = setTimeout(() => cleanupAndResolve(true), 2800);
+
+            interval = setInterval(() => {
+                if (finished) return;
+                if (step >= steps.length) {
                     clearInterval(interval);
-                    setTimeout(() => {
-                        overlay.classList.add('opacity-0', 'duration-500'); 
-                        setTimeout(() => {
-                            overlay.remove();
-                            resolve(); 
-                        }, 500);
-                    }, 400);
+                    interval = null;
+                    fadeTimer = setTimeout(() => cleanupAndResolve(false), isSlowNet ? 120 : 280);
                     return;
                 }
                 const s = steps[step];
-                bar.style.width = s.p + "%";
-                txt.textContent = s.t;
-                pct.textContent = s.p + "%";
+                if (bar) bar.style.width = s.p + "%";
+                if (txt) txt.textContent = s.t;
+                if (pct) pct.textContent = s.p + "%";
                 if (termLog) {
                     const line = document.createElement('div');
                     if (s.p === 100) line.className = 'text-[#39ff14] font-bold';
@@ -209,7 +265,7 @@ const UI = {
                     termLog.appendChild(line);
                 }
                 step++;
-            }, 250); 
+            }, stepDelay);
         });
     },
 

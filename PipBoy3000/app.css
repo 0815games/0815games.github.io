@@ -456,6 +456,9 @@
 .col-span-full {
     grid-column: 1 / -1
 }
+.m-0 {
+    margin: 0px
+}
 .m-1 {
     margin: 0.25rem
 }
@@ -889,9 +892,6 @@
 .w-8 {
     width: 2rem
 }
-.w-80 {
-    width: 20rem
-}
 .w-9 {
     width: 2.25rem
 }
@@ -909,6 +909,9 @@
 }
 .w-\[calc\(100\%-1\.5rem\)\] {
     width: calc(100% - 1.5rem)
+}
+.w-\[min\(94vw\2c 38rem\)\] {
+    width: min(94vw, 38rem)
 }
 .w-auto {
     width: auto
@@ -958,9 +961,6 @@
 .max-w-\[12rem\] {
     max-width: 12rem
 }
-.max-w-\[155px\] {
-    max-width: 155px
-}
 .max-w-\[160px\] {
     max-width: 160px
 }
@@ -984,9 +984,6 @@
 }
 .max-w-\[90vw\] {
     max-width: 90vw
-}
-.max-w-\[94\%\] {
-    max-width: 94%
 }
 .max-w-\[calc\(100\%-0\.35rem\)\] {
     max-width: calc(100% - 0.35rem)
@@ -1439,6 +1436,9 @@
 .border-\[\#39ff14\] {
     --tw-border-opacity: 1;
     border-color: rgb(57 255 20 / var(--tw-border-opacity, 1))
+}
+.border-\[\#39ff14\]\/50 {
+    border-color: rgb(57 255 20 / 0.5)
 }
 .border-\[\#39ff14\]\/70 {
     border-color: rgb(57 255 20 / 0.7)
@@ -2027,6 +2027,9 @@
 .bg-\[\#021202\]\/95 {
     background-color: rgb(2 18 2 / 0.95)
 }
+.bg-\[\#021203\]\/85 {
+    background-color: rgb(2 18 3 / 0.85)
+}
 .bg-\[\#021210\] {
     --tw-bg-opacity: 1;
     background-color: rgb(2 18 16 / var(--tw-bg-opacity, 1))
@@ -2046,6 +2049,10 @@
 .bg-\[\#031404\] {
     --tw-bg-opacity: 1;
     background-color: rgb(3 20 4 / var(--tw-bg-opacity, 1))
+}
+.bg-\[\#031a04\] {
+    --tw-bg-opacity: 1;
+    background-color: rgb(3 26 4 / var(--tw-bg-opacity, 1))
 }
 .bg-\[\#040b04\] {
     --tw-bg-opacity: 1;
@@ -4100,6 +4107,12 @@
     .sm\:hidden {
         display: none
     }
+    .sm\:h-12 {
+        height: 3rem
+    }
+    .sm\:h-14 {
+        height: 3.5rem
+    }
     .sm\:h-16 {
         height: 4rem
     }
@@ -4133,6 +4146,12 @@
     .sm\:h-\[76px\] {
         height: 76px
     }
+    .sm\:w-12 {
+        width: 3rem
+    }
+    .sm\:w-14 {
+        width: 3.5rem
+    }
     .sm\:w-16 {
         width: 4rem
     }
@@ -4150,6 +4169,12 @@
     }
     .sm\:w-\[76px\] {
         width: 76px
+    }
+    .sm\:w-auto {
+        width: auto
+    }
+    .sm\:max-w-\[235px\] {
+        max-width: 235px
     }
     .sm\:max-w-\[360px\] {
         max-width: 360px
@@ -4182,6 +4207,12 @@
     .sm\:gap-2 {
         gap: 0.5rem
     }
+    .sm\:gap-3 {
+        gap: 0.75rem
+    }
+    .sm\:gap-4 {
+        gap: 1rem
+    }
     .sm\:gap-x-3 {
         column-gap: 0.75rem
     }
@@ -4199,6 +4230,9 @@
     }
     .sm\:p-5 {
         padding: 1.25rem
+    }
+    .sm\:p-6 {
+        padding: 1.5rem
     }
     .sm\:p-8 {
         padding: 2rem
@@ -4227,6 +4261,9 @@
     }
     .sm\:pt-0 {
         padding-top: 0px
+    }
+    .sm\:text-left {
+        text-align: left
     }
     .sm\:text-2xl {
         font-size: 1.5rem;

@@ -351,6 +351,21 @@ Object.assign(UI, {
             };
         }
 
+        // Burger-Menü auch bei Tippen auf nicht-klickbare Container (z.B. Charakter-Ansicht auf iOS Safari)
+        // zuverlässig über pointerdown im Capture-Phase schließen.
+        const closeNavOnOutsidePress = (e) => {
+            if (!this.els.navMenu || this.els.navMenu.classList.contains('hidden')) return;
+            const t = e.target;
+            if (!t || !document.contains(t)) return;
+            if (this.els.navMenu.contains(t)) return;
+            if (this.els.btnMenu && (t === this.els.btnMenu || this.els.btnMenu.contains(t))) return;
+            if (t.closest && t.closest('#update-banner, #afk-popup, #tutorial-feld, #tutorial-zeiger, #coop-tutorial-overlay, #vault-anim-layer, #game-toast-container, #crash-overlay, #social-popup, #coop-hud')) return;
+            if (typeof this.schliesseMenue === 'function') this.schliesseMenue();
+            else this.toggleMenu();
+            if (typeof this.refreshFocusables === 'function') this.refreshFocusables();
+        };
+        document.addEventListener('pointerdown', closeNavOnOutsidePress, true);
+
         // Klick-Logik für Maps & Container-Exits
         document.addEventListener('click', (e) => {
             // Ein Knopf, dessen onclick den eigenen Bereich neu gezeichnet hat
@@ -366,8 +381,10 @@ Object.assign(UI, {
             if (e.target && e.target.closest &&
                 e.target.closest('#update-banner, #afk-popup, #tutorial-feld, #tutorial-zeiger, #coop-tutorial-overlay, #vault-anim-layer, #game-toast-container, #crash-overlay, #social-popup, #coop-hud')) return;
             if(this.els.navMenu && !this.els.navMenu.classList.contains('hidden')) {
-                if (!this.els.navMenu.contains(e.target) && e.target !== this.els.btnMenu) {
-                    this.toggleMenu();
+                const onMenuBtn = this.els.btnMenu && (e.target === this.els.btnMenu || this.els.btnMenu.contains(e.target));
+                if (!this.els.navMenu.contains(e.target) && !onMenuBtn) {
+                    if (typeof this.schliesseMenue === 'function') this.schliesseMenue();
+                    else this.toggleMenu();
                 }
             }
             if (Game.state && !['map', 'combat', 'city', 'hacking', 'lockpicking', 'defusal', 'memory', 'wiring', 'safecracker'].includes(Game.state.view) &&
@@ -1371,6 +1388,13 @@ Object.assign(UI, {
 
     toggleMenu: function() {
         if(!this.els.navMenu) return;
+        // Verwaistes inDialog-Flag ohne aktives Overlay heilen, wenn der Spieler das Menü öffnet.
+        if (typeof Game !== 'undefined' && Game.state && Game.state.inDialog
+            && typeof this.getMenuLockReason === 'function' && !this.getMenuLockReason()) {
+            const dlg = typeof document !== 'undefined' ? document.getElementById('ui-dialog-overlay') : null;
+            const isSystemSubwindow = Boolean(dlg && dlg.style.display !== 'none' && dlg.dataset && dlg.dataset.menuSubwindow === '1');
+            if (!isSystemSubwindow) Game.state.inDialog = false;
+        }
         const isHidden = this.els.navMenu.classList.contains('hidden');
         if(isHidden) {
             this.menueSeite(false);

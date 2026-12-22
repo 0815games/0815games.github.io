@@ -361,6 +361,23 @@
         return clone;
     }
 
+    function getActiveCaptureThemePalette() {
+        const bodyTheme = (typeof document !== 'undefined' && document.body && document.body.dataset)
+            ? document.body.dataset.pipTheme
+            : '';
+        const settingsTheme = (typeof window !== 'undefined' && window.PipSettings && typeof window.PipSettings.get === 'function')
+            ? window.PipSettings.get('pipTheme')
+            : '';
+        const theme = (bodyTheme || settingsTheme || 'green').toLowerCase();
+        if (theme === 'amber') {
+            return { id: 'amber', bg: '#080500', barBg: '#140b00', accent: '#ffb000', text: '#fde68a', border: '#b45309' };
+        }
+        if (theme === 'cyan') {
+            return { id: 'cyan', bg: '#01090d', barBg: '#02121a', accent: '#38bdf8', text: '#bae6fd', border: '#0284c7' };
+        }
+        return { id: 'green', bg: '#020a02', barBg: '#041404', accent: '#39ff14', text: '#86efac', border: '#166534' };
+    }
+
     async function rasterizeForeignObject(target, rect, excludeSelector) {
         if (typeof XMLSerializer === 'undefined' || typeof Image === 'undefined') return null;
         if (typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent || '')) return null;
@@ -369,6 +386,7 @@
         const scale = Math.min(1, 960 / width);
         const outW = Math.max(240, Math.round(width * scale));
         const outH = Math.max(180, Math.round(height * scale));
+        const themePal = getActiveCaptureThemePalette();
 
         const visibleCanvases = collectVisibleCanvases(target, rect, excludeSelector);
         const visibleImages = collectVisibleImages(target, rect, excludeSelector);
@@ -386,9 +404,17 @@
         clone.style.position = 'relative';
 
         const cssText = collectSameOriginCss();
-        const wrapper = document.createElement('div');
+        // Wrapper als <body> mit aktivem data-pip-theme & Body-Klassen anlegen,
+        // damit CSS-Selektoren wie body[data-pip-theme="cyan"] im Screenshot greifen.
+        const wrapper = document.createElement('body');
         wrapper.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml');
-        wrapper.setAttribute('style', `width:${width}px;height:${height}px;background:${hasSceneCanvas ? 'transparent' : '#020a02'};color:#39ff14;font-family:monospace;overflow:hidden;position:relative;`);
+        if (themePal.id && themePal.id !== 'green') {
+            wrapper.setAttribute('data-pip-theme', themePal.id);
+        }
+        if (typeof document !== 'undefined' && document.body && document.body.className) {
+            wrapper.className = document.body.className;
+        }
+        wrapper.setAttribute('style', `margin:0;padding:0;width:${width}px;height:${height}px;background:${hasSceneCanvas ? 'transparent' : themePal.bg};color:${themePal.accent};font-family:monospace;overflow:hidden;position:relative;`);
         if (cssText) {
             const styleEl = document.createElement('style');
             styleEl.textContent = cssText;
@@ -422,7 +448,7 @@
         const ctx = canvas.getContext('2d');
         if (!ctx || typeof ctx.drawImage !== 'function') return null;
 
-        ctx.fillStyle = '#020a02';
+        ctx.fillStyle = themePal.bg;
         ctx.fillRect(0, 0, outW, outH);
 
         // Ebene 1: Spielfeld-/Weltkarten-/Hintergrund-Canvases direkt zeichnen
@@ -502,16 +528,17 @@
         const ctx = canvas.getContext('2d');
         if (!ctx || typeof ctx.fillRect !== 'function' || typeof canvas.toDataURL !== 'function') return null;
 
-        ctx.fillStyle = '#020a02';
+        const themePal = getActiveCaptureThemePalette();
+        ctx.fillStyle = themePal.bg;
         ctx.fillRect(0, 0, width, height);
 
-        ctx.strokeStyle = '#39ff14';
+        ctx.strokeStyle = themePal.accent;
         ctx.lineWidth = 2;
         ctx.strokeRect(4, 4, width - 8, height - 8);
 
-        ctx.fillStyle = '#041404';
+        ctx.fillStyle = themePal.barBg;
         ctx.fillRect(6, 6, width - 12, 42);
-        ctx.fillStyle = '#39ff14';
+        ctx.fillStyle = themePal.accent;
         ctx.font = 'bold 16px VT323, monospace';
         const ver = getVersionStamp();
         const view = detectCurrentView();
@@ -546,7 +573,7 @@
                 const dh = Math.max(1, Math.round(liveCanvas.height * fitScale));
                 const dx = Math.round(12 + (maxW - dw) / 2);
                 ctx.drawImage(liveCanvas, dx, drawY, dw, dh);
-                ctx.strokeStyle = '#166534';
+                ctx.strokeStyle = themePal.border;
                 ctx.strokeRect(dx, drawY, dw, dh);
                 drawY += dh + 12;
             } catch (_) {}
@@ -559,7 +586,7 @@
                 const dh = Math.max(1, Math.round(enemyImg.naturalHeight * fitScale));
                 const dx = Math.round(12 + (width - 24 - dw) / 2);
                 ctx.drawImage(enemyImg, dx, drawY, dw, dh);
-                ctx.strokeStyle = '#166534';
+                ctx.strokeStyle = themePal.border;
                 ctx.strokeRect(dx, drawY, dw, dh);
                 drawY += dh + 10;
             } catch (_) {}
@@ -568,7 +595,7 @@
         const coopHud = target.querySelector('#coop-hud');
         if (coopHud && !coopHud.hidden && coopHud.textContent.trim()) {
             const snippet = sanitizeBugText(coopHud.textContent.replace(/\s+/g, ' '), 110);
-            ctx.fillStyle = '#071b07';
+            ctx.fillStyle = themePal.barBg;
             ctx.fillRect(12, drawY, width - 24, 34);
             ctx.strokeStyle = '#eab308';
             ctx.strokeRect(12, drawY, width - 24, 34);
@@ -587,7 +614,7 @@
                 .filter(Boolean)
                 .slice(0, 10);
             if (lines.length && typeof ctx.fillText === 'function') {
-                ctx.fillStyle = '#86efac';
+                ctx.fillStyle = themePal.text;
                 ctx.font = '13px VT323, monospace';
                 for (const line of lines) {
                     if (drawY > height - 20) break;

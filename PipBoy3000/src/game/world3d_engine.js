@@ -29,6 +29,7 @@ import {
     resolveSceneCameraPreset,
     resolveQualitySetting,
     isSafariWebKit,
+    isMobileSafari,
     buildCampSceneContent,
     buildTownSceneContent,
     buildVaultSceneContent,
@@ -410,16 +411,19 @@ class World3DController {
     _applyTierHardware(tier) {
         const q = resolveQualitySetting(tier || this.qualityTier);
         this.qualityTier = q.tier;
+        const mobileSafari = isMobileSafari();
+        const shadowsOn = mobileSafari ? (q.tier === 'high' && q.shadowsEnabled) : q.shadowsEnabled;
+        const pxCap = mobileSafari ? Math.min(q.pixelRatioCap, q.tier === 'high' ? 1.35 : 1.05) : q.pixelRatioCap;
         const dpr = (typeof window !== 'undefined' && window.devicePixelRatio) ? window.devicePixelRatio : 1;
         const applyR = (r, sun) => {
             if (!r) return;
-            if (typeof r.setPixelRatio === 'function') r.setPixelRatio(Math.min(dpr, q.pixelRatioCap));
+            if (typeof r.setPixelRatio === 'function') r.setPixelRatio(Math.min(dpr, pxCap));
             if (r.shadowMap) {
-                r.shadowMap.enabled = q.shadowsEnabled;
+                r.shadowMap.enabled = shadowsOn;
                 r.shadowMap.needsUpdate = true;
             }
             if (sun) {
-                sun.castShadow = q.shadowsEnabled;
+                sun.castShadow = shadowsOn;
                 if (sun.shadow && sun.shadow.mapSize && typeof sun.shadow.mapSize.set === 'function') {
                     sun.shadow.mapSize.set(q.shadowSize, q.shadowSize);
                     if (sun.shadow.map && typeof sun.shadow.map.dispose === 'function') {
@@ -434,7 +438,7 @@ class World3DController {
         applyR(this.vats?.renderer, this.vats?.sunLight);
         applyR(this.sceneStage?.renderer, this.sceneStage?.sunLight);
         applyR(this.previewStage?.renderer, null);
-        const bloomOn = q.tier !== 'low';
+        const bloomOn = mobileSafari ? q.tier === 'high' : q.tier !== 'low';
         if (this.bloomComposer) {
             this.bloomComposer.setEnabled(bloomOn);
             if (typeof this.bloomComposer.setParams === 'function') this.bloomComposer.setParams({ blurPasses: q.bloomBlurPasses || 2 });
@@ -442,7 +446,7 @@ class World3DController {
         if (this.holo?.bloomComposer) this.holo.bloomComposer.setEnabled(bloomOn);
         if (this.vats?.bloomComposer) this.vats.bloomComposer.setEnabled(bloomOn);
         if (this.sceneStage?.bloomComposer) this.sceneStage.bloomComposer.setEnabled(bloomOn);
-        if (this.scene && 'environment' in this.scene && q.tier === 'low') {
+        if (this.scene && 'environment' in this.scene && (q.tier === 'low' || (mobileSafari && q.tier !== 'high'))) {
             this.scene.environment = null;
         }
         if (this.entityCache && this.entityCache.weatherPts) {
@@ -506,6 +510,9 @@ class World3DController {
 
         const q = resolveQualitySetting(this.qualityTier);
         this.qualityTier = q.tier;
+        const mobileSafari = isMobileSafari();
+        const shadowsOn = mobileSafari ? (q.tier === 'high' && q.shadowsEnabled) : q.shadowsEnabled;
+        const pxCap = mobileSafari ? Math.min(q.pixelRatioCap, q.tier === 'high' ? 1.35 : 1.05) : q.pixelRatioCap;
 
         const stage = document.createElement('div');
         stage.id = 'world3d-stage';
@@ -513,13 +520,13 @@ class World3DController {
 
         let renderer;
         try {
-            renderer = new THREE.WebGLRenderer({ antialias: q.tier !== 'low', powerPreference: 'high-performance', alpha: false, preserveDrawingBuffer: true });
+            renderer = new THREE.WebGLRenderer({ antialias: !mobileSafari && q.tier !== 'low', powerPreference: 'high-performance', alpha: false, preserveDrawingBuffer: true });
         } catch (err) {
             throw new Error('WebGLRenderer init failed: ' + (err && err.message));
         }
 
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q.pixelRatioCap));
-        renderer.shadowMap.enabled = q.shadowsEnabled;
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, pxCap));
+        renderer.shadowMap.enabled = shadowsOn;
         renderer.shadowMap.type = THREE.PCFShadowMap;
         renderer.outputColorSpace = THREE.SRGBColorSpace;
         if ('toneMapping' in renderer && THREE.ACESFilmicToneMapping !== undefined) {
@@ -528,6 +535,17 @@ class World3DController {
         }
         renderer.domElement.id = 'world3d-canvas';
         renderer.domElement.className = 'w-full h-full block cursor-grab active:cursor-grabbing touch-none';
+        if (typeof renderer.domElement.addEventListener === 'function') {
+            renderer.domElement.addEventListener('webglcontextlost', (ev) => {
+                if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+                if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.setMode === 'function') {
+                    window.World3D.setMode('2d', { silent: true });
+                }
+                if (typeof UI !== 'undefined' && typeof UI.log === 'function') {
+                    UI.log('ℹ️ WebGL-Kontext verloren — automatisch auf 2D-Ansicht umgeschaltet.', 'text-yellow-400');
+                }
+            }, false);
+        }
         stage.appendChild(renderer.domElement);
 
         const radarWrap = document.createElement('button');
@@ -852,22 +870,25 @@ class World3DController {
             localLightPool.push(pl);
         }
 
-        const envTex = q.tier !== 'low'
+        const envTex = (q.tier !== 'low' && (!mobileSafari || q.tier === 'high'))
             ? getWastelandEnvMap(renderer, { isDungeon: false, darkness: 0, compactMoods: isSafariWebKit() || q.tier !== 'high' })
             : null;
         if (envTex && 'environment' in scene) {
             scene.environment = envTex;
             if ('environmentIntensity' in scene) scene.environmentIntensity = 0.85;
         }
-        const bloomComposer = createBloomComposer(renderer, scene, camera, {
-            width: stage.clientWidth || 800,
-            height: stage.clientHeight || 600,
-            threshold: 0.78,
-            strength: q.tier === 'high' ? 0.56 : 0.44,
-            vignette: 0.22,
-            blurPasses: q.bloomBlurPasses || 2,
-            enabled: q.tier !== 'low'
-        });
+        const bloomEnabled = mobileSafari ? q.tier === 'high' : q.tier !== 'low';
+        const bloomComposer = bloomEnabled
+            ? createBloomComposer(renderer, scene, camera, {
+                width: stage.clientWidth || 800,
+                height: stage.clientHeight || 600,
+                threshold: 0.78,
+                strength: q.tier === 'high' ? 0.56 : 0.44,
+                vignette: 0.22,
+                blurPasses: q.bloomBlurPasses || 2,
+                enabled: true
+            })
+            : null;
 
         this.container = stage;
         this.renderer = renderer;
@@ -914,11 +935,22 @@ class World3DController {
         if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
             window.addEventListener('resize', this._boundResize);
         }
+        if (typeof ResizeObserver === 'function') {
+            this._stageResizeObserver = new ResizeObserver(() => this.resize());
+            this._stageResizeObserver.observe(stage);
+        }
         this.resize();
+        if (typeof requestAnimationFrame === 'function') {
+            requestAnimationFrame(() => { if (this.mounted) this.resize(); });
+        }
         return true;
     }
 
     unmount(destroyAll = false) {
+        if (this._stageResizeObserver) {
+            try { this._stageResizeObserver.disconnect(); } catch (_) {}
+            this._stageResizeObserver = null;
+        }
         if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
             window.removeEventListener('resize', this._boundResize);
         }
@@ -3813,7 +3845,7 @@ class World3DController {
             this.scene.background = sky;
             if (this.scene.fog) this.scene.fog.color.copy(sky);
             if (this.renderer && 'environment' in this.scene) {
-                if (this.qualityTier === 'low') {
+                if (this.qualityTier === 'low' || (isMobileSafari() && this.qualityTier !== 'high')) {
                     this.scene.environment = null;
                 } else {
                     const envTex = getWastelandEnvMap(this.renderer, {
@@ -4743,20 +4775,29 @@ class World3DController {
         }));
         scene.add(holoDust);
 
-        const holoEnv = getWastelandEnvMap(renderer, { isDungeon: true, darkness: 0.6 });
+        const qHolo = resolveQualitySetting(this.qualityTier);
+        const mobileSafariHolo = isMobileSafari();
+        if (mobileSafariHolo) {
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, qHolo.tier === 'high' ? 1.35 : 1.05));
+        }
+        const holoEnv = (!mobileSafariHolo || qHolo.tier === 'high')
+            ? getWastelandEnvMap(renderer, { isDungeon: true, darkness: 0.6, compactMoods: isSafariWebKit() || qHolo.tier !== 'high' })
+            : null;
         if (holoEnv && 'environment' in scene) {
             scene.environment = holoEnv;
             if ('environmentIntensity' in scene) scene.environmentIntensity = 0.7;
         }
-        const qHolo = resolveQualitySetting(this.qualityTier);
-        const holoBloom = createBloomComposer(renderer, scene, camera, {
-            width: container.clientWidth || 800,
-            height: container.clientHeight || 600,
-            threshold: 0.68,
-            strength: qHolo.tier === 'high' ? 0.62 : 0.48,
-            vignette: 0.28,
-            enabled: qHolo.tier !== 'low'
-        });
+        const holoBloomOn = mobileSafariHolo ? qHolo.tier === 'high' : qHolo.tier !== 'low';
+        const holoBloom = holoBloomOn
+            ? createBloomComposer(renderer, scene, camera, {
+                width: container.clientWidth || 800,
+                height: container.clientHeight || 600,
+                threshold: 0.68,
+                strength: qHolo.tier === 'high' ? 0.62 : 0.48,
+                vignette: 0.28,
+                enabled: true
+            })
+            : null;
 
         this.holo.container = container;
         this.holo.renderer = renderer;
@@ -5577,14 +5618,17 @@ class World3DController {
         stage.className = 'absolute inset-0 z-[12] overflow-hidden';
 
         const q = resolveQualitySetting(this.qualityTier);
+        const mobileSafari = isMobileSafari();
+        const shadowsOn = mobileSafari ? (q.tier === 'high' && q.shadowsEnabled) : q.shadowsEnabled;
+        const pxCap = mobileSafari ? Math.min(q.pixelRatioCap, q.tier === 'high' ? 1.35 : 1.05) : q.pixelRatioCap;
         let renderer;
         try {
-            renderer = new THREE.WebGLRenderer({ antialias: q.tier !== 'low', powerPreference: 'high-performance', alpha: true, preserveDrawingBuffer: true });
+            renderer = new THREE.WebGLRenderer({ antialias: !mobileSafari && q.tier !== 'low', powerPreference: 'high-performance', alpha: true, preserveDrawingBuffer: true });
         } catch (err) {
             throw new Error('VATS WebGL init failed: ' + (err && err.message));
         }
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q.pixelRatioCap));
-        renderer.shadowMap.enabled = q.shadowsEnabled;
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, pxCap));
+        renderer.shadowMap.enabled = shadowsOn;
         renderer.shadowMap.type = THREE.PCFShadowMap;
         renderer.outputColorSpace = THREE.SRGBColorSpace;
         if ('toneMapping' in renderer && THREE.ACESFilmicToneMapping !== undefined) {
@@ -5783,19 +5827,24 @@ class World3DController {
         }));
         scene.add(ambientDust);
 
-        const vatsEnv = getWastelandEnvMap(renderer, { isDungeon: inDunVats, darkness: inDunVats ? 0.6 : 0.1 });
+        const vatsEnv = (!mobileSafari || q.tier === 'high')
+            ? getWastelandEnvMap(renderer, { isDungeon: inDunVats, darkness: inDunVats ? 0.6 : 0.1, compactMoods: isSafariWebKit() || q.tier !== 'high' })
+            : null;
         if (vatsEnv && 'environment' in scene) {
             scene.environment = vatsEnv;
             if ('environmentIntensity' in scene) scene.environmentIntensity = 0.88;
         }
-        const vatsBloom = createBloomComposer(renderer, scene, camera, {
-            width: stage.clientWidth || 320,
-            height: stage.clientHeight || 320,
-            threshold: 0.74,
-            strength: q.tier === 'high' ? 0.58 : 0.45,
-            vignette: 0.0,
-            enabled: q.tier !== 'low'
-        });
+        const vatsBloomOn = mobileSafari ? q.tier === 'high' : q.tier !== 'low';
+        const vatsBloom = vatsBloomOn
+            ? createBloomComposer(renderer, scene, camera, {
+                width: stage.clientWidth || 320,
+                height: stage.clientHeight || 320,
+                threshold: 0.74,
+                strength: q.tier === 'high' ? 0.58 : 0.45,
+                vignette: 0.0,
+                enabled: true
+            })
+            : null;
 
         this.vats.container = stage;
         this.vats.renderer = renderer;
@@ -6865,19 +6914,25 @@ class World3DController {
         scene.add(sceneDust);
         s.ambientDust = sceneDust;
 
-        const sceneEnv = getWastelandEnvMap(renderer, { isGhost, isDungeon: false, darkness: isGhost ? 0.65 : 0.25 });
+        const mobileSafari = isMobileSafari();
+        const sceneEnv = (!mobileSafari || q.tier === 'high')
+            ? getWastelandEnvMap(renderer, { isGhost, isDungeon: false, darkness: isGhost ? 0.65 : 0.25, compactMoods: isSafariWebKit() || q.tier !== 'high' })
+            : null;
         if (sceneEnv && 'environment' in scene) {
             scene.environment = sceneEnv;
             if ('environmentIntensity' in scene) scene.environmentIntensity = 0.78;
         }
-        s.bloomComposer = createBloomComposer(renderer, scene, camera, {
-            width: w,
-            height: h,
-            threshold: 0.76,
-            strength: q.tier === 'high' ? 0.56 : 0.44,
-            vignette: 0.22,
-            enabled: q.tier !== 'low'
-        });
+        const sceneBloomOn = mobileSafari ? q.tier === 'high' : q.tier !== 'low';
+        s.bloomComposer = sceneBloomOn
+            ? createBloomComposer(renderer, scene, camera, {
+                width: w,
+                height: h,
+                threshold: 0.76,
+                strength: q.tier === 'high' ? 0.56 : 0.44,
+                vignette: 0.22,
+                enabled: true
+            })
+            : null;
 
         const rootGroup = new THREE.Group();
         scene.add(rootGroup);
