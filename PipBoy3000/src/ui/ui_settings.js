@@ -22,13 +22,14 @@
         animations: true,
         dayNightLighting: true,
         renderMode: '2d',
-        quality3d: 'medium'
+        quality3d: 'medium',
+        autoQuality3d: true
     };
 
     function sanitize(raw) {
         const out = { ...DEFAULTS };
         if (!raw || typeof raw !== 'object') return out;
-        for (const key of ['notifications', 'questBanners', 'socialPopups', 'combatLog', 'sound', 'haptics', 'particles', 'crtEffects', 'crtArtworkTint', 'highContrast', 'animations', 'dayNightLighting']) {
+        for (const key of ['notifications', 'questBanners', 'socialPopups', 'combatLog', 'sound', 'haptics', 'particles', 'crtEffects', 'crtArtworkTint', 'highContrast', 'animations', 'dayNightLighting', 'autoQuality3d']) {
             if (typeof raw[key] === 'boolean') out[key] = raw[key];
         }
         if (['green', 'amber', 'cyan'].includes(raw.pipTheme)) {
@@ -126,6 +127,9 @@
             }
             if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.applyQuality === 'function') {
                 window.World3D.applyQuality(current.quality3d || 'medium');
+            }
+            if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.setAutoQuality === 'function') {
+                window.World3D.setAutoQuality(current.autoQuality3d !== false);
             }
         }
     };
@@ -358,12 +362,111 @@
                     this._tone(420, 0.06, 'triangle', 0.07, 0, 560);
                     this._tone(680, 0.09, 'square', 0.06, 0.07, 880);
                     break;
+                case 'ui':
+                    this._tone(920, 0.035, 'triangle', 0.04, 0, 740);
+                    break;
+                case 'heal':
+                    this._noise(0.18, 'highpass', 2400, 0.045, 0, 1200, 1.4);
+                    this._tone(523.25, 0.11, 'triangle', 0.055, 0.03, 659.25);
+                    this._tone(783.99, 0.18, 'sine', 0.05, 0.10, 987.77);
+                    this.vibrate([12, 24, 16]);
+                    break;
+                case 'companion_attack':
+                    this._noise(0.07, 'bandpass', 1500, 0.065, 0, 460, 1.5);
+                    this._tone(360, 0.08, 'sawtooth', 0.06, 0, 160);
+                    this._tone(540, 0.07, 'triangle', 0.045, 0.04, 720);
+                    this.vibrate(14);
+                    break;
+                case 'footstep':
+                    this._noise(0.035, 'lowpass', 720, 0.022, 0, 260, 0.9);
+                    break;
+                case 'footstep_water':
+                    this._noise(0.08, 'bandpass', 1900, 0.032, 0, 780, 1.6);
+                    this._tone(420, 0.05, 'sine', 0.015, 0.01, 240);
+                    break;
+                case 'footstep_stone':
+                    this._noise(0.028, 'bandpass', 1450, 0.026, 0, 520, 1.2);
+                    this._tone(190, 0.03, 'triangle', 0.016, 0, 110);
+                    break;
+                case 'cave_drip':
+                    this._tone(1180, 0.065, 'sine', 0.022, 0, 1740);
+                    this._tone(1680, 0.045, 'sine', 0.012, 0.08, 1220);
+                    break;
+                case 'wind_gust':
+                    this._noise(0.65, 'bandpass', 620, 0.026, 0, 290, 1.1);
+                    break;
                 case 'error':
                     this._tone(190, 0.18, 'square', 0.08, 0, 130);
                     break;
                 default:
                     this._tone(660, 0.05, 'triangle', 0.05);
             }
+        },
+        _lastAmbienceGeigerMs: 0,
+        _lastAmbienceEnvMs: 0,
+        _lastFootstepMs: 0,
+        playGeigerPulse: function(intensity = 0.5) {
+            const norm = Math.max(0.05, Math.min(1, Number(intensity) || 0.5));
+            const clicks = norm >= 0.78 ? 4 : (norm >= 0.45 ? 3 : (norm >= 0.2 ? 2 : 1));
+            for (let i = 0; i < clicks; i++) {
+                const freq = 2800 + ((i * 530) % 1200);
+                const delay = i === 0 ? 0 : (0.028 + i * (0.042 - norm * 0.018));
+                this._noise(0.011, 'highpass', freq, 0.035 + norm * 0.035, Math.max(0, delay));
+            }
+            return clicks;
+        },
+        playFootstep: function(tileCh = '.', nowMs = Date.now()) {
+            const interval = (tileCh === '~' || tileCh === 'b' || tileCh === 'p') ? 320 : 280;
+            if (nowMs - this._lastFootstepMs < interval) return false;
+            this._lastFootstepMs = nowMs;
+            if (tileCh === '~' || tileCh === 'b' || tileCh === 'p') {
+                this.play('footstep_water');
+                return 'footstep_water';
+            }
+            if (tileCh === '=' || tileCh === '#' || tileCh === 'D' || tileCh === '^' || tileCh === 'Y' || tileCh === '+') {
+                this.play('footstep_stone');
+                return 'footstep_stone';
+            }
+            this.play('footstep');
+            return 'footstep';
+        },
+        tickAmbience: function(opts = {}) {
+            if (!window.PipSettings || !window.PipSettings.get('sound')) return { geiger: false, env: null };
+            const nowMs = Number.isFinite(opts.nowMs) ? opts.nowMs : Date.now();
+            const radIntensity = Math.max(0, Math.min(1, Number(opts.radIntensity) || 0));
+            let geigerPlayed = false;
+            if (radIntensity >= 0.08) {
+                const geigerInterval = Math.round(2200 - radIntensity * 1850);
+                if (nowMs - this._lastAmbienceGeigerMs >= Math.max(240, geigerInterval)) {
+                    this._lastAmbienceGeigerMs = nowMs;
+                    this.playGeigerPulse(radIntensity);
+                    geigerPlayed = true;
+                }
+            }
+            let envPlayed = null;
+            const weatherKind = String(opts.weatherKind || 'clear').toLowerCase();
+            const isDungeon = Boolean(opts.isDungeon);
+            const envInterval = isDungeon ? 5200 : (weatherKind === 'rain' || weatherKind === 'radstorm' ? 3800 : 6200);
+            if (nowMs - this._lastAmbienceEnvMs >= envInterval) {
+                if (isDungeon) {
+                    this._lastAmbienceEnvMs = nowMs;
+                    this.play('cave_drip');
+                    envPlayed = 'cave_drip';
+                } else if (weatherKind === 'radstorm') {
+                    this._lastAmbienceEnvMs = nowMs;
+                    this.play('weather_radstorm');
+                    envPlayed = 'weather_radstorm';
+                } else if (weatherKind === 'rain') {
+                    this._lastAmbienceEnvMs = nowMs;
+                    this.play('weather_rain');
+                    envPlayed = 'weather_rain';
+                } else if (weatherKind === 'sandstorm' || weatherKind === 'fog' || weatherKind === 'ash') {
+                    this._lastAmbienceEnvMs = nowMs;
+                    this.play('wind_gust');
+                    envPlayed = 'wind_gust';
+                }
+            }
+            return { geiger: geigerPlayed, env: envPlayed };
         },
         _radioTimer: null,
         _radioStep: 0,
@@ -694,6 +797,7 @@ Object.assign(UI, {
                                     <button type="button" data-setting-quality3d="medium" class="action-button text-xs py-1 ${(s.quality3d || 'medium') === 'medium' ? 'border-cyan-400 text-cyan-300 bg-cyan-950/50 font-bold' : 'border-cyan-800 text-cyan-500'}">AUSGEWOGEN</button>
                                     <button type="button" data-setting-quality3d="high" class="action-button text-xs py-1 ${s.quality3d === 'high' ? 'border-yellow-400 text-yellow-300 bg-yellow-950/50 font-bold' : 'border-yellow-800 text-yellow-500'}">ULTRA</button>
                                 </div>
+                                <button type="button" data-setting-autoquality3d="1" class="action-button text-xs py-1 mt-1 ${s.autoQuality3d !== false ? 'border-green-400 text-[#39ff14] bg-green-950/60 font-bold' : 'border-green-800 text-green-500'}">AUTO-FPS-SKALIERUNG & LOD: ${s.autoQuality3d !== false ? 'AKTIV' : 'AUS'}</button>
                             </div>
                             <div class="pip-card flex flex-col gap-2 p-3">
                                 <div class="text-green-300 font-bold text-base tracking-wide">PHOSPHOR-FARBSCHEMA</div>
@@ -814,6 +918,18 @@ Object.assign(UI, {
                     window.PipSettings.set('quality3d', next);
                     if (window.World3D && typeof window.World3D.applyQuality === 'function') {
                         window.World3D.applyQuality(next);
+                    }
+                    if (window.PipAudio) window.PipAudio.play('click');
+                    renderBody();
+                };
+            });
+
+            box.querySelectorAll('[data-setting-autoquality3d]').forEach(btn => {
+                btn.onclick = () => {
+                    const next = window.PipSettings.get('autoQuality3d') === false;
+                    window.PipSettings.set('autoQuality3d', next);
+                    if (window.World3D && typeof window.World3D.setAutoQuality === 'function') {
+                        window.World3D.setAutoQuality(next);
                     }
                     if (window.PipAudio) window.PipAudio.play('click');
                     renderBody();
