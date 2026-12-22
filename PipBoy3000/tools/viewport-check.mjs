@@ -237,6 +237,13 @@ export async function runWebGL3dSmokeCheck(browser, baseUrl, errors) {
     if (presetAfter1 !== 'chase' || presetAfter2 !== 'top') {
       errors.push(`[webgl-3d] #world3d-cam-btn Zyklus unerwartet (${presetAfter1} -> ${presetAfter2})`);
     }
+    await page.waitForSelector('#world3d-compass-btn', {timeout: 10000});
+    await page.click('#world3d-compass-btn');
+    await page.waitForTimeout(80);
+    const yawAfterCompass = await page.evaluate(() => window.World3DEngine && window.World3DEngine.orbit ? window.World3DEngine.orbit.yaw : -1);
+    if (Math.abs(yawAfterCompass) > 0.001) {
+      errors.push(`[webgl-3d] #world3d-compass-btn hat Kamerawinkel nicht nach Norden zurückgesetzt (yaw=${yawAfterCompass})`);
+    }
     await page.evaluate(() => window.World3D && window.World3D.setCameraPreset && window.World3D.setCameraPreset('iso'));
 
     // Weltkarte 3D-Hologramm prüfen

@@ -96,7 +96,9 @@ import {
     computeSectorCameraPose,
     createLightningState,
     stepWeatherLightning,
-    computeCampDomeOpacity
+    computeCampDomeOpacity,
+    computeCompassHudState,
+    computeCampFlickerIntensity
 } from './world3d/atmosphere_cam.js';
 
 class World3DController {
@@ -189,6 +191,7 @@ class World3DController {
             cityRadars: [],
             dungeonPulses: [],
             dungeonFlames: [],
+            sectorEventAnims: [],
             stepDust: [],
             ambientSparks: [],
             rainSplashes: [],
@@ -563,6 +566,22 @@ class World3DController {
             if (typeof UI !== 'undefined' && typeof UI.switchView === 'function') UI.switchView('worldmap');
         };
         stage.appendChild(radarWrap);
+
+        const compassBtn = document.createElement('button');
+        compassBtn.id = 'world3d-compass-btn';
+        compassBtn.type = 'button';
+        compassBtn.className = 'no-joystick absolute top-[5.6rem] sm:top-[6.8rem] right-3 z-20 px-2 py-0.5 bg-black/85 border border-[#39ff14]/70 rounded-full text-[11px] font-mono text-[#39ff14] flex items-center gap-1.5 shadow-[0_0_8px_rgba(57,255,20,0.24)] cursor-pointer hover:border-yellow-400 hover:text-yellow-300';
+        compassBtn.title = '3D-Kompass — Tippen richtet Kamera nach Norden aus';
+        compassBtn.setAttribute('aria-label', '3D-Kompass nach Norden ausrichten');
+        compassBtn.innerHTML = '<span id="world3d-compass-needle" class="inline-block font-bold text-yellow-300 transition-transform duration-100">▲</span><span>N</span><span id="world3d-compass-nav" class="hidden items-center gap-0.5 text-cyan-300"><span id="world3d-compass-nav-arrow" class="inline-block font-bold">➤</span><span id="world3d-compass-nav-label"></span></span>';
+        compassBtn.onclick = (ev) => {
+            ev.stopPropagation();
+            this.resetSectorNorth();
+            if (typeof window !== 'undefined' && window.PipAudio && typeof window.PipAudio.play === 'function') {
+                window.PipAudio.play('ui');
+            }
+        };
+        stage.appendChild(compassBtn);
 
         const camBtn = document.createElement('button');
         camBtn.id = 'world3d-cam-btn';
@@ -1077,6 +1096,49 @@ class World3DController {
         return this.setCameraPreset(nextCameraPreset(this.cameraPreset));
     }
 
+    resetSectorNorth() {
+        this.orbit.yaw = 0;
+        this._lastManualOrbitMs = (typeof Date !== 'undefined') ? Date.now() : 0;
+        this._lastCompassKey = '';
+        this._syncCompassHud(typeof Game !== 'undefined' ? Game : null);
+        return 0;
+    }
+
+    _syncCompassHud(game) {
+        if (typeof document === 'undefined') return;
+        const needle = document.getElementById('world3d-compass-needle');
+        if (!needle) return;
+        const st = game && game.state;
+        const nav = (typeof Navigation !== 'undefined' && typeof Navigation.stand === 'function')
+            ? Navigation.stand()
+            : null;
+        const hud = computeCompassHudState({
+            cameraYaw: this.orbit ? this.orbit.yaw : 0,
+            sectorX: st && st.sector ? st.sector.x : 0,
+            sectorY: st && st.sector ? st.sector.y : 0,
+            navTargetX: nav ? nav.x : null,
+            navTargetY: nav ? nav.y : null
+        });
+        const key = `${Math.round(hud.northDeg / 2)}|${hud.hasNavTarget ? `${nav.x},${nav.y}:${Math.round(hud.navBearingDeg / 2)}` : 'none'}`;
+        if (this._lastCompassKey === key) return;
+        this._lastCompassKey = key;
+        needle.style.transform = `rotate(${hud.northDeg}deg)`;
+        const navWrap = document.getElementById('world3d-compass-nav');
+        const navArrow = document.getElementById('world3d-compass-nav-arrow');
+        const navLabel = document.getElementById('world3d-compass-nav-label');
+        if (navWrap && navArrow && navLabel) {
+            if (hud.hasNavTarget && nav) {
+                navWrap.classList.remove('hidden');
+                navWrap.classList.add('inline-flex');
+                navArrow.style.transform = `rotate(${hud.navBearingDeg - 90}deg)`;
+                navLabel.textContent = `[${nav.x},${nav.y}]`;
+            } else {
+                navWrap.classList.add('hidden');
+                navWrap.classList.remove('inline-flex');
+            }
+        }
+    }
+
     resetCamera() {
         const meta = getCameraPresetMeta(this.cameraPreset);
         this.orbit.distance = meta.distance;
@@ -1301,8 +1363,14 @@ class World3DController {
         const doorSig = (!inCityHub && !(st.dungeonLevel > 0) && st.unlockedDoors)
             ? ['market', 'military', 'tower', 'raider'].map(dt => st.unlockedDoors[`${sec}_${dt}`] ? '1' : '0').join('')
             : '';
+        const worldEvSig = (!inCityHub && !(st.dungeonLevel > 0) && typeof window !== 'undefined' && window.SectorEvents && typeof window.SectorEvents.getActive === 'function' && st.sector)
+            ? window.SectorEvents.getActive(st)
+                .filter(ev => ev && !ev.resolved && Number(ev.x) === Number(st.sector.x) && Number(ev.y) === Number(st.sector.y))
+                .map(ev => `${ev.type || ev.id}:${ev.resolved ? 1 : 0}`)
+                .join('|')
+            : '';
         const mapHash = hashMapStrings(st.currentMap);
-        return `${inCityHub}|${sec}|${st.dungeonLevel || 0}|${st.dungeonType || ''}|${st.currentBiome || ''}|${expSig}|${mapHash}|${evs}|${doorSig}`;
+        return `${inCityHub}|${sec}|${st.dungeonLevel || 0}|${st.dungeonType || ''}|${st.currentBiome || ''}|${expSig}|${mapHash}|${evs}|${doorSig}|${worldEvSig}`;
     }
 
     _buildStaticTerrain(game) {
@@ -1316,6 +1384,7 @@ class World3DController {
         this.entityCache.cityRadars = [];
         this.entityCache.dungeonPulses = [];
         this.entityCache.dungeonFlames = [];
+        this.entityCache.sectorEventAnims = [];
         this.floorMesh = null;
         this.hillMesh = null;
         this.rockLowMesh = null;
@@ -2336,6 +2405,132 @@ class World3DController {
                     cache.position.set(wx, baseH, wz);
                     this.staticGroup.add(cache);
                 }
+            }
+        }
+
+        // 10b. Dynamische Sektor-Welt-Events (SectorEvents: Vertibird-Wrack, Karawanen-Wagen, EMP-Anomalie)
+        if (!isDungeon && !inCityHub && typeof window !== 'undefined' && window.SectorEvents && typeof window.SectorEvents.getActive === 'function' && st.sector) {
+            const activeWorldEvs = window.SectorEvents.getActive(st).filter(
+                ev => ev && !ev.resolved && Number(ev.x) === Number(st.sector.x) && Number(ev.y) === Number(st.sector.y)
+            );
+            for (const wEv of activeWorldEvs) {
+                let spotX = Math.floor(mw / 2);
+                let spotY = Math.floor(mh / 2) - 4;
+                let foundSpot = false;
+                for (let r = 0; r <= 12 && !foundSpot; r++) {
+                    for (let dy = -r; dy <= r && !foundSpot; dy++) {
+                        for (let dx = -r; dx <= r && !foundSpot; dx++) {
+                            const tx = Math.max(3, Math.min(mw - 4, spotX + dx));
+                            const ty = Math.max(3, Math.min(mh - 4, spotY + dy));
+                            const row = map[ty];
+                            if (row && row[tx] === '.' && Math.hypot(tx - (st.player?.x || 25), ty - (st.player?.y || 25)) > 3) {
+                                spotX = tx;
+                                spotY = ty;
+                                foundSpot = true;
+                            }
+                        }
+                    }
+                }
+                const wx = spotX - mw / 2 + 0.5;
+                const wz = spotY - mh / 2 + 0.5;
+                const baseH = this._sampleTerrainHeight(spotX, spotY, game);
+                const evGroup = new THREE.Group();
+                const evType = wEv.type || wEv.id;
+
+                if (evType === 'sector_vertibird') {
+                    const hullMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.65, metalness: 0.55, flatShading: true });
+                    const fuselage = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.72, 0.95), hullMat);
+                    fuselage.position.y = 0.38;
+                    fuselage.rotation.set(0.14, 0.35, -0.22);
+                    fuselage.castShadow = true;
+                    evGroup.add(fuselage);
+
+                    const tail = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.34, 0.38), hullMat);
+                    tail.position.set(-1.05, 0.62, -0.28);
+                    tail.rotation.set(0.18, 0.35, 0.14);
+                    tail.castShadow = true;
+                    evGroup.add(tail);
+
+                    const rotorGroup = new THREE.Group();
+                    rotorGroup.position.set(0.32, 0.92, 0.14);
+                    rotorGroup.rotation.set(0.12, 0.35, -0.26);
+                    const bladeA = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.04, 0.12), new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.6, flatShading: true }));
+                    const bladeB = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.04, 2.1), new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.6, flatShading: true }));
+                    rotorGroup.add(bladeA, bladeB);
+                    evGroup.add(rotorGroup);
+
+                    const beacon = new THREE.Mesh(
+                        this._sharedGeo.beacon,
+                        new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x38bdf8, emissiveIntensity: 1.5 })
+                    );
+                    beacon.scale.setScalar(0.65);
+                    beacon.position.set(0.25, 1.35, 0.15);
+                    evGroup.add(beacon);
+                    this.entityCache.sectorEventAnims.push({ kind: 'vertibird', beacon, rotor: rotorGroup, baseY: 1.35, phase: (spotX + spotY) * 0.4 });
+                } else if (evType === 'sector_caravan') {
+                    const woodMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.88, flatShading: true });
+                    const cart = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.46, 0.9), woodMat);
+                    cart.position.y = 0.42;
+                    cart.rotation.set(0.08, -0.45, 0.15);
+                    cart.castShadow = true;
+                    evGroup.add(cart);
+
+                    const wheelMat = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.92, flatShading: true });
+                    const wheelL = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.08, 8), wheelMat);
+                    wheelL.rotation.x = Math.PI / 2;
+                    wheelL.position.set(-0.3, 0.32, 0.56);
+                    const wheelR = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.08, 8), wheelMat);
+                    wheelR.rotation.set(Math.PI / 2, 0.3, 0.4);
+                    wheelR.position.set(0.45, 0.22, -0.52);
+                    evGroup.add(wheelL, wheelR);
+
+                    const crate = new THREE.Mesh(
+                        new THREE.BoxGeometry(0.48, 0.4, 0.44),
+                        new THREE.MeshStandardMaterial({ color: 0xa16207, roughness: 0.82, flatShading: true })
+                    );
+                    crate.position.set(0.55, 0.22, 0.48);
+                    crate.rotation.y = 0.4;
+                    crate.castShadow = true;
+                    evGroup.add(crate);
+
+                    const lantern = new THREE.Mesh(
+                        this._sharedGeo.beacon,
+                        new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xf59e0b, emissiveIntensity: 1.45 })
+                    );
+                    lantern.scale.setScalar(0.58);
+                    lantern.position.set(-0.42, 0.95, 0.22);
+                    evGroup.add(lantern);
+                    this.entityCache.sectorEventAnims.push({ kind: 'caravan', beacon: lantern, baseY: 0.95, phase: (spotX + spotY) * 0.5 });
+                } else {
+                    // EMP-Anomalie: Vorkriegs-Relais-Pylon mit schwebenden Plasmaringen
+                    const pylon = new THREE.Mesh(
+                        new THREE.CylinderGeometry(0.14, 0.28, 1.85, 6),
+                        new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.65, roughness: 0.45, flatShading: true })
+                    );
+                    pylon.position.y = 0.92;
+                    pylon.rotation.z = 0.14;
+                    pylon.castShadow = true;
+                    evGroup.add(pylon);
+
+                    const core = new THREE.Mesh(
+                        new THREE.OctahedronGeometry(0.34, 0),
+                        new THREE.MeshStandardMaterial({ color: 0xc084fc, emissive: 0xa855f7, emissiveIntensity: 1.6, flatShading: true })
+                    );
+                    core.position.set(-0.18, 1.92, 0);
+                    evGroup.add(core);
+
+                    const ring = new THREE.Mesh(
+                        new THREE.RingGeometry(0.95, 1.18, 18),
+                        new THREE.MeshBasicMaterial({ color: 0xc084fc, transparent: true, opacity: 0.72, side: THREE.DoubleSide })
+                    );
+                    ring.rotation.x = -Math.PI / 2;
+                    ring.position.y = 0.16;
+                    evGroup.add(ring);
+                    this.entityCache.sectorEventAnims.push({ kind: 'emp', beacon: core, ring, baseY: 1.92, phase: (spotX + spotY) * 0.6 });
+                }
+
+                evGroup.position.set(wx, baseH, wz);
+                this.staticGroup.add(evGroup);
             }
         }
 
@@ -4108,6 +4303,7 @@ class World3DController {
         if (!st || !st.currentMap || !st.player) return false;
 
         const timeMs = Date.now();
+        const animOn = !(typeof window !== 'undefined' && window.PipSettings && typeof window.PipSettings.get === 'function' && window.PipSettings.get('animations') === false);
         const sig = this._computeStaticSignature(game);
         if (sig !== this.lastStaticSig) {
             this.lastStaticSig = sig;
@@ -4361,7 +4557,26 @@ class World3DController {
             fl.rotation.y = timeMs * 0.004;
         }
         if (this.campLight && this.campLight.intensity > 0) {
-            this.campLight.intensity = 2.1 + Math.sin(timeMs * 0.018) * 0.45;
+            this.campLight.intensity = animOn ? computeCampFlickerIntensity(timeMs, 2.1, 0.3) : 2.1;
+        }
+        for (const sea of this.entityCache.sectorEventAnims) {
+            if (sea.beacon) {
+                sea.beacon.position.y = sea.baseY + Math.sin(timeMs * 0.0045 + sea.phase) * 0.08;
+                sea.beacon.rotation.y = timeMs * 0.003 + sea.phase;
+                if (sea.beacon.material && typeof sea.beacon.material.emissiveIntensity === 'number') {
+                    sea.beacon.material.emissiveIntensity = 1.2 + Math.sin(timeMs * 0.009 + sea.phase) * 0.45;
+                }
+            }
+            if (sea.rotor && animOn) {
+                sea.rotor.rotation.y = Math.sin(timeMs * 0.0012 + sea.phase) * 0.14;
+            }
+            if (sea.ring) {
+                const s = 1 + Math.sin(timeMs * 0.0055 + sea.phase) * 0.16;
+                sea.ring.scale.set(s, s, 1);
+                if (sea.ring.material) {
+                    sea.ring.material.opacity = 0.48 + Math.sin(timeMs * 0.007 + sea.phase) * 0.26;
+                }
+            }
         }
         if (this._campDomeMesh && this._campDomeMesh.material) {
             const domeAlpha = computeCampDomeOpacity(this._lastDarkness || 0, weatherStatus?.kind || 'clear', timeMs);
@@ -4622,13 +4837,14 @@ class World3DController {
                     if (c) {
                         if (pl.color && typeof pl.color.setHex === 'function') pl.color.setHex(c.col);
                         if (pl.position && typeof pl.position.set === 'function') pl.position.set(c.x, c.y, c.z);
-                        pl.intensity = c.baseInt + Math.sin(timeMs * 0.009 + k * 2.1) * 0.25;
+                        pl.intensity = animOn ? computeCampFlickerIntensity(timeMs, c.baseInt, k * 2.1) : c.baseInt;
                     } else {
                         pl.intensity = 0;
                     }
                 }
             }
         }
+        this._syncCompassHud(game);
         const lodStats = applySectorLodAndCulling(this.staticGroup, wx, wz, this.qualityTier);
         if (this.perfMonitor) {
             this.perfMonitor.culledPois = lodStats.culled;
@@ -5005,8 +5221,13 @@ class World3DController {
                 const wg = (typeof window !== 'undefined' && window.WorldGen) ? window.WorldGen : null;
                 const biome = (wg && typeof wg.getSectorBiome === 'function') ? wg.getSectorBiome(hit.sx, hit.sy) : 'wasteland';
                 const poi = (typeof UI !== 'undefined' && typeof UI.resolveWorldPoiAt === 'function') ? UI.resolveWorldPoiAt(hit.sx, hit.sy) : null;
+                const activeEv = (typeof window !== 'undefined' && window.SectorEvents && typeof window.SectorEvents.getActive === 'function' && Game.state)
+                    ? window.SectorEvents.getActive(Game.state).find(ev => ev && !ev.resolved && Number(ev.x) === hit.sx && Number(ev.y) === hit.sy)
+                    : null;
+                const evDef = (activeEv && typeof window.SectorEvents.getDef === 'function') ? window.SectorEvents.getDef(activeEv.type || activeEv.id) : null;
                 const meters = Math.max(0, Math.round(elevY * 180));
-                h.tooltipEl.textContent = `[${hit.sx}, ${hit.sy}] · ${poi ? poi.name : biome.toUpperCase()} · ${meters} m`;
+                const evSuffix = evDef ? ` · ${evDef.icon} ${evDef.name}` : '';
+                h.tooltipEl.textContent = `[${hit.sx}, ${hit.sy}] · ${poi ? poi.name : biome.toUpperCase()} · ${meters} m${evSuffix}`;
                 h.tooltipEl.classList.remove('hidden');
             }
         });

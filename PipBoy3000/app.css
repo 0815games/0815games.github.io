@@ -321,6 +321,9 @@
 .top-\[22\%\] {
     top: 22%
 }
+.top-\[5\.6rem\] {
+    top: 5.6rem
+}
 .top-\[98px\] {
     top: 98px
 }
@@ -3528,6 +3531,11 @@
     --tw-shadow-colored: 0 0 8px var(--tw-shadow-color);
     box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)
 }
+.shadow-\[0_0_8px_rgba\(57\2c 255\2c 20\2c 0\.24\)\] {
+    --tw-shadow: 0 0 8px rgba(57,255,20,0.24);
+    --tw-shadow-colored: 0 0 8px var(--tw-shadow-color);
+    box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)
+}
 .shadow-\[0_0_8px_rgba\(57\2c 255\2c 20\2c 0\.3\)\] {
     --tw-shadow: 0 0 8px rgba(57,255,20,0.3);
     --tw-shadow-colored: 0 0 8px var(--tw-shadow-color);
@@ -4081,6 +4089,9 @@
     }
     .sm\:top-\[118px\] {
         top: 118px
+    }
+    .sm\:top-\[6\.8rem\] {
+        top: 6.8rem
     }
     .sm\:col-span-2 {
         grid-column: span 2 / span 2
