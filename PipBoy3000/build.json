@@ -5,16 +5,16 @@
     "js": 2033111,
     "admin": 489652,
     "patchArchive": 87204,
-    "world3d": 999753,
-    "css": 108769,
+    "world3d": 999749,
+    "css": 108804,
     "styleCss": 130934,
     "html": 59474
   },
   "sha256": {
     "js": "655c0ea5a3c6ef1d",
     "patchArchive": "4a1b8407c8a4f036",
-    "world3d": "50191075d18d06b2",
-    "css": "6babecf7f50d9ee2",
+    "world3d": "2f0f75863dfe5fd5",
+    "css": "ed41b5bdffeed1fb",
     "styleCss": "c7f2511815fdd2f7"
   }
 }
