@@ -32,6 +32,16 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.51',
+    datum: '2026-11-24',
+    title: 'Monat 2 · Taktische 3D-Kameramodi, Sturm-Gewitter & Hologramm-Events',
+    punkte: [
+      'Drei taktische 3D-Sektor-Kameramodi (`src/game/world3d/atmosphere_cam.js`, `world3d_engine.js`, `world3d_bridge.js`, `ui_settings.js`, `ui_input.js`): Auf der 3D-Sektorkarte per Pill `#world3d-cam-btn`, Taste `V` oder in den Einstellungen sofort zwischen **ISOMETRISCH** (`iso`), nahem **VERFOLGER** (`chase` mit weicher Blickrichtungs-Nachführung) und hoher **TAKTIK-ÜBERSICHT** (`top`) wechseln; `0` setzt Zoom & Winkel aufs aktive Preset zurück.',
+      'Dynamische Radsturm- & Gewitter-Blitze (`stepWeatherLightning`): Bei Regen und Radstürmen im Freien erhellen kurze Doppel-Blitze (eisblau bzw. giftgrün) Himmel, Umgebungslicht, Rim-Light & Bloom und lösen rate-limitierte Wind-/Donner-Akzente aus.',
+      'Lager-Schutzkuppel & 3D-Weltkarten-Events: Aufgebaute Zelt-Lager tragen eine bei Nacht & Sturm sanft schimmernde Perimeter-Schutzkuppel, und das 3D-Weltkarten-Hologramm hebt aktive Sektor-Events (`SectorEvents`) farblich sowie reaktiv bei Lager-/Event-Änderungen hervor.'
+    ]
+  },
+  {
     version: '15.50',
     datum: '2026-11-24',
     title: 'Bugfix: 3D-Ladezeit & Safari-Retina-Freeze auf der Sektorkarte behoben',
@@ -433,7 +443,7 @@ window.GameData.RELEASED_PATCHES = [
     punkte: [
       'Kein Schwarzbild mehr nach Kampf-Reload (`src/game/game_core.js`, `src/ui/ui_render_core.js`, `src/game/game_combat.js`): Lädt ein Spielstand mit aktivem Kampf (`view === \'combat\'` und lebendem Gegner), stellt `Game.init()` den Kampf direkt im `#view-container` wieder her statt in `UI.isCombatLocked(\'map\')` hängen zu bleiben; defekte Kampfstände ohne Gegner oder bei gescheitertem Template-Load fallen sauber auf die Karte zurück.',
       'Leer-Container-Schutz in `UI.switchView` & Abbruch-Cleanup in `Combat.start`: Blockiert ein laufender Kampf den Wechsel zu einer anderen Ansicht bei leerem `#view-container`, wird automatisch die Kampf-Ansicht nachgeladen; schlägt der Kampf-Template-Aufruf fehl, wird der Kampf-Lock wieder zurückgesetzt.',
-      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.50`, `app.css?v=15.50`, `app.js?v=15.50` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
+      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.51`, `app.css?v=15.51`, `app.js?v=15.51` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
     ]
   },
   {

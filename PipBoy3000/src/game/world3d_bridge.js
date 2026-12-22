@@ -87,6 +87,9 @@
                     if (typeof window.World3DEngine.setAutoQuality === 'function' && window.World3D && typeof window.World3D.isAutoQualityEnabled === 'function') {
                         window.World3DEngine.setAutoQuality(window.World3D.isAutoQualityEnabled());
                     }
+                    if (typeof window.World3DEngine.setCameraPreset === 'function' && window.World3D && typeof window.World3D.getCameraPreset === 'function') {
+                        window.World3DEngine.setCameraPreset(window.World3D.getCameraPreset(), { silent: true });
+                    }
                     resolve(window.World3DEngine);
                 } else {
                     _loadFailed = true;
@@ -135,6 +138,15 @@
             duelCamBtn.classList.toggle('hidden', !vOn);
             duelCamBtn.textContent = isDuel ? '🎥 DUELL' : '🎯 FOKUS';
             duelCamBtn.setAttribute('aria-pressed', isDuel ? 'true' : 'false');
+        }
+
+        const sectorCamBtn = document.getElementById('world3d-cam-btn');
+        if (sectorCamBtn) {
+            const preset = window.World3D.getCameraPreset();
+            const labels = { iso: '🎥 ISO', chase: '🎥 FOLGE', top: '🛰️ TAKTIK' };
+            sectorCamBtn.textContent = labels[preset] || '🎥 ISO';
+            sectorCamBtn.dataset.cameraPreset = preset;
+            sectorCamBtn.setAttribute('aria-label', `3D-Kameramodus wechseln (${preset}, Taste V)`);
         }
     }
 
@@ -371,6 +383,63 @@
                 ? Number(window.World3DEngine.orbit.yaw)
                 : 0;
             return Number.isFinite(yaw) ? yaw : 0;
+        },
+
+        getCameraPreset: function() {
+            if (typeof window !== 'undefined' && window.World3DEngine && typeof window.World3DEngine.getCameraPreset === 'function') {
+                return window.World3DEngine.getCameraPreset();
+            }
+            try {
+                if (typeof window !== 'undefined' && window.PipSettings && typeof window.PipSettings.get === 'function') {
+                    const p = window.PipSettings.get('camera3dPreset');
+                    if (p === 'iso' || p === 'chase' || p === 'top') return p;
+                }
+            } catch (_) {}
+            return 'iso';
+        },
+
+        setCameraPreset: function(preset, opts = {}) {
+            const next = (preset === 'chase' || preset === 'top') ? preset : 'iso';
+            if (!opts.fromSettings) {
+                try {
+                    if (typeof window !== 'undefined' && window.PipSettings && typeof window.PipSettings.set === 'function') {
+                        window.PipSettings.set('camera3dPreset', next);
+                    }
+                } catch (_) {}
+            }
+            if (typeof window !== 'undefined' && window.World3DEngine && typeof window.World3DEngine.setCameraPreset === 'function') {
+                window.World3DEngine.setCameraPreset(next, opts);
+            }
+            updateUiIndicators();
+            if (!opts.silent && typeof Game !== 'undefined' && Game.state && Game.state.view === 'map' && typeof Game.draw === 'function') {
+                Game.draw();
+            }
+            return next;
+        },
+
+        cycleCameraPreset: function() {
+            const order = ['iso', 'chase', 'top'];
+            const cur = this.getCameraPreset();
+            const next = order[(order.indexOf(cur) + 1) % order.length];
+            const res = this.setCameraPreset(next);
+            if (typeof window !== 'undefined' && window.PipAudio && typeof window.PipAudio.play === 'function') {
+                window.PipAudio.play('click');
+            }
+            return res;
+        },
+
+        resetCamera: function() {
+            if (typeof window !== 'undefined' && window.World3DEngine && typeof window.World3DEngine.resetCamera === 'function') {
+                return window.World3DEngine.resetCamera();
+            }
+            return this.resetZoom();
+        },
+
+        getLightningState: function() {
+            if (typeof window !== 'undefined' && window.World3DEngine && typeof window.World3DEngine.getLightningState === 'function') {
+                return window.World3DEngine.getLightningState();
+            }
+            return null;
         },
 
         unmount: function() {
