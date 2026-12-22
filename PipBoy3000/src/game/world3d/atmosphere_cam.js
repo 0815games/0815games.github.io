@@ -201,7 +201,9 @@ export function computeCompassHudState({
     navTargetY = null
 } = {}) {
     const northDeg = Math.round(normalizeDeg360((-(Number(cameraYaw) || 0) * 180) / Math.PI)) % 360 || 0;
-    const hasCoords = Number.isFinite(Number(navTargetX)) && Number.isFinite(Number(navTargetY))
+    const hasCoords = navTargetX !== null && navTargetX !== undefined && navTargetY !== null && navTargetY !== undefined
+        && sectorX !== null && sectorX !== undefined && sectorY !== null && sectorY !== undefined
+        && Number.isFinite(Number(navTargetX)) && Number.isFinite(Number(navTargetY))
         && Number.isFinite(Number(sectorX)) && Number.isFinite(Number(sectorY));
     if (!hasCoords) {
         return { northDeg, hasNavTarget: false, navBearingDeg: 0, navDist: 0 };

@@ -5,7 +5,7 @@
     "js": 2042441,
     "admin": 489652,
     "patchArchive": 87204,
-    "world3d": 1009242,
+    "world3d": 1009320,
     "css": 109792,
     "styleCss": 131355,
     "html": 59474
@@ -13,7 +13,7 @@
   "sha256": {
     "js": "d3bbbd383f43a175",
     "patchArchive": "4a1b8407c8a4f036",
-    "world3d": "49cb7958422b0579",
+    "world3d": "7089183d66a6872c",
     "css": "e4e5e27e1ac9f170",
     "styleCss": "6406f09b6c9af777"
   }

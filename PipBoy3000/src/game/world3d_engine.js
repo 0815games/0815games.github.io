@@ -1119,7 +1119,7 @@ class World3DController {
             navTargetX: nav ? nav.x : null,
             navTargetY: nav ? nav.y : null
         });
-        const key = `${Math.round(hud.northDeg / 2)}|${hud.hasNavTarget ? `${nav.x},${nav.y}:${Math.round(hud.navBearingDeg / 2)}` : 'none'}`;
+        const key = `${Math.round(hud.northDeg / 2)}|${(hud.hasNavTarget && nav) ? `${nav.x},${nav.y}:${Math.round(hud.navBearingDeg / 2)}` : 'none'}`;
         if (this._lastCompassKey === key) return;
         this._lastCompassKey = key;
         needle.style.transform = `rotate(${hud.northDeg}deg)`;

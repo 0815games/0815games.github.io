@@ -54,6 +54,16 @@ describe('v15.53 · 3D-Kompass, Sektor-Welt-Events & Organisches Lager-/Fackelli
         });
         assert.equal(sameSector.hasNavTarget, false);
         assert.equal(sameSector.navDist, 0);
+
+        const noNav = computeCompassHudState({
+            cameraYaw: 0.55,
+            sectorX: 4,
+            sectorY: 4,
+            navTargetX: null,
+            navTargetY: null
+        });
+        assert.equal(noNav.hasNavTarget, false, 'null-Ziel darf auch bei Sektor [4,4] nicht als [0,0]-Ziel gelten');
+        assert.equal(noNav.navDist, 0);
     });
 
     it('computeCampFlickerIntensity moduliert Feuerlicht organisch und sicher oberhalb 0.4', () => {
