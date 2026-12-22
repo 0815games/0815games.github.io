@@ -54,7 +54,11 @@ import {
 } from './world3d/asset_loader.js';
 import {
     WATER_SHADER_TIME,
+    TERRAIN_DETAIL_UNIFORMS,
+    FOLIAGE_WIND_UNIFORMS,
     getPbrSurfaceMaps,
+    applyTerrainDetailShader,
+    applyFoliageWindShader,
     getWastelandEnvMap,
     createBloomComposer,
     createContactShadowMesh
@@ -89,6 +93,8 @@ class World3DController {
         this.flashlight = null;
         this.flashTarget = null;
         this.flashConeMesh = null;
+        this.flashVolCone = null;
+        this.lightShaftGroup = null;
         this._monsterVisualPos = new Map();
         this._lastNonMonsterDynSig = '';
         this.campLight = null;
@@ -551,6 +557,48 @@ class World3DController {
         scene.add(flashConeMesh);
         this.flashConeMesh = flashConeMesh;
 
+        // Echter volumetrischer 3D-Taschenlampen-Lichtstrahl in der Luft
+        const flashVolGeo = new THREE.ConeGeometry(2.15, 8.2, 16, 1, true);
+        flashVolGeo.translate(0, -4.1, 0);
+        flashVolGeo.rotateX(Math.PI / 2);
+        const flashVolCone = new THREE.Mesh(
+            flashVolGeo,
+            new THREE.MeshBasicMaterial({
+                color: 0xfef08a,
+                transparent: true,
+                opacity: 0.085,
+                blending: THREE.AdditiveBlending,
+                side: THREE.DoubleSide,
+                depthWrite: false
+            })
+        );
+        flashVolCone.renderOrder = 3;
+        flashVolCone.visible = false;
+        scene.add(flashVolCone);
+        this.flashVolCone = flashVolCone;
+
+        // Atmosphärische God-Ray-Lichtschächte (Wald-/Dschungel-Sonnenstrahlen bzw. Dungeon-Reaktor-Schächte)
+        const lightShaftGroup = new THREE.Group();
+        const shaftMat = new THREE.MeshBasicMaterial({
+            color: 0xfef08a,
+            transparent: true,
+            opacity: 0.055,
+            blending: THREE.AdditiveBlending,
+            side: THREE.DoubleSide,
+            depthWrite: false
+        });
+        lightShaftGroup.userData.shaftMat = shaftMat;
+        const shaftOffsets = [[-5.2, -3.5], [4.8, -4.2], [-2.4, 4.6], [5.8, 3.4], [0.5, -6.5]];
+        for (const [sx, sz] of shaftOffsets) {
+            const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 1.05, 11.5, 10, 1, true), shaftMat);
+            shaft.position.set(sx, 5.2, sz);
+            shaft.rotation.set(0.18, 0, -0.26);
+            lightShaftGroup.add(shaft);
+        }
+        lightShaftGroup.visible = false;
+        scene.add(lightShaftGroup);
+        this.lightShaftGroup = lightShaftGroup;
+
         const campLight = new THREE.PointLight(0xfb923c, 0, 10, 1.5);
         scene.add(campLight);
 
@@ -795,6 +843,9 @@ class World3DController {
         this.playerFillLight = null;
         this.mistPts = null;
         this.mistKind = '';
+        this.flashConeMesh = null;
+        this.flashVolCone = null;
+        this.lightShaftGroup = null;
         this.localLightPool = [];
         this.entityCache.waterGlints = null;
         this.entityCache.streetLamps = [];
@@ -1394,6 +1445,8 @@ class World3DController {
                 roughness: isDungeon ? 0.84 : 0.94,
                 flatShading: true
             });
+            applyTerrainDetailShader(floorMat);
+            if (this._sharedMat?.road) applyTerrainDetailShader(this._sharedMat.road);
             const floorMesh = new THREE.Mesh(terrainGeo, floorMat);
             floorMesh.receiveShadow = true;
             floorMesh.castShadow = !isDungeon;
@@ -1786,6 +1839,7 @@ class World3DController {
         // 8b. Lebende biomspezifische Low-Poly-Bäume
         if (treePos.length) {
             const foliageMat = new THREE.MeshStandardMaterial({ color: pal.tree, roughness: 0.85, flatShading: true });
+            applyFoliageWindShader(foliageMat);
             if (biome === 'desert') {
                 const cactusTrees = treePos.filter((it) => pseudoRand(it.tx * 11, it.ty * 7) < 0.65);
                 const palmTrees = treePos.filter((it) => pseudoRand(it.tx * 11, it.ty * 7) >= 0.65);
@@ -3558,6 +3612,23 @@ class World3DController {
                 this.mistPts.material.opacity = wxKind === 'radstorm' || wxKind === 'sandstorm' ? 0.24 : (isDungeon ? 0.16 : 0.13);
             }
         }
+        const wxK = weatherStatus?.kind || 'clear';
+        TERRAIN_DETAIL_UNIFORMS.uIsDungeon.value = isDungeon ? 1.0 : 0.0;
+        TERRAIN_DETAIL_UNIFORMS.uRainWetness.value = isDungeon ? 0.0 : (wxK === 'rain' ? 1.0 : (wxK === 'radstorm' ? 0.45 : 0.0));
+        FOLIAGE_WIND_UNIFORMS.uWindStrength.value = isDungeon ? 0.008 : (wxK === 'radstorm' || wxK === 'sandstorm' || wxK === 'rain' ? 0.11 : 0.042);
+        if (this.lightShaftGroup) {
+            const particlesOn = !(typeof window !== 'undefined' && window.PipSettings && !window.PipSettings.get('particles'));
+            const bStr = String(st?.currentBiome || '');
+            const showShafts = particlesOn && (isDungeon || (darkness < 0.35 && (bStr === 'forest' || bStr === 'jungle' || bStr === 'swamp' || bStr === 'wasteland')));
+            this.lightShaftGroup.visible = showShafts;
+            const sMat = this.lightShaftGroup.userData?.shaftMat;
+            if (showShafts && sMat) {
+                if (sMat.color && typeof sMat.color.setHex === 'function') {
+                    sMat.color.setHex(isDungeon ? (dTheme ? dTheme.wallAccent : 0x39ff14) : 0xfef08a);
+                }
+                sMat.opacity = isDungeon ? 0.065 : Math.max(0.02, (0.38 - darkness) * 0.14);
+            }
+        }
         if (this.sunLight) {
             this.sunLight.intensity = dTheme ? dTheme.sunInt : (1.35 - darkness * 1.15);
             const mw = game.MAP_W || 50;
@@ -3890,7 +3961,17 @@ class World3DController {
                     this.flashConeMesh.position.set(wx, playerLift + 0.12, wz);
                     this.flashConeMesh.rotation.y = -pRot;
                 }
+                if (this.flashVolCone) {
+                    this.flashVolCone.visible = flashOn;
+                    if (flashOn) {
+                        this.flashVolCone.position.set(wx, playerLift + 0.85, wz);
+                        this.flashVolCone.rotation.set(0.10, -pRot, 0);
+                    }
+                }
             }
+        }
+        if (this.lightShaftGroup && this.lightShaftGroup.visible) {
+            this.lightShaftGroup.position.set(wx, playerLift, wz);
         }
 
         if (this.waterMesh && this.entityCache.animatedWaterBase.length) {
@@ -4153,6 +4234,7 @@ class World3DController {
         this.camera.lookAt(this.orbit.targetX, playerLift + (wantDialogCam ? 0.52 : 0.35), this.orbit.targetZ);
 
         WATER_SHADER_TIME.value = timeMs * 0.001;
+        FOLIAGE_WIND_UNIFORMS.uTime.value = timeMs * 0.001;
         if (Array.isArray(this.localLightPool) && this.localLightPool.length > 0) {
             const needLocal = isDungeon || (this._lastDarkness || 0) > 0.14;
             if (!needLocal) {
@@ -5207,6 +5289,20 @@ class World3DController {
         ped.receiveShadow = true;
         stageGroup.add(ped);
 
+        const holoCone = new THREE.Mesh(
+            new THREE.CylinderGeometry(1.12, 0.82, 1.55, 20, 1, true),
+            new THREE.MeshBasicMaterial({
+                color: 0x39ff14,
+                transparent: true,
+                opacity: 0.065,
+                blending: THREE.AdditiveBlending,
+                side: THREE.DoubleSide,
+                depthWrite: false
+            })
+        );
+        holoCone.position.y = -0.02;
+        stageGroup.add(holoCone);
+
         const ringMesh = new THREE.Mesh(
             new THREE.RingGeometry(0.88, 1.04, 32),
             new THREE.MeshBasicMaterial({ color: 0x39ff14, side: THREE.DoubleSide, transparent: true, opacity: 0.52 })
@@ -6121,6 +6217,9 @@ class World3DController {
             if (v.fxLight.position && typeof v.fxLight.position.set === 'function') v.fxLight.position.set(-0.92, -0.15, 1.02);
             v.fxLight.intensity = 3.2;
         }
+        if (v.bloomComposer && typeof v.bloomComposer.triggerFlash === 'function') {
+            v.bloomComposer.triggerFlash(0xef4444, 0.22);
+        }
         return true;
     }
 
@@ -6485,6 +6584,9 @@ class World3DController {
                 if (v.fxLight.color && typeof v.fxLight.color.setHex === 'function') v.fxLight.color.setHex(burstCol);
                 if (v.fxLight.position && typeof v.fxLight.position.set === 'function') v.fxLight.position.set(targetPt.x, targetPt.y + 0.25, targetPt.z + 0.35);
                 v.fxLight.intensity = outcome === 'crit' ? 4.8 : 3.2;
+            }
+            if (v.bloomComposer && outcome !== 'miss' && typeof v.bloomComposer.triggerFlash === 'function') {
+                v.bloomComposer.triggerFlash(burstCol, outcome === 'crit' ? 0.34 : 0.12);
             }
         }
         return true;

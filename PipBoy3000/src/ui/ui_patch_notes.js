@@ -32,6 +32,16 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.45',
+    datum: '2026-11-24',
+    title: '3D-Shader-Overdrive: Volumetrisches Licht, Regen-Pfützen, Wind-Bäume & Brushed-Metal',
+    punkte: [
+      'Terrain-Detail- & Regen-Nässe-Shader (`src/game/world3d/gfx_pipeline.js`, `src/game/world3d_engine.js`): `applyTerrainDetailShader` ergänzt den Overworld-Boden um prozedurales FBM-Korn, automatische Klippenschichtung auf steilen Hängen und spiegelnde Regen-Pfützen (`uRainWetness`) bei Regen und Radsturm.',
+      'Volumetrischer Taschenlampen-Strahl & God-Ray-Lichtschächte (`src/game/world3d_engine.js`): Nachts und in Dungeons schneidet jetzt ein additiver 3D-Lichtstrahl (`flashVolCone`) durch die Luft, ergänzt um Sonnen- bzw. Reaktor-Lichtschächte (`lightShaftGroup`) in Wäldern, Sümpfen, Ödland & Dungeons.',
+      'Wind-Wiegen, Fresnel-Wasser, Rüstungs-Metall & Dual-Bloom-Impact (`src/game/world3d/characters.js`, `src/game/world3d/gfx_pipeline.js`): Baumkronen und Schilf wiegen sich per Vertex-Shader im Wind (`applyFoliageWindShader`), Wasser bekommt Schlick-Fresnel + Dual-Kaustiken, Power Armor/Roboter/Waffen erhalten eine `metalBump`-Mikrooberfläche und V.A.T.S.-Treffer zünden einen farbigen Bloom-Impact-Flash mit 3-Pass-Blur.'
+    ]
+  },
+  {
     version: '15.44',
     datum: '2026-11-24',
     title: 'Next-Gen 3D-Shader, HDR-Bloom, PBR-Texturen & Environment-Reflections',
@@ -373,7 +383,7 @@ window.GameData.RELEASED_PATCHES = [
     punkte: [
       'Kein Schwarzbild mehr nach Kampf-Reload (`src/game/game_core.js`, `src/ui/ui_render_core.js`, `src/game/game_combat.js`): Lädt ein Spielstand mit aktivem Kampf (`view === \'combat\'` und lebendem Gegner), stellt `Game.init()` den Kampf direkt im `#view-container` wieder her statt in `UI.isCombatLocked(\'map\')` hängen zu bleiben; defekte Kampfstände ohne Gegner oder bei gescheitertem Template-Load fallen sauber auf die Karte zurück.',
       'Leer-Container-Schutz in `UI.switchView` & Abbruch-Cleanup in `Combat.start`: Blockiert ein laufender Kampf den Wechsel zu einer anderen Ansicht bei leerem `#view-container`, wird automatisch die Kampf-Ansicht nachgeladen; schlägt der Kampf-Template-Aufruf fehl, wird der Kampf-Lock wieder zurückgesetzt.',
-      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.44`, `app.css?v=15.44`, `app.js?v=15.44` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
+      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.45`, `app.css?v=15.45`, `app.js?v=15.45` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
     ]
   },
   {

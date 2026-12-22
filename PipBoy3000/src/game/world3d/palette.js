@@ -1,6 +1,6 @@
 // Pip-Boy 3003 — Gemeinsame Paletten, Farb-/Stil-Helfer & Basis-Geometrien für alle 3D-Bühnen
 import * as THREE from 'three';
-import { getPbrSurfaceMaps, applyWaterWaveShader } from './gfx_pipeline.js';
+import { getPbrSurfaceMaps, applyWaterWaveShader, applyFoliageWindShader } from './gfx_pipeline.js';
 
 export const BIOME_PALETTES = {
     wasteland: { floor: 0x3b4832, floorAlt: 0x45533a, hill: 0x566444, rock: 0x5a574f, tree: 0x365b33, plinth: 0x3b2f26, skyDay: 0x203229, skyDusk: 0x2e231e, skyNight: 0x07100c },
@@ -355,6 +355,9 @@ export function createSharedAssets() {
     });
     applyWaterWaveShader(waterMat);
 
+    const reedMat = new THREE.MeshStandardMaterial({ color: 0x5c7c32, roughness: 0.88, flatShading: true });
+    applyFoliageWindShader(reedMat);
+
     return {
         geo: {
             box1: new THREE.BoxGeometry(0.98, 1, 0.98),
@@ -410,7 +413,7 @@ export function createSharedAssets() {
             ruinWindow: new THREE.MeshStandardMaterial({ color: 0x0c1317, roughness: 0.96, flatShading: true }),
             trunk: new THREE.MeshStandardMaterial({ color: 0x5c3e28, map: woodTex, bumpMap: pbr.woodBump, bumpScale: 0.03, roughness: 0.92, flatShading: true }),
             deadWood: new THREE.MeshStandardMaterial({ color: 0x4b4238, bumpMap: pbr.woodBump, bumpScale: 0.03, roughness: 0.96, flatShading: true }),
-            reed: new THREE.MeshStandardMaterial({ color: 0x5c7c32, roughness: 0.88, flatShading: true }),
+            reed: reedMat,
             cattail: new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.92, flatShading: true }),
             rust: new THREE.MeshStandardMaterial({ color: 0x6b3a24, map: rustTex, bumpMap: pbr.rockBump, bumpScale: 0.035, roughness: 0.88, metalness: 0.34, flatShading: true }),
             snowCap: new THREE.MeshStandardMaterial({ color: 0xdbeafe, roughness: 0.65, flatShading: true }),

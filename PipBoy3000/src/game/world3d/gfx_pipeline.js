@@ -1,9 +1,17 @@
-// Pip-Boy 3003 — Next-Gen 3D-Grafikpipeline: Prozedurale PBR-Maps, PMREM-EnvMap, Wellen-Shader & HDR-Bloom
+// Pip-Boy 3003 — Next-Gen 3D-Grafikpipeline: Prozedurale PBR-Maps, PMREM-EnvMap, Shader-Hooks & Dual-Bloom
 import * as THREE from 'three';
 
 let _pbrMapsCache = null;
 const _envMapWeakCache = new WeakMap();
 export const WATER_SHADER_TIME = { value: 0 };
+export const TERRAIN_DETAIL_UNIFORMS = {
+    uRainWetness: { value: 0 },
+    uIsDungeon: { value: 0 }
+};
+export const FOLIAGE_WIND_UNIFORMS = {
+    uTime: { value: 0 },
+    uWindStrength: { value: 0.045 }
+};
 
 function makeCanvasTex(w, h, drawFn, repeatX = 1, repeatY = 1, isColor = false) {
     if (typeof document === 'undefined' || typeof drawFn !== 'function') return null;
@@ -128,7 +136,25 @@ export function getPbrSurfaceMaps() {
         }
     });
 
-    _pbrMapsCache = { soilBump, rockBump, asphaltBump, masonryBump, woodBump, waterWaveBump };
+    const metalBump = makeCanvasTex(128, 128, (ctx, w, h) => {
+        ctx.fillStyle = '#868686';
+        ctx.fillRect(0, 0, w, h);
+        for (let y = 0; y < h; y += 2) {
+            const v = 122 + ((y * 17) % 24);
+            ctx.fillStyle = `rgb(${v},${v},${v})`;
+            ctx.fillRect(0, y, w, 1);
+        }
+        for (let i = 0; i < 140; i++) {
+            const v = (i & 1) ? 168 : 88;
+            ctx.fillStyle = `rgba(${v},${v},${v},0.28)`;
+            ctx.fillRect((i * 47) % w, (i * 31) % h, 3, 2);
+        }
+        ctx.strokeStyle = 'rgba(42,42,42,0.5)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(4, 4, w - 8, h - 8);
+    });
+
+    _pbrMapsCache = { soilBump, rockBump, asphaltBump, masonryBump, woodBump, waterWaveBump, metalBump };
     return _pbrMapsCache;
 }
 
@@ -139,7 +165,7 @@ export function applyWaterWaveShader(material, timeUniform = WATER_SHADER_TIME) 
     try {
         material.onBeforeCompile = (shader) => {
             shader.uniforms.uWaterTime = timeUniform;
-            shader.vertexShader = 'uniform float uWaterTime;\n' + shader.vertexShader
+            shader.vertexShader = 'uniform float uWaterTime;\nvarying vec3 vWaterWorldPos;\n' + shader.vertexShader
                 .replace(
                     '#include <begin_vertex>',
                     `#include <begin_vertex>
@@ -147,23 +173,103 @@ export function applyWaterWaveShader(material, timeUniform = WATER_SHADER_TIME) 
                         vec4 wInst = instanceMatrix * vec4(transformed, 1.0);
                         float waveH = sin(wInst.x * 2.3 + uWaterTime * 2.1) * cos(wInst.z * 2.0 - uWaterTime * 1.65) * 0.032;
                         if (position.y > 0.0) transformed.y += waveH;
+                        vWaterWorldPos = (modelMatrix * wInst).xyz;
                     #else
                         float waveH = sin(position.x * 2.3 + uWaterTime * 2.1) * cos(position.z * 2.0 - uWaterTime * 1.65) * 0.025;
                         if (position.y > 0.0) transformed.y += waveH;
+                        vWaterWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
                     #endif`
                 );
-            shader.fragmentShader = 'uniform float uWaterTime;\n' + shader.fragmentShader
+            shader.fragmentShader = 'uniform float uWaterTime;\nvarying vec3 vWaterWorldPos;\n' + shader.fragmentShader
                 .replace(
                     '#include <emissivemap_fragment>',
                     `#include <emissivemap_fragment>
-                    float crest = pow(max(0.0, sin(vViewPosition.x * 1.8 + uWaterTime * 2.4) * cos(vViewPosition.z * 1.6 - uWaterTime * 1.9)), 3.0);
-                    totalEmissiveRadiance += vec3(0.08, 0.28, 0.34) * crest;`
+                    float c1 = sin(vWaterWorldPos.x * 3.4 + uWaterTime * 2.3) * cos(vWaterWorldPos.z * 3.1 - uWaterTime * 1.8);
+                    float c2 = cos(vWaterWorldPos.x * 5.2 - uWaterTime * 1.7 + vWaterWorldPos.z * 4.3);
+                    float crest = pow(max(0.0, (c1 + c2) * 0.5), 2.4);
+                    float fresnel = pow(1.0 - clamp(abs(normalize(vViewPosition).z), 0.0, 1.0), 2.6);
+                    totalEmissiveRadiance += vec3(0.09, 0.34, 0.42) * crest + vec3(0.06, 0.22, 0.28) * fresnel;`
                 );
         };
-        material.customProgramCacheKey = () => 'pipboy-water-wave-v1';
+        material.customProgramCacheKey = () => 'pipboy-water-wave-v2';
         material.needsUpdate = true;
     } catch (_e) {
         // Fallback: Basis-Material bleibt unverändert
+    }
+    return material;
+}
+
+export function applyTerrainDetailShader(material, uniforms = TERRAIN_DETAIL_UNIFORMS) {
+    if (!material || material.userData?._terrainDetailHooked) return material;
+    material.userData = material.userData || {};
+    material.userData._terrainDetailHooked = true;
+    try {
+        material.onBeforeCompile = (shader) => {
+            shader.uniforms.uRainWetness = uniforms.uRainWetness;
+            shader.uniforms.uIsDungeon = uniforms.uIsDungeon;
+            shader.vertexShader = 'varying vec3 vTerrainWorldPos;\nvarying vec3 vTerrainWorldNorm;\n' + shader.vertexShader
+                .replace(
+                    '#include <begin_vertex>',
+                    `#include <begin_vertex>
+                    vTerrainWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
+                    vTerrainWorldNorm = normalize(mat3(modelMatrix) * normal);`
+                );
+            shader.fragmentShader = 'uniform float uRainWetness;\nuniform float uIsDungeon;\nvarying vec3 vTerrainWorldPos;\nvarying vec3 vTerrainWorldNorm;\n' + shader.fragmentShader
+                .replace(
+                    '#include <color_fragment>',
+                    `#include <color_fragment>
+                    float g1 = sin(vTerrainWorldPos.x * 2.7 + vTerrainWorldPos.z * 2.3) * cos(vTerrainWorldPos.x * 1.9 - vTerrainWorldPos.z * 3.1);
+                    float g2 = sin(vTerrainWorldPos.x * 7.3 - vTerrainWorldPos.z * 6.7);
+                    float strata = sin(vTerrainWorldPos.y * 14.0 + g1 * 1.6) * 0.5 + 0.5;
+                    float slopeMix = smoothstep(0.88, 0.55, abs(vTerrainWorldNorm.y));
+                    diffuseColor.rgb *= (0.93 + (g1 * 0.6 + g2 * 0.4) * 0.085);
+                    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * (0.78 + strata * 0.36), slopeMix * (1.0 - uIsDungeon));`
+                )
+                .replace(
+                    '#include <roughnessmap_fragment>',
+                    `#include <roughnessmap_fragment>
+                    float puddleNoise = sin(vTerrainWorldPos.x * 1.15 + 0.8) * cos(vTerrainWorldPos.z * 1.15 - 0.5);
+                    float puddleMask = smoothstep(0.28, 0.65, puddleNoise) * clamp(uRainWetness, 0.0, 1.0) * (1.0 - uIsDungeon);
+                    roughnessFactor = mix(roughnessFactor, 0.14, puddleMask);`
+                );
+        };
+        material.customProgramCacheKey = () => 'pipboy-terrain-detail-v1';
+        material.needsUpdate = true;
+    } catch (_e) {
+        // Fallback: Basis-Material bleibt unverändert
+    }
+    return material;
+}
+
+export function applyFoliageWindShader(material, uniforms = FOLIAGE_WIND_UNIFORMS) {
+    if (!material || material.userData?._foliageWindHooked) return material;
+    material.userData = material.userData || {};
+    material.userData._foliageWindHooked = true;
+    try {
+        material.onBeforeCompile = (shader) => {
+            shader.uniforms.uTime = uniforms.uTime;
+            shader.uniforms.uWindStrength = uniforms.uWindStrength;
+            shader.vertexShader = 'uniform float uTime;\nuniform float uWindStrength;\n' + shader.vertexShader
+                .replace(
+                    '#include <begin_vertex>',
+                    `#include <begin_vertex>
+                    #ifdef USE_INSTANCING
+                        vec4 fInst = instanceMatrix * vec4(transformed, 1.0);
+                        float hFactor = clamp(position.y + 0.35, 0.0, 1.4);
+                        float sway = sin(uTime * 2.1 + fInst.x * 0.9 + fInst.z * 0.7) * uWindStrength * hFactor;
+                        transformed.x += sway;
+                        transformed.z += sway * 0.55;
+                    #else
+                        float hFactor = clamp(position.y + 0.35, 0.0, 1.4);
+                        float sway = sin(uTime * 2.1 + position.x * 0.9 + position.z * 0.7) * uWindStrength * hFactor;
+                        transformed.x += sway;
+                    #endif`
+                );
+        };
+        material.customProgramCacheKey = () => 'pipboy-foliage-wind-v1';
+        material.needsUpdate = true;
+    } catch (_e) {
+        // Fallback
     }
     return material;
 }
@@ -322,8 +428,11 @@ export function createBloomComposer(renderer, scene, camera, opts = {}) {
             uniforms: {
                 tBase: { value: null },
                 tBloom: { value: null },
-                uStrength: { value: opts.strength ?? 0.52 },
-                uVignette: { value: opts.vignette ?? 0.24 }
+                uStrength: { value: opts.strength ?? 0.54 },
+                uVignette: { value: opts.vignette ?? 0.22 },
+                uVibrance: { value: opts.vibrance ?? 0.16 },
+                uFlashColor: { value: new THREE.Color(0xfacc15) },
+                uFlashStrength: { value: 0.0 }
             },
             vertexShader: vert,
             fragmentShader: `
@@ -331,11 +440,20 @@ export function createBloomComposer(renderer, scene, camera, opts = {}) {
                 uniform sampler2D tBloom;
                 uniform float uStrength;
                 uniform float uVignette;
+                uniform float uVibrance;
+                uniform vec3 uFlashColor;
+                uniform float uFlashStrength;
                 varying vec2 vUv;
                 void main() {
                     vec4 base = texture2D(tBase, vUv);
                     vec3 bloom = texture2D(tBloom, vUv).rgb;
                     vec3 col = base.rgb + bloom * uStrength;
+                    float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
+                    float maxC = max(col.r, max(col.g, col.b));
+                    float minC = min(col.r, min(col.g, col.b));
+                    float sat = maxC - minC;
+                    col = mix(vec3(luma), col, 1.0 + uVibrance * (1.0 - clamp(sat, 0.0, 1.0)));
+                    col += uFlashColor * uFlashStrength;
                     vec2 d = vUv - vec2(0.5);
                     float vig = 1.0 - dot(d, d) * uVignette * 1.45;
                     col *= clamp(vig, 0.58, 1.0);
@@ -368,10 +486,17 @@ export function createBloomComposer(renderer, scene, camera, opts = {}) {
                 enabled = Boolean(flag);
                 this.enabled = enabled;
             },
-            setParams({ threshold, strength, vignette } = {}) {
+            triggerFlash(colorHex = 0xfacc15, strength = 0.35) {
+                if (compMat.uniforms.uFlashColor?.value?.setHex) {
+                    compMat.uniforms.uFlashColor.value.setHex(colorHex);
+                }
+                compMat.uniforms.uFlashStrength.value = Math.max(0, Math.min(0.65, Number(strength) || 0));
+            },
+            setParams({ threshold, strength, vignette, vibrance } = {}) {
                 if (Number.isFinite(threshold)) brightMat.uniforms.uThreshold.value = threshold;
                 if (Number.isFinite(strength)) compMat.uniforms.uStrength.value = strength;
                 if (Number.isFinite(vignette)) compMat.uniforms.uVignette.value = vignette;
+                if (Number.isFinite(vibrance)) compMat.uniforms.uVibrance.value = vibrance;
             },
             setSize(nw, nh) {
                 const sw = Math.max(64, Math.round(nw || 0));
@@ -391,21 +516,18 @@ export function createBloomComposer(renderer, scene, camera, opts = {}) {
                 }
                 try {
                     const prevTarget = typeof renderer.getRenderTarget === 'function' ? renderer.getRenderTarget() : null;
-                    // 1. Hauptszene in HDR-Target
                     renderer.setRenderTarget(rtScene);
                     if (typeof renderer.clear === 'function') renderer.clear();
                     renderer.render(scene, camera);
 
-                    // 2. Bright-Pass -> rtBlurA
                     brightMat.uniforms.tDiffuse.value = rtScene.texture;
                     quad.material = brightMat;
                     renderer.setRenderTarget(rtBlurA);
                     renderer.render(postScene, orthoCam);
 
-                    // 3. Separabler 2-Pass-Gauß-Blur (H + V)
                     const invW = 1 / Math.max(32, rtBlurA.width || 160);
                     const invH = 1 / Math.max(32, rtBlurA.height || 120);
-                    for (let pass = 0; pass < 2; pass++) {
+                    for (let pass = 0; pass < 3; pass++) {
                         blurMat.uniforms.tDiffuse.value = rtBlurA.texture;
                         blurMat.uniforms.uDir.value.set(invW * (pass + 1), 0);
                         quad.material = blurMat;
@@ -414,16 +536,22 @@ export function createBloomComposer(renderer, scene, camera, opts = {}) {
 
                         blurMat.uniforms.tDiffuse.value = rtBlurB.texture;
                         blurMat.uniforms.uDir.value.set(0, invH * (pass + 1));
+                        quad.material = blurMat;
                         renderer.setRenderTarget(rtBlurA);
                         renderer.render(postScene, orthoCam);
                     }
 
-                    // 4. Composite (Base + Bloom + Vignette) auf Bildschirm
                     compMat.uniforms.tBase.value = rtScene.texture;
                     compMat.uniforms.tBloom.value = rtBlurA.texture;
                     quad.material = compMat;
                     renderer.setRenderTarget(prevTarget || null);
                     renderer.render(postScene, orthoCam);
+
+                    if (compMat.uniforms.uFlashStrength.value > 0.005) {
+                        compMat.uniforms.uFlashStrength.value *= 0.78;
+                    } else {
+                        compMat.uniforms.uFlashStrength.value = 0;
+                    }
                     return true;
                 } catch (_e) {
                     try { renderer.setRenderTarget(null); } catch (_) {}

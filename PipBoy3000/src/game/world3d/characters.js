@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { getArmorColors, getWeaponStyle, resolveEnemyArchId } from './palette.js';
 import { tryAttachOptionalGlb } from './asset_loader.js';
+import { getPbrSurfaceMaps } from './gfx_pipeline.js';
 
 const _STD_MAT_CACHE = new Map();
 
@@ -13,10 +14,11 @@ function mkStd(color, opts = null) {
     const transparent = Boolean(opts?.transparent);
     const opacity = opts?.opacity ?? 1;
     const flatShading = opts?.flatShading ?? true;
-    const key = `${color}|${emissive}|${emissiveIntensity}|${roughness}|${metalness}|${transparent ? 1 : 0}|${opacity}|${flatShading ? 1 : 0}`;
+    const useMetalBump = metalness >= 0.35;
+    const key = `${color}|${emissive}|${emissiveIntensity}|${roughness}|${metalness}|${transparent ? 1 : 0}|${opacity}|${flatShading ? 1 : 0}|${useMetalBump ? 1 : 0}`;
     let mat = _STD_MAT_CACHE.get(key);
     if (!mat) {
-        mat = new THREE.MeshStandardMaterial({
+        const matCfg = {
             color,
             emissive,
             emissiveIntensity,
@@ -25,7 +27,15 @@ function mkStd(color, opts = null) {
             transparent,
             opacity,
             flatShading
-        });
+        };
+        if (useMetalBump) {
+            const pbr = getPbrSurfaceMaps();
+            if (pbr && pbr.metalBump) {
+                matCfg.bumpMap = pbr.metalBump;
+                matCfg.bumpScale = 0.022;
+            }
+        }
+        mat = new THREE.MeshStandardMaterial(matCfg);
         _STD_MAT_CACHE.set(key, mat);
     }
     return mat;
