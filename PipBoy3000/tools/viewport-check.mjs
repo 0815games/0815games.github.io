@@ -174,6 +174,7 @@ export async function runWebGL3dSmokeCheck(browser, baseUrl, errors) {
     await page.goto(`${baseUrl}/PipBoy3000/index.html`, {waitUntil: 'networkidle'});
     await page.evaluate(() => {
       try {
+        localStorage.setItem('pipboy_boot_seen', '1');
         localStorage.setItem('pipboy_settings', JSON.stringify({
           renderMode: '3d',
           quality3d: 'medium',
@@ -182,11 +183,6 @@ export async function runWebGL3dSmokeCheck(browser, baseUrl, errors) {
       } catch {}
     });
     await page.reload({waitUntil: 'networkidle'});
-    await page.waitForSelector('#btn-boot-skip, #btn-offline', {timeout: 15000});
-    const bootSkip = await page.$('#btn-boot-skip');
-    if (bootSkip && await bootSkip.isVisible().catch(() => false)) {
-      await bootSkip.click();
-    }
     await page.waitForSelector('#btn-offline', {timeout: 15000});
     await page.click('#btn-offline');
     await page.waitForSelector('#game-screen:not(.hidden)', {timeout: 25000});
