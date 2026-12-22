@@ -231,7 +231,7 @@ export async function runWebGL3dSmokeCheck(browser, baseUrl, errors) {
     await page.waitForTimeout(250);
     await page.evaluate(() => {
       if (window.Combat && typeof window.Combat.start === 'function') {
-        window.Combat.start('radroach');
+        window.Combat.start('radRoach');
       }
     });
     await page.waitForSelector('#vats-3d-canvas', {timeout: 15000});
