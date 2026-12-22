@@ -32,6 +32,16 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.46',
+    datum: '2026-11-24',
+    title: '3D-Himmel- & Holo-Shader: Atmosphärische Sky-Dome, WorldMap-Scan-Grid & Regen-Platschringe',
+    punkte: [
+      'Prozedurale 3D-Sky-Dome (`src/game/world3d/gfx_pipeline.js`, `src/game/world3d_engine.js`): `createSkyDomeMesh` ersetzt den einfarbigen Hintergrund in der Overworld durch eine GLSL-Himmelskuppel mit Tageszeit-Horizontstreuung, wandernder Sonnen-/Mondkorona sowie Nacht-/Radsturm-Aurora.',
+      'Weltkarten-Hologramm-Shader & V.A.T.S.-Arena-Detail (`src/game/world3d/gfx_pipeline.js`, `src/game/world3d_engine.js`): `applyHoloTerrainShader` legt animierte Höhenlinien, ein Sektoren-Raster und eine laufende grüne Radar-Scanwelle direkt über das 3D-Weltkartenrelief.',
+      'Nasse Straßen-Spiegelung, Regen-Platschringe & Diorama-PBR (`src/game/world3d_engine.js`, `src/game/world3d/scenes_diorama.js`): Bei Regen sinkt die Straßenrauheit dynamisch auf `0.28` und am Boden entstehen sich ausbreitende Regen-Platschringe; Lager- & Stadt-Dioramen erhalten prozedurale PBR-Bump-Maps, Terrain-Detailshader und windanimierte Bäume.'
+    ]
+  },
+  {
     version: '15.45',
     datum: '2026-11-24',
     title: '3D-Shader-Overdrive: Volumetrisches Licht, Regen-Pfützen, Wind-Bäume & Brushed-Metal',
@@ -383,7 +393,7 @@ window.GameData.RELEASED_PATCHES = [
     punkte: [
       'Kein Schwarzbild mehr nach Kampf-Reload (`src/game/game_core.js`, `src/ui/ui_render_core.js`, `src/game/game_combat.js`): Lädt ein Spielstand mit aktivem Kampf (`view === \'combat\'` und lebendem Gegner), stellt `Game.init()` den Kampf direkt im `#view-container` wieder her statt in `UI.isCombatLocked(\'map\')` hängen zu bleiben; defekte Kampfstände ohne Gegner oder bei gescheitertem Template-Load fallen sauber auf die Karte zurück.',
       'Leer-Container-Schutz in `UI.switchView` & Abbruch-Cleanup in `Combat.start`: Blockiert ein laufender Kampf den Wechsel zu einer anderen Ansicht bei leerem `#view-container`, wird automatisch die Kampf-Ansicht nachgeladen; schlägt der Kampf-Template-Aufruf fehl, wird der Kampf-Lock wieder zurückgesetzt.',
-      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.45`, `app.css?v=15.45`, `app.js?v=15.45` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
+      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.46`, `app.css?v=15.46`, `app.js?v=15.46` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
     ]
   },
   {

@@ -12,6 +12,18 @@ export const FOLIAGE_WIND_UNIFORMS = {
     uTime: { value: 0 },
     uWindStrength: { value: 0.045 }
 };
+export const SKY_DOME_UNIFORMS = {
+    uTime: { value: 0 },
+    uTopColor: { value: new THREE.Color(0x16241d) },
+    uHorizonColor: { value: new THREE.Color(0x3a5244) },
+    uSunColor: { value: new THREE.Color(0xfef08a) },
+    uSunDir: { value: new THREE.Vector3(0.4, 0.55, -0.72).normalize() },
+    uSunGlow: { value: 0.48 },
+    uAuroraMix: { value: 0.0 }
+};
+export const HOLO_TERRAIN_UNIFORMS = {
+    uHoloTime: { value: 0 }
+};
 
 function makeCanvasTex(w, h, drawFn, repeatX = 1, repeatY = 1, isColor = false) {
     if (typeof document === 'undefined' || typeof drawFn !== 'function') return null;
@@ -572,6 +584,92 @@ export function createBloomComposer(renderer, scene, camera, opts = {}) {
     } catch (_e) {
         return null;
     }
+}
+
+export function applyHoloTerrainShader(material, uniforms = HOLO_TERRAIN_UNIFORMS) {
+    if (!material || material.userData?._holoTerrainHooked) return material;
+    material.userData = material.userData || {};
+    material.userData._holoTerrainHooked = true;
+    try {
+        material.onBeforeCompile = (shader) => {
+            shader.uniforms.uHoloTime = uniforms.uHoloTime;
+            shader.vertexShader = 'varying vec3 vHoloWorldPos;\n' + shader.vertexShader
+                .replace(
+                    '#include <begin_vertex>',
+                    `#include <begin_vertex>
+                    vHoloWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;`
+                );
+            shader.fragmentShader = 'uniform float uHoloTime;\nvarying vec3 vHoloWorldPos;\n' + shader.fragmentShader
+                .replace(
+                    '#include <emissivemap_fragment>',
+                    `#include <emissivemap_fragment>
+                    float contour = smoothstep(0.92, 1.0, abs(sin(vHoloWorldPos.y * 14.0)));
+                    float gridX = smoothstep(0.96, 1.0, abs(cos(vHoloWorldPos.x * 1.0472)));
+                    float gridZ = smoothstep(0.96, 1.0, abs(cos(vHoloWorldPos.z * 1.0472)));
+                    float gridLine = max(gridX, gridZ) * 0.42;
+                    float sweepWave = pow(max(0.0, sin(vHoloWorldPos.z * 0.35 - uHoloTime * 2.1)), 10.0);
+                    totalEmissiveRadiance += vec3(0.08, 0.52, 0.22) * (contour * 0.42 + gridLine * 0.32) + vec3(0.18, 0.92, 0.42) * sweepWave * 0.38;`
+                );
+        };
+        material.customProgramCacheKey = () => 'pipboy-holo-terrain-v1';
+        material.needsUpdate = true;
+    } catch (_e) {
+        // Fallback
+    }
+    return material;
+}
+
+export function createSkyDomeMesh(radius = 88, uniforms = SKY_DOME_UNIFORMS) {
+    const geo = new THREE.SphereGeometry(radius, 24, 16);
+    const mat = new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        depthWrite: false,
+        fog: false,
+        uniforms: {
+            uTime: uniforms.uTime,
+            uTopColor: uniforms.uTopColor,
+            uHorizonColor: uniforms.uHorizonColor,
+            uSunColor: uniforms.uSunColor,
+            uSunDir: uniforms.uSunDir,
+            uSunGlow: uniforms.uSunGlow,
+            uAuroraMix: uniforms.uAuroraMix
+        },
+        vertexShader: `
+            varying vec3 vWorldDir;
+            void main() {
+                vWorldDir = normalize(position);
+                gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }
+        `,
+        fragmentShader: `
+            uniform float uTime;
+            uniform vec3 uTopColor;
+            uniform vec3 uHorizonColor;
+            uniform vec3 uSunColor;
+            uniform vec3 uSunDir;
+            uniform float uSunGlow;
+            uniform float uAuroraMix;
+            varying vec3 vWorldDir;
+            void main() {
+                vec3 dir = normalize(vWorldDir);
+                float h = clamp(dir.y * 0.5 + 0.5, 0.0, 1.0);
+                float skyCurve = pow(clamp(dir.y + 0.06, 0.0, 1.0), 0.58);
+                vec3 col = mix(uHorizonColor, uTopColor, skyCurve);
+                float sunDot = max(0.0, dot(dir, normalize(uSunDir)));
+                float halo = pow(sunDot, 7.0) * 0.55 + pow(sunDot, 48.0) * 0.85;
+                col += uSunColor * halo * uSunGlow;
+                float auroraBand = sin(dir.x * 4.5 + uTime * 0.35) * cos(dir.z * 3.8 - uTime * 0.25);
+                float auroraMask = smoothstep(0.05, 0.45, dir.y) * smoothstep(0.85, 0.35, dir.y);
+                col += vec3(0.08, 0.48, 0.20) * max(0.0, auroraBand) * auroraMask * uAuroraMix;
+                gl_FragColor = vec4(col, 1.0);
+            }
+        `
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.renderOrder = -10;
+    mesh.frustumCulled = false;
+    mesh.userData = { isSkyDome: true };
+    return mesh;
 }
 
 export function createContactShadowMesh(radius = 0.34, opacity = 0.36) {

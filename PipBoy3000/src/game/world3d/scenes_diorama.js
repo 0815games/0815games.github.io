@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { getBiomePalette, createVaultNumberTexture, createHazardStripeTexture } from './palette.js';
 import { buildPlayerGroup, buildCompanionGroup, buildWandererGroup } from './characters.js';
+import { getPbrSurfaceMaps, applyTerrainDetailShader, applyFoliageWindShader } from './gfx_pipeline.js';
 
 function tagTownInteractive(obj, action, label) {
     if (!obj) return obj;
@@ -149,10 +150,19 @@ export function buildCampSceneContent(root, opts = {}, state = null) {
         player: null
     };
 
+    const pbrMaps = getPbrSurfaceMaps();
     // Schwebender Lager-Sockel
+    const campFloorMat = new THREE.MeshStandardMaterial({
+        color: pal.floor,
+        bumpMap: pbrMaps.soilBump,
+        bumpScale: 0.032,
+        roughness: 0.92,
+        flatShading: true
+    });
+    applyTerrainDetailShader(campFloorMat);
     const island = new THREE.Mesh(
         new THREE.CylinderGeometry(3.8, 3.3, 0.55, 10),
-        new THREE.MeshStandardMaterial({ color: pal.floor, roughness: 0.92, flatShading: true })
+        campFloorMat
     );
     island.position.y = -0.28;
     island.receiveShadow = true;
@@ -160,7 +170,13 @@ export function buildCampSceneContent(root, opts = {}, state = null) {
 
     const plinth = new THREE.Mesh(
         new THREE.ConeGeometry(3.25, 1.8, 8),
-        new THREE.MeshStandardMaterial({ color: pal.plinth, roughness: 0.96, flatShading: true })
+        new THREE.MeshStandardMaterial({
+            color: pal.plinth,
+            bumpMap: pbrMaps.rockBump,
+            bumpScale: 0.035,
+            roughness: 0.96,
+            flatShading: true
+        })
     );
     plinth.rotation.x = Math.PI;
     plinth.position.y = -1.42;
@@ -168,7 +184,14 @@ export function buildCampSceneContent(root, opts = {}, state = null) {
 
     // Kiesel & Bäume am Rand
     const treeMat = new THREE.MeshStandardMaterial({ color: pal.tree, roughness: 0.85, flatShading: true });
-    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c3e28, roughness: 0.9, flatShading: true });
+    applyFoliageWindShader(treeMat);
+    const trunkMat = new THREE.MeshStandardMaterial({
+        color: 0x5c3e28,
+        bumpMap: pbrMaps.woodBump,
+        bumpScale: 0.025,
+        roughness: 0.9,
+        flatShading: true
+    });
     for (const [tx, tz, sc] of [[-2.5, -2.0, 1.0], [2.4, -1.9, 0.85], [2.7, 1.1, 0.72]]) {
         const tg = new THREE.Group();
         const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 0.55, 5), trunkMat);
@@ -868,10 +891,19 @@ export function buildTownSceneContent(root, opts = {}, state = null) {
     const floorCol = isGhost ? 0x1e1628 : (isArroyo ? 0x2c5634 : (isCitadel ? 0x333b44 : 0x5c4a35));
     const plinthCol = isGhost ? 0x120a1c : (isArroyo ? 0x233827 : (isCitadel ? 0x1e252d : 0x3b2d20));
 
+    const pbrTownMaps = getPbrSurfaceMaps();
     // Stadt-Sockel
+    const townPlatformMat = new THREE.MeshStandardMaterial({
+        color: floorCol,
+        bumpMap: isCitadel ? pbrTownMaps.asphaltBump : pbrTownMaps.soilBump,
+        bumpScale: 0.032,
+        roughness: 0.9,
+        flatShading: true
+    });
+    applyTerrainDetailShader(townPlatformMat);
     const platform = new THREE.Mesh(
         new THREE.CylinderGeometry(5.6, 5.1, 0.65, 12),
-        new THREE.MeshStandardMaterial({ color: floorCol, roughness: 0.9, flatShading: true })
+        townPlatformMat
     );
     platform.position.y = -0.33;
     platform.receiveShadow = true;
@@ -879,7 +911,13 @@ export function buildTownSceneContent(root, opts = {}, state = null) {
 
     const under = new THREE.Mesh(
         new THREE.ConeGeometry(4.9, 2.5, 8),
-        new THREE.MeshStandardMaterial({ color: plinthCol, roughness: 0.98, flatShading: true })
+        new THREE.MeshStandardMaterial({
+            color: plinthCol,
+            bumpMap: pbrTownMaps.rockBump,
+            bumpScale: 0.035,
+            roughness: 0.98,
+            flatShading: true
+        })
     );
     under.rotation.x = Math.PI;
     under.position.y = -1.9;
@@ -888,6 +926,8 @@ export function buildTownSceneContent(root, opts = {}, state = null) {
     // Stadtmauer / Pfähle im Hintergrund
     const wallMat = new THREE.MeshStandardMaterial({
         color: isCitadel ? 0x475569 : (isGhost ? 0x312e81 : (isArroyo ? 0x78553a : 0x6b5344)),
+        bumpMap: isCitadel ? pbrTownMaps.metalBump : pbrTownMaps.masonryBump,
+        bumpScale: 0.028,
         roughness: 0.85,
         metalness: isCitadel ? 0.35 : 0.08,
         flatShading: true

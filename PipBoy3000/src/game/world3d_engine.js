@@ -56,9 +56,13 @@ import {
     WATER_SHADER_TIME,
     TERRAIN_DETAIL_UNIFORMS,
     FOLIAGE_WIND_UNIFORMS,
+    SKY_DOME_UNIFORMS,
+    HOLO_TERRAIN_UNIFORMS,
     getPbrSurfaceMaps,
     applyTerrainDetailShader,
     applyFoliageWindShader,
+    applyHoloTerrainShader,
+    createSkyDomeMesh,
     getWastelandEnvMap,
     createBloomComposer,
     createContactShadowMesh
@@ -87,6 +91,7 @@ class World3DController {
         this.playerFillLight = null;
         this.mistPts = null;
         this.mistKind = '';
+        this.skyDome = null;
         this.bloomComposer = null;
         this.localLightPool = [];
         this._waterShaderTime = WATER_SHADER_TIME;
@@ -150,6 +155,7 @@ class World3DController {
             dungeonFlames: [],
             stepDust: [],
             ambientSparks: [],
+            rainSplashes: [],
             weatherPts: null,
             weatherKind: '',
             monsters: [],
@@ -456,6 +462,9 @@ class World3DController {
         const scene = new THREE.Scene();
         scene.background = new THREE.Color(0x16241d);
         scene.fog = new THREE.FogExp2(0x16241d, 0.015);
+        const skyDome = createSkyDomeMesh(88);
+        scene.add(skyDome);
+        this.skyDome = skyDome;
 
         const camera = new THREE.PerspectiveCamera(44, 1, 0.3, 180);
 
@@ -843,6 +852,7 @@ class World3DController {
         this.playerFillLight = null;
         this.mistPts = null;
         this.mistKind = '';
+        this.skyDome = null;
         this.flashConeMesh = null;
         this.flashVolCone = null;
         this.lightShaftGroup = null;
@@ -854,6 +864,7 @@ class World3DController {
         this.entityCache.ambientBugs = [];
         this.entityCache.stepDust = [];
         this.entityCache.ambientSparks = [];
+        this.entityCache.rainSplashes = [];
         this.radarCanvas = null;
         this.radarCtx = null;
         this.lastStaticSig = '';
@@ -3516,6 +3527,34 @@ class World3DController {
         }
     }
 
+    _updateRainSplashes(wx, playerLift, wz, weatherStatus, isDungeon, timeMs) {
+        if (!this.fxGroup) return;
+        const splashes = this.entityCache.rainSplashes || (this.entityCache.rainSplashes = []);
+        const particlesOn = !(typeof window !== 'undefined' && window.PipSettings && !window.PipSettings.get('particles'));
+        const isRain = !isDungeon && particlesOn && weatherStatus && weatherStatus.kind === 'rain';
+        if (isRain && splashes.length < 14 && (timeMs % 2 === 0)) {
+            const ring = new THREE.Mesh(
+                new THREE.RingGeometry(0.05, 0.09, 12),
+                new THREE.MeshBasicMaterial({ color: 0xbae6fd, side: THREE.DoubleSide, transparent: true, opacity: 0.62, depthWrite: false })
+            );
+            ring.rotation.x = -Math.PI / 2;
+            ring.position.set(wx + (Math.random() - 0.5) * 12, playerLift + 0.04, wz + (Math.random() - 0.5) * 12);
+            this.fxGroup.add(ring);
+            splashes.push({ mesh: ring, life: 1.0 });
+        }
+        for (let i = splashes.length - 1; i >= 0; i--) {
+            const sp = splashes[i];
+            sp.life -= 0.09;
+            const sc = 1 + (1 - sp.life) * 2.6;
+            sp.mesh.scale.set(sc, sc, 1);
+            if (sp.mesh.material) sp.mesh.material.opacity = Math.max(0, sp.life * 0.55);
+            if (sp.life <= 0) {
+                this.fxGroup.remove(sp.mesh);
+                splashes.splice(i, 1);
+            }
+        }
+    }
+
     _updateAtmosphere(game, timePhase, weatherStatus) {
         const st = game.state;
         const isDungeon = (st?.dungeonLevel || 0) > 0;
@@ -3616,6 +3655,23 @@ class World3DController {
         TERRAIN_DETAIL_UNIFORMS.uIsDungeon.value = isDungeon ? 1.0 : 0.0;
         TERRAIN_DETAIL_UNIFORMS.uRainWetness.value = isDungeon ? 0.0 : (wxK === 'rain' ? 1.0 : (wxK === 'radstorm' ? 0.45 : 0.0));
         FOLIAGE_WIND_UNIFORMS.uWindStrength.value = isDungeon ? 0.008 : (wxK === 'radstorm' || wxK === 'sandstorm' || wxK === 'rain' ? 0.11 : 0.042);
+        if (this._sharedMat?.road) {
+            this._sharedMat.road.roughness = isDungeon ? 0.88 : (wxK === 'rain' ? 0.28 : (wxK === 'radstorm' ? 0.56 : 0.90));
+        }
+        if (this.skyDome) {
+            this.skyDome.visible = !isDungeon;
+            if (!isDungeon) {
+                const topHex = blendHexColors(sky.getHex(), darkness > 0.45 ? 0x020617 : 0x0c241c, 0.48);
+                SKY_DOME_UNIFORMS.uTopColor.value.setHex(topHex);
+                SKY_DOME_UNIFORMS.uHorizonColor.value.copy(sky);
+                const sunColHex = wxK === 'radstorm' ? 0x84cc16 : (wxK === 'sandstorm' ? 0xf59e0b : (darkness > 0.45 ? 0x4ade80 : (darkness > 0.16 ? 0xfb923c : 0xfef08a)));
+                SKY_DOME_UNIFORMS.uSunColor.value.setHex(sunColHex);
+                const arc = (phase - 0.5) * Math.PI * 1.15;
+                SKY_DOME_UNIFORMS.uSunDir.value.set(Math.sin(arc) * 0.72, Math.max(0.18, Math.cos(arc) * 0.75), -0.68).normalize();
+                SKY_DOME_UNIFORMS.uSunGlow.value = wxK === 'rain' ? 0.22 : (darkness > 0.45 ? 0.34 : 0.58);
+                SKY_DOME_UNIFORMS.uAuroraMix.value = wxK === 'radstorm' ? 0.72 : (darkness > 0.45 ? 0.46 : 0.0);
+            }
+        }
         if (this.lightShaftGroup) {
             const particlesOn = !(typeof window !== 'undefined' && window.PipSettings && !window.PipSettings.get('particles'));
             const bStr = String(st?.currentBiome || '');
@@ -3815,6 +3871,7 @@ class World3DController {
         this.lastPlayerPos.y = vy;
         this._updateStepDust(wx, playerLift, wz, isMoving, curTile, st.currentBiome);
         this._updateAmbientSparks(timeMs);
+        this._updateRainSplashes(wx, playerLift, wz, weatherStatus, isDungeon, timeMs);
 
         if (this.targetPulseRing) {
             const tp = this.targetPulseState;
@@ -4235,6 +4292,7 @@ class World3DController {
 
         WATER_SHADER_TIME.value = timeMs * 0.001;
         FOLIAGE_WIND_UNIFORMS.uTime.value = timeMs * 0.001;
+        SKY_DOME_UNIFORMS.uTime.value = timeMs * 0.001;
         if (Array.isArray(this.localLightPool) && this.localLightPool.length > 0) {
             const needLocal = isDungeon || (this._lastDarkness || 0) > 0.14;
             if (!needLocal) {
@@ -4740,6 +4798,7 @@ class World3DController {
             metalness: 0.12,
             flatShading: true
         });
+        applyHoloTerrainShader(mat);
         const terrainMesh = new THREE.Mesh(geo, mat);
         h.terrainMesh = terrainMesh;
         h.terrainGroup.add(terrainMesh);
@@ -5025,6 +5084,7 @@ class World3DController {
         const h = this.holo;
         if (!this.isWorldMapMounted() || !h.renderer || !h.scene || !h.camera) return false;
         const timeMs = Date.now();
+        HOLO_TERRAIN_UNIFORMS.uHoloTime.value = timeMs * 0.001;
         if (h.playerBeacon) {
             h.playerBeacon.rotation.y = timeMs * 0.0025;
             h.playerBeacon.position.y = 3.2 + Math.sin(timeMs * 0.004) * 0.18;
@@ -5273,9 +5333,11 @@ class World3DController {
         const stageGroup = new THREE.Group();
 
         // Taktische 3D-V.A.T.S.-Arena mit biomspezifischem Boden, Scan-Ringen & Eck-Pylonen
+        const arenaFloorMat = new THREE.MeshStandardMaterial({ color: pal.plinth, roughness: 0.9, flatShading: true });
+        applyTerrainDetailShader(arenaFloorMat);
         const arenaFloor = new THREE.Mesh(
             new THREE.CylinderGeometry(1.75, 1.95, 0.14, 24),
-            new THREE.MeshStandardMaterial({ color: pal.plinth, roughness: 0.9, flatShading: true })
+            arenaFloorMat
         );
         arenaFloor.position.y = -0.98;
         arenaFloor.receiveShadow = true;
@@ -7357,6 +7419,7 @@ class World3DController {
         if (s.ambientDust) {
             s.ambientDust.rotation.y = t * 0.00018;
         }
+        FOLIAGE_WIND_UNIFORMS.uTime.value = t * 0.001;
         s.lookTarget.lerp(s.desiredLook, 0.12);
         const yaw = s.orbitYawOffset + Math.sin(t * 0.00035) * 0.07;
         const cosY = Math.cos(yaw);
