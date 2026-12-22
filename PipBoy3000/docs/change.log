@@ -20,6 +20,11 @@
 
 # CHANGELOG
 
+## v15.49 (Dynamische WebAudio-Soundscape, Geigerzähler- & 3D-V.A.T.S.-Audio-Kopplung, 2026-11-24)
+- **Neue WebAudio-Signaturen (`ui_settings.js`)**: Prozedurale Klänge für Stimpak-Heilung (`heal`), Begleiter-Angriffe (`companion_attack`), Untergrund-Schritte (`footstep`, `footstep_water`, `footstep_stone`), Höhlentropfen (`cave_drip`), Ödlandwind (`wind_gust`) und `ui`.
+- **Dynamischer Geigerzähler & Ambience (`PipAudio.playGeigerPulse`, `tickAmbience`)**: Strahlungsabhängiges Geiger-Knacken plus rate-limitierte Wetter-/Dungeon-Ambience.
+- **3D- & Overworld-Kopplung (`world3d_engine.js`, `world_air.js`)**: V.A.T.S.-Lock-on-Piepen beim Zonenwechsel, Heil-/Begleiter-SFX sowie schrittabhängige Untergrundgeräusche.
+
 ## v15.48 (3D-Architektur, GPU-Hygiene & adaptiver FPS-/LOD-Auto-Scaler, 2026-11-24)
 - **Modulare 3D-Bühnen (`vats_models.js`, `stage_runners.js`, `world3d_engine.js`)**: V.A.T.S.-Gegner-Rigs sowie Vault-101- und Item-Vorschau-Runner aus `world3d_engine.js` in eigene Module ausgelagert.
 - **GPU-Ressourcen-Hygiene (`perf_manager.js`)**: `disposeObjectTree()` entsorgt beim Sektor-, Gegner-, Szenen-Wechsel und Unmount lokale Geometrien, Materialien und Texturen, während geteilte Katalog-/PBR-Assets geschützt bleiben.
@@ -214,7 +219,7 @@
 ## v15.12 (Kampf-Reload-Rettung, Cache-Busting & CRT-Monitor-Politur, 2026-11-24)
 - **Kampf-Reload-Schwarzbild behoben (`src/game/game_core.js`, `src/ui/ui_render_core.js`, `src/game/game_combat.js`)**: `Game.init()` prüft beim Laden gespeicherte aktive Kämpfe (`view === 'combat'` mit lebendem Gegner) und stellt die Kampfansicht samt V.A.T.S.-Zustand wieder her, statt `UI.switchView('map')` in `UI.isCombatLocked('map')` mit leerem/schwarzem `#view-container` zu blockieren; verwaiste oder fehlgeschlagene Kampf-Saves setzen sauber auf `'map'` zurück.
 - **`UI.switchView` & `Combat.start` abgesichert**: Bei leerem `#view-container` während aktiver Kampfsperre lenkt `UI.switchView` auf `'combat'` um und liefert explizite `true`/`false`-Rückgaben; `Combat.start` räumt bei fehlgeschlagenem View-Wechsel `Game.state.view`/`enemy` sowie `Combat.enemy` wieder auf.
-- **Cache-Busting (`15.12`) & Firebase-Rules-Test-Pfad**: Version `15.12` erzwingt frische `style.css?v=15.48`/`sw.js`-Caches (Behebung von gestylten CRT-Header-Restcaches auf iOS Safari) und `firebase/rules-test/guest-save-integration.test.mjs` verweist korrigiert auf `../../src/coop/coop_guards.js`.
+- **Cache-Busting (`15.12`) & Firebase-Rules-Test-Pfad**: Version `15.12` erzwingt frische `style.css?v=15.49`/`sw.js`-Caches (Behebung von gestylten CRT-Header-Restcaches auf iOS Safari) und `firebase/rules-test/guest-save-integration.test.mjs` verweist korrigiert auf `../../src/coop/coop_guards.js`.
 
 ## v15.11 (Aufgeräumtes Karten-HUD, Radar-Weltkarte, 60-FPS-Schleife, Mobil-V.A.T.S., Weltkarten-Buttons & Perk-Scrollschutz, 2026-11-24)
 - **Sektor-HUD rechts am Radar & Radar-Tap (`src/ui/ui_render_core.js`, `src/game/game_render.js`, `src/ui/ui_input.js`, `shell/style.css`)**: `.sector-hud-top` (`#val-sector-display` + `#nav-pfeil`) sitzt kompakt unter dem Sektor-Radar oben rechts und gibt die obere Bildschirmmitte frei; ein Klick/Tap aufs Radar (`UI._isClientInRadar`) öffnet direkt die Weltkarte (`UI.switchView('worldmap')`).

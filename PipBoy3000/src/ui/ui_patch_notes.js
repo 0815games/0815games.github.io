@@ -32,6 +32,16 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.49',
+    datum: '2026-11-24',
+    title: 'Dynamische WebAudio-Soundscape, Geigerzähler- & 3D-V.A.T.S.-Audio-Kopplung',
+    punkte: [
+      'Erweiterte WebAudio-Signaturen (`src/ui/ui_settings.js`): Neue prozedurale Sounds für Stimpak-Heilung (`heal`), Begleiter-Angriffe (`companion_attack`), Untergrund-Schritte (`footstep`, `footstep_water`, `footstep_stone`), Höhlentropfen (`cave_drip`), Ödlandwind (`wind_gust`) und UI-Klicks (`ui`).',
+      'Dynamischer Geigerzähler & Ambient-Regisseur (`PipAudio.playGeigerPulse`, `PipAudio.tickAmbience`): Skaliert Klick-Dichte und Intervall stufenlos anhand von Eigenstrahlung, RAD-Wolkennähe und Radsturm und spielt rate-limitierte Wetter- und Dungeon-Ambience ohne blockierende Timer.',
+      'Direkte 3D- & Overworld-Kopplung (`src/game/world3d_engine.js`, `src/game/world_air.js`): V.A.T.S.-Trefferzonenwechsel (`vats_lock`), Heilung, Begleiter-Angriffe sowie untergrundabhängige Overworld-Schritte liefern jetzt unmittelbares Audio-Feedback.'
+    ]
+  },
+  {
     version: '15.48',
     datum: '2026-11-24',
     title: '3D-Architektur, GPU-Hygiene & adaptiver FPS-/LOD-Auto-Scaler (Monat 1)',
@@ -413,7 +423,7 @@ window.GameData.RELEASED_PATCHES = [
     punkte: [
       'Kein Schwarzbild mehr nach Kampf-Reload (`src/game/game_core.js`, `src/ui/ui_render_core.js`, `src/game/game_combat.js`): Lädt ein Spielstand mit aktivem Kampf (`view === \'combat\'` und lebendem Gegner), stellt `Game.init()` den Kampf direkt im `#view-container` wieder her statt in `UI.isCombatLocked(\'map\')` hängen zu bleiben; defekte Kampfstände ohne Gegner oder bei gescheitertem Template-Load fallen sauber auf die Karte zurück.',
       'Leer-Container-Schutz in `UI.switchView` & Abbruch-Cleanup in `Combat.start`: Blockiert ein laufender Kampf den Wechsel zu einer anderen Ansicht bei leerem `#view-container`, wird automatisch die Kampf-Ansicht nachgeladen; schlägt der Kampf-Template-Aufruf fehl, wird der Kampf-Lock wieder zurückgesetzt.',
-      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.48`, `app.css?v=15.48`, `app.js?v=15.48` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
+      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.49`, `app.css?v=15.49`, `app.js?v=15.49` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
     ]
   },
   {

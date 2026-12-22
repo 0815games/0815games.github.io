@@ -3476,6 +3476,9 @@ class World3DController {
     }
 
     _updateStepDust(wx, lift, wz, moved, tileCh = '.', biome = 'wasteland') {
+        if (moved && typeof window !== 'undefined' && window.PipAudio && typeof window.PipAudio.playFootstep === 'function') {
+            window.PipAudio.playFootstep(tileCh);
+        }
         if (!this.fxGroup) return;
         const particlesOn = !(typeof window !== 'undefined' && window.PipSettings && !window.PipSettings.get('particles'));
         if (moved && particlesOn && this.entityCache.stepDust.length < 16) {
@@ -3939,6 +3942,26 @@ class World3DController {
         this._updateStepDust(wx, playerLift, wz, isMoving, curTile, st.currentBiome);
         this._updateAmbientSparks(timeMs);
         this._updateRainSplashes(wx, playerLift, wz, weatherStatus, isDungeon, timeMs);
+        if (typeof window !== 'undefined' && window.PipAudio && typeof window.PipAudio.tickAmbience === 'function') {
+            const radBase = Math.min(0.6, (Number(st.rads) || 0) / 100);
+            const stormBoost = (weatherStatus && weatherStatus.kind === 'radstorm') ? 0.5 : 0;
+            let cloudBoost = 0;
+            if (Array.isArray(st.radWolken)) {
+                for (const rw of st.radWolken) {
+                    if (!rw) continue;
+                    const dist = Math.hypot((rw.x || 0) - st.player.x, (rw.y || 0) - st.player.y);
+                    const rad = Number(rw.r || 3) + 2;
+                    if (dist <= rad) cloudBoost = Math.max(cloudBoost, 1 - dist / (rad + 0.5));
+                }
+            }
+            window.PipAudio.tickAmbience({
+                radIntensity: Math.min(1, Math.max(radBase, stormBoost, cloudBoost)),
+                weatherKind: weatherStatus ? weatherStatus.kind : 'clear',
+                isDungeon,
+                biome: st.currentBiome,
+                nowMs: timeMs
+            });
+        }
 
         if (this.targetPulseRing) {
             const tp = this.targetPulseState;
@@ -5883,6 +5906,9 @@ class World3DController {
         const v = this.vats;
         if (!this.isVatsMounted()) return false;
         v.playerHealUntil = Date.now() + 650;
+        if (typeof window !== 'undefined' && window.PipAudio && typeof window.PipAudio.play === 'function') {
+            window.PipAudio.play('heal');
+        }
         this._spawnVatsBurst(new THREE.Vector3(-0.92, -0.45, 1.05), 0x39ff14, 10, 0.04, true);
         if (v.fxLight) {
             if (v.fxLight.color && typeof v.fxLight.color.setHex === 'function') v.fxLight.color.setHex(0x39ff14);
@@ -5900,6 +5926,9 @@ class World3DController {
         if (!this.isVatsMounted()) return false;
         v.companionAttackUntil = Date.now() + 360;
         v.companionAttackCrit = Boolean(isCrit);
+        if (typeof window !== 'undefined' && window.PipAudio && typeof window.PipAudio.play === 'function') {
+            window.PipAudio.play('companion_attack');
+        }
         const isDuel = v.cameraMode === 'duel';
         const targetPt = new THREE.Vector3(isDuel ? 0.20 : 0, 0.1, isDuel ? -0.22 : 0);
         if (v.beamGroup && isDuel) {
@@ -6069,7 +6098,12 @@ class World3DController {
 
     setVatsPartFocus(partKey) {
         const v = this.vats;
-        v.focusedPart = partKey || 'torso';
+        const prevPart = v.focusedPart;
+        const nextPart = partKey || 'torso';
+        v.focusedPart = nextPart;
+        if (this.isVatsMounted() && prevPart && prevPart !== nextPart && typeof window !== 'undefined' && window.PipAudio && typeof window.PipAudio.play === 'function') {
+            window.PipAudio.play('vats_lock');
+        }
         if (!v.partMap) return;
         const debuffs = (typeof Combat !== 'undefined' && Combat.enemy && Combat.enemy._vatsDebuffs)
             ? Combat.enemy._vatsDebuffs

@@ -166,7 +166,11 @@ Object.assign(Game, {
             const nowMs = Date.now();
             if (typeof window !== 'undefined' && window.PipAudio && (!this._lastGeigerMs || nowMs - this._lastGeigerMs > 1800)) {
                 this._lastGeigerMs = nowMs;
-                window.PipAudio.play('geiger');
+                if (typeof window.PipAudio.playGeigerPulse === 'function') {
+                    window.PipAudio.playGeigerPulse(Math.min(1, 0.35 + dosis * 0.12));
+                } else {
+                    window.PipAudio.play('geiger');
+                }
             }
             if(typeof UI !== 'undefined' && UI.log && !this._radWolkenMeldung) {
                 let radMsg = "Du stehst in einer Strahlungswolke!";

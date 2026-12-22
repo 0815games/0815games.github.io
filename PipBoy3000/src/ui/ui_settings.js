@@ -362,12 +362,111 @@
                     this._tone(420, 0.06, 'triangle', 0.07, 0, 560);
                     this._tone(680, 0.09, 'square', 0.06, 0.07, 880);
                     break;
+                case 'ui':
+                    this._tone(920, 0.035, 'triangle', 0.04, 0, 740);
+                    break;
+                case 'heal':
+                    this._noise(0.18, 'highpass', 2400, 0.045, 0, 1200, 1.4);
+                    this._tone(523.25, 0.11, 'triangle', 0.055, 0.03, 659.25);
+                    this._tone(783.99, 0.18, 'sine', 0.05, 0.10, 987.77);
+                    this.vibrate([12, 24, 16]);
+                    break;
+                case 'companion_attack':
+                    this._noise(0.07, 'bandpass', 1500, 0.065, 0, 460, 1.5);
+                    this._tone(360, 0.08, 'sawtooth', 0.06, 0, 160);
+                    this._tone(540, 0.07, 'triangle', 0.045, 0.04, 720);
+                    this.vibrate(14);
+                    break;
+                case 'footstep':
+                    this._noise(0.035, 'lowpass', 720, 0.022, 0, 260, 0.9);
+                    break;
+                case 'footstep_water':
+                    this._noise(0.08, 'bandpass', 1900, 0.032, 0, 780, 1.6);
+                    this._tone(420, 0.05, 'sine', 0.015, 0.01, 240);
+                    break;
+                case 'footstep_stone':
+                    this._noise(0.028, 'bandpass', 1450, 0.026, 0, 520, 1.2);
+                    this._tone(190, 0.03, 'triangle', 0.016, 0, 110);
+                    break;
+                case 'cave_drip':
+                    this._tone(1180, 0.065, 'sine', 0.022, 0, 1740);
+                    this._tone(1680, 0.045, 'sine', 0.012, 0.08, 1220);
+                    break;
+                case 'wind_gust':
+                    this._noise(0.65, 'bandpass', 620, 0.026, 0, 290, 1.1);
+                    break;
                 case 'error':
                     this._tone(190, 0.18, 'square', 0.08, 0, 130);
                     break;
                 default:
                     this._tone(660, 0.05, 'triangle', 0.05);
             }
+        },
+        _lastAmbienceGeigerMs: 0,
+        _lastAmbienceEnvMs: 0,
+        _lastFootstepMs: 0,
+        playGeigerPulse: function(intensity = 0.5) {
+            const norm = Math.max(0.05, Math.min(1, Number(intensity) || 0.5));
+            const clicks = norm >= 0.78 ? 4 : (norm >= 0.45 ? 3 : (norm >= 0.2 ? 2 : 1));
+            for (let i = 0; i < clicks; i++) {
+                const freq = 2800 + ((i * 530) % 1200);
+                const delay = i === 0 ? 0 : (0.028 + i * (0.042 - norm * 0.018));
+                this._noise(0.011, 'highpass', freq, 0.035 + norm * 0.035, Math.max(0, delay));
+            }
+            return clicks;
+        },
+        playFootstep: function(tileCh = '.', nowMs = Date.now()) {
+            const interval = (tileCh === '~' || tileCh === 'b' || tileCh === 'p') ? 320 : 280;
+            if (nowMs - this._lastFootstepMs < interval) return false;
+            this._lastFootstepMs = nowMs;
+            if (tileCh === '~' || tileCh === 'b' || tileCh === 'p') {
+                this.play('footstep_water');
+                return 'footstep_water';
+            }
+            if (tileCh === '=' || tileCh === '#' || tileCh === 'D' || tileCh === '^' || tileCh === 'Y' || tileCh === '+') {
+                this.play('footstep_stone');
+                return 'footstep_stone';
+            }
+            this.play('footstep');
+            return 'footstep';
+        },
+        tickAmbience: function(opts = {}) {
+            if (!window.PipSettings || !window.PipSettings.get('sound')) return { geiger: false, env: null };
+            const nowMs = Number.isFinite(opts.nowMs) ? opts.nowMs : Date.now();
+            const radIntensity = Math.max(0, Math.min(1, Number(opts.radIntensity) || 0));
+            let geigerPlayed = false;
+            if (radIntensity >= 0.08) {
+                const geigerInterval = Math.round(2200 - radIntensity * 1850);
+                if (nowMs - this._lastAmbienceGeigerMs >= Math.max(240, geigerInterval)) {
+                    this._lastAmbienceGeigerMs = nowMs;
+                    this.playGeigerPulse(radIntensity);
+                    geigerPlayed = true;
+                }
+            }
+            let envPlayed = null;
+            const weatherKind = String(opts.weatherKind || 'clear').toLowerCase();
+            const isDungeon = Boolean(opts.isDungeon);
+            const envInterval = isDungeon ? 5200 : (weatherKind === 'rain' || weatherKind === 'radstorm' ? 3800 : 6200);
+            if (nowMs - this._lastAmbienceEnvMs >= envInterval) {
+                if (isDungeon) {
+                    this._lastAmbienceEnvMs = nowMs;
+                    this.play('cave_drip');
+                    envPlayed = 'cave_drip';
+                } else if (weatherKind === 'radstorm') {
+                    this._lastAmbienceEnvMs = nowMs;
+                    this.play('weather_radstorm');
+                    envPlayed = 'weather_radstorm';
+                } else if (weatherKind === 'rain') {
+                    this._lastAmbienceEnvMs = nowMs;
+                    this.play('weather_rain');
+                    envPlayed = 'weather_rain';
+                } else if (weatherKind === 'sandstorm' || weatherKind === 'fog' || weatherKind === 'ash') {
+                    this._lastAmbienceEnvMs = nowMs;
+                    this.play('wind_gust');
+                    envPlayed = 'wind_gust';
+                }
+            }
+            return { geiger: geigerPlayed, env: envPlayed };
         },
         _radioTimer: null,
         _radioStep: 0,
