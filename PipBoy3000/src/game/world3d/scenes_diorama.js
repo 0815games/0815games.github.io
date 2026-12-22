@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { getBiomePalette, createVaultNumberTexture, createHazardStripeTexture } from './palette.js';
 import { buildPlayerGroup, buildCompanionGroup, buildWandererGroup } from './characters.js';
+import { getPbrSurfaceMaps, applyTerrainDetailShader, applyFoliageWindShader, applyWaterWaveShader } from './gfx_pipeline.js';
 
 function tagTownInteractive(obj, action, label) {
     if (!obj) return obj;
@@ -37,6 +38,10 @@ export function createSceneWebGLRenderer(canvas = null, quality = null) {
     r.shadowMap.type = THREE.PCFShadowMap;
     if ('outputColorSpace' in r && THREE.SRGBColorSpace) {
         r.outputColorSpace = THREE.SRGBColorSpace;
+    }
+    if ('toneMapping' in r && THREE.ACESFilmicToneMapping !== undefined) {
+        r.toneMapping = THREE.ACESFilmicToneMapping;
+        r.toneMappingExposure = 1.14;
     }
     return r;
 }
@@ -137,6 +142,7 @@ export function buildCampSceneContent(root, opts = {}, state = null) {
     const anim = {
         flames: [],
         embers: [],
+        smokePuffs: [],
         chestLid: null,
         pot: null,
         fireLight: null,
@@ -144,10 +150,19 @@ export function buildCampSceneContent(root, opts = {}, state = null) {
         player: null
     };
 
+    const pbrMaps = getPbrSurfaceMaps();
     // Schwebender Lager-Sockel
+    const campFloorMat = new THREE.MeshStandardMaterial({
+        color: pal.floor,
+        bumpMap: pbrMaps.soilBump,
+        bumpScale: 0.032,
+        roughness: 0.92,
+        flatShading: true
+    });
+    applyTerrainDetailShader(campFloorMat);
     const island = new THREE.Mesh(
         new THREE.CylinderGeometry(3.8, 3.3, 0.55, 10),
-        new THREE.MeshStandardMaterial({ color: pal.floor, roughness: 0.92, flatShading: true })
+        campFloorMat
     );
     island.position.y = -0.28;
     island.receiveShadow = true;
@@ -155,7 +170,13 @@ export function buildCampSceneContent(root, opts = {}, state = null) {
 
     const plinth = new THREE.Mesh(
         new THREE.ConeGeometry(3.25, 1.8, 8),
-        new THREE.MeshStandardMaterial({ color: pal.plinth, roughness: 0.96, flatShading: true })
+        new THREE.MeshStandardMaterial({
+            color: pal.plinth,
+            bumpMap: pbrMaps.rockBump,
+            bumpScale: 0.035,
+            roughness: 0.96,
+            flatShading: true
+        })
     );
     plinth.rotation.x = Math.PI;
     plinth.position.y = -1.42;
@@ -163,7 +184,14 @@ export function buildCampSceneContent(root, opts = {}, state = null) {
 
     // Kiesel & Bäume am Rand
     const treeMat = new THREE.MeshStandardMaterial({ color: pal.tree, roughness: 0.85, flatShading: true });
-    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c3e28, roughness: 0.9, flatShading: true });
+    applyFoliageWindShader(treeMat);
+    const trunkMat = new THREE.MeshStandardMaterial({
+        color: 0x5c3e28,
+        bumpMap: pbrMaps.woodBump,
+        bumpScale: 0.025,
+        roughness: 0.9,
+        flatShading: true
+    });
     for (const [tx, tz, sc] of [[-2.5, -2.0, 1.0], [2.4, -1.9, 0.85], [2.7, 1.1, 0.72]]) {
         const tg = new THREE.Group();
         const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 0.55, 5), trunkMat);
@@ -313,13 +341,20 @@ export function buildCampSceneContent(root, opts = {}, state = null) {
     fireGroup.add(potGroup);
     anim.pot = potGroup;
 
-    // Glut-Partikel über dem Feuer
+    // Glut-Partikel über dem Feuer + sanfter Rauch
     const emberMat = new THREE.MeshBasicMaterial({ color: opts.cookingActive ? 0x39ff14 : 0xfbbf24 });
     for (let i = 0; i < 8; i++) {
         const emb = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.05), emberMat);
         emb.position.set((Math.sin(i * 2.1) * 0.18), 0.35 + i * 0.14, (Math.cos(i * 1.7) * 0.18));
         fireGroup.add(emb);
         anim.embers.push({ mesh: emb, phase: i * 0.9, baseX: emb.position.x, baseZ: emb.position.z });
+    }
+    const campSmokeMat = new THREE.MeshBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.28 });
+    for (let sIdx = 0; sIdx < 4; sIdx++) {
+        const puff = new THREE.Mesh(new THREE.DodecahedronGeometry(0.09 + (sIdx % 2) * 0.035, 0), campSmokeMat);
+        puff.position.set(0, 0.72 + sIdx * 0.22, 0);
+        fireGroup.add(puff);
+        anim.smokePuffs.push({ mesh: puff, baseX: 0, baseZ: 0, baseY: 0.72, phase: sIdx * 0.24 });
     }
 
     const fireLight = new THREE.PointLight(0xf97316, opts.cookingActive ? 4.2 : 3.0, 9);
@@ -392,6 +427,9 @@ export function buildTownSceneContent(root, opts = {}, state = null) {
 
     const anim = {
         radarDish: null,
+        windRotors: [],
+        smokePuffs: [],
+        banners: [],
         spores: [],
         lights: [],
         companions: [],
@@ -853,10 +891,19 @@ export function buildTownSceneContent(root, opts = {}, state = null) {
     const floorCol = isGhost ? 0x1e1628 : (isArroyo ? 0x2c5634 : (isCitadel ? 0x333b44 : 0x5c4a35));
     const plinthCol = isGhost ? 0x120a1c : (isArroyo ? 0x233827 : (isCitadel ? 0x1e252d : 0x3b2d20));
 
+    const pbrTownMaps = getPbrSurfaceMaps();
     // Stadt-Sockel
+    const townPlatformMat = new THREE.MeshStandardMaterial({
+        color: floorCol,
+        bumpMap: isCitadel ? pbrTownMaps.asphaltBump : pbrTownMaps.soilBump,
+        bumpScale: 0.032,
+        roughness: 0.9,
+        flatShading: true
+    });
+    applyTerrainDetailShader(townPlatformMat);
     const platform = new THREE.Mesh(
         new THREE.CylinderGeometry(5.6, 5.1, 0.65, 12),
-        new THREE.MeshStandardMaterial({ color: floorCol, roughness: 0.9, flatShading: true })
+        townPlatformMat
     );
     platform.position.y = -0.33;
     platform.receiveShadow = true;
@@ -864,7 +911,13 @@ export function buildTownSceneContent(root, opts = {}, state = null) {
 
     const under = new THREE.Mesh(
         new THREE.ConeGeometry(4.9, 2.5, 8),
-        new THREE.MeshStandardMaterial({ color: plinthCol, roughness: 0.98, flatShading: true })
+        new THREE.MeshStandardMaterial({
+            color: plinthCol,
+            bumpMap: pbrTownMaps.rockBump,
+            bumpScale: 0.035,
+            roughness: 0.98,
+            flatShading: true
+        })
     );
     under.rotation.x = Math.PI;
     under.position.y = -1.9;
@@ -873,6 +926,8 @@ export function buildTownSceneContent(root, opts = {}, state = null) {
     // Stadtmauer / Pfähle im Hintergrund
     const wallMat = new THREE.MeshStandardMaterial({
         color: isCitadel ? 0x475569 : (isGhost ? 0x312e81 : (isArroyo ? 0x78553a : 0x6b5344)),
+        bumpMap: isCitadel ? pbrTownMaps.metalBump : pbrTownMaps.masonryBump,
+        bumpScale: 0.028,
         roughness: 0.85,
         metalness: isCitadel ? 0.35 : 0.08,
         flatShading: true
@@ -1093,9 +1148,21 @@ export function buildTownSceneContent(root, opts = {}, state = null) {
         // 6) STADT-SPEZIFISCHES ZENTRUM
         if (isArroyo) {
             // Oasen-Quelle & Hydroponik-Kuppel
+            const poolMat = new THREE.MeshStandardMaterial({
+                color: 0x0ea5e9,
+                emissive: 0x0369a1,
+                emissiveIntensity: 0.55,
+                bumpMap: pbrTownMaps.waterWaveBump,
+                bumpScale: 0.024,
+                roughness: 0.18,
+                metalness: 0.15,
+                transparent: true,
+                opacity: 0.9
+            });
+            applyWaterWaveShader(poolMat);
             const pool = new THREE.Mesh(
                 new THREE.CylinderGeometry(1.05, 1.05, 0.14, 14),
-                new THREE.MeshStandardMaterial({ color: 0x0ea5e9, emissive: 0x0369a1, emissiveIntensity: 0.55, roughness: 0.2, transparent: true, opacity: 0.9 })
+                poolMat
             );
             pool.position.set(0, 0.04, 0.25);
             tagTownInteractive(pool, 'town_square', 'STADTPLATZ & OASE');
@@ -1108,6 +1175,38 @@ export function buildTownSceneContent(root, opts = {}, state = null) {
             dome.position.set(-1.3, 0, -2.1);
             tagTownInteractive(dome, 'town_square', 'HYDROPONIK & STADTPLATZ');
             root.add(dome);
+
+            // Windpumpen-Mast & rotierendes Windrad neben der Oase
+            const windPole = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.05, 0.08, 2.25, 6),
+                new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.45, roughness: 0.5 })
+            );
+            windPole.position.set(1.55, 1.12, -2.35);
+            root.add(windPole);
+            const rotor = new THREE.Group();
+            rotor.position.set(1.55, 2.15, -2.25);
+            const bladeMat = new THREE.MeshStandardMaterial({ color: 0xd1d5db, metalness: 0.5, roughness: 0.4 });
+            for (let b = 0; b < 4; b++) {
+                const blade = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.65, 0.03), bladeMat);
+                blade.rotation.z = (b * Math.PI) / 2;
+                blade.position.set(Math.sin(blade.rotation.z) * -0.30, Math.cos(blade.rotation.z) * 0.30, 0);
+                rotor.add(blade);
+            }
+            root.add(rotor);
+            anim.windRotors.push(rotor);
+
+            const oasisLight = new THREE.PointLight(0x22d3ee, 2.2, 7.5);
+            oasisLight.position.set(0, 1.35, 0.25);
+            root.add(oasisLight);
+            anim.lights.push(oasisLight);
+
+            const flyMat = new THREE.MeshBasicMaterial({ color: 0xa7f3d0, transparent: true, opacity: 0.85 });
+            for (let fi = 0; fi < 10; fi++) {
+                const ff = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.06), flyMat);
+                ff.position.set(Math.sin(fi * 1.4) * 1.8, 0.35 + (fi % 4) * 0.22, Math.cos(fi * 1.9) * 1.6);
+                root.add(ff);
+                anim.spores.push({ mesh: ff, phase: fi * 0.75, baseY: ff.position.y });
+            }
         } else if (isCitadel) {
             // Stählerner Arena-Ring im Zentrum + Radar-Schüssel auf Wachturm
             const ring = new THREE.Mesh(
@@ -1137,6 +1236,32 @@ export function buildTownSceneContent(root, opts = {}, state = null) {
             tagTownInteractive(dish, 'town_square', 'STADTPLATZ & BEWOHNER');
             root.add(dish);
             anim.radarDish = dish;
+
+            // 4 wehende Bruderschafts-Banner auf Lanzen rund um den Arena-Ring
+            const poleMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.7, roughness: 0.35 });
+            const clothMat = new THREE.MeshStandardMaterial({ color: 0xb91c1c, emissive: 0x450a0a, emissiveIntensity: 0.35, roughness: 0.85, side: THREE.DoubleSide });
+            for (const [bx, bz] of [[-1.35, -0.45], [1.35, -0.45], [-1.35, 1.25], [1.35, 1.25]]) {
+                const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.032, 1.45, 6), poleMat);
+                pole.position.set(bx, 0.72, bz);
+                root.add(pole);
+                const clothPivot = new THREE.Group();
+                clothPivot.position.set(bx, 1.38, bz);
+                const cloth = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.56, 0.025), clothMat);
+                cloth.position.set(0, -0.28, 0.03);
+                clothPivot.add(cloth);
+                root.add(clothPivot);
+                anim.banners.push(clothPivot);
+            }
+
+            const arenaLight = new THREE.PointLight(0x38bdf8, 2.1, 8.5);
+            arenaLight.position.set(0, 2.1, 0.4);
+            root.add(arenaLight);
+            anim.lights.push(arenaLight);
+
+            const forgeBeacon = new THREE.PointLight(0xef4444, 1.4, 6.0);
+            forgeBeacon.position.set(-1.4, 1.5, 1.3);
+            root.add(forgeBeacon);
+            anim.lights.push(forgeBeacon);
         } else {
             // Rusty Springs: Wasserturm + Stadtplatz-Feuer
             const wtLegMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.8 });
@@ -1154,6 +1279,19 @@ export function buildTownSceneContent(root, opts = {}, state = null) {
             tagTownInteractive(tank, 'town_square', 'STADTPLATZ & BEWOHNER');
             root.add(tank);
 
+            // Windrad oben auf dem Wasserturm von Rusty Springs
+            const wtRotor = new THREE.Group();
+            wtRotor.position.set(-1.35, 2.52, -1.88);
+            const wtBladeMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.55, roughness: 0.4 });
+            for (let b = 0; b < 4; b++) {
+                const bl = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.56, 0.03), wtBladeMat);
+                bl.rotation.z = (b * Math.PI) / 2;
+                bl.position.set(Math.sin(bl.rotation.z) * -0.26, Math.cos(bl.rotation.z) * 0.26, 0);
+                wtRotor.add(bl);
+            }
+            root.add(wtRotor);
+            anim.windRotors.push(wtRotor);
+
             const plazaFire = new THREE.Mesh(
                 new THREE.OctahedronGeometry(0.20, 0),
                 new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xf97316, emissiveIntensity: 1.8 })
@@ -1162,6 +1300,20 @@ export function buildTownSceneContent(root, opts = {}, state = null) {
             tagTownInteractive(plazaFire, 'town_square', 'STADTPLATZ & BEWOHNER');
             root.add(plazaFire);
             anim.beacons.push(plazaFire);
+
+            const plazaLight = new THREE.PointLight(0xfb923c, 2.5, 7.8);
+            plazaLight.position.set(0, 1.05, 0.35);
+            root.add(plazaLight);
+            anim.lights.push(plazaLight);
+
+            // Aufsteigende Rauchwölkchen über dem Stadtplatzfeuer
+            const smokeMat = new THREE.MeshBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.34 });
+            for (let sIdx = 0; sIdx < 5; sIdx++) {
+                const puff = new THREE.Mesh(new THREE.DodecahedronGeometry(0.11 + (sIdx % 2) * 0.04, 0), smokeMat);
+                puff.position.set(0, 0.55 + sIdx * 0.22, 0.35);
+                root.add(puff);
+                anim.smokePuffs.push({ mesh: puff, baseX: 0, baseZ: 0.35, phase: sIdx * 0.21 });
+            }
         }
     }
 

@@ -1,6 +1,7 @@
 // Pip-Boy 3003 — Phase 1C: Thematische 3D-Dungeons (5 Archetypen) & Interieur-Details
 import * as THREE from 'three';
 import { pseudoRand } from './palette.js';
+import { getPbrSurfaceMaps, applyTerrainDetailShader } from './gfx_pipeline.js';
 
 const DUNGEON_THEMES = {
     market: {
@@ -76,10 +77,18 @@ export function getDungeonTheme(dungeonType = 'cave', dungeonLevel = 1) {
 export function buildDungeonPoiProp(ch, dungeonType = 'cave') {
     const g = new THREE.Group();
     const theme = getDungeonTheme(dungeonType);
+    const pbr = getPbrSurfaceMaps();
 
     if (ch === 'v') {
         // Begehbarer Abstiegsschacht mit Rahmen, Stufen & Richtungs-Juwel
-        const frameMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6, metalness: 0.35, flatShading: true });
+        const frameMat = new THREE.MeshStandardMaterial({
+            color: 0x334155,
+            bumpMap: pbr.metalBump,
+            bumpScale: 0.022,
+            roughness: 0.6,
+            metalness: 0.35,
+            flatShading: true
+        });
         const rim = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.14, 0.92), frameMat);
         rim.position.y = 0.07;
         g.add(rim);
@@ -116,7 +125,14 @@ export function buildDungeonPoiProp(ch, dungeonType = 'cave') {
 
     if (ch === 'E') {
         // Ausgangs-Schleusentür zurück ins Ödland
-        const archMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.4, roughness: 0.5, flatShading: true });
+        const archMat = new THREE.MeshStandardMaterial({
+            color: 0x475569,
+            bumpMap: pbr.metalBump,
+            bumpScale: 0.024,
+            metalness: 0.4,
+            roughness: 0.5,
+            flatShading: true
+        });
         for (const sx of [-0.42, 0.42]) {
             const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.12, 0.24), archMat);
             pillar.position.set(sx, 0.56, 0);
@@ -195,6 +211,20 @@ export function buildDungeonInteriorDetails(staticGroup, entityCache, st, mw, mh
     const theme = getDungeonTheme(dtype, st.dungeonLevel || 1);
     const map = st.currentMap;
     let placed = 0;
+    let lightsPlaced = 0;
+    let archesPlaced = 0;
+    const isWallTile = (c) => c === '#' || c === '^';
+    const pbr = getPbrSurfaceMaps();
+    const isTech = dtype === 'military' || dtype === 'tower';
+    const archMat = new THREE.MeshStandardMaterial({
+        color: theme.wallCol,
+        bumpMap: isTech ? pbr.metalBump : pbr.masonryBump,
+        bumpScale: 0.028,
+        roughness: 0.78,
+        metalness: isTech ? 0.35 : 0.1,
+        flatShading: true
+    });
+    const archAccentMat = new THREE.MeshStandardMaterial({ color: theme.wallAccent, emissive: theme.wallAccent, emissiveIntensity: 1.15 });
 
     for (let y = 2; y < mh - 2 && placed < 26; y++) {
         const row = map[y];
@@ -314,8 +344,41 @@ export function buildDungeonInteriorDetails(staticGroup, entityCache, st, mw, mh
             }
 
             g.position.set(wx, 0, wz);
+            if (lightsPlaced < 3 && (dtype === 'raider' || dtype === 'cave' || dtype === 'market' || dtype === 'tower')) {
+                const lCol = dtype === 'raider' ? 0xf97316 : theme.wallAccent;
+                const pt = new THREE.PointLight(lCol, 1.35, 5.2, 1.8);
+                pt.position.set(0, theme.wallHeight + 0.35, 0);
+                g.add(pt);
+                lightsPlaced++;
+            }
             staticGroup.add(g);
             placed++;
+        }
+    }
+
+    // Überkopf-Korridor-Torbögen & Stützträger zwischen gegenüberliegenden Dungeon-Wänden für echte Innenraum-Tiefe
+    const archY = Math.max(1.18, theme.wallHeight * 1.18);
+    for (let y = 3; y < mh - 3 && archesPlaced < 10; y += 2) {
+        const row = map[y];
+        if (!row) continue;
+        for (let x = 3; x < mw - 3 && archesPlaced < 10; x += 2) {
+            if (row[x] !== '.') continue;
+            if (isKnownFn && !isKnownFn(x, y)) continue;
+            const spanEW = isWallTile(row[x - 1]) && isWallTile(row[x + 1]);
+            const spanNS = isWallTile(map[y - 1]?.[x]) && isWallTile(map[y + 1]?.[x]);
+            if (!spanEW && !spanNS) continue;
+            if (pseudoRand(x * 7 + 11, y * 13 + 5) < 0.45) continue;
+
+            const archG = new THREE.Group();
+            const beam = new THREE.Mesh(new THREE.BoxGeometry(spanEW ? 1.18 : 0.22, 0.16, spanEW ? 0.22 : 1.18), archMat);
+            beam.position.y = archY;
+            archG.add(beam);
+            const strip = new THREE.Mesh(new THREE.BoxGeometry(spanEW ? 0.56 : 0.12, 0.06, spanEW ? 0.12 : 0.56), archAccentMat);
+            strip.position.y = archY - 0.09;
+            archG.add(strip);
+            archG.position.set(x - mw / 2 + 0.5, 0, y - mh / 2 + 0.5);
+            staticGroup.add(archG);
+            archesPlaced++;
         }
     }
 }
@@ -329,9 +392,18 @@ export function buildDungeonPortalPreviewContent(root, dungeonType = 'cave') {
     const theme = getDungeonTheme(dtype, 1);
 
     const g = new THREE.Group();
+    const pbr = getPbrSurfaceMaps();
+    const baseMat = new THREE.MeshStandardMaterial({
+        color: theme.floorA,
+        bumpMap: pbr.masonryBump,
+        bumpScale: 0.032,
+        roughness: 0.9,
+        flatShading: true
+    });
+    applyTerrainDetailShader(baseMat);
     const base = new THREE.Mesh(
         new THREE.CylinderGeometry(1.1, 1.25, 0.22, 12),
-        new THREE.MeshStandardMaterial({ color: theme.floorA, roughness: 0.9, flatShading: true })
+        baseMat
     );
     base.position.y = -0.34;
     g.add(base);

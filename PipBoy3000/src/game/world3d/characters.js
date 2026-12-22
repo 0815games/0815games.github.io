@@ -2,18 +2,43 @@
 import * as THREE from 'three';
 import { getArmorColors, getWeaponStyle, resolveEnemyArchId } from './palette.js';
 import { tryAttachOptionalGlb } from './asset_loader.js';
+import { getPbrSurfaceMaps } from './gfx_pipeline.js';
+
+const _STD_MAT_CACHE = new Map();
 
 function mkStd(color, opts = null) {
-    return new THREE.MeshStandardMaterial({
-        color,
-        emissive: opts?.emissive ?? 0x000000,
-        emissiveIntensity: opts?.emissiveIntensity ?? 0,
-        roughness: opts?.roughness ?? 0.65,
-        metalness: opts?.metalness ?? 0.12,
-        transparent: Boolean(opts?.transparent),
-        opacity: opts?.opacity ?? 1,
-        flatShading: opts?.flatShading ?? true
-    });
+    const emissive = opts?.emissive ?? 0x000000;
+    const emissiveIntensity = opts?.emissiveIntensity ?? 0;
+    const roughness = opts?.roughness ?? 0.65;
+    const metalness = opts?.metalness ?? 0.12;
+    const transparent = Boolean(opts?.transparent);
+    const opacity = opts?.opacity ?? 1;
+    const flatShading = opts?.flatShading ?? true;
+    const useMetalBump = metalness >= 0.35;
+    const key = `${color}|${emissive}|${emissiveIntensity}|${roughness}|${metalness}|${transparent ? 1 : 0}|${opacity}|${flatShading ? 1 : 0}|${useMetalBump ? 1 : 0}`;
+    let mat = _STD_MAT_CACHE.get(key);
+    if (!mat) {
+        const matCfg = {
+            color,
+            emissive,
+            emissiveIntensity,
+            roughness,
+            metalness,
+            transparent,
+            opacity,
+            flatShading
+        };
+        if (useMetalBump) {
+            const pbr = getPbrSurfaceMaps();
+            if (pbr && pbr.metalBump) {
+                matCfg.bumpMap = pbr.metalBump;
+                matCfg.bumpScale = 0.022;
+            }
+        }
+        mat = new THREE.MeshStandardMaterial(matCfg);
+        _STD_MAT_CACHE.set(key, mat);
+    }
+    return mat;
 }
 
 function addHumanoidFace(headGroup, skinMat, hairCol = 0x3b2618, opts = null) {
@@ -1351,10 +1376,17 @@ export function buildMonsterGroup(x, y, enemyInfo = null) {
             arm.position.set(0, -0.08, -0.06);
             armG.add(arm);
             if (isSentry) {
-                const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.24, 6), mkStd(0x0f172a, { metalness: 0.8 }));
+                const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.26, 6), mkStd(0x0f172a, { metalness: 0.8 }));
                 barrel.rotation.x = Math.PI / 2;
-                barrel.position.set(0, -0.12, -0.18);
+                barrel.position.set(0, -0.12, -0.20);
                 armG.add(barrel);
+                const muzzleGlow = new THREE.Mesh(new THREE.SphereGeometry(0.026, 5, 4), eyeMat);
+                muzzleGlow.position.set(0, -0.12, -0.33);
+                armG.add(muzzleGlow);
+            } else {
+                const claw = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.05, 0.12), mkStd(0x94a3b8, { metalness: 0.7 }));
+                claw.position.set(0, -0.16, -0.14);
+                armG.add(claw);
             }
             g.add(armG);
             if (sx < 0) g.userData.armL = armG;
@@ -1428,9 +1460,35 @@ export function buildMonsterGroup(x, y, enemyInfo = null) {
             arm.rotation.x = isGhoul ? 0.85 : 0.35;
             armG.add(arm);
             if (!isGhoul && sx > 0) {
-                const wpn = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.06, 0.28 * sc), mkStd(0x1f2937, { metalness: 0.7 }));
-                wpn.position.set(0, -0.20 * sc, -0.15);
-                armG.add(wpn);
+                const wpnG = new THREE.Group();
+                wpnG.position.set(0, -0.20 * sc, -0.12);
+                if (isMut) {
+                    // Supermutant: schwerer Bewehrungseisen-Hammer
+                    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, 0.44, 6), mkStd(0x451a03, { roughness: 0.85 }));
+                    shaft.rotation.x = Math.PI / 2;
+                    shaft.position.set(0, 0, -0.14);
+                    const headHammer = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, 0.16), mkStd(0x475569, { metalness: 0.78, roughness: 0.35 }));
+                    headHammer.position.set(0, 0.02, -0.34);
+                    wpnG.add(shaft, headHammer);
+                } else if (isGun) {
+                    // Gunner: Taktisches Sturmgewehr mit Zielvisier & Lauf
+                    const bodyG = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.075, 0.26), mkStd(0x1e293b, { metalness: 0.75, roughness: 0.35 }));
+                    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.016, 0.24, 6), mkStd(0x0f172a, { metalness: 0.85 }));
+                    barrel.rotation.x = Math.PI / 2;
+                    barrel.position.set(0, 0.015, -0.22);
+                    const scope = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.028, 0.10), mkStd(0x38bdf8, { emissive: 0x0284c7, emissiveIntensity: 0.9 }));
+                    scope.position.set(0, 0.052, -0.02);
+                    wpnG.add(bodyG, barrel, scope);
+                } else {
+                    // Raider: Rostiges Rohrgewehr mit Holzschaft
+                    const stock = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.06, 0.18), mkStd(0x78350f, { roughness: 0.88 }));
+                    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.018, 0.28, 6), mkStd(0x713f12, { metalness: 0.65, roughness: 0.55 }));
+                    barrel.rotation.x = Math.PI / 2;
+                    barrel.position.set(0, 0.015, -0.18);
+                    wpnG.add(stock, barrel);
+                }
+                armG.add(wpnG);
+                g.userData.weaponGroup = wpnG;
             }
             g.add(armG);
             if (sx < 0) g.userData.armL = armG;

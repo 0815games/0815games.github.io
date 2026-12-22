@@ -32,6 +32,76 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.47',
+    datum: '2026-11-24',
+    title: '3D-Dungeon-, Item- & Kampf-Feinschliff: PBR-Architektur, Wellen-Oase & V.A.T.S.-Rauch',
+    punkte: [
+      'Dungeon- & Waffen-PBR-Relief (`src/game/world3d/dungeon_props.js`, `src/game/world3d/preview_models.js`): Dungeon-Schleusen, Torbögen, Kisten sowie alle 3D-Waffen- & Biometrie-Vorschaumodelle nutzen jetzt `metalBump`, `masonryBump` und `woodBump` samt Terrain-Detailshader auf den Podesten.',
+      'Animierte Oasenquelle in New Arroyo (`src/game/world3d/scenes_diorama.js`, `src/game/world3d_engine.js`): Das Stadtplatz-Oasenbecken von New Arroyo schimmert und wellt sich per `applyWaterWaveShader` in Echtzeit.',
+      'V.A.T.S.-Kontakt-Schatten, Treffer-Rauch & Heil-/Begleiter-Bloom (`src/game/world3d_engine.js`): Kämpfer und Gegner stehen im 3D-V.A.T.S. auf weichen Kontakt-Schatten; Treffer erzeugen zusätzlichen Rauch/Debris und auch Stimpak-Heilung sowie Begleiter-Crits lösen passende Bloom-Lichtblitze aus.'
+    ]
+  },
+  {
+    version: '15.46',
+    datum: '2026-11-24',
+    title: '3D-Himmel- & Holo-Shader: Atmosphärische Sky-Dome, WorldMap-Scan-Grid & Regen-Platschringe',
+    punkte: [
+      'Prozedurale 3D-Sky-Dome (`src/game/world3d/gfx_pipeline.js`, `src/game/world3d_engine.js`): `createSkyDomeMesh` ersetzt den einfarbigen Hintergrund in der Overworld durch eine GLSL-Himmelskuppel mit Tageszeit-Horizontstreuung, wandernder Sonnen-/Mondkorona sowie Nacht-/Radsturm-Aurora.',
+      'Weltkarten-Hologramm-Shader & V.A.T.S.-Arena-Detail (`src/game/world3d/gfx_pipeline.js`, `src/game/world3d_engine.js`): `applyHoloTerrainShader` legt animierte Höhenlinien, ein Sektoren-Raster und eine laufende grüne Radar-Scanwelle direkt über das 3D-Weltkartenrelief.',
+      'Nasse Straßen-Spiegelung, Regen-Platschringe & Diorama-PBR (`src/game/world3d_engine.js`, `src/game/world3d/scenes_diorama.js`): Bei Regen sinkt die Straßenrauheit dynamisch auf `0.28` und am Boden entstehen sich ausbreitende Regen-Platschringe; Lager- & Stadt-Dioramen erhalten prozedurale PBR-Bump-Maps, Terrain-Detailshader und windanimierte Bäume.'
+    ]
+  },
+  {
+    version: '15.45',
+    datum: '2026-11-24',
+    title: '3D-Shader-Overdrive: Volumetrisches Licht, Regen-Pfützen, Wind-Bäume & Brushed-Metal',
+    punkte: [
+      'Terrain-Detail- & Regen-Nässe-Shader (`src/game/world3d/gfx_pipeline.js`, `src/game/world3d_engine.js`): `applyTerrainDetailShader` ergänzt den Overworld-Boden um prozedurales FBM-Korn, automatische Klippenschichtung auf steilen Hängen und spiegelnde Regen-Pfützen (`uRainWetness`) bei Regen und Radsturm.',
+      'Volumetrischer Taschenlampen-Strahl & God-Ray-Lichtschächte (`src/game/world3d_engine.js`): Nachts und in Dungeons schneidet jetzt ein additiver 3D-Lichtstrahl (`flashVolCone`) durch die Luft, ergänzt um Sonnen- bzw. Reaktor-Lichtschächte (`lightShaftGroup`) in Wäldern, Sümpfen, Ödland & Dungeons.',
+      'Wind-Wiegen, Fresnel-Wasser, Rüstungs-Metall & Dual-Bloom-Impact (`src/game/world3d/characters.js`, `src/game/world3d/gfx_pipeline.js`): Baumkronen und Schilf wiegen sich per Vertex-Shader im Wind (`applyFoliageWindShader`), Wasser bekommt Schlick-Fresnel + Dual-Kaustiken, Power Armor/Roboter/Waffen erhalten eine `metalBump`-Mikrooberfläche und V.A.T.S.-Treffer zünden einen farbigen Bloom-Impact-Flash mit 3-Pass-Blur.'
+    ]
+  },
+  {
+    version: '15.44',
+    datum: '2026-11-24',
+    title: 'Next-Gen 3D-Shader, HDR-Bloom, PBR-Texturen & Environment-Reflections',
+    punkte: [
+      'Core-THREE HDR-Bloom & Vignette (`src/game/world3d/gfx_pipeline.js`, `src/game/world3d_engine.js`): Overworld, V.A.T.S.-Arena, Weltkarten-Hologramm und Stadt-/Lager-Dioramen rendern über eine eigene 4-Pass-Bloom-Pipeline (`WebGLRenderTarget` + separabler Gauß-Blur + ACES-Composite) für echtes Leuchten um Laser, Plasma, Feuer, Terminals und Straßenlaternen (in Qualitätsstufe „Niedrig“ automatisch deaktiviert).',
+      'Prozedurale PBR-Surface-Maps & PMREM-Umgebungsreflexion (`src/game/world3d/gfx_pipeline.js`, `src/game/world3d/palette.js`): Welt-UV-gemappte Boden-, Fels-, Asphalt-, Mauerwerk-, Holz- und Wellen-Bump-Maps kombiniert mit einer tageszeit- und dungeonabhängigen `PMREMGenerator`-Environment-Map lassen Power Armor, Roboter, Chromwaffen, Schrott und Wasser metallisch glänzen.',
+      'Animierte Wasser-Wellen, Laternen-Lichtpool & Kontakt-Schatten (`src/game/world3d_engine.js`): `onBeforeCompile`-Vertex-/Fragment-Wellen im Wasser-Shader, ein dynamischer 3-Licht-Pool für nahe Straßenlaternen bei Nacht bzw. Fackeln in Dungeons sowie weiche Boden-Kontakt-Schatten unter Spieler, Begleitern und Kreaturen.'
+    ]
+  },
+  {
+    version: '15.43',
+    datum: '2026-11-24',
+    title: 'Bombastisches 3D-Grafik-Overhaul: HDR-Tone-Mapping, Wolken, Nebel & V.A.T.S.-Trefferlicht',
+    punkte: [
+      'ACES-Filmic-HDR-Tone-Mapping (`src/game/world3d_engine.js`, `src/game/world3d/scenes_diorama.js`): Alle 3D-Renderer (Overworld, V.A.T.S., Weltkarten-Hologramm, Lager/Städte/Minispiele & Item-Vorschauen) nutzen jetzt `THREE.ACESFilmicToneMapping` mit tageszeitabhängiger Exposure für satte Highlights ohne Ausbrennen.',
+      'Atmosphärische Overworld-Tiefe (`src/game/world3d_engine.js`): 7 ziehende Low-Poly-3D-Himmelswolken mit Tageszeit-/Sturm-Tönung, biom- und wetterabhängiger Bodennebel (`mistPts`), additive Sonnen-/Mond-Korona (`celestialOuterGlow`), glitzernde Wasser-Spitzlichter (`waterGlints`) und ein taktisches Spieler-Nahlicht (`playerFillLight`) für Dunkelheit & Dungeons.',
+      'V.A.T.S.-, Diorama- & Hologramm-FX (`src/game/world3d_engine.js`, `src/game/world3d/scenes_diorama.js`): Dynamisches Treffer-Punktlicht (`fxLight`) in Waffenfarbe, expandierende Boden-Schockwellen, mehrteiliges holographisches 3D-Zielkreuz und Arena-Glutstaub im V.A.T.S.; echte lokale `PointLight`s + Rim-Light + schwebender Staub in Rusty Springs, New Arroyo und der Stählernen Zitadelle sowie ein laufender Scan-Sweep im Weltkarten-Hologramm.'
+    ]
+  },
+  {
+    version: '15.42',
+    datum: '2026-11-24',
+    title: '3D-Regenstriche, V.A.T.S.-Teileschäden & Zitadellen-Banner',
+    punkte: [
+      'Echter 3D-Regen & Wasser-PBR (`src/game/world3d_engine.js`, `src/game/world3d/palette.js`): `_syncWeatherParticles` rendert Regen jetzt als fallende schräge 3D-Regenstriche (`THREE.LineSegments`) statt Punktquadraten; `water` erhält eine klarere Glanz-Reflektivität (`roughness: 0.14`, `metalness: 0.28`).',
+      'V.A.T.S.-Verkrüppelungs-Feedback am Körperteil (`src/game/world3d_engine.js`): Verkrüppelte Einzelteile in `partMap` sacken sichtbar ab, knicken leicht ein und schlagen periodisch Schadensfunken.',
+      'Lagerfeuer-Rauch & Zitadellen-Banner (`src/game/world3d/scenes_diorama.js`, `src/game/world3d_engine.js`): Das Spieler-Lager erhält aufsteigende Rauchwölkchen und die Stählerne Zitadelle 4 im Wind wehende Lanzen-Banner rund um den Arena-Ring.'
+    ]
+  },
+  {
+    version: '15.41',
+    datum: '2026-11-24',
+    title: '3D-Tiefe, Atmosphäre & lebendige Dungeons',
+    punkte: [
+      'Schatten, Gegenlicht & Horizont (`src/game/world3d_engine.js`): `sunLight` und `sunLight.target` wandern jetzt texel-gerastert mit dem Spieler mit (mit engerem Schatten-Frustum `±15` im Dungeon für schärfere Charakterschatten); ein tageszeit- und biomabhängiges Rim-Light hebt Silhouetten plastisch ab, ein entfernter Ödland-Bergkranz schließt den Kartenhorizont, und die Sektor-Bodenfarben blenden an Tile-Ecken samt abgestuftem Erkundungs-Nebel weich ineinander.',
+      'Lebendige Dungeons & Städte (`src/game/world3d/dungeon_props.js`, `src/game/world3d/scenes_diorama.js`): Schmale Dungeon-Gänge erhalten Überkopf-Torbögen und lokale `PointLight`-Stimmungslichter; Rusty Springs und New Arroyo bekommen drehende Windräder auf Wasserturm/Oasenpumpe sowie aufsteigende Rauchwölkchen über dem Stadtplatzfeuer.',
+      'Overworld-Gegnerwaffen & Material-Cache (`src/game/world3d/characters.js`): Raider (Rohrgewehr), Gunner (Sturmgewehr mit Visier) und Supermutanten (Bewehrungseisen-Hammer) tragen eigene profilierte 3D-Waffen samt Ziel-Armhaltung bei Alarm; `mkStd` teilt identische Materialien über einen Cache.'
+    ]
+  },
+  {
     version: '15.40',
     datum: '2026-11-24',
     title: '3D-Bestien-Laufzyklus & V.A.T.S.-Duel-Mündungsfeuer',
@@ -333,7 +403,7 @@ window.GameData.RELEASED_PATCHES = [
     punkte: [
       'Kein Schwarzbild mehr nach Kampf-Reload (`src/game/game_core.js`, `src/ui/ui_render_core.js`, `src/game/game_combat.js`): Lädt ein Spielstand mit aktivem Kampf (`view === \'combat\'` und lebendem Gegner), stellt `Game.init()` den Kampf direkt im `#view-container` wieder her statt in `UI.isCombatLocked(\'map\')` hängen zu bleiben; defekte Kampfstände ohne Gegner oder bei gescheitertem Template-Load fallen sauber auf die Karte zurück.',
       'Leer-Container-Schutz in `UI.switchView` & Abbruch-Cleanup in `Combat.start`: Blockiert ein laufender Kampf den Wechsel zu einer anderen Ansicht bei leerem `#view-container`, wird automatisch die Kampf-Ansicht nachgeladen; schlägt der Kampf-Template-Aufruf fehl, wird der Kampf-Lock wieder zurückgesetzt.',
-      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.40`, `app.css?v=15.40`, `app.js?v=15.40` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
+      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.47`, `app.css?v=15.47`, `app.js?v=15.47` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
     ]
   },
   {

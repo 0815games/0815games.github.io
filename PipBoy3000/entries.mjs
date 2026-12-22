@@ -105,6 +105,7 @@ export const LAZY_ORDER = [
 ];
 
 export const WORLD3D_ORDER = [
+  'src/game/world3d/gfx_pipeline.js',
   'src/game/world3d/palette.js',
   'src/game/world3d/asset_loader.js',
   'src/game/world3d/characters.js',
