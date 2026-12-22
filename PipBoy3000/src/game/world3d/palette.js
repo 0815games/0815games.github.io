@@ -1,5 +1,6 @@
 // Pip-Boy 3003 — Gemeinsame Paletten, Farb-/Stil-Helfer & Basis-Geometrien für alle 3D-Bühnen
 import * as THREE from 'three';
+import { getPbrSurfaceMaps, applyWaterWaveShader } from './gfx_pipeline.js';
 
 export const BIOME_PALETTES = {
     wasteland: { floor: 0x3b4832, floorAlt: 0x45533a, hill: 0x566444, rock: 0x5a574f, tree: 0x365b33, plinth: 0x3b2f26, skyDay: 0x203229, skyDusk: 0x2e231e, skyNight: 0x07100c },
@@ -339,6 +340,21 @@ export function createSharedAssets() {
         }
     }, 64, 64, 1, 1);
 
+    const pbr = getPbrSurfaceMaps();
+    const waterMat = new THREE.MeshStandardMaterial({
+        color: 0x0e7490,
+        map: waterTex,
+        bumpMap: pbr.waterWaveBump,
+        bumpScale: 0.032,
+        emissive: 0x083344,
+        emissiveIntensity: 0.45,
+        roughness: 0.14,
+        metalness: 0.34,
+        transparent: true,
+        opacity: 0.86
+    });
+    applyWaterWaveShader(waterMat);
+
     return {
         geo: {
             box1: new THREE.BoxGeometry(0.98, 1, 0.98),
@@ -383,35 +399,26 @@ export function createSharedAssets() {
             hydrantBody: new THREE.CylinderGeometry(0.075, 0.09, 0.34, 7)
         },
         mat: {
-            water: new THREE.MeshStandardMaterial({
-                color: 0x0e7490,
-                map: waterTex,
-                emissive: 0x083344,
-                emissiveIntensity: 0.45,
-                roughness: 0.14,
-                metalness: 0.28,
-                transparent: true,
-                opacity: 0.86
-            }),
-            road: new THREE.MeshStandardMaterial({ color: 0x3b3f44, map: roadTex, roughness: 0.95, flatShading: true }),
+            water: waterMat,
+            road: new THREE.MeshStandardMaterial({ color: 0x3b3f44, map: roadTex, bumpMap: pbr.asphaltBump, bumpScale: 0.035, roughness: 0.94, flatShading: true }),
             roadStripe: new THREE.MeshStandardMaterial({ color: 0xca8a04, roughness: 0.85, flatShading: true }),
-            milestone: new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.85, flatShading: true }),
+            milestone: new THREE.MeshStandardMaterial({ color: 0x94a3b8, bumpMap: pbr.rockBump, bumpScale: 0.025, roughness: 0.85, flatShading: true }),
             lilyPad: new THREE.MeshStandardMaterial({ color: 0x2e6f34, roughness: 0.88, flatShading: true }),
-            bridge: new THREE.MeshStandardMaterial({ color: 0x784c35, map: woodTex, roughness: 0.85, flatShading: true }),
-            bridgeRail: new THREE.MeshStandardMaterial({ color: 0x5c3621, map: woodTex, roughness: 0.88, flatShading: true }),
-            wall: new THREE.MeshStandardMaterial({ color: 0x5c636a, map: wallTex, roughness: 0.9, flatShading: true }),
+            bridge: new THREE.MeshStandardMaterial({ color: 0x784c35, map: woodTex, bumpMap: pbr.woodBump, bumpScale: 0.035, roughness: 0.85, flatShading: true }),
+            bridgeRail: new THREE.MeshStandardMaterial({ color: 0x5c3621, map: woodTex, bumpMap: pbr.woodBump, bumpScale: 0.03, roughness: 0.88, flatShading: true }),
+            wall: new THREE.MeshStandardMaterial({ color: 0x5c636a, map: wallTex, bumpMap: pbr.masonryBump, bumpScale: 0.045, roughness: 0.88, flatShading: true }),
             ruinWindow: new THREE.MeshStandardMaterial({ color: 0x0c1317, roughness: 0.96, flatShading: true }),
-            trunk: new THREE.MeshStandardMaterial({ color: 0x5c3e28, map: woodTex, roughness: 0.92, flatShading: true }),
-            deadWood: new THREE.MeshStandardMaterial({ color: 0x4b4238, roughness: 0.96, flatShading: true }),
+            trunk: new THREE.MeshStandardMaterial({ color: 0x5c3e28, map: woodTex, bumpMap: pbr.woodBump, bumpScale: 0.03, roughness: 0.92, flatShading: true }),
+            deadWood: new THREE.MeshStandardMaterial({ color: 0x4b4238, bumpMap: pbr.woodBump, bumpScale: 0.03, roughness: 0.96, flatShading: true }),
             reed: new THREE.MeshStandardMaterial({ color: 0x5c7c32, roughness: 0.88, flatShading: true }),
             cattail: new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.92, flatShading: true }),
-            rust: new THREE.MeshStandardMaterial({ color: 0x6b3a24, map: rustTex, roughness: 0.92, metalness: 0.28, flatShading: true }),
+            rust: new THREE.MeshStandardMaterial({ color: 0x6b3a24, map: rustTex, bumpMap: pbr.rockBump, bumpScale: 0.035, roughness: 0.88, metalness: 0.34, flatShading: true }),
             snowCap: new THREE.MeshStandardMaterial({ color: 0xdbeafe, roughness: 0.65, flatShading: true }),
             fogTile: new THREE.MeshStandardMaterial({ color: 0x07120a, roughness: 1, flatShading: true }),
-            pebble: new THREE.MeshStandardMaterial({ color: 0x6b7280, roughness: 0.9, flatShading: true }),
+            pebble: new THREE.MeshStandardMaterial({ color: 0x6b7280, bumpMap: pbr.rockBump, bumpScale: 0.03, roughness: 0.9, flatShading: true }),
             cactusMat: new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.85, flatShading: true }),
-            shroomMat: new THREE.MeshStandardMaterial({ color: 0x84cc16, emissive: 0x39ff14, emissiveIntensity: 0.55, roughness: 0.65, flatShading: true }),
-            hydrantMat: new THREE.MeshStandardMaterial({ color: 0xb91c1c, metalness: 0.35, roughness: 0.65, flatShading: true }),
+            shroomMat: new THREE.MeshStandardMaterial({ color: 0x84cc16, emissive: 0x39ff14, emissiveIntensity: 0.65, roughness: 0.65, flatShading: true }),
+            hydrantMat: new THREE.MeshStandardMaterial({ color: 0xb91c1c, metalness: 0.42, roughness: 0.55, flatShading: true }),
             hover: new THREE.MeshBasicMaterial({ color: 0x39ff14, side: THREE.DoubleSide, transparent: true, opacity: 0.9 })
         }
     };

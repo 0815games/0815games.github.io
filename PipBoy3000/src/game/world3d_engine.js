@@ -52,6 +52,13 @@ import {
 import {
     tryAttachOptionalGlb
 } from './world3d/asset_loader.js';
+import {
+    WATER_SHADER_TIME,
+    getPbrSurfaceMaps,
+    getWastelandEnvMap,
+    createBloomComposer,
+    createContactShadowMesh
+} from './world3d/gfx_pipeline.js';
 
 class World3DController {
     constructor() {
@@ -76,6 +83,9 @@ class World3DController {
         this.playerFillLight = null;
         this.mistPts = null;
         this.mistKind = '';
+        this.bloomComposer = null;
+        this.localLightPool = [];
+        this._waterShaderTime = WATER_SHADER_TIME;
         this.flashlight = null;
         this.flashTarget = null;
         this.flashConeMesh = null;
@@ -125,6 +135,7 @@ class World3DController {
             towerLights: [],
             radOrbs: [],
             campFlames: [],
+            streetLamps: [],
             ambientBugs: [],
             waterGlints: null,
             cityRings: [],
@@ -174,6 +185,7 @@ class World3DController {
             weatherBands: [],
             scanPlane: null,
             holoDust: null,
+            bloomComposer: null,
             orbit: { yaw: 0.42, pitch: 0.74, distance: 34, targetX: 0, targetZ: 0 },
             pointer: { active: new Map(), pinchDist: 0, down: false, dragging: false, startX: 0, startY: 0, lastX: 0, lastY: 0 },
             lastSig: '',
@@ -198,6 +210,7 @@ class World3DController {
             fxGroup: null,
             fxLight: null,
             ambientDust: null,
+            bloomComposer: null,
             particles: [],
             shockwaves: [],
             ringMesh: null,
@@ -232,6 +245,8 @@ class World3DController {
             scene: null,
             camera: null,
             sunLight: null,
+            ambientDust: null,
+            bloomComposer: null,
             rootGroup: null,
             hoverBadge: null,
             kind: '',
@@ -357,6 +372,11 @@ class World3DController {
         applyR(this.vats?.renderer, this.vats?.sunLight);
         applyR(this.sceneStage?.renderer, this.sceneStage?.sunLight);
         applyR(this.previewStage?.renderer, null);
+        const bloomOn = q.tier !== 'low';
+        if (this.bloomComposer) this.bloomComposer.setEnabled(bloomOn);
+        if (this.holo?.bloomComposer) this.holo.bloomComposer.setEnabled(bloomOn);
+        if (this.vats?.bloomComposer) this.vats.bloomComposer.setEnabled(bloomOn);
+        if (this.sceneStage?.bloomComposer) this.sceneStage.bloomComposer.setEnabled(bloomOn);
         if (this.entityCache && this.entityCache.weatherPts) {
             this.entityCache.weatherKind = '';
         }
@@ -651,6 +671,28 @@ class World3DController {
         const mistPts = new THREE.Points(mistGeo, mistMat);
         scene.add(mistPts);
 
+        // Pool aus 3 dynamischen Punktlichtern für nahe Straßenlaternen, Fackeln & Lagerfeuer
+        const localLightPool = [];
+        for (let i = 0; i < 3; i++) {
+            const pl = new THREE.PointLight(0xfbbf24, 0, 7.2, 1.8);
+            scene.add(pl);
+            localLightPool.push(pl);
+        }
+
+        const envTex = getWastelandEnvMap(renderer, { isDungeon: false, darkness: 0 });
+        if (envTex && 'environment' in scene) {
+            scene.environment = envTex;
+            if ('environmentIntensity' in scene) scene.environmentIntensity = 0.85;
+        }
+        const bloomComposer = createBloomComposer(renderer, scene, camera, {
+            width: stage.clientWidth || 800,
+            height: stage.clientHeight || 600,
+            threshold: 0.78,
+            strength: q.tier === 'high' ? 0.56 : 0.44,
+            vignette: 0.22,
+            enabled: q.tier !== 'low'
+        });
+
         this.container = stage;
         this.renderer = renderer;
         this.scene = scene;
@@ -663,6 +705,8 @@ class World3DController {
         this.playerFillLight = playerFillLight;
         this.mistPts = mistPts;
         this.mistKind = '';
+        this.localLightPool = localLightPool;
+        this.bloomComposer = bloomComposer;
         this.flashlight = flashlight;
         this.flashTarget = flashTarget;
         this.campLight = campLight;
@@ -706,6 +750,10 @@ class World3DController {
         this.pointer.active.clear();
         this.pointer.down = false;
         this.pointer.dragging = false;
+        if (this.bloomComposer) {
+            try { this.bloomComposer.dispose(); } catch (_) {}
+            this.bloomComposer = null;
+        }
         if (this.renderer) {
             try { this.renderer.dispose(); } catch (_) {}
             this.renderer = null;
@@ -747,7 +795,9 @@ class World3DController {
         this.playerFillLight = null;
         this.mistPts = null;
         this.mistKind = '';
+        this.localLightPool = [];
         this.entityCache.waterGlints = null;
+        this.entityCache.streetLamps = [];
         this.entityCache.weatherPts = null;
         this.entityCache.weatherKind = '';
         this.entityCache.ambientBugs = [];
@@ -771,6 +821,7 @@ class World3DController {
         this.camera.aspect = w / h;
         this.camera.updateProjectionMatrix();
         this.renderer.setSize(w, h, false);
+        if (this.bloomComposer) this.bloomComposer.setSize(w, h);
     }
 
     zoom(delta) {
@@ -994,6 +1045,7 @@ class World3DController {
         this.entityCache.towerLights = [];
         this.entityCache.animatedWaterBase = [];
         this.entityCache.waterGlints = null;
+        this.entityCache.streetLamps = [];
         this.entityCache.ambientBugs = [];
         this.entityCache.cityRings = [];
         this.entityCache.cityRadars = [];
@@ -1214,7 +1266,9 @@ class World3DController {
             const totalTris = (quadCount + sideSkirts.length) * 2;
             const posArr = new Float32Array(totalTris * 9);
             const colArr = new Float32Array(totalTris * 9);
+            const uvArr = new Float32Array(totalTris * 6);
             let ptr = 0;
+            let uvPtr = 0;
 
             const pushTri = (ax, ay, az, bx, by, bz, cx, cy, cz, r, g, b) => {
                 posArr[ptr] = ax; posArr[ptr + 1] = ay; posArr[ptr + 2] = az;
@@ -1223,6 +1277,9 @@ class World3DController {
                 colArr[ptr] = r; colArr[ptr + 1] = g; colArr[ptr + 2] = b;
                 colArr[ptr + 3] = r; colArr[ptr + 4] = g; colArr[ptr + 5] = b;
                 colArr[ptr + 6] = r; colArr[ptr + 7] = g; colArr[ptr + 8] = b;
+                uvArr[uvPtr++] = ax * 0.65; uvArr[uvPtr++] = az * 0.65;
+                uvArr[uvPtr++] = bx * 0.65; uvArr[uvPtr++] = bz * 0.65;
+                uvArr[uvPtr++] = cx * 0.65; uvArr[uvPtr++] = cz * 0.65;
                 ptr += 9;
             };
 
@@ -1244,6 +1301,9 @@ class World3DController {
                 colArr[ptr] = ca.r; colArr[ptr + 1] = ca.g; colArr[ptr + 2] = ca.b;
                 colArr[ptr + 3] = cb.r; colArr[ptr + 4] = cb.g; colArr[ptr + 5] = cb.b;
                 colArr[ptr + 6] = cc.r; colArr[ptr + 7] = cc.g; colArr[ptr + 8] = cc.b;
+                uvArr[uvPtr++] = ax * 0.65; uvArr[uvPtr++] = az * 0.65;
+                uvArr[uvPtr++] = bx * 0.65; uvArr[uvPtr++] = bz * 0.65;
+                uvArr[uvPtr++] = cx * 0.65; uvArr[uvPtr++] = cz * 0.65;
                 ptr += 9;
             };
 
@@ -1323,10 +1383,14 @@ class World3DController {
             const terrainGeo = new THREE.BufferGeometry();
             terrainGeo.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
             terrainGeo.setAttribute('color', new THREE.BufferAttribute(colArr, 3));
+            terrainGeo.setAttribute('uv', new THREE.BufferAttribute(uvArr, 2));
             if (typeof terrainGeo.computeVertexNormals === 'function') terrainGeo.computeVertexNormals();
+            const pbrMaps = getPbrSurfaceMaps();
             const floorMat = new THREE.MeshStandardMaterial({
                 color: 0xffffff,
                 vertexColors: true,
+                bumpMap: isDungeon ? pbrMaps.masonryBump : pbrMaps.soilBump,
+                bumpScale: isDungeon ? 0.035 : 0.045,
                 roughness: isDungeon ? 0.84 : 0.94,
                 flatShading: true
             });
@@ -1348,12 +1412,17 @@ class World3DController {
         // 4. Höhenfolgende Straßen, Straßenlaternen, Ödland-Schrott, Brücken, Deko-Steine & Büsche
         if (roadPos.length) {
             const roadPosArr = new Float32Array(roadPos.length * 18);
+            const roadUvArr = new Float32Array(roadPos.length * 12);
             let rPtr = 0;
+            let rUvPtr = 0;
             const rLift = 0.045;
             const pushRoadTri = (ax, ay, az, bx, by, bz, cx, cy, cz) => {
                 roadPosArr[rPtr++] = ax; roadPosArr[rPtr++] = ay; roadPosArr[rPtr++] = az;
                 roadPosArr[rPtr++] = bx; roadPosArr[rPtr++] = by; roadPosArr[rPtr++] = bz;
                 roadPosArr[rPtr++] = cx; roadPosArr[rPtr++] = cy; roadPosArr[rPtr++] = cz;
+                roadUvArr[rUvPtr++] = ax * 0.85; roadUvArr[rUvPtr++] = az * 0.85;
+                roadUvArr[rUvPtr++] = bx * 0.85; roadUvArr[rUvPtr++] = bz * 0.85;
+                roadUvArr[rUvPtr++] = cx * 0.85; roadUvArr[rUvPtr++] = cz * 0.85;
             };
             for (const rp of roadPos) {
                 const h = rp.hInfo || { h00: 0, h10: 0, h01: 0, h11: 0 };
@@ -1364,6 +1433,7 @@ class World3DController {
             }
             const roadGeo = new THREE.BufferGeometry();
             roadGeo.setAttribute('position', new THREE.BufferAttribute(roadPosArr, 3));
+            roadGeo.setAttribute('uv', new THREE.BufferAttribute(roadUvArr, 2));
             if (typeof roadGeo.computeVertexNormals === 'function') roadGeo.computeVertexNormals();
             const roadMesh = new THREE.Mesh(roadGeo, this._sharedMat.road);
             roadMesh.receiveShadow = true;
@@ -1429,6 +1499,10 @@ class World3DController {
                     d.scale.set(1, 1, 1);
                     d.rotation.set(0, 0, 0);
                 }, false, false);
+                for (const rp of roadLampItems) {
+                    const rpY = rp.hInfo ? rp.hInfo.center : 0;
+                    this.entityCache.streetLamps.push({ x: rp.x + 0.14, y: rpY + 1.02, z: rp.z + 0.36 });
+                }
             }
             if (biome === 'city') {
                 const hydrants = roadPos.filter((rp) => ((rp.tx * 19 + rp.ty * 23) & 31) === 11);
@@ -2884,10 +2958,16 @@ class World3DController {
         this.entityCache.coopPings = [];
 
         this.playerGroup = this._buildPlayerGroup(st);
+        const playerShadow = createContactShadowMesh(0.32, 0.36);
+        this.playerGroup.userData.contactShadow = playerShadow;
+        this.playerGroup.add(playerShadow);
         this.dynamicGroup.add(this.playerGroup);
 
         if (st.companion && st.companion.id) {
             const compG = this._buildCompanionGroup(st.companion);
+            const compShadow = createContactShadowMesh(0.28, 0.32);
+            compG.userData.contactShadow = compShadow;
+            compG.add(compShadow);
             this.dynamicGroup.add(compG);
             this.entityCache.companions = [compG];
         } else {
@@ -2937,6 +3017,9 @@ class World3DController {
             const mInfo = m.info || (Array.isArray(st.monsters) ? st.monsters.find(e => e && e.x === m.x && e.y === m.y) : null);
             const uid = (mInfo && mInfo.uid) ? mInfo.uid : `m_${m.x}_${m.y}`;
             const mg = this._buildMonsterGroup(m.x, m.y, mInfo || m);
+            const mobShadow = createContactShadowMesh(0.34, 0.34);
+            mg.userData.contactShadow = mobShadow;
+            mg.add(mobShadow);
             const hLift = this._sampleTerrainHeight(m.x + 0.5, m.y + 0.5, game);
             const ringCol = (m.isBoss || (mInfo && (mInfo.isBoss || mInfo.isLegendary))) ? 0xfacc15 : 0xef4444;
             const threatRing = new THREE.Mesh(
@@ -3412,6 +3495,15 @@ class World3DController {
         if (this.scene) {
             this.scene.background = sky;
             if (this.scene.fog) this.scene.fog.color.copy(sky);
+            if (this.renderer && 'environment' in this.scene) {
+                const envTex = getWastelandEnvMap(this.renderer, { isDungeon, darkness });
+                if (envTex) {
+                    this.scene.environment = envTex;
+                    if ('environmentIntensity' in this.scene) {
+                        this.scene.environmentIntensity = isDungeon ? 0.65 : (darkness > 0.45 ? 0.45 : 0.85);
+                    }
+                }
+            }
         }
         if (this.renderer && typeof this.renderer.toneMappingExposure === 'number') {
             this.renderer.toneMappingExposure = isDungeon ? 1.24 : (1.12 + darkness * 0.12);
@@ -3713,6 +3805,9 @@ class World3DController {
         if (this.playerGroup) {
             this.playerGroup.position.set(wx, playerLift + bob, wz);
             this.playerGroup.rotation.y = -(st.player.rot || 0);
+            if (this.playerGroup.userData.contactShadow) {
+                this.playerGroup.userData.contactShadow.position.y = 0.025 - bob;
+            }
             if (this.playerGroup.userData.legL && this.playerGroup.userData.legR) {
                 const swing = isMoving ? Math.sin(timeMs * 0.02) * 0.55 : 0;
                 this.playerGroup.userData.legL.rotation.x = swing;
@@ -4057,7 +4152,46 @@ class World3DController {
         );
         this.camera.lookAt(this.orbit.targetX, playerLift + (wantDialogCam ? 0.52 : 0.35), this.orbit.targetZ);
 
-        this.renderer.render(this.scene, this.camera);
+        WATER_SHADER_TIME.value = timeMs * 0.001;
+        if (Array.isArray(this.localLightPool) && this.localLightPool.length > 0) {
+            const needLocal = isDungeon || (this._lastDarkness || 0) > 0.14;
+            if (!needLocal) {
+                for (const pl of this.localLightPool) pl.intensity = 0;
+            } else {
+                const cands = [];
+                if (!isDungeon && Array.isArray(this.entityCache.streetLamps)) {
+                    for (const sl of this.entityCache.streetLamps) {
+                        const d2 = (sl.x - wx) * (sl.x - wx) + (sl.z - wz) * (sl.z - wz);
+                        if (d2 < 196) cands.push({ x: sl.x, y: sl.y, z: sl.z, d2, col: 0xfef08a, baseInt: 2.1 });
+                    }
+                }
+                if (isDungeon && Array.isArray(this.entityCache.dungeonFlames)) {
+                    for (const df of this.entityCache.dungeonFlames) {
+                        const fx = df.mesh?.position?.x ?? 0;
+                        const fz = df.mesh?.position?.z ?? 0;
+                        const d2 = (fx - wx) * (fx - wx) + (fz - wz) * (fz - wz);
+                        if (d2 < 196) cands.push({ x: fx, y: (df.baseY ?? 0.5) + 0.3, z: fz, d2, col: 0xf97316, baseInt: 2.3 });
+                    }
+                }
+                if (cands.length > 1) cands.sort((a, b) => a.d2 - b.d2);
+                for (let k = 0; k < this.localLightPool.length; k++) {
+                    const pl = this.localLightPool[k];
+                    const c = cands[k];
+                    if (c) {
+                        if (pl.color && typeof pl.color.setHex === 'function') pl.color.setHex(c.col);
+                        if (pl.position && typeof pl.position.set === 'function') pl.position.set(c.x, c.y, c.z);
+                        pl.intensity = c.baseInt + Math.sin(timeMs * 0.009 + k * 2.1) * 0.25;
+                    } else {
+                        pl.intensity = 0;
+                    }
+                }
+            }
+        }
+        if (this.bloomComposer) {
+            this.bloomComposer.render();
+        } else {
+            this.renderer.render(this.scene, this.camera);
+        }
         this._drawMinimapRadar(game, timeMs);
         return true;
     }
@@ -4187,6 +4321,21 @@ class World3DController {
         }));
         scene.add(holoDust);
 
+        const holoEnv = getWastelandEnvMap(renderer, { isDungeon: true, darkness: 0.6 });
+        if (holoEnv && 'environment' in scene) {
+            scene.environment = holoEnv;
+            if ('environmentIntensity' in scene) scene.environmentIntensity = 0.7;
+        }
+        const qHolo = resolveQualitySetting(this.qualityTier);
+        const holoBloom = createBloomComposer(renderer, scene, camera, {
+            width: container.clientWidth || 800,
+            height: container.clientHeight || 600,
+            threshold: 0.68,
+            strength: qHolo.tier === 'high' ? 0.62 : 0.48,
+            vignette: 0.28,
+            enabled: qHolo.tier !== 'low'
+        });
+
         this.holo.container = container;
         this.holo.renderer = renderer;
         this.holo.scene = scene;
@@ -4197,6 +4346,7 @@ class World3DController {
         this.holo.hoverRing = hoverRing;
         this.holo.scanPlane = scanPlane;
         this.holo.holoDust = holoDust;
+        this.holo.bloomComposer = holoBloom;
         this.holo.tooltipEl = tooltipEl;
         this.holo.lastSig = '';
         this.holo.mounted = true;
@@ -4223,6 +4373,10 @@ class World3DController {
         this.holo.pointer.active.clear();
         this.holo.pointer.down = false;
         this.holo.pointer.dragging = false;
+        if (this.holo.bloomComposer) {
+            try { this.holo.bloomComposer.dispose(); } catch (_) {}
+            this.holo.bloomComposer = null;
+        }
         if (this.holo.renderer) {
             try { this.holo.renderer.dispose(); } catch (_) {}
             this.holo.renderer = null;
@@ -4256,6 +4410,7 @@ class World3DController {
         h.camera.aspect = w / ht;
         h.camera.updateProjectionMatrix();
         h.renderer.setSize(w, ht, false);
+        if (h.bloomComposer) h.bloomComposer.setSize(w, ht);
     }
 
     zoomWorldMap(factor) {
@@ -4831,7 +4986,11 @@ class World3DController {
             h.orbit.targetZ + Math.cos(h.orbit.yaw) * horiz
         );
         h.camera.lookAt(h.orbit.targetX, 0.8, h.orbit.targetZ);
-        h.renderer.render(h.scene, h.camera);
+        if (h.bloomComposer) {
+            h.bloomComposer.render();
+        } else {
+            h.renderer.render(h.scene, h.camera);
+        }
         return true;
     }
 
@@ -5172,6 +5331,20 @@ class World3DController {
         }));
         scene.add(ambientDust);
 
+        const vatsEnv = getWastelandEnvMap(renderer, { isDungeon: inDunVats, darkness: inDunVats ? 0.6 : 0.1 });
+        if (vatsEnv && 'environment' in scene) {
+            scene.environment = vatsEnv;
+            if ('environmentIntensity' in scene) scene.environmentIntensity = 0.88;
+        }
+        const vatsBloom = createBloomComposer(renderer, scene, camera, {
+            width: stage.clientWidth || 320,
+            height: stage.clientHeight || 320,
+            threshold: 0.74,
+            strength: q.tier === 'high' ? 0.58 : 0.45,
+            vignette: 0.0,
+            enabled: q.tier !== 'low'
+        });
+
         this.vats.container = stage;
         this.vats.renderer = renderer;
         this.vats.scene = scene;
@@ -5188,6 +5361,7 @@ class World3DController {
         this.vats.fxGroup = fxGroup;
         this.vats.fxLight = fxLight;
         this.vats.ambientDust = ambientDust;
+        this.vats.bloomComposer = vatsBloom;
         this.vats.particles = [];
         this.vats.shockwaves = [];
         this.vats.camKick = 0;
@@ -5222,6 +5396,10 @@ class World3DController {
         }
         this.vats.mounted = false;
         this.vats.pointer.down = false;
+        if (this.vats.bloomComposer) {
+            try { this.vats.bloomComposer.dispose(); } catch (_) {}
+            this.vats.bloomComposer = null;
+        }
         if (this.vats.renderer) {
             try { this.vats.renderer.dispose(); } catch (_) {}
             this.vats.renderer = null;
@@ -5269,6 +5447,7 @@ class World3DController {
         v.camera.aspect = w / h;
         v.camera.updateProjectionMatrix();
         v.renderer.setSize(w, h, false);
+        if (v.bloomComposer) v.bloomComposer.setSize(w, h);
     }
 
     _bindVatsInput(dom) {
@@ -6616,7 +6795,11 @@ class World3DController {
                 }
             }
         }
-        v.renderer.render(v.scene, v.camera);
+        if (v.bloomComposer) {
+            v.bloomComposer.render();
+        } else {
+            v.renderer.render(v.scene, v.camera);
+        }
         return true;
     }
 
@@ -6687,6 +6870,20 @@ class World3DController {
         }));
         scene.add(sceneDust);
         s.ambientDust = sceneDust;
+
+        const sceneEnv = getWastelandEnvMap(renderer, { isGhost, isDungeon: false, darkness: isGhost ? 0.65 : 0.25 });
+        if (sceneEnv && 'environment' in scene) {
+            scene.environment = sceneEnv;
+            if ('environmentIntensity' in scene) scene.environmentIntensity = 0.78;
+        }
+        s.bloomComposer = createBloomComposer(renderer, scene, camera, {
+            width: w,
+            height: h,
+            threshold: 0.76,
+            strength: q.tier === 'high' ? 0.56 : 0.44,
+            vignette: 0.22,
+            enabled: q.tier !== 'low'
+        });
 
         const rootGroup = new THREE.Group();
         scene.add(rootGroup);
@@ -6881,6 +7078,7 @@ class World3DController {
         s.camera.aspect = w / h;
         s.camera.updateProjectionMatrix();
         s.renderer.setSize(w, h, false);
+        if (s.bloomComposer) s.bloomComposer.setSize(w, h);
     }
 
     syncScene(kind, opts = {}, snapCamera = false) {
@@ -7071,7 +7269,11 @@ class World3DController {
         s.camera.position.lerp(targetCamPos, 0.12);
         s.camera.lookAt(s.lookTarget);
 
-        s.renderer.render(s.scene, s.camera);
+        if (s.bloomComposer) {
+            s.bloomComposer.render();
+        } else {
+            s.renderer.render(s.scene, s.camera);
+        }
         return true;
     }
 
@@ -7083,6 +7285,10 @@ class World3DController {
         if (s.resizeObserver) {
             try { s.resizeObserver.disconnect(); } catch (_) {}
             s.resizeObserver = null;
+        }
+        if (s.bloomComposer) {
+            try { s.bloomComposer.dispose(); } catch (_) {}
+            s.bloomComposer = null;
         }
         if (s.renderer) {
             try { s.renderer.dispose(); } catch (_) {}
