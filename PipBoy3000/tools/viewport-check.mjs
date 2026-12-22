@@ -182,10 +182,15 @@ export async function runWebGL3dSmokeCheck(browser, baseUrl, errors) {
       } catch {}
     });
     await page.reload({waitUntil: 'networkidle'});
-    await page.waitForSelector('#btn-offline', {timeout: 10000});
+    await page.waitForSelector('#btn-boot-skip, #btn-offline', {timeout: 15000});
+    const bootSkip = await page.$('#btn-boot-skip');
+    if (bootSkip && await bootSkip.isVisible().catch(() => false)) {
+      await bootSkip.click();
+    }
+    await page.waitForSelector('#btn-offline', {timeout: 15000});
     await page.click('#btn-offline');
-    await page.waitForSelector('#game-screen:not(.hidden)', {timeout: 20000});
-    await page.waitForSelector('#world3d-canvas', {timeout: 20000});
+    await page.waitForSelector('#game-screen:not(.hidden)', {timeout: 25000});
+    await page.waitForSelector('#world3d-canvas', {timeout: 25000});
 
     // Kurz mehrere Frames rendern lassen & Event-Loop-Reaktivität (Backpressure) prüfen
     await page.waitForTimeout(450);
