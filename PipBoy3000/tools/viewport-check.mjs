@@ -221,6 +221,12 @@ export async function runWebGL3dSmokeCheck(browser, baseUrl, errors) {
     if (!(mapState.lastDrawAt > 0)) errors.push('[webgl-3d] Game._lastDrawAt wurde nicht aktualisiert');
 
     // 3D-Kameramodus-Pill (#world3d-cam-btn) & Preset-Zyklus (ISO -> FOLGE -> TAKTIK) prüfen
+    await page.evaluate(() => {
+      if (window.UI && typeof window.UI.closeDialog === 'function') window.UI.closeDialog();
+      const ov = document.getElementById('ui-dialog-overlay');
+      if (ov) ov.style.display = 'none';
+      if (window.Game && window.Game.state) window.Game.state.inDialog = false;
+    });
     await page.waitForSelector('#world3d-cam-btn', {timeout: 10000});
     await page.click('#world3d-cam-btn');
     await page.waitForTimeout(120);

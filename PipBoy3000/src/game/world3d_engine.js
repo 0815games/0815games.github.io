@@ -551,7 +551,7 @@ class World3DController {
         camBtn.type = 'button';
         const activeMeta = getCameraPresetMeta(this.cameraPreset);
         const camLabels = { iso: '🎥 ISO', chase: '🎥 FOLGE', top: '🛰️ TAKTIK' };
-        camBtn.className = 'no-joystick absolute top-6 sm:top-8 left-3 z-20 px-2.5 py-1 bg-black/85 border border-[#39ff14]/70 rounded-full text-[11px] font-mono text-[#39ff14] shadow-[0_0_10px_rgba(57,255,20,0.28)] cursor-pointer hover:border-yellow-400 hover:text-yellow-300';
+        camBtn.className = 'no-joystick absolute bottom-11 right-3 z-20 px-2.5 py-1 bg-black/85 border border-[#39ff14]/70 rounded-full text-[11px] font-mono text-[#39ff14] shadow-[0_0_10px_rgba(57,255,20,0.28)] cursor-pointer hover:border-yellow-400 hover:text-yellow-300';
         camBtn.textContent = camLabels[activeMeta.id] || '🎥 ISO';
         camBtn.dataset.cameraPreset = activeMeta.id;
         camBtn.title = '3D-Kameramodus wechseln (Taste V)';
