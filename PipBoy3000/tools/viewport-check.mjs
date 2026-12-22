@@ -73,11 +73,17 @@ async function runChecks() {
   await new Promise(resolveListen => server.listen(0, '127.0.0.1', resolveListen));
   const {port} = server.address();
   const baseUrl = `http://127.0.0.1:${port}`;
+  const launchArgs = [
+    '--use-gl=angle',
+    '--use-angle=swiftshader',
+    '--enable-webgl',
+    '--ignore-gpu-blocklist'
+  ];
   let browser;
   try {
-    browser = await chromium.launch({headless: true});
+    browser = await chromium.launch({headless: true, args: launchArgs});
   } catch {
-    browser = await chromium.launch({headless: true, channel: 'chrome'});
+    browser = await chromium.launch({headless: true, channel: 'chrome', args: launchArgs});
   }
   const errors = [];
 
@@ -127,7 +133,7 @@ async function runChecks() {
       if (!loginCheck.hasGame) errors.push(`[${vp.name}] Pip-Boy window.Game/window.UI nicht geladen`);
       if (!loginCheck.loginRectOk) errors.push(`[${vp.name}] Pip-Boy #login-box BoundingBox ungültig`);
 
-      const offlineBtn = await page.$('#btn-start-offline, button[onclick*="startOffline"]');
+      const offlineBtn = await page.$('#btn-offline, #btn-start-offline, button[onclick*="startOffline"]');
       if (offlineBtn) {
         await offlineBtn.click();
         await page.waitForTimeout(350);
@@ -141,6 +147,8 @@ async function runChecks() {
       await context.close();
       console.log(`✓ Viewport ${vp.name} (${vp.width}x${vp.height}) geprüft`);
     }
+
+    await runWebGL3dSmokeCheck(browser, baseUrl, errors);
   } finally {
     await browser.close();
     server.close();
@@ -151,6 +159,92 @@ async function runChecks() {
     process.exit(1);
   }
   console.log('Alle Playwright-Viewport-Checks bestanden.');
+}
+
+export async function runWebGL3dSmokeCheck(browser, baseUrl, errors) {
+  const context = await browser.newContext({
+    viewport: {width: 1280, height: 800},
+    deviceScaleFactor: 2
+  });
+  const page = await context.newPage();
+  const pageErrors = [];
+  page.on('pageerror', err => pageErrors.push(String(err)));
+
+  try {
+    await page.goto(`${baseUrl}/PipBoy3000/index.html`, {waitUntil: 'networkidle'});
+    await page.evaluate(() => {
+      try {
+        localStorage.setItem('pipboy_boot_seen', '1');
+        localStorage.setItem('pipboy_settings', JSON.stringify({
+          renderMode: '3d',
+          quality3d: 'medium',
+          autoQuality3d: true
+        }));
+      } catch {}
+    });
+    await page.reload({waitUntil: 'networkidle'});
+    await page.waitForSelector('#btn-offline', {timeout: 15000});
+    await page.click('#btn-offline');
+    await page.waitForSelector('#game-screen:not(.hidden)', {timeout: 25000});
+    await page.waitForSelector('#world3d-canvas', {timeout: 25000});
+
+    // Kurz mehrere Frames rendern lassen & Event-Loop-Reaktivität (Backpressure) prüfen
+    await page.waitForTimeout(450);
+    const mapState = await page.evaluate(async () => {
+      const t0 = performance.now();
+      await new Promise(r => setTimeout(r, 20));
+      const loopLagMs = performance.now() - t0;
+      const canvas = document.getElementById('world3d-canvas');
+      const rect = canvas ? canvas.getBoundingClientRect() : null;
+      const eng = window.World3DEngine;
+      const stats = window.World3D && typeof window.World3D.getPerfStats === 'function'
+        ? window.World3D.getPerfStats()
+        : null;
+      return {
+        supportsWebGL: Boolean(window.World3D && window.World3D.supportsWebGL && window.World3D.supportsWebGL()),
+        isActive: Boolean(window.World3D && window.World3D.isActive && window.World3D.isActive()),
+        isMounted: Boolean(eng && eng.isMounted && eng.isMounted()),
+        floorCastShadow: Boolean(eng && eng.floorMesh && eng.floorMesh.castShadow),
+        canvasWidth: rect ? rect.width : 0,
+        canvasHeight: rect ? rect.height : 0,
+        loopLagMs,
+        hasStats: Boolean(stats),
+        lastDrawAt: window.Game ? window.Game._lastDrawAt : 0
+      };
+    });
+
+    if (!mapState.supportsWebGL) errors.push('[webgl-3d] WebGL wird im Chromium-SwiftShader-Kontext nicht unterstützt');
+    if (!mapState.isActive || !mapState.isMounted) errors.push('[webgl-3d] Sektor-3D-Bühne nicht gemountet');
+    if (mapState.floorCastShadow) errors.push('[webgl-3d] floorMesh.castShadow sollte false sein');
+    if (mapState.canvasWidth < 100 || mapState.canvasHeight < 100) errors.push('[webgl-3d] #world3d-canvas hat ungültige Größe');
+    if (mapState.loopLagMs > 1200) errors.push(`[webgl-3d] Event-Loop blockiert (${Math.round(mapState.loopLagMs)} ms)`);
+    if (!(mapState.lastDrawAt > 0)) errors.push('[webgl-3d] Game._lastDrawAt wurde nicht aktualisiert');
+
+    // Weltkarte 3D-Hologramm prüfen
+    await page.evaluate(() => window.UI && window.UI.switchView('worldmap'));
+    await page.waitForSelector('#worldmap-holo-canvas', {timeout: 15000});
+    const wmMounted = await page.evaluate(() => Boolean(window.World3DEngine && window.World3DEngine.isWorldMapMounted && window.World3DEngine.isWorldMapMounted()));
+    if (!wmMounted) errors.push('[webgl-3d] WorldMap-Hologramm (#worldmap-holo-canvas) nicht gemountet');
+
+    // Zurück zur Sektorkarte & V.A.T.S.-3D-Bühne prüfen
+    await page.evaluate(() => window.UI && window.UI.switchView('map'));
+    await page.waitForTimeout(250);
+    await page.evaluate(() => {
+      if (window.Combat && typeof window.Combat.start === 'function') {
+        window.Combat.start('radRoach');
+      }
+    });
+    await page.waitForSelector('#vats-3d-canvas', {timeout: 15000});
+    const vatsMounted = await page.evaluate(() => Boolean(window.World3DEngine && window.World3DEngine.isVatsMounted && window.World3DEngine.isVatsMounted()));
+    if (!vatsMounted) errors.push('[webgl-3d] V.A.T.S.-3D-Bühne (#vats-3d-canvas) nicht gemountet');
+
+    if (pageErrors.length > 0) {
+      errors.push(`[webgl-3d] JS-Fehler: ${pageErrors.join(' | ')}`);
+    }
+    console.log('✓ WebGL-3D-E2E (Sektorkarte, Weltkarte, V.A.T.S. bei DPR 2) geprüft');
+  } finally {
+    await context.close();
+  }
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

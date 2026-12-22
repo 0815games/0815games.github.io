@@ -104,10 +104,12 @@ window.Game = {
         
         if (keepLoop && this.loopId) {
             this._lastDrawAt = 0;
+            this._lastDrawDurationMs = 0;
             return;
         }
         if(this.loopId) cancelAnimationFrame(this.loopId); 
         this._lastDrawAt = 0;
+        this._lastDrawDurationMs = 0;
         this.drawLoop(); 
     },
 
@@ -146,18 +148,27 @@ window.Game = {
                 const particlesEnabled = !(typeof window !== 'undefined' && window.PipSettings && !window.PipSettings.get('particles'));
                 const animationsEnabled = !(typeof window !== 'undefined' && window.PipSettings && !window.PipSettings.get('animations'));
 
+                const is3dActive = Boolean(typeof window !== 'undefined' && window.World3D && window.World3D.isActive());
+                const is3dInteracting = Boolean(is3dActive && typeof window.World3D.isInteracting === 'function' && window.World3D.isInteracting());
                 let minInterval = inCoop ? 24 : 16;
-                if (typeof window !== 'undefined' && window.World3D && window.World3D.isActive()) {
-                    minInterval = hasDynamic ? 16 : 32;
+                if (is3dActive) {
+                    minInterval = (hasDynamic || is3dInteracting) ? 16 : (idleMs > 1500 && !inCoop ? 90 : 32);
                 } else if (!hasDynamic && !inCoop) {
                     if (this.state.inDialog) minInterval = 280;
                     else if (idleMs > 1800) {
                         minInterval = (!particlesEnabled && !animationsEnabled) ? 350 : 160;
                     }
                 }
+                if (this._lastDrawDurationMs > 22) {
+                    minInterval = Math.max(minInterval, Math.min(450, Math.round(this._lastDrawDurationMs * 1.35)));
+                }
                 if (!this._lastDrawAt || now - this._lastDrawAt >= minInterval) {
-                    this._lastDrawAt = now;
+                    const drawStart = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+                    this._lastDrawAt = drawStart;
                     this.draw();
+                    const drawEnd = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+                    this._lastDrawAt = drawEnd;
+                    this._lastDrawDurationMs = Math.max(0, drawEnd - drawStart);
                 }
             }
             this.loopId = requestAnimationFrame(() => this.drawLoop());

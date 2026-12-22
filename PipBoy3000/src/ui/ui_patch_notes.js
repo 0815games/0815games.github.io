@@ -32,6 +32,16 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.50',
+    datum: '2026-11-24',
+    title: 'Bugfix: 3D-Ladezeit & Safari-Retina-Freeze auf der Sektorkarte behoben',
+    punkte: [
+      'Event-Loop-Schutz im Karten-Loop (`src/game/game_core.js`, `src/game/world3d_engine.js`): `drawLoop()` misst jetzt die echte Renderdauer nach `draw()`, erzwingt bei schweren WebGL-Frames eine adaptive Backpressure-Pause für Klicks & HUD-Eingaben, drosselt ruhiges 3D ohne Bewegung auf ~11 FPS und weckt bei Kamera-Orbit/Zoom sofort auf 60 FPS auf.',
+      'Schlankere Safari-/Retina-3D-Pipeline (`src/game/world3d/scenes_diorama.js`, `gfx_pipeline.js`, `perf_manager.js`): Safari WebKit nutzt gezielte DPR-/Shadow-Caps (`1.25`/`512` auf Ausgewogen), Terrain-Boden wirft keine Selbst-Schatten mehr, PBR-/PMREM-Maps generieren 4× schneller, der Bloom-Composer nutzt 2 Blur-Passes und `PerfQualityMonitor` erkennt aktive Render-Stalls (`450–2500 ms` / `renderMs >= 110`) bereits nach wenigen Frames.',
+      'Frühzeitiges 3D-Preloading (`src/game/world3d_bridge.js`, `src/ui/ui_core.js`): Bei aktivem 3D-Modus startet `World3D.preload()` schon vor dem Ladebildschirm und die Sektorkarte blendet während des Nachladens ein nicht-blockierendes Status-Badge ein.'
+    ]
+  },
+  {
     version: '15.49',
     datum: '2026-11-24',
     title: 'Dynamische WebAudio-Soundscape, Geigerzähler- & 3D-V.A.T.S.-Audio-Kopplung',
@@ -423,7 +433,7 @@ window.GameData.RELEASED_PATCHES = [
     punkte: [
       'Kein Schwarzbild mehr nach Kampf-Reload (`src/game/game_core.js`, `src/ui/ui_render_core.js`, `src/game/game_combat.js`): Lädt ein Spielstand mit aktivem Kampf (`view === \'combat\'` und lebendem Gegner), stellt `Game.init()` den Kampf direkt im `#view-container` wieder her statt in `UI.isCombatLocked(\'map\')` hängen zu bleiben; defekte Kampfstände ohne Gegner oder bei gescheitertem Template-Load fallen sauber auf die Karte zurück.',
       'Leer-Container-Schutz in `UI.switchView` & Abbruch-Cleanup in `Combat.start`: Blockiert ein laufender Kampf den Wechsel zu einer anderen Ansicht bei leerem `#view-container`, wird automatisch die Kampf-Ansicht nachgeladen; schlägt der Kampf-Template-Aufruf fehl, wird der Kampf-Lock wieder zurückgesetzt.',
-      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.49`, `app.css?v=15.49`, `app.js?v=15.49` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
+      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.50`, `app.css?v=15.50`, `app.js?v=15.50` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
     ]
   },
   {

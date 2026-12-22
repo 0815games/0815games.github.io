@@ -12,15 +12,38 @@ function tagTownInteractive(obj, action, label) {
     return obj;
 }
 
+export function isSafariWebKit() {
+    if (typeof navigator === 'undefined') return false;
+    const ua = String(navigator.userAgent || '');
+    return /Safari/i.test(ua) && !/Chrome|Chromium|CriOS|Edg|OPR|Firefox|FxiOS|Android/i.test(ua);
+}
+
 export function resolveQualitySetting(tier) {
     let q = tier;
     if (!q && typeof window !== 'undefined') {
         if (window.World3D && typeof window.World3D.getQuality === 'function') q = window.World3D.getQuality();
         else if (window.PipSettings && typeof window.PipSettings.get === 'function') q = window.PipSettings.get('quality3d');
     }
-    if (q === 'low') return { tier: 'low', pixelRatioCap: 1, shadowsEnabled: false, shadowSize: 512, particleScale: 0.45 };
-    if (q === 'high') return { tier: 'high', pixelRatioCap: 2, shadowsEnabled: true, shadowSize: 2048, particleScale: 1.4 };
-    return { tier: 'medium', pixelRatioCap: 1.5, shadowsEnabled: true, shadowSize: 1024, particleScale: 1.0 };
+    const safari = isSafariWebKit();
+    if (q === 'low') return { tier: 'low', pixelRatioCap: 1, shadowsEnabled: false, shadowSize: 512, particleScale: 0.45, bloomBlurPasses: 2 };
+    if (q === 'high') {
+        return {
+            tier: 'high',
+            pixelRatioCap: safari ? 1.5 : 2,
+            shadowsEnabled: true,
+            shadowSize: safari ? 1024 : 2048,
+            particleScale: 1.4,
+            bloomBlurPasses: safari ? 2 : 3
+        };
+    }
+    return {
+        tier: 'medium',
+        pixelRatioCap: safari ? 1.25 : 1.5,
+        shadowsEnabled: true,
+        shadowSize: safari ? 512 : 1024,
+        particleScale: 1.0,
+        bloomBlurPasses: 2
+    };
 }
 
 export function createSceneWebGLRenderer(canvas = null, quality = null) {
