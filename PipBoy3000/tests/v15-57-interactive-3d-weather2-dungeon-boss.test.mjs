@@ -30,6 +30,7 @@ test('v15.57: Interaktive 3D-Umgebungsobjekte (Schrottauto, Gift-Fass, Funkmast,
     map[10][10] = 'h';
     map[15][15] = '^';
     map[20][20] = '=';
+    g.state.worldSeed = 101;
     g.state.dungeonLevel = 0;
     g.state.sector = { x: 2, y: 3 };
     g.state.currentMap = map;
