@@ -169,7 +169,7 @@ export function buildCampSceneContent(root, opts = {}, state = null) {
     disposeGroupMeshes(root);
     const biome = opts.biome || state?.currentBiome || 'wasteland';
     const pal = getBiomePalette(biome);
-    const campLvl = Math.max(1, Math.min(10, Number(opts.campLevel) || Number(state?.camp?.level) || 1));
+    const campLvl = Math.max(1, Math.min(15, Number(opts.campLevel) || Number(state?.camp?.level) || 1));
     const subView = String(opts.subView || 'main');
     const cookMethod = String(opts.cookMethod || 'grill');
 
@@ -181,7 +181,8 @@ export function buildCampSceneContent(root, opts = {}, state = null) {
         pot: null,
         fireLight: null,
         companions: [],
-        player: null
+        player: null,
+        beacons: []
     };
 
     const pbrMaps = getPbrSurfaceMaps();
@@ -432,6 +433,83 @@ export function buildCampSceneContent(root, opts = {}, state = null) {
     chestGroup.rotation.y = 0.35;
     root.add(chestGroup);
 
+    // Camp 2.0 (Lv 11..15): Bastion-Stahlwände, Feldtüftler-Werkbank, RAD-Wäscher, Wachturm & Funkbake
+    if (campLvl >= 11) {
+        const bastionSteelMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.6, roughness: 0.4, flatShading: true });
+        for (const [bx, bz, ry] of [[-2.15, -0.55, 0.35], [-1.95, 1.35, -0.4], [2.15, -0.45, -0.35]]) {
+            const wall = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.72, 1.15), bastionSteelMat);
+            wall.position.set(bx, 0.36, bz);
+            wall.rotation.y = ry;
+            wall.castShadow = true;
+            root.add(wall);
+        }
+        const bench = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.46, 0.42), trunkMat);
+        bench.position.set(1.65, 0.23, -0.85);
+        bench.rotation.y = -0.45;
+        root.add(bench);
+        const vise = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 0.16), bastionSteelMat);
+        vise.position.set(1.58, 0.53, -0.80);
+        root.add(vise);
+    }
+    if (campLvl >= 12) {
+        const scrubberBase = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.22, 0.28, 0.85, 8),
+            new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.55, roughness: 0.38, flatShading: true })
+        );
+        scrubberBase.position.set(-1.68, 0.42, -0.95);
+        root.add(scrubberBase);
+        const scrubberCore = new THREE.Mesh(
+            new THREE.OctahedronGeometry(0.16, 0),
+            new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x06b6d4, emissiveIntensity: 1.65 })
+        );
+        scrubberCore.position.set(-1.68, 1.04, -0.95);
+        root.add(scrubberCore);
+        anim.beacons.push(scrubberCore);
+    }
+    if (campLvl >= 13) {
+        const turretGroup = new THREE.Group();
+        turretGroup.position.set(1.92, 0, 0.42);
+        const triBase = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.16, 0.28, 0.62, 6),
+            new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.65, roughness: 0.35 })
+        );
+        triBase.position.y = 0.31;
+        const turretHead = new THREE.Mesh(
+            new THREE.BoxGeometry(0.36, 0.24, 0.46),
+            new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.6, roughness: 0.35 })
+        );
+        turretHead.position.y = 0.72;
+        const barrel = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.04, 0.04, 0.45, 6),
+            new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.75 })
+        );
+        barrel.rotation.x = Math.PI / 2;
+        barrel.position.set(0, 0.72, 0.36);
+        const optic = new THREE.Mesh(
+            new THREE.SphereGeometry(0.06, 6, 5),
+            new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 1.8 })
+        );
+        optic.position.set(0, 0.85, 0.16);
+        turretGroup.add(triBase, turretHead, barrel, optic);
+        turretGroup.rotation.y = -0.65;
+        root.add(turretGroup);
+    }
+    if (campLvl >= 15) {
+        const mast = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.04, 0.09, 2.35, 6),
+            new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.65, roughness: 0.35 })
+        );
+        mast.position.set(-1.35, 1.18, -1.65);
+        root.add(mast);
+        const beaconOrb = new THREE.Mesh(
+            new THREE.OctahedronGeometry(0.18, 0),
+            new THREE.MeshStandardMaterial({ color: 0x39ff14, emissive: 0x39ff14, emissiveIntensity: 2.0 })
+        );
+        beaconOrb.position.set(-1.35, 2.48, -1.65);
+        root.add(beaconOrb);
+        anim.beacons.push(beaconOrb);
+    }
+
     // Spielerfigur + optional Begleiter
     if (state) {
         const playerG = buildPlayerGroup(state);
@@ -458,6 +536,7 @@ export function buildTownSceneContent(root, opts = {}, state = null) {
     const isGhost = cityId === 'ghost_city';
     const isArroyo = cityId === 'new_arroyo';
     const isCitadel = cityId === 'steel_citadel';
+    const cityUpgradeLvl = isGhost ? 0 : Math.max(0, Math.min(3, Number(opts.cityUpgradeLvl ?? (state?.cityUpgrades ? state.cityUpgrades[cityId] : undefined) ?? (typeof window !== 'undefined' && window.CityReputation ? window.CityReputation.getUpgradeLevel(state, cityId) : 0)) || 0));
 
     const anim = {
         radarDish: null,
@@ -1351,6 +1430,48 @@ export function buildTownSceneContent(root, opts = {}, state = null) {
         }
     }
 
+    // Stadt-Ausbau (Stufen 1..3): Fraktionsbanner, Ausbau-Pavillon & Ehren-Monument
+    if (!isGhost && cityUpgradeLvl >= 1) {
+        const facCol = isArroyo ? 0x34d399 : (isCitadel ? 0x38bdf8 : 0xf59e0b);
+        const poleMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.6, roughness: 0.4 });
+        const bannerMat = new THREE.MeshStandardMaterial({ color: facCol, emissive: facCol, emissiveIntensity: 0.65, roughness: 0.55 });
+        for (const bx of [-1.75, 1.75]) {
+            const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 1.9, 6), poleMat);
+            pole.position.set(bx, 0.95, 2.55);
+            const flag = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.72, 0.04), bannerMat);
+            flag.position.set(bx, 1.48, 2.55);
+            root.add(pole, flag);
+            anim.banners.push(flag);
+        }
+        if (cityUpgradeLvl >= 2) {
+            const pav = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.95, 1.05, 0.22, 8),
+                new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.7, flatShading: true })
+            );
+            pav.position.set(-2.35, 0.11, 1.65);
+            const roof = new THREE.Mesh(
+                new THREE.ConeGeometry(1.15, 0.68, 6),
+                new THREE.MeshStandardMaterial({ color: facCol, emissive: facCol, emissiveIntensity: 0.35, flatShading: true })
+            );
+            roof.position.set(-2.35, 1.45, 1.65);
+            root.add(pav, roof);
+        }
+        if (cityUpgradeLvl >= 3) {
+            const ped = new THREE.Mesh(
+                new THREE.BoxGeometry(0.92, 0.52, 0.92),
+                new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.55, roughness: 0.4 })
+            );
+            ped.position.set(2.35, 0.26, -1.65);
+            const obelisk = new THREE.Mesh(
+                new THREE.OctahedronGeometry(0.32, 0),
+                new THREE.MeshStandardMaterial({ color: facCol, emissive: facCol, emissiveIntensity: 1.7 })
+            );
+            obelisk.position.set(2.35, 1.25, -1.65);
+            root.add(ped, obelisk);
+            anim.beacons.push(obelisk);
+        }
+    }
+
     // Spieler & Begleiter auf dem Platz
     if (state) {
         const playerG = buildPlayerGroup(state);
@@ -1491,6 +1612,8 @@ export function buildTownWalkableProps(staticGroup, entityCache, gameState, mw =
     if (!staticGroup || !gameState || !gameState.inCityHub) return;
     const cid = gameState.inCityHub;
     const isGhost = cid === 'ghost_city';
+    const cityUpgradeLvl = isGhost ? 0 : Math.max(0, Math.min(3, Number((gameState.cityUpgrades ? gameState.cityUpgrades[cid] : undefined) ?? (typeof window !== 'undefined' && window.CityReputation ? window.CityReputation.getUpgradeLevel(gameState, cid) : 0)) || 0));
+    const factionColor = cid === 'new_arroyo' ? 0x34d399 : (cid === 'steel_citadel' ? 0x38bdf8 : 0xf59e0b);
     const stations = gameState.townStations ? Object.values(gameState.townStations) : [];
     const props = Array.isArray(gameState.townProps) ? gameState.townProps : [];
 
@@ -1899,6 +2022,57 @@ export function buildTownWalkableProps(staticGroup, entityCache, gameState, mw =
         }
 
         staticGroup.add(pg);
+    }
+
+    // 3) Stadt-Ausbau-Monumente & Fraktions-Infrastruktur auf dem Stadtplatz (Monat 2)
+    if (!isGhost && cityUpgradeLvl >= 1) {
+        const upgGroup = new THREE.Group();
+        const [cx, cz] = toWorld(Math.floor(mw / 2), Math.floor(mh / 2));
+        const bannerMat = new THREE.MeshStandardMaterial({ color: factionColor, emissive: factionColor, emissiveIntensity: 0.75, flatShading: true });
+        for (const [ox, oz] of [[-4.2, 4.2], [4.2, 4.2], [-4.2, -4.2], [4.2, -4.2]]) {
+            const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 2.8, 6), darkMetalMat);
+            mast.position.set(cx + ox, 1.4, cz + oz);
+            const flag = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.95, 0.08), bannerMat);
+            flag.position.set(cx + ox, 2.2, cz + oz);
+            const flood = new THREE.Mesh(
+                new THREE.SphereGeometry(0.18, 6, 5),
+                new THREE.MeshStandardMaterial({ color: factionColor, emissive: factionColor, emissiveIntensity: 1.8 })
+            );
+            flood.position.set(cx + ox, 2.9, cz + oz);
+            upgGroup.add(mast, flag, flood);
+        }
+        if (cityUpgradeLvl >= 2) {
+            const stall = new THREE.Group();
+            stall.position.set(cx - 5.2, 0, cz);
+            const counter = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.9, 1.8), woodMat);
+            counter.position.y = 0.45;
+            const canopy = new THREE.Mesh(
+                new THREE.ConeGeometry(1.75, 1.15, 6),
+                new THREE.MeshStandardMaterial({ color: factionColor, emissive: factionColor, emissiveIntensity: 0.45, flatShading: true })
+            );
+            canopy.position.y = 2.05;
+            stall.add(counter, canopy);
+            upgGroup.add(stall);
+        }
+        if (cityUpgradeLvl >= 3) {
+            const monument = new THREE.Group();
+            monument.position.set(cx + 5.2, 0, cz);
+            const plinth = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.35, 0.75, 8), steelMat);
+            plinth.position.y = 0.38;
+            const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.62, 2.2, 6), darkMetalMat);
+            shaft.position.y = 1.65;
+            const crownGem = new THREE.Mesh(
+                new THREE.OctahedronGeometry(0.45, 0),
+                new THREE.MeshStandardMaterial({ color: factionColor, emissive: factionColor, emissiveIntensity: 1.9, flatShading: true })
+            );
+            crownGem.position.y = 3.25;
+            monument.add(plinth, shaft, crownGem);
+            upgGroup.add(monument);
+            if (entityCache && entityCache.cityRings) {
+                entityCache.cityRings.push({ gem: crownGem, ring: null, baseY: 3.25, phase: 1.25 });
+            }
+        }
+        staticGroup.add(upgGroup);
     }
 }
 

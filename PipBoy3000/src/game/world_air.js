@@ -564,19 +564,79 @@ window.WorldWeather = {
     getTacticalEffects: function(state) {
         const s = state || (typeof Game !== 'undefined' ? Game.state : null);
         const status = this.getStatus(s);
+        const nearWater = Boolean(
+            s && !(s.dungeonLevel > 0) &&
+            typeof window !== 'undefined' && window.TerrainSystem &&
+            typeof window.TerrainSystem.hasConductiveWaterNear === 'function' &&
+            window.TerrainSystem.hasConductiveWaterNear(s, s.player?.x, s.player?.y, 1)
+        );
+        const waterBonus = nearWater ? 0.25 : 0;
+
         if (!s || (s.dungeonLevel || 0) > 0 || this._isSheltered(s)) {
-            return { kind: status.kind, losRadiusMod: 0, hitMod: 0, radCloudDampen: 1, label: null };
+            return {
+                kind: status.kind,
+                losRadiusMod: 0,
+                hitMod: 0,
+                radCloudDampen: 1,
+                enemySightMult: 1,
+                flashlightRangeMult: 1,
+                nearWater,
+                lightningEmpMult: 1,
+                label: null
+            };
         }
         if (status.kind === 'dust') {
-            return { kind: 'dust', losRadiusMod: -2, hitMod: -5, radCloudDampen: 1, label: 'Staubwind (-2 Sicht, -5% Treffer)' };
+            return {
+                kind: 'dust',
+                losRadiusMod: -2,
+                hitMod: -5,
+                radCloudDampen: 1,
+                enemySightMult: 0.65,
+                flashlightRangeMult: 0.68,
+                nearWater,
+                lightningEmpMult: Number((1 + waterBonus).toFixed(2)),
+                label: 'Staubwind (-2 Sicht, -5% Treffer, -35% Gegner-Sicht)'
+            };
         }
         if (status.kind === 'rain') {
-            return { kind: 'rain', losRadiusMod: -1, hitMod: 0, radCloudDampen: 0.65, label: 'Schauer (-1 Sicht, -35% RAD-Wolken)' };
+            return {
+                kind: 'rain',
+                losRadiusMod: -1,
+                hitMod: 0,
+                radCloudDampen: 0.65,
+                enemySightMult: 0.85,
+                flashlightRangeMult: 0.85,
+                nearWater,
+                lightningEmpMult: Number((1.35 + waterBonus).toFixed(2)),
+                label: nearWater
+                    ? 'Schauer + Wasser (-1 Sicht, -35% RAD-Wolken, +60% EMP/Blitz)'
+                    : 'Schauer (-1 Sicht, -35% RAD-Wolken, +35% EMP/Blitz)'
+            };
         }
         if (status.kind === 'radstorm') {
-            return { kind: 'radstorm', losRadiusMod: -3, hitMod: -5, radCloudDampen: 1, label: 'RAD-Sturm (-3 Sicht, -5% Treffer)' };
+            return {
+                kind: 'radstorm',
+                losRadiusMod: -3,
+                hitMod: -5,
+                radCloudDampen: 1,
+                enemySightMult: 0.55,
+                flashlightRangeMult: 0.58,
+                nearWater,
+                lightningEmpMult: Number((1.15 + waterBonus).toFixed(2)),
+                label: 'RAD-Sturm (-3 Sicht, -5% Treffer, -45% Gegner-Sicht)'
+            };
         }
-        return { kind: 'clear', losRadiusMod: 0, hitMod: 0, radCloudDampen: 1, label: null };
+        return {
+            kind: 'clear',
+            losRadiusMod: 0,
+            hitMod: 0,
+            radCloudDampen: 1,
+            enemySightMult: 1,
+            flashlightRangeMult: 1,
+            nearWater,
+            lightningEmpMult: Number((1 + waterBonus).toFixed(2)),
+            label: nearWater ? 'Wassernähe (+25% EMP/Blitz)' : null
+        };
     },
 
     _isSheltered: function(state) {

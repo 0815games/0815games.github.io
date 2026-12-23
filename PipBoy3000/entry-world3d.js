@@ -10,4 +10,8 @@ import './src/game/world3d/dungeon_props.js';
 import './src/game/world3d/minigame_scenes.js';
 import './src/game/world3d/vats_models.js';
 import './src/game/world3d/stage_runners.js';
+import './src/game/world3d/overworld_stage.js';
+import './src/game/world3d/worldmap_holo.js';
+import './src/game/world3d/vats_stage.js';
+import './src/game/world3d/diorama_stage.js';
 import './src/game/world3d_engine.js';

@@ -667,6 +667,9 @@ Object.assign(UI, {
 
         const cacheKey = `${name}:${ver}`;
         const path = `templates/${name}.html?v=${encodeURIComponent(ver)}`;
+        const wikiChunkPromise = (name === 'wiki' && typeof this.loadWikiChunk === 'function')
+            ? this.loadWikiChunk().catch(() => false)
+            : null;
         try {
             let html = _templateCache.get(cacheKey);
             if (typeof html !== 'string') {
@@ -689,6 +692,7 @@ Object.assign(UI, {
                 }
                 html = await pending;
             }
+            if (wikiChunkPromise) await wikiChunkPromise;
             if (!walkCurrent()) return false;
             this.els.view.innerHTML = html;
             Game.state.view = name;

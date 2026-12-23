@@ -123,7 +123,7 @@ function makeElement(tag = 'div', id = '') {
     const gfxSrc = fs.readFileSync(path.join(rootDir, 'src/game/world3d/gfx_pipeline.js'), 'utf8');
     assert.match(gfxSrc, /THREE\.HalfFloatType && !isSafari/, 'Safari WebGL2 muss UnsignedByteType statt HalfFloatType für Bloom-Targets verwenden');
 
-    const engineSrc = fs.readFileSync(path.join(rootDir, 'src/game/world3d_engine.js'), 'utf8');
+    const engineSrc = ['src/game/world3d_engine.js', 'src/game/world3d/overworld_stage.js', 'src/game/world3d/worldmap_holo.js', 'src/game/world3d/vats_stage.js', 'src/game/world3d/diorama_stage.js'].map(p => fs.readFileSync(path.join(rootDir, p), 'utf8')).join('\n');
     assert.match(engineSrc, /webglcontextlost/, '3D-Engine muss WebGL Context Lost abfangen und auf 2D zurückfallen');
     assert.match(engineSrc, /ResizeObserver/, '3D-Engine muss Stage-Größenänderungen per ResizeObserver nachführen');
     assert.match(engineSrc, /const mobileSafari = isMobileSafari\(\);/, '3D-Engine muss isMobileSafari für schlanke iOS-Pipeline nutzen');

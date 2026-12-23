@@ -8,7 +8,7 @@ const read = (rel) => readFileSync(join(ROOT, rel), 'utf8');
 
 test('v15.28 3D-Minispiele: Direktklick-Raycasting & echte 3D-Schaltkreis-Leitungen', () => {
   const mgScenes = read('src/game/world3d/minigame_scenes.js');
-  const engine = read('src/game/world3d_engine.js');
+  const engine = ['src/game/world3d_engine.js', 'src/game/world3d/overworld_stage.js', 'src/game/world3d/worldmap_holo.js', 'src/game/world3d/vats_stage.js', 'src/game/world3d/diorama_stage.js'].map(read).join('\n');
 
   assert.match(mgScenes, /mgAction\s*=\s*\{\s*type:\s*'memory'/, '3D-Memory-Tasten tragen mgAction');
   assert.match(mgScenes, /mgAction\s*=\s*\{\s*type:\s*'wiring'/, '3D-Schaltkreis-Felder tragen mgAction');
@@ -20,7 +20,7 @@ test('v15.28 3D-Minispiele: Direktklick-Raycasting & echte 3D-Schaltkreis-Leitun
 });
 
 test('v15.28 3D-V.A.T.S. & Duell: Partikelpool, Heil-/Gegenangriff-Effekte & K.O.-Animation', () => {
-  const engine = read('src/game/world3d_engine.js');
+  const engine = ['src/game/world3d_engine.js', 'src/game/world3d/overworld_stage.js', 'src/game/world3d/worldmap_holo.js', 'src/game/world3d/vats_stage.js', 'src/game/world3d/diorama_stage.js'].map(read).join('\n');
 
   assert.match(engine, /_spawnVatsBurst/, '3D-Kampfbühne besitzt eigenen Partikel-Burst-Spawner');
   assert.match(engine, /v\.particles/, 'renderVatsFrame animiert den 3D-Partikelpool');
@@ -48,7 +48,7 @@ test('v15.28 3D-Kochritual & 3D-Rucksack-Tier-Modelle', () => {
 test('v15.28 3D-Stadt-Cinematic, Hologramm-Kompass & Nacht-Atmosphäre', () => {
   const scenesUi = read('src/ui/ui_overlay_scenes.js');
   const css = read('shell/style.css');
-  const engine = read('src/game/world3d_engine.js');
+  const engine = ['src/game/world3d_engine.js', 'src/game/world3d/overworld_stage.js', 'src/game/world3d/worldmap_holo.js', 'src/game/world3d/vats_stage.js', 'src/game/world3d/diorama_stage.js'].map(read).join('\n');
 
   assert.match(scenesUi, /id="city-3d-backdrop"/, 'enterCityCinematic bettet #city-3d-backdrop hinter dem Stadttor ein');
   assert.match(scenesUi, /unmountScene/, '_cancelCityCinematic räumt die 3D-Stadtszene sauber auf');

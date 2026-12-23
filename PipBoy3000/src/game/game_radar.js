@@ -252,8 +252,18 @@ Object.assign(Game, {
                 if (!ev || ev.triggered) continue;
                 const isKnown = (expGrid && expGrid[ev.y * mw + ev.x] && expGrid[ev.y * mw + ev.x] !== ' ') || exp[secPre + ev.x + ',' + ev.y] || exp[ev.x + ',' + ev.y];
                 if (!isKnown) continue;
-                ctx.fillStyle = ev.type === 'radio_tower' ? '#22d3ee' : '#facc15';
+                ctx.fillStyle = ev.type === 'radio_tower' ? '#22d3ee' : (ev.type === 'toxic_barrel' ? '#84cc16' : '#facc15');
                 ctx.fillRect(rx + ev.x * sx - 1.2, ry + ev.y * sy - 1.2, 2.8, 2.8);
+            }
+        }
+        if ((this.state.dungeonLevel || 0) > 0 && typeof window !== 'undefined' && window.DungeonMechanisms) {
+            const dMech = window.DungeonMechanisms.getLevelData(this.state);
+            if (dMech) {
+                for (const sw of (dMech.switches || [])) {
+                    if (!sw || sw.activated) continue;
+                    ctx.fillStyle = '#facc15';
+                    ctx.fillRect(rx + sw.x * sx - 1.4, ry + sw.y * sy - 1.4, 3, 3);
+                }
             }
         }
 
@@ -286,6 +296,20 @@ Object.assign(Game, {
 
         const pRx = rx + this.state.player.x * sx;
         const pRy = ry + this.state.player.y * sy;
+        if (!(this.state.dungeonLevel > 0) && typeof window !== 'undefined' && window.WorldWeather && typeof window.WorldWeather.getTacticalEffects === 'function') {
+            const wxFx = window.WorldWeather.getTacticalEffects(this.state);
+            if (wxFx && wxFx.enemySightMult < 1) {
+                const radarVisR = Math.max(8, 10 * wxFx.enemySightMult * sx * 1.4);
+                ctx.save();
+                ctx.strokeStyle = wxFx.kind === 'radstorm' ? 'rgba(163, 230, 53, 0.52)' : 'rgba(245, 158, 11, 0.52)';
+                ctx.lineWidth = 1;
+                ctx.setLineDash([3, 3]);
+                ctx.beginPath();
+                ctx.arc(pRx, pRy, radarVisR, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.restore();
+            }
+        }
         const pPulse = 2.2 + Math.sin((time || 0) / 220) * 0.6;
         ctx.fillStyle = '#39ff14';
         ctx.beginPath();

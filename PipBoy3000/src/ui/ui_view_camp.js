@@ -167,17 +167,45 @@ Object.assign(UI, {
         if(lvl >= 10) healPct = 100;
         if(healPct > 100) healPct = 100;
 
+        const tierInfo = (typeof window !== 'undefined' && window.CampModules)
+            ? window.CampModules.getTierInfo(lvl)
+            : { title: (lvl === 1 ? 'Basis-Zelt' : (lvl >= 10 ? 'Luxus-Bunker' : 'Komfort-Zelt')), healPct, radCleanse: 0 };
+        const maxLvl = (typeof window !== 'undefined' && window.CampModules) ? window.CampModules.MAX_LEVEL : 15;
+
         const schlafHint = document.getElementById('camp-sleep-hint');
         const schlaf = Game.campSchlafVorschau();
-        if (schlafHint && schlaf) schlafHint.textContent = `TP ${Game.state.hp} → ${schlaf.hpDanach} · +${schlaf.dosis} RAD${schlaf.toedlich ? ' · TÖDLICH!' : ''}`;
+        if (schlafHint && schlaf) {
+            const cleanseTxt = schlaf.cleanse > 0 ? ` · -${schlaf.cleanse} Wäscher` : '';
+            schlafHint.textContent = `TP ${Game.state.hp} → ${schlaf.hpDanach} · +${schlaf.dosis} RAD${cleanseTxt}${schlaf.toedlich ? ' · TÖDLICH!' : ''}`;
+        }
 
         const schrankHint = document.getElementById('camp-storage-hint');
         if(schrankHint) schrankHint.textContent = `${Game.getCampStorageUsed()} / ${Game.getCampStorageSlots()} Plätze`;
 
         // statusBox reference already defined above, reusing it if visible
         if(statusBox) {
-            let comfort = (lvl === 1) ? "Basis-Zelt" : (lvl >= 10 ? "Luxus-Bunker" : "Komfort-Zelt");
-            statusBox.textContent = `${comfort} (Lvl ${lvl}). Heilung ${Math.floor(healPct)}%.`;
+            statusBox.textContent = `${tierInfo.title} (Lvl ${lvl}/${maxLvl}). Heilung ${Math.floor(healPct)}%${tierInfo.radCleanse > 0 ? ` · -${tierInfo.radCleanse} RAD-Wäscher` : ''}.`;
+        }
+
+        const modPanel = document.getElementById('camp-modules-panel');
+        if (modPanel) {
+            if (typeof window !== 'undefined' && window.CampModules && (!this.campMode || this.campMode === 'main')) {
+                const mods = window.CampModules.getModulesForLevel(lvl);
+                modPanel.classList.remove('hidden');
+                modPanel.innerHTML = `
+                    <div class="font-bold text-cyan-300 uppercase tracking-wider mb-1">🏕️ BASTION-MODULE (CAMP 2.0 · BIS LV ${maxLvl})</div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                        ${mods.map(m => `
+                            <div class="border px-2 py-1 rounded ${m.unlocked ? 'border-[#39ff14]/70 bg-green-950/30 text-green-200' : 'border-green-900/50 bg-black/50 text-green-600'}">
+                                <div class="font-bold">${m.icon} ${m.name} <span class="text-[10px]">(${m.unlocked ? 'AKTIV' : `ab Lv ${m.minLevel}`})</span></div>
+                                <div class="text-[11px] opacity-85">${m.desc}</div>
+                            </div>
+                        `).join('')}
+                    </div>
+                `;
+            } else {
+                modPanel.classList.add('hidden');
+            }
         }
 
         // upgradeCont reference already defined above
@@ -187,23 +215,27 @@ Object.assign(UI, {
             let upgradeDisabled = false;
             let btnClass = "pip-card border-yellow-500 text-yellow-400";
 
-            if(lvl >= 10) {
-                upgradeText = "LAGER MAXIMIERT";
-                upgradeSub = "Maximum erreicht (Level 10)";
+            if(lvl >= maxLvl) {
+                upgradeText = "BASTION MAXIMIERT";
+                upgradeSub = `Maximum erreicht (Level ${maxLvl})`;
                 upgradeDisabled = true;
                 btnClass = "pip-card border-green-500 text-[#39ff14]";
             } else {
                 const cost = Game.getCampUpgradeCost(lvl);
                 if(cost) {
+                    const nextMod = (typeof window !== 'undefined' && window.CampModules)
+                        ? window.CampModules.MODULE_DEFS.find(m => m.minLevel === lvl + 1)
+                        : null;
+                    const modHint = nextMod ? ` · Schaltet frei: ${nextMod.name}` : '';
                     // [FIX] Statt .find() (nur erster Stack) nutzen wir .reduce() um ALLE Stacks zu zählen
                     const count = Game.state.inventory.reduce((sum, i) => {
                         return (i.id === cost.id) ? sum + i.count : sum;
                     }, 0);
 
                     if(count >= cost.count) {
-                        upgradeSub = `Kosten: ${cost.count}x ${cost.name}`;
+                        upgradeSub = `Kosten: ${cost.count}x ${cost.name}${modHint}`;
                     } else {
-                        upgradeSub = `Fehlt: ${cost.count}x ${cost.name} (Besitz: ${count})`;
+                        upgradeSub = `Fehlt: ${cost.count}x ${cost.name} (Besitz: ${count})${modHint}`;
                         upgradeDisabled = true;
                         btnClass = "pip-card border-red-800 text-red-400";
                     }
@@ -251,6 +283,8 @@ Object.assign(UI, {
         if(mainActions) mainActions.classList.add('hidden');
         if(statusBox) statusBox.classList.add('hidden');
         if(upgradeCont) upgradeCont.classList.add('hidden');
+        const modPanel = document.getElementById('camp-modules-panel');
+        if(modPanel) modPanel.classList.add('hidden');
         this.syncCamp3dStage('storage', false);
 
         const liste = document.getElementById('camp-storage-list');

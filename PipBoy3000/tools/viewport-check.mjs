@@ -268,6 +268,42 @@ export async function runWebGL3dSmokeCheck(browser, baseUrl, errors) {
       errors.push(`[webgl-3d] JS-Fehler: ${pageErrors.join(' | ')}`);
     }
     console.log('✓ WebGL-3D-E2E (Sektorkarte, Weltkarte, V.A.T.S. bei DPR 2) geprüft');
+
+    // Mobile-Portrait 3D-Responsive-Prüfung (390x844, DPR 2)
+    await page.setViewportSize({width: 390, height: 844});
+    await page.evaluate(() => {
+      if (window.Combat) {
+        window.Combat.enemy = null;
+        window.Combat._isAttacking = false;
+      }
+      if (window.Game && window.Game.state) {
+        window.Game.state.enemy = null;
+        window.Game.state.inCombat = false;
+        window.Game.state.view = 'map';
+      }
+      if (window.UI && typeof window.UI.switchView === 'function') {
+        return window.UI.switchView('map');
+      }
+    });
+    await page.waitForSelector('#world3d-canvas', {timeout: 15000});
+    await page.waitForTimeout(250);
+    const mobile3d = await page.evaluate(() => {
+      const doc = document.documentElement;
+      const c = document.getElementById('world3d-canvas');
+      const r = c ? c.getBoundingClientRect() : null;
+      return {
+        overflow: doc.scrollWidth > doc.clientWidth + 2,
+        scrollW: doc.scrollWidth,
+        clientW: doc.clientWidth,
+        canvasW: r ? r.width : 0,
+        canvasH: r ? r.height : 0,
+        camBtnVisible: Boolean(document.getElementById('world3d-cam-btn'))
+      };
+    });
+    if (mobile3d.overflow) errors.push(`[webgl-3d-mobile] Horizontaler Überlauf: ${mobile3d.scrollW} > ${mobile3d.clientW}`);
+    if (mobile3d.canvasW < 100 || mobile3d.canvasH < 100) errors.push('[webgl-3d-mobile] #world3d-canvas auf Mobile ungültig');
+    if (!mobile3d.camBtnVisible) errors.push('[webgl-3d-mobile] #world3d-cam-btn auf Mobile unsichtbar');
+    console.log('✓ WebGL-3D-Mobile (390x844 DPR 2) geprüft');
   } finally {
     await context.close();
   }

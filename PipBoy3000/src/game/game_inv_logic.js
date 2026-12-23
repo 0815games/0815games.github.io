@@ -1314,9 +1314,10 @@ Object.assign(Game, {
         const roll = typeof opts.roll === 'number' ? opts.roll : Math.random();
         const burnt = roll < burnChance && !!(this.items && this.items.burnt_meat);
         const masterCraftLvl = typeof this.getPerkLevel === 'function' ? this.getPerkLevel('master_crafter') : 0;
+        const campCraftBonus = (!burnt && typeof window !== 'undefined' && window.CampModules && window.CampModules.getCampCraftBonus(this.state) > 0) ? 1 : 0;
         const bonusCount = (!burnt && masterCraftLvl > 0) ? masterCraftLvl : 0;
         const outId = burnt ? 'burnt_meat' : recipe.out;
-        const outCount = burnt ? 1 : ((recipe.count || 1) + bonusCount);
+        const outCount = burnt ? 1 : ((recipe.count || 1) + bonusCount + campCraftBonus);
 
         const limit = this.getStackLimit(outId);
         const frei = danach.filter(i => i.id === outId && this.istEinfacherStapel(i))

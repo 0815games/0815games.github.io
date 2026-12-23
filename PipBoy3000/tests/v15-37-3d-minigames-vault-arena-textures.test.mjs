@@ -14,7 +14,7 @@ test('v15.37 3D-Politur: Würfelaugen, Vault-101-Emblem, Warnschraffur, Walzen-S
   const paletteSrc = read('src/game/world3d/palette.js');
   const miniSrc = read('src/game/world3d/minigame_scenes.js');
   const diorSrc = read('src/game/world3d/scenes_diorama.js');
-  const engineSrc = read('src/game/world3d_engine.js');
+  const engineSrc = ['src/game/world3d_engine.js', 'src/game/world3d/overworld_stage.js', 'src/game/world3d/worldmap_holo.js', 'src/game/world3d/vats_stage.js', 'src/game/world3d/diorama_stage.js'].map(read).join('\n');
 
   for (const fn of ['createDicePipTexture', 'createVaultNumberTexture', 'createHazardStripeTexture', 'createDialScaleTexture']) {
     assert.match(paletteSrc, new RegExp(fn), `palette.js exportiert '${fn}'`);

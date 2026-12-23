@@ -1174,4 +1174,5 @@
             }
         }
     });
+    if (typeof window !== 'undefined') window.WikiRenderLoaded = true;
 })();

@@ -70,6 +70,8 @@ button { font: inherit; -webkit-tap-highlight-color: transparent; }
 .atlas-header-tools { display: flex; align-items: center; justify-self: end; gap: 12px; }
 .atlas-status { color: #a3a7ae; font-size: 8px; white-space: nowrap; }
 .atlas-status i { display: inline-block; width: 6px; height: 6px; margin-right: 7px; border-radius: 50%; background: #a8e6a2; box-shadow: 0 0 9px #a8e6a2; }
+.atlas-status.is-offline { color: #f6c453; }
+.atlas-status.is-offline i { background: #f6c453; box-shadow: 0 0 9px #f6c453; }
 .atlas-help-trigger {
   display: grid;
   width: 44px;

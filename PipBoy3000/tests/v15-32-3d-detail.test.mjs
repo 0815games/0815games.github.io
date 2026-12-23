@@ -12,7 +12,7 @@ const read = (rel) => readFileSync(join(ROOT, rel), 'utf8');
 
 test('v15.32 3D-Detailausbau: Straßenstreifen, Ausleger-Laternen, Brückengeländer, Ruinen-Bewehrung & Berggrate', () => {
   const paletteSrc = read('src/game/world3d/palette.js');
-  const engineSrc = read('src/game/world3d_engine.js');
+  const engineSrc = ['src/game/world3d_engine.js', 'src/game/world3d/overworld_stage.js', 'src/game/world3d/worldmap_holo.js', 'src/game/world3d/vats_stage.js', 'src/game/world3d/diorama_stage.js'].map(read).join('\n');
 
   for (const sym of ['roadStripe', 'bridgePost', 'bridgeRail', 'bridgePlank', 'ruinSlab', 'rebarRod', 'rockSpur', 'cattailHead']) {
     assert.match(paletteSrc, new RegExp(sym), `palette.js stellt Detail-Geometrie '${sym}' bereit`);

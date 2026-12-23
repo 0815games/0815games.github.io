@@ -2,7 +2,7 @@
 // Aufruf (aus PipBoy3000/):
 //   node tools/wiki-docs.mjs --write
 //   node tools/wiki-docs.mjs --check
-import {readFileSync, writeFileSync} from 'node:fs';
+import {existsSync, readFileSync, writeFileSync} from 'node:fs';
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {JSDOM} from 'jsdom';
@@ -18,6 +18,8 @@ function loadGameCatalog() {
   w.console = {log() {}, warn() {}, error() {}};
   w.fetch = () => Promise.resolve({ok: true, text: async () => '1'});
   w.eval(readFileSync(join(ROOT, 'app.js'), 'utf8'));
+  const wikiPath = join(ROOT, 'wiki.js');
+  if (existsSync(wikiPath)) w.eval(readFileSync(wikiPath, 'utf8'));
   const stats = w.WikiRegistry && typeof w.WikiRegistry.getStats === 'function'
     ? w.WikiRegistry.getStats()
     : null;

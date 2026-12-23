@@ -1,6 +1,6 @@
 {
   "name": "pipboy3000",
-  "version": "15.55",
+  "version": "15.60",
   "private": true,
   "description": "Pip-Boy 3003 - Ödland-RPG im Browser",
   "type": "module",
@@ -11,7 +11,7 @@
     "build": "node build.mjs",
     "build:check": "node build.mjs --check",
     "test": "node tools/test-suite.mjs",
-    "test:balance": "node --test --test-force-exit tests/balance.test.mjs",
+    "test:balance": "node --test tests/balance.test.mjs",
     "verify": "npm run build:check && npm test",
     "patch": "node tools/patch.mjs check",
     "patch:suite": "node tools/patch.mjs check --suite",

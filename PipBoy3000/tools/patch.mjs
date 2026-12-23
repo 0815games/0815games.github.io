@@ -105,7 +105,7 @@ const SCHREIB_DATEIEN = new Set([
 
 // Erzeugt oder Protokoll. Wird beim Bump uebersprungen.
 const ERZEUGT = new Set([
-  'app.js', 'admin.js', 'patch_notes_archive.js', 'app.css', 'style.css', 'index.html', 'admin.html',
+  'app.js', 'admin.js', 'patch_notes_archive.js', 'wiki.js', 'world3d.js', 'app.css', 'style.css', 'index.html', 'admin.html',
   'build.json', 'Version', 'sw.js', 'docs/BALANCING.md', 'docs/README.md',
   'firebase/rules-test/package-lock.json'
 ]);
@@ -464,7 +464,7 @@ export async function runPatchCheck({root = GAME_ROOT, suite = false} = {}) {
   let testsOk = true;
   if (suite) {
     try {
-      const out = execFileSync('node', ['--test', '--test-force-exit', ...CONTRACT_TESTS.flatMap(name => [`tests/${name}.test.mjs`])], {
+      const out = execFileSync('node', ['--test', ...CONTRACT_TESTS.flatMap(name => [`tests/${name}.test.mjs`])], {
         cwd: root, encoding: 'utf8', env: {...process.env, NODE_TEST_CONTEXT: undefined}
       });
       const pass = /# pass (\d+)/.exec(out);

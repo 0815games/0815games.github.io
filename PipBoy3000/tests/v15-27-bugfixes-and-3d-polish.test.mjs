@@ -25,7 +25,7 @@ function bootGameDom() {
 
 test('v15.27 Bugfix #1 & #6 (3D): ResizeObserver, rAF-Resize, Vorschau-FOV & Podest-Groesse', () => {
   const bridge = read('src/game/world3d_bridge.js');
-  const engine = read('src/game/world3d_engine.js');
+  const engine = ['src/game/world3d_engine.js', 'src/game/world3d/overworld_stage.js', 'src/game/world3d/worldmap_holo.js', 'src/game/world3d/vats_stage.js', 'src/game/world3d/diorama_stage.js'].map(read).join('\n');
   const diorama = read('src/game/world3d/scenes_diorama.js');
   const preview = read('src/game/world3d/preview_models.js');
 

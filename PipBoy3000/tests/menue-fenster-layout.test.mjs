@@ -56,7 +56,10 @@ before(async () => {
 });
 
 after(async () => {
-  if (server) await new Promise(resolve => server.close(resolve));
+  if (server) {
+    if (typeof server.closeAllConnections === 'function') server.closeAllConnections();
+    await new Promise(resolve => server.close(resolve));
+  }
 });
 
 async function starteEchteOberflaeche({imSpiel = true} = {}) {
@@ -161,6 +164,9 @@ async function starteEchteOberflaeche({imSpiel = true} = {}) {
   }
 
   const schliesse = async () => {
+    if (window.UI && typeof window.UI.stoppeHintergrundTimer === 'function') {
+      window.UI.stoppeHintergrundTimer();
+    }
     if (window.UI && window.UI.updateUI && typeof window.UI.updateUI.stop === 'function') {
       window.UI.updateUI.stop();
     }

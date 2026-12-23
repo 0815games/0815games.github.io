@@ -84,7 +84,63 @@ if (typeof Game !== 'undefined' && !Game.trackQuest) {
 
 Object.assign(UI, {
 
-    // renderWiki wurde nach src/wiki/ (wiki_registry.js, wiki_manual.js, wiki_render.js) ausgelagert.
+    // Lazy-Loader für den ausgelagerten Wiki-Chunk (wiki.js = wiki_registry + wiki_manual + wiki_render)
+    loadWikiChunk: function() {
+        if (typeof window !== 'undefined' && window.WikiRenderLoaded && window.WikiRegistry) {
+            return Promise.resolve(true);
+        }
+        if (typeof window !== 'undefined' && window._wikiChunkPromise) {
+            return window._wikiChunkPromise;
+        }
+        if (typeof document === 'undefined' || !document.head) {
+            return Promise.resolve(false);
+        }
+        const build = (document.querySelector('meta[name="pipboy-build"]') || {}).content || '';
+        const src = 'wiki.js' + (build ? '?v=' + encodeURIComponent(build) : '');
+        const promise = new Promise((resolve) => {
+            const s = document.createElement('script');
+            s.src = src;
+            s.async = true;
+            let settled = false;
+            const finish = (ok) => {
+                if (settled) return;
+                settled = true;
+                clearTimeout(timer);
+                if (!ok) {
+                    try { s.remove(); } catch (_) {}
+                    if (typeof window !== 'undefined') window._wikiChunkPromise = null;
+                }
+                resolve(ok);
+            };
+            const timer = setTimeout(() => finish(false), 15000);
+            s.onload = () => finish(Boolean(typeof window !== 'undefined' && window.WikiRenderLoaded));
+            s.onerror = () => finish(false);
+            document.head.appendChild(s);
+        });
+        if (typeof window !== 'undefined') window._wikiChunkPromise = promise;
+        return promise;
+    },
+
+    renderWiki: function(category = 'manual', options = {}) {
+        if (typeof window !== 'undefined' && window.WikiRenderLoaded && window.WikiRegistry) {
+            return false;
+        }
+        const content = document.getElementById('wiki-content');
+        if (content) {
+            content.innerHTML = '<div class="p-4 text-center text-[#39ff14] font-mono text-sm animate-pulse">LADE ÖDLAND-HANDBUCH…</div>';
+        }
+        return this.loadWikiChunk().then((ok) => {
+            if (ok && typeof window !== 'undefined' && window.WikiRenderLoaded && typeof UI.renderWiki === 'function') {
+                return UI.renderWiki(category, options);
+            }
+            if (content) {
+                content.innerHTML = '<div class="p-4 text-center text-red-400 font-mono text-sm">Handbuch-Modul konnte nicht geladen werden.</div>';
+            }
+            return false;
+        });
+    },
+
+    // renderWiki wird bei Bedarf dynamisch aus wiki.js (src/wiki/) nachgeladen.
     starteTutorialAusWiki: async function() {
         const spielstand = Game.state;
         await UI.switchView('map');

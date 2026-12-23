@@ -563,12 +563,25 @@ Object.assign(UI, {
             debuffsBar.innerHTML = tags.join('');
         }
         const telegraphBar = document.getElementById('vats-boss-telegraph');
+        if (typeof Combat !== 'undefined' && Combat.bodyParts && window.BossTelegraph && typeof window.BossTelegraph.syncChargeWeakPart === 'function') {
+            window.BossTelegraph.syncChargeWeakPart(enemy, Combat.bodyParts);
+            if (Number.isInteger(Combat.selectedPart)) {
+                Combat.selectedPart = Math.max(0, Math.min(Combat.bodyParts.length - 1, Combat.selectedPart));
+            }
+        }
         if (telegraphBar) {
             const tg = enemy && enemy._bossTelegraph;
             if (tg) {
-                telegraphBar.innerHTML = `<div class="border-2 border-red-500 bg-red-950/80 px-2.5 py-1.5 text-xs sm:text-sm md:text-base font-mono text-amber-200 animate-pulse shadow-[0_0_12px_rgba(239,68,68,0.4)]">
-                    <div class="font-bold text-red-200">⚠️ ${tg.icon} ${tg.title} (${tg.mult}× DMG nächster Zug!)</div>
-                    <div class="text-xs sm:text-sm text-cyan-200">🛡️ ${tg.counterHint}</div>
+                const phaseTag = enemy.isBoss ? ` · PHASE ${tg.phase || enemy._bossPhase || 1}/3` : '';
+                const aoeTag = tg.isAoe ? `<span class="ml-1.5 px-1.5 py-0.5 bg-red-800/90 border border-amber-400 text-amber-200 text-xs font-bold">AoE-WARNZONE</span>` : '';
+                const evadeDisabled = (typeof Combat !== 'undefined' && (Combat.ended || Combat.turn !== 'player')) ? 'disabled' : '';
+                const evadeBtn = `<button type="button" id="btn-combat-evade" ${evadeDisabled} onclick="if(typeof Combat!=='undefined') Combat.evadeTelegraph()" class="px-2.5 py-1 text-xs sm:text-sm font-mono font-bold border-2 border-cyan-400 bg-cyan-950/85 text-cyan-200 hover:bg-cyan-900 shrink-0 rounded-sm">💨 AUSWEICHEN (-75%)</button>`;
+                telegraphBar.innerHTML = `<div class="border-2 border-red-500 bg-red-950/85 px-2.5 py-1.5 text-xs sm:text-sm md:text-base font-mono text-amber-200 animate-pulse shadow-[0_0_12px_rgba(239,68,68,0.4)] flex flex-wrap items-center justify-between gap-2">
+                    <div class="min-w-0 flex-1">
+                        <div class="font-bold text-red-200">⚠️ ${tg.icon} ${tg.isAoe && tg.aoeLabel ? tg.aoeLabel : tg.title} (${tg.mult}× DMG!)${phaseTag}${aoeTag}</div>
+                        <div class="text-xs sm:text-sm text-cyan-200">🛡️ ${tg.counterHint}</div>
+                    </div>
+                    ${evadeBtn}
                 </div>`;
             } else {
                 telegraphBar.innerHTML = '';

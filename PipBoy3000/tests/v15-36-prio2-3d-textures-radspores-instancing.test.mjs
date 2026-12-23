@@ -14,7 +14,7 @@ test('v15.36 Prio-2: Prozedurale CanvasTexture-Pipeline, Terminal-CRT & instanzi
   const paletteSrc = read('src/game/world3d/palette.js');
   const miniSrc = read('src/game/world3d/minigame_scenes.js');
   const prevSrc = read('src/game/world3d/preview_models.js');
-  const engineSrc = read('src/game/world3d_engine.js');
+  const engineSrc = ['src/game/world3d_engine.js', 'src/game/world3d/overworld_stage.js', 'src/game/world3d/worldmap_holo.js', 'src/game/world3d/vats_stage.js', 'src/game/world3d/diorama_stage.js'].map(read).join('\n');
 
   assert.match(paletteSrc, /createProceduralTexture/, 'palette.js stellt JSDOM-sicheren CanvasTexture-Helper bereit');
   assert.match(paletteSrc, /createTerminalCrtTexture/, 'palette.js stellt CRT-Scanline-Textur bereit');

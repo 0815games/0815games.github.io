@@ -48,7 +48,7 @@ test('v15.31 3D-POI-Wahrzeichen, DoorSecurity-Statuslampen & Sektor-Rand-Wegweis
   const { Game, DoorSecurity, ExploredCodec } = window;
   window.eval(readFileSync(WORLD3D_PATH, 'utf8'));
   const engine = window.World3DEngine;
-  const engineSrc = read('src/game/world3d_engine.js');
+  const engineSrc = ['src/game/world3d_engine.js', 'src/game/world3d/overworld_stage.js', 'src/game/world3d/worldmap_holo.js', 'src/game/world3d/vats_stage.js', 'src/game/world3d/diorama_stage.js'].map(read).join('\n');
 
   assert.match(engineSrc, /doorLocked\('market'\)/, 'Supermarkt S spiegelt DoorSecurity-Status in 3D');
   assert.match(engineSrc, /doorLocked\('military'\)/, 'Militärbunker A spiegelt DoorSecurity-Status in 3D');
@@ -103,7 +103,7 @@ test('v15.31 3D-Laufspuren nach Biom/Untergrund, Alarm-Ausrufezeichen & 2D-Wasse
   const { Game, ExploredCodec } = window;
   window.eval(readFileSync(WORLD3D_PATH, 'utf8'));
   const engine = window.World3DEngine;
-  const engineSrc = read('src/game/world3d_engine.js');
+  const engineSrc = ['src/game/world3d_engine.js', 'src/game/world3d/overworld_stage.js', 'src/game/world3d/worldmap_holo.js', 'src/game/world3d/vats_stage.js', 'src/game/world3d/diorama_stage.js'].map(read).join('\n');
 
   assert.match(engineSrc, /alertBadge/, '3D-Kreaturen erhalten ein Alarm-Ausrufezeichen-Badge');
   assert.match(engineSrc, /darkMask\s*=\s*!isDungeon\s*&&\s*this\._lastDarkness\s*>\s*0\.35/, 'Nachtdunkelheit maskiert unentdeckte Monster-Pips außerhalb des Lichtkegels');

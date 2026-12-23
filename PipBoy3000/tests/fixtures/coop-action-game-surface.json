@@ -156,6 +156,7 @@
     "calculateHitChance",
     "confirmSelection",
     "enemyTurn",
+    "evadeTelegraph",
     "flee",
     "getSafeWeapon",
     "getWeaponStats",
