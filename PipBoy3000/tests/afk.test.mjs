@@ -5,7 +5,7 @@
 // dass jetzt erst gefragt wird - und dass aus dem Fenster heraus weder die
 // Uhr weiterlaeuft noch ein zweites Fenster entsteht.
 
-import {test} from 'node:test';
+import {test, afterEach} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {join, dirname} from 'node:path';
@@ -14,6 +14,15 @@ import {JSDOM} from 'jsdom';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (...p) => readFileSync(join(ROOT, ...p), 'utf8');
+const openDoms = [];
+
+afterEach(() => {
+  while (openDoms.length) {
+    const dom = openDoms.pop();
+    try { dom.window.eval('if (typeof AFK !== "undefined" && AFK.stopp) AFK.stopp();'); } catch {}
+    try { dom.window.close(); } catch {}
+  }
+});
 
 // ui_afk.js ist eine Browsermoduldatei ohne Export. Wie bei der Navigation
 // laeuft sie im jsdom-Fenster - auf dem Code, der ausgeliefert wird.
@@ -21,6 +30,7 @@ function mitAfk({imSpiel = true} = {}) {
   const dom = new JSDOM(`<!DOCTYPE html><html><body>
       <div id="login-screen"${imSpiel ? ' style="display:none"' : ''}></div>
     </body></html>`, {url: 'https://example.test/', runScripts: 'outside-only', pretendToBeVisual: true});
+  openDoms.push(dom);
   const w = dom.window;
   w.eval(`var Network = { myId: ${imSpiel ? "'spieler'" : 'null'} };
           var Game = { state: ${imSpiel ? "{ view: 'map', inDialog: false }" : 'null'} };

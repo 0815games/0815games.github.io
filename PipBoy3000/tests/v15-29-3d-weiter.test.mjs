@@ -49,7 +49,7 @@ test('v15.29 3D-Sektor-Kreaturen: alle 19 Archetypen, Gelenk-Animationen & Boss-
 });
 
 test('v15.29 3D-Sektor-Karten-Politur, Kreaturenausrichtung & Bein-/Arm-Animation in world3d_engine.js', () => {
-  const engine = read('src/game/world3d_engine.js');
+  const engine = ['src/game/world3d_engine.js', 'src/game/world3d/overworld_stage.js', 'src/game/world3d/worldmap_holo.js', 'src/game/world3d/vats_stage.js', 'src/game/world3d/diorama_stage.js'].map(read).join('\n');
 
   // Vollständige POI-Hover-Farben inkl. Z, G, H, X, !, v, E, D (orange) und M (rot)
   for (const ch of ['Z', 'G', 'H', 'X', '!', 'v', 'E']) {
@@ -66,7 +66,7 @@ test('v15.29 3D-Sektor-Karten-Politur, Kreaturenausrichtung & Bein-/Arm-Animatio
 });
 
 test('v15.29 3D-Boss-Telegraph-Aura & Begleiter-Nachsetzen im 3D-Duell', () => {
-  const engine = read('src/game/world3d_engine.js');
+  const engine = ['src/game/world3d_engine.js', 'src/game/world3d/overworld_stage.js', 'src/game/world3d/worldmap_holo.js', 'src/game/world3d/vats_stage.js', 'src/game/world3d/diorama_stage.js'].map(read).join('\n');
   const bridge = read('src/game/world3d_bridge.js');
   const combat = read('src/game/game_combat.js');
 
@@ -80,7 +80,7 @@ test('v15.29 3D-Boss-Telegraph-Aura & Begleiter-Nachsetzen im 3D-Duell', () => {
 
 test('v15.29 Taktile 3D-Minispiele: Bombenentschärfung (defusal) & Schlösserknacken (lockpicking) per Klick', () => {
   const mgScenes = read('src/game/world3d/minigame_scenes.js');
-  const engine = read('src/game/world3d_engine.js');
+  const engine = ['src/game/world3d_engine.js', 'src/game/world3d/overworld_stage.js', 'src/game/world3d/worldmap_holo.js', 'src/game/world3d/vats_stage.js', 'src/game/world3d/diorama_stage.js'].map(read).join('\n');
 
   assert.match(mgScenes, /mgAction\s*=\s*\{\s*type:\s*'defusal'/, '3D-Bombe und Kabel tragen mgAction für defusal');
   assert.match(mgScenes, /mgAction\s*=\s*\{\s*type:\s*'lockpicking',\s*action:\s*'test'/, '3D-Schlosszylinder/Treiber tragen mgAction für testLock');

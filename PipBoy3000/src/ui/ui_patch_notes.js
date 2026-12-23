@@ -32,6 +32,15 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.56',
+    datum: '2026-11-24',
+    title: 'Monat 1 Abschluss · 3D-Stage-Splitting & deterministische Test-Suite ohne Force-Exit',
+    punkte: [
+      'Modulare Entflechtung der 3D-Engine (`src/game/world3d_engine.js` -> `src/game/world3d/`): Die `376 KB` große Monolith-Datei wurde in vier fokussierte Bühnenmodule (`overworld_stage.js` für Sektor-Terrain/Wetter/Navigation, `worldmap_holo.js` für das 3D-Weltkarten-Hologramm, `vats_stage.js` für die V.A.T.S.-/Duell-Kamera samt Treffer-FX und `diorama_stage.js` für Lager, Städte, Vault-Tor & Item-Vorschauen) aufgeteilt; `world3d_engine.js` bleibt als schlanke `15 KB`-Controller-Fassade vollständig kompatibel.',
+      'Sauberes Timer-Cleanup & Test-Stabilisierung (`src/ui/ui_core.js`, `src/game/game_map.js`, `tools/test-suite.mjs`, `tools/patch.mjs`, `package.json`): `UI.init()` verwaltet Hintergrund-Timer über `_uiUpdateTimer` und `UI.stoppeHintergrundTimer()` (inkl. `pagehide`/`unload`-Cleanup), JSDOM-Tests und HTTP-Testserver schließen offene Sockets & Fenster deterministisch, und `--test-force-exit` wurde aus allen Test-Runnern entfernt.'
+    ]
+  },
+  {
     version: '15.55',
     datum: '2026-11-24',
     title: 'Bugfix: 3D-Startrender-Schleife bei ausgeblendetem 2D-Canvas, Kamera-Snap & Radar-Ecken',
@@ -485,7 +494,7 @@ window.GameData.RELEASED_PATCHES = [
     punkte: [
       'Kein Schwarzbild mehr nach Kampf-Reload (`src/game/game_core.js`, `src/ui/ui_render_core.js`, `src/game/game_combat.js`): Lädt ein Spielstand mit aktivem Kampf (`view === \'combat\'` und lebendem Gegner), stellt `Game.init()` den Kampf direkt im `#view-container` wieder her statt in `UI.isCombatLocked(\'map\')` hängen zu bleiben; defekte Kampfstände ohne Gegner oder bei gescheitertem Template-Load fallen sauber auf die Karte zurück.',
       'Leer-Container-Schutz in `UI.switchView` & Abbruch-Cleanup in `Combat.start`: Blockiert ein laufender Kampf den Wechsel zu einer anderen Ansicht bei leerem `#view-container`, wird automatisch die Kampf-Ansicht nachgeladen; schlägt der Kampf-Template-Aufruf fehl, wird der Kampf-Lock wieder zurückgesetzt.',
-      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.55`, `app.css?v=15.55`, `app.js?v=15.55` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
+      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.56`, `app.css?v=15.56`, `app.js?v=15.56` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
     ]
   },
   {

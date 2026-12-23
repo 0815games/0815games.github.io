@@ -77,7 +77,7 @@ describe('v15.53 · 3D-Kompass, Sektor-Welt-Events & Organisches Lager-/Fackelli
     });
 
     it('world3d_engine.js bindet #world3d-compass-btn, resetSectorNorth & aktive Sektor-Welt-Events ein', () => {
-        const engineSrc = fs.readFileSync(path.join(PIPBOY_ROOT, 'src/game/world3d_engine.js'), 'utf8');
+        const engineSrc = ['src/game/world3d_engine.js', 'src/game/world3d/overworld_stage.js', 'src/game/world3d/worldmap_holo.js', 'src/game/world3d/vats_stage.js', 'src/game/world3d/diorama_stage.js'].map(p => fs.readFileSync(path.join(PIPBOY_ROOT, p), 'utf8')).join('\n');
         assert.match(engineSrc, /id\s*=\s*'world3d-compass-btn'/);
         assert.match(engineSrc, /resetSectorNorth\s*\(\)/);
         assert.match(engineSrc, /_syncCompassHud\s*\(game\)/);

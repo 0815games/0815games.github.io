@@ -2069,6 +2069,13 @@ window.NpcDeparture = {
         }
     },
 
+    stop: function() {
+        if (this._timer) {
+            clearInterval(this._timer);
+            this._timer = null;
+        }
+    },
+
     stepAll: function() {
         if (window.CoopWalkActionGuard?.isBlocked()) return 0;
         if (typeof Game === 'undefined' || !Game.state || !Array.isArray(Game.state._departingNPCs)) return 0;

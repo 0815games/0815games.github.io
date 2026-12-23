@@ -12,7 +12,7 @@ const read = (rel) => readFileSync(join(ROOT, rel), 'utf8');
 
 test('v15.34 3D-Detailausbau: Leitpfosten, Seerosen, Ruinen-Fenster, Funk-Schaltkasten & Versteck-Spaten', () => {
   const paletteSrc = read('src/game/world3d/palette.js');
-  const engineSrc = read('src/game/world3d_engine.js');
+  const engineSrc = ['src/game/world3d_engine.js', 'src/game/world3d/overworld_stage.js', 'src/game/world3d/worldmap_holo.js', 'src/game/world3d/vats_stage.js', 'src/game/world3d/diorama_stage.js'].map(read).join('\n');
 
   for (const sym of ['milestone', 'lilyPad', 'ruinWindow']) {
     assert.match(paletteSrc, new RegExp(sym), `palette.js enthält Shared-Asset '${sym}'`);

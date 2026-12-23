@@ -68,7 +68,7 @@ test('v15.38 Lebendige Begleiter & Wanderer: Animations-Handles & Sektor-Trackin
   assert.ok(wanderer.userData.armL && wanderer.userData.armR && wanderer.userData.head && wanderer.userData.lantern,
     'Wanderer exponiert Arme, Kopf & Laterne für Idle-Animation');
 
-  const engineSrc = read('src/game/world3d_engine.js');
+  const engineSrc = ['src/game/world3d_engine.js', 'src/game/world3d/overworld_stage.js', 'src/game/world3d/worldmap_holo.js', 'src/game/world3d/vats_stage.js', 'src/game/world3d/diorama_stage.js'].map(read).join('\n');
   assert.match(engineSrc, /this\.entityCache\.wanderers\.push/, 'Wanderer werden im entityCache registriert');
   assert.match(engineSrc, /h\.northBeacon/, '3D-Weltkarte exponiert pulsierenden Nord-Kompass-Marker');
 });

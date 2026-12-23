@@ -201,7 +201,7 @@ test('v15.22: 3D-V.A.T.S.-Gegnermodelle sind für alle Archetypen hochdetaillier
   const engine = window.World3DEngine;
 
   // Quellcode-Check: alle 3 WebGLRenderer haben preserveDrawingBuffer: true & keine PCFSoftShadowMap mehr
-  const src3d = readFileSync(join(ROOT, 'src/game/world3d_engine.js'), 'utf8');
+  const src3d = ['src/game/world3d_engine.js', 'src/game/world3d/overworld_stage.js', 'src/game/world3d/worldmap_holo.js', 'src/game/world3d/vats_stage.js', 'src/game/world3d/diorama_stage.js'].map(p => readFileSync(join(ROOT, p), 'utf8')).join('\n');
   assert.doesNotMatch(src3d, /PCFSoftShadowMap/, 'PCFSoftShadowMap darf nirgends mehr verwendet werden (Three.js-Warnung)');
   const preserveMatches = src3d.match(/preserveDrawingBuffer:\s*true/g) || [];
   assert.equal(preserveMatches.length, 3, 'Alle 3 WebGLRenderer (Sektor, Weltkarte, V.A.T.S.) müssen preserveDrawingBuffer: true setzen');

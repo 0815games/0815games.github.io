@@ -18,6 +18,16 @@ export function resolveLodRadii(tier) {
     return LOD_RADII_BY_TIER.medium;
 }
 
+export function disposeRendererWithContextLoss(renderer) {
+    if (!renderer) return;
+    try {
+        if (typeof renderer.forceContextLoss === 'function') renderer.forceContextLoss();
+    } catch (_) {}
+    try {
+        if (typeof renderer.dispose === 'function') renderer.dispose();
+    } catch (_) {}
+}
+
 const TIER_ORDER = ['low', 'medium', 'high'];
 
 export class PerfQualityMonitor {

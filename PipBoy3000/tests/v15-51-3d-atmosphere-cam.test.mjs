@@ -137,7 +137,7 @@ test('v15.51 World3DEngine: #world3d-cam-btn, Camp-Schutzkuppel & Weltkarten-Hol
     assert.equal(eng.orbit.yaw, 0.55);
 
     // Camp-Schutzkuppel & Sektor-Event-Logik im Engine-Bundle verankert
-    const engineSrc = readFileSync(join(ROOT, 'src/game/world3d_engine.js'), 'utf8');
+    const engineSrc = ['src/game/world3d_engine.js', 'src/game/world3d/overworld_stage.js', 'src/game/world3d/worldmap_holo.js', 'src/game/world3d/vats_stage.js', 'src/game/world3d/diorama_stage.js'].map(p => readFileSync(join(ROOT, p), 'utf8')).join('\n');
     assert.match(engineSrc, /id\s*=\s*'world3d-cam-btn'/, '#world3d-cam-btn wird auf #world3d-stage gerendert');
     assert.match(engineSrc, /_campDomeMesh/, 'Lager-Perimeter-Schutzkuppel wird gebaut');
     assert.match(engineSrc, /stepWeatherLightning/, 'Gewitter-/Radsturm-Blitze in _updateAtmosphere angebunden');

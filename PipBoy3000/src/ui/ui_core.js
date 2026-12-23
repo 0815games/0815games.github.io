@@ -577,10 +577,43 @@ const UI = {
                 if (!document.hidden && this.update) this.update(true);
             });
         }
-        setInterval(() => {
+        if (this._uiUpdateTimer) {
+            clearInterval(this._uiUpdateTimer);
+            this._uiUpdateTimer = null;
+        }
+        this._uiUpdateTimer = setInterval(() => {
             if (typeof document !== 'undefined' && document.hidden) return;
             if (this.update) this.update();
         }, 1000);
+        if (typeof this._uiUpdateTimer?.unref === 'function') this._uiUpdateTimer.unref();
+        if (!this._unloadCleanupBound && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+            this._unloadCleanupBound = true;
+            const cleanup = () => {
+                if (typeof this.stoppeHintergrundTimer === 'function') this.stoppeHintergrundTimer();
+            };
+            window.addEventListener('pagehide', cleanup);
+            window.addEventListener('unload', cleanup);
+        }
+    },
+
+    stoppeHintergrundTimer: function() {
+        if (this._uiUpdateTimer) {
+            clearInterval(this._uiUpdateTimer);
+            this._uiUpdateTimer = null;
+        }
+        if (this._questTrackerTimer) {
+            clearTimeout(this._questTrackerTimer);
+            this._questTrackerTimer = null;
+        }
+        if (this.updateUI && typeof this.updateUI.stop === 'function') {
+            this.updateUI.stop();
+        }
+        if (typeof this.stoppeAfkSchutz === 'function') {
+            this.stoppeAfkSchutz();
+        }
+        if (typeof Game !== 'undefined' && Game.departingNPCs && typeof Game.departingNPCs.stop === 'function') {
+            Game.departingNPCs.stop();
+        }
     },
 
     isMobile: function() {

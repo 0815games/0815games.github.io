@@ -101,7 +101,7 @@ test('v15.30 3D-Vertex-Terrain, Atmosphäre & 3D-Taschenlampen-Lichtkegel-Richtu
   const { Game, ExploredCodec } = window;
   window.eval(readFileSync(WORLD3D_PATH, 'utf8'));
   const engine = window.World3DEngine;
-  const engineSrc = read('src/game/world3d_engine.js');
+  const engineSrc = ['src/game/world3d_engine.js', 'src/game/world3d/overworld_stage.js', 'src/game/world3d/worldmap_holo.js', 'src/game/world3d/vats_stage.js', 'src/game/world3d/diorama_stage.js'].map(read).join('\n');
   const paletteSrc = read('src/game/world3d/palette.js');
 
   assert.match(paletteSrc, /deadTrunk/, '3D-Palette stellt verdorrte Baumgerippe bereit');

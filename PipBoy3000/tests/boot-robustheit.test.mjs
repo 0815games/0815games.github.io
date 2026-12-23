@@ -10,7 +10,7 @@
 //      keinen Weg ins Spiel.
 //   3. Schlug der Versionsabruf fehl, wurde `scriptsLoaded` nie gesetzt: der
 //      Boot wartete endlos und zeigte nie den Login.
-import {test, before} from 'node:test';
+import {test, before, after} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync, existsSync} from 'node:fs';
 import {join, dirname} from 'node:path';
@@ -79,6 +79,14 @@ let ohneVersion, mitVersion;
 before(async () => {
   ohneVersion = await booteSeite({fetchFehler: true});
   mitVersion = await booteSeite({fetchFehler: false});
+});
+
+after(() => {
+  for (const inst of [ohneVersion, mitVersion]) {
+    if (!inst) continue;
+    try { inst.window?.UI?.stoppeHintergrundTimer?.(); } catch {}
+    try { inst.dom?.window?.close(); } catch {}
+  }
 });
 
 test('der Login wird auch gezeigt, wenn der Versionsabruf scheitert', () => {

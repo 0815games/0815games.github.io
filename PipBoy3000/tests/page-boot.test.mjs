@@ -5,7 +5,7 @@
 // jsdom ersetzt keinen echten Browser (kein Layout, kein Canvas-Rendering),
 // deckt aber genau den Teil ab, der beim Umbau kaputtgehen konnte: Skript
 // laden, Version holen, Boot-Sequenz durchlaufen, UI initialisieren.
-import {test} from 'node:test';
+import {test, after} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync, existsSync} from 'node:fs';
 import {join, dirname} from 'node:path';
@@ -43,6 +43,11 @@ function bootPage() {
 
 const {dom, errors} = bootPage();
 const {window} = dom;
+
+after(() => {
+  try { window?.UI?.stoppeHintergrundTimer?.(); } catch {}
+  try { dom.window.close(); } catch {}
+});
 
 // Unter Last kann die Boot-Sequenz länger als eine feste Wartezeit brauchen.
 // Auf den tatsächlich sichtbaren Login warten, aber nicht unbegrenzt.

@@ -117,6 +117,10 @@ export const WORLD3D_ORDER = [
   'src/game/world3d/minigame_scenes.js',
   'src/game/world3d/vats_models.js',
   'src/game/world3d/stage_runners.js',
+  'src/game/world3d/overworld_stage.js',
+  'src/game/world3d/worldmap_holo.js',
+  'src/game/world3d/vats_stage.js',
+  'src/game/world3d/diorama_stage.js',
   'src/game/world3d_engine.js'
 ];
 

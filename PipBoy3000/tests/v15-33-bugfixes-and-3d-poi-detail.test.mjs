@@ -12,7 +12,7 @@ const read = (rel) => readFileSync(join(ROOT, rel), 'utf8');
 
 test('v15.33 Bugfix 1: 3D-Live-Screenshot filtert relative CSS-URLs & blendet 2D-#game-canvas hinter #world3d-canvas aus', async () => {
   const bugSrc = read('src/ui/ui_bug_report.js');
-  const engineSrc = read('src/game/world3d_engine.js');
+  const engineSrc = ['src/game/world3d_engine.js', 'src/game/world3d/overworld_stage.js', 'src/game/world3d/worldmap_holo.js', 'src/game/world3d/vats_stage.js', 'src/game/world3d/diorama_stage.js'].map(read).join('\n');
 
   assert.ok(bugSrc.includes("?!['\"]?data:"), 'collectSameOriginCss überspringt alle nicht-data: url(...) Regeln für Safari-foreignObject');
   assert.match(bugSrc, /world3d-canvas/, 'collectVisibleCanvases erkennt #world3d-canvas und unterdrückt #game-canvas');
@@ -117,7 +117,7 @@ test('v15.33 Bugfix 3 & 4: Keine schwebenden Himmel-Inseln; Wasser (~) unpassier
   const { Game, UI, ExploredCodec } = window;
   window.eval(readFileSync(WORLD3D_PATH, 'utf8'));
   const engine = window.World3DEngine;
-  const engineSrc = read('src/game/world3d_engine.js');
+  const engineSrc = ['src/game/world3d_engine.js', 'src/game/world3d/overworld_stage.js', 'src/game/world3d/worldmap_holo.js', 'src/game/world3d/vats_stage.js', 'src/game/world3d/diorama_stage.js'].map(read).join('\n');
 
   assert.doesNotMatch(engineSrc, /const islets\s*=/, 'Schwebende Deko-Inseln (islets) wurden entfernt');
 
