@@ -2279,10 +2279,20 @@ Object.assign(Game, {
     },
 
     draw: function() { 
-        if(!this.ctx || !this.cacheCanvas) return; 
         if(!this.state || !this.state.currentMap) return;
         
-        const ctx = this.ctx; const cvs = ctx.canvas; const time = Date.now();
+        const time = Date.now();
+        const visualPos = _syncPlayerVisual(this, time);
+
+        if (typeof window !== 'undefined' && window.World3D && window.World3D.isActive()) {
+            const wStatus3d = (typeof window.WorldWeather !== 'undefined') ? window.WorldWeather.getStatus(this.state, time) : null;
+            const cycle3d = 10 * 60 * 1000;
+            const phase3d = wStatus3d ? wStatus3d.phase : (((time + 60000) % cycle3d) / cycle3d);
+            if (window.World3D.sync(this, visualPos, phase3d, wStatus3d)) return;
+        }
+
+        if(!this.ctx || !this.cacheCanvas) return; 
+        const ctx = this.ctx; const cvs = ctx.canvas;
         if (cvs.clientWidth === 0) return;
         const viewW = cvs.clientWidth; const viewH = cvs.clientHeight;
         const dtMs = _lastRenderMs ? Math.min(80, Math.max(4, time - _lastRenderMs)) : 16.6667;
@@ -2292,7 +2302,6 @@ Object.assign(Game, {
         const zoom = _getMapZoom();
         const effW = viewW / zoom;
         const effH = viewH / zoom;
-        const visualPos = _syncPlayerVisual(this, time);
         const pxInt = Math.floor(Number(this.state.player.x) || 0);
         const pyInt = Math.floor(Number(this.state.player.y) || 0);
         
@@ -2312,13 +2321,6 @@ Object.assign(Game, {
         this.camera.y += (clampedCamY - this.camera.y) * lerp;
         if (Math.abs(clampedCamX - this.camera.x) < 0.2) this.camera.x = clampedCamX;
         if (Math.abs(clampedCamY - this.camera.y) < 0.2) this.camera.y = clampedCamY;
-
-        if (typeof window !== 'undefined' && window.World3D && window.World3D.isActive()) {
-            const wStatus3d = (typeof window.WorldWeather !== 'undefined') ? window.WorldWeather.getStatus(this.state, time) : null;
-            const cycle3d = 10 * 60 * 1000;
-            const phase3d = wStatus3d ? wStatus3d.phase : (((time + 60000) % cycle3d) / cycle3d);
-            if (window.World3D.sync(this, visualPos, phase3d, wStatus3d)) return;
-        }
         
         ctx.fillStyle = "#000"; ctx.fillRect(0, 0, viewW, viewH); 
         ctx.save();

@@ -189,6 +189,7 @@ class World3DController {
         this.lastStaticSig = '';
         this.lastDynamicSig = '';
         this.lastPlayerPos = { x: null, y: null };
+        this._snapCameraOnNextSync = true;
         this.entityCache = {
             animatedWaterBase: [],
             towerLights: [],
@@ -963,6 +964,7 @@ class World3DController {
         this.lastDynamicSig = '';
         this.lastPlayerPos = { x: null, y: null };
         this._lastNavYaw = null;
+        this._snapCameraOnNextSync = true;
         this.mounted = true;
 
         this._bindCanvasInput(renderer.domElement);
@@ -4824,8 +4826,14 @@ class World3DController {
         camPitch = camPose.pitch;
         camDist = camPose.distance;
 
-        this.orbit.targetX += (camTargetX - this.orbit.targetX) * 0.16;
-        this.orbit.targetZ += (camTargetZ - this.orbit.targetZ) * 0.16;
+        if (this._snapCameraOnNextSync || Math.hypot(camTargetX - this.orbit.targetX, camTargetZ - this.orbit.targetZ) > 16) {
+            this._snapCameraOnNextSync = false;
+            this.orbit.targetX = camTargetX;
+            this.orbit.targetZ = camTargetZ;
+        } else {
+            this.orbit.targetX += (camTargetX - this.orbit.targetX) * 0.16;
+            this.orbit.targetZ += (camTargetZ - this.orbit.targetZ) * 0.16;
+        }
         const effYaw = camPose.effYaw;
         const horiz = Math.cos(camPitch) * camDist;
         const vert = Math.sin(camPitch) * camDist;

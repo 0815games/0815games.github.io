@@ -1063,7 +1063,23 @@ window.Game = {
                 if (typeof WorldGen !== 'undefined') WorldGen.setSeed(this.state.worldSeed);
                 
                 if(!this.state.explored) this.state.explored = {};
-                if(!(this.state.dungeonLevel > 0) && window.ExploredCodec) window.ExploredCodec.compact(this);
+                if (this.state.dungeonLevel > 0) {
+                    this.state.dungeonLevel = 0;
+                    this.state.dungeonTier = 1;
+                    this.state.dungeonMaxLevel = 3;
+                    if (this.state.sectorExploredCache) {
+                        this.state.explored = this.state.sectorExploredCache;
+                        delete this.state.sectorExploredCache;
+                        if (window.ExploredCodec) window.ExploredCodec.rev++;
+                    }
+                    if (this.state.savedPosition && typeof this.state.savedPosition.x === 'number' && typeof this.state.savedPosition.y === 'number') {
+                        this.state.player = this.state.player || { x: 25, y: 25, rot: 0 };
+                        this.state.player.x = this.state.savedPosition.x;
+                        this.state.player.y = this.state.savedPosition.y;
+                        this.state.savedPosition = null;
+                    }
+                }
+                if(window.ExploredCodec) window.ExploredCodec.compact(this);
                 if(!this.state.view) this.state.view = 'map';
                 if(typeof this.state.rads === 'undefined') this.state.rads = 0;
                 if(!this.state.activeQuests) this.state.activeQuests = [];
