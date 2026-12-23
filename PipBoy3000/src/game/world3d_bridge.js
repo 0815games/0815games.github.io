@@ -423,6 +423,8 @@
                     const mounted = window.World3DEngine.mount();
                     if (!mounted) {
                         fallbackTo2d('ensureReadyForMapView:mount_false', 'World3DEngine.mount() lieferte false', 'ℹ️ 3D-Karte konnte nicht initialisiert werden — auf 2D umgeschaltet.');
+                    } else if (typeof Game !== 'undefined' && Game.state && Game.state.view === 'map' && typeof Game.draw === 'function') {
+                        Game.draw();
                     }
                 } catch (err) {
                     fallbackTo2d('ensureReadyForMapView:mount_error', err, 'ℹ️ 3D-Initialisierung fehlgeschlagen — auf 2D umgeschaltet.');

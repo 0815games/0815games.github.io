@@ -188,8 +188,10 @@ Object.assign(Game, {
         ctx.rect(rx + 1, ry + 1, size - 2, size - 2);
         ctx.clip();
         if (camYaw !== 0) {
+            const rotFitScale = ((size - 3) / size) / (Math.abs(Math.cos(camYaw)) + Math.abs(Math.sin(camYaw)));
             ctx.translate(rcx, rcy);
             ctx.rotate(camYaw);
+            if (rotFitScale < 0.999) ctx.scale(rotFitScale, rotFitScale);
             ctx.translate(-rcx, -rcy);
         }
 
