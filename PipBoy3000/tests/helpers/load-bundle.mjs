@@ -1,7 +1,8 @@
 // Lädt das gebaute Bündel in einer echten DOM-Umgebung (jsdom) und prüft, dass
 // die Spielobjekte vollständig ankommen. Damit ist ein kaputter Build ein
 // Testergebnis und nicht erst ein Fund im Browser.
-import {readFileSync} from 'node:fs';
+import {existsSync, readFileSync} from 'node:fs';
+import {dirname, join} from 'node:path';
 import {JSDOM} from 'jsdom';
 
 export const MINIMUM = {
@@ -12,7 +13,7 @@ export const MINIMUM = {
   perks: 10
 };
 
-export function loadBundle(bundlePath) {
+export function loadBundle(bundlePath, options = {}) {
   const dom = new JSDOM('<!DOCTYPE html><html><body></body></html>', {
     runScripts: 'outside-only',
     url: 'https://example.test/PipBoy3000/',
@@ -27,5 +28,11 @@ export function loadBundle(bundlePath) {
   dom.window.fetch = () =>
     Promise.resolve({ok: true, text: async () => '0.0.0', json: async () => ({})});
   dom.window.eval(readFileSync(bundlePath, 'utf8'));
+  if (!options.coreOnly && bundlePath.endsWith('app.js')) {
+    const wikiPath = join(dirname(bundlePath), 'wiki.js');
+    if (existsSync(wikiPath)) {
+      dom.window.eval(readFileSync(wikiPath, 'utf8'));
+    }
+  }
   return {window: dom.window, errors, dom};
 }

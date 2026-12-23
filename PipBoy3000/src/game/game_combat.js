@@ -928,6 +928,10 @@ window.Combat = {
         if (this.campTurretBonus) {
             chance += 15;
         }
+        if (typeof window !== 'undefined' && window.CoopSession && typeof window.CoopSession.getTeamSynergy === 'function') {
+            const syn = window.CoopSession.getTeamSynergy();
+            if (syn && syn.active && syn.hitBonusPct) chance += syn.hitBonusPct;
+        }
 
         return Math.max(10, Math.min(95, Math.floor(chance)));
     },

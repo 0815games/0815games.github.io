@@ -594,12 +594,29 @@ const UI = {
             window.addEventListener('pagehide', cleanup);
             window.addEventListener('unload', cleanup);
         }
+        if (typeof this.loadWikiChunk === 'function' && typeof window !== 'undefined' && !window.WikiRenderLoaded) {
+            const conn = typeof navigator !== 'undefined' ? (navigator.connection || navigator.mozConnection || navigator.webkitConnection) : null;
+            const saveData = Boolean(conn && conn.saveData);
+            const online = typeof navigator === 'undefined' || navigator.onLine !== false;
+            if (online && !saveData && !this._wikiPrefetchTimer) {
+                this._wikiPrefetchTimer = setTimeout(() => {
+                    this._wikiPrefetchTimer = null;
+                    if (typeof document !== 'undefined' && document.hidden) return;
+                    if (typeof this.loadWikiChunk === 'function') this.loadWikiChunk();
+                }, 2500);
+                if (typeof this._wikiPrefetchTimer?.unref === 'function') this._wikiPrefetchTimer.unref();
+            }
+        }
     },
 
     stoppeHintergrundTimer: function() {
         if (this._uiUpdateTimer) {
             clearInterval(this._uiUpdateTimer);
             this._uiUpdateTimer = null;
+        }
+        if (this._wikiPrefetchTimer) {
+            clearTimeout(this._wikiPrefetchTimer);
+            this._wikiPrefetchTimer = null;
         }
         if (this._questTrackerTimer) {
             clearTimeout(this._questTrackerTimer);

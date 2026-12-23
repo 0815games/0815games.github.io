@@ -29,6 +29,39 @@
         });
       }
     });
+    prefetchSelectedWorld(selectedWorld);
+  }
+
+  const prefetchedHrefs = new Set();
+  function prefetchSelectedWorld(world) {
+    if (!world || !world.href || typeof document === 'undefined' || !document.head) return;
+    if (typeof navigator !== 'undefined') {
+      if (navigator.onLine === false) return;
+      const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+      if (conn && conn.saveData) return;
+    }
+    if (prefetchedHrefs.has(world.href)) return;
+    prefetchedHrefs.add(world.href);
+    const link = document.createElement('link');
+    link.rel = 'prefetch';
+    link.as = 'document';
+    link.href = world.href;
+    document.head.appendChild(link);
+  }
+
+  function resetLaunchState() {
+    board.classList.remove('is-launching');
+    worlds.forEach(world => world.classList.remove('is-launching'));
+  }
+
+  function syncOnlineStatus() {
+    const statusEl = document.querySelector('.atlas-status');
+    if (!statusEl) return;
+    const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+    statusEl.innerHTML = isOffline
+      ? '<i aria-hidden="true"></i> OFFLINE-MODUS · LOKAL SPIELBAR'
+      : '<i aria-hidden="true"></i> ALL SYSTEMS ONLINE';
+    statusEl.classList.toggle('is-offline', isOffline);
   }
 
   function showHelp(onlyIfNew = false) {
@@ -142,7 +175,12 @@
   updateWorldSelection(activeIndex, false);
   applyWorldSaveMeta();
   syncLivePipboyVersion();
+  syncOnlineStatus();
   showHelp(true);
+
+  window.addEventListener('pageshow', resetLaunchState);
+  window.addEventListener('online', syncOnlineStatus);
+  window.addEventListener('offline', syncOnlineStatus);
 
   document.querySelector('[data-open-theme-help]')?.addEventListener('click', () => showHelp());
   document.querySelector('[data-close-theme-help]')?.addEventListener('click', closeHelp);

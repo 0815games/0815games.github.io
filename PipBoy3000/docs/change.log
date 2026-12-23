@@ -20,6 +20,15 @@
 
 # CHANGELOG
 
+## v15.60 (Monat 3 Teil 2 · Code-Splitting, Arcade-Portal & PWA-Polish, 2026-11-24)
+- **Code-Splitting für `app.js` (`build.mjs`, `entries.mjs`, `entry-wiki.js`, `src/ui/ui_view_journal.js`, `src/ui/ui_render_core.js`, `src/ui/ui_core.js`)**: `src/wiki/*` wird als separater Lazy-Chunk `wiki.js` gebaut und beim Öffnen von `wiki` (parallel zum Template) oder im Leerlauf nachgeladen; historische Patch-Notizen `v15.01`–`v15.50` wandern nach `patch_notes_archive.js`, wodurch `app.js` um über 200 kB schrumpft.
+- **Arcade-Portal & PWA-Polish (`arcade/dashboard.js`, `arcade/dashboard.css`, `shell/sw.js`, `shell/manifest.webmanifest`, `shell/index.html`)**: `pageshow`-bfcache-Reset für Startübergänge, Live-Online/Offline-Statusanzeige, `saveData`-schonendes Prefetching der gewählten Welt, `wiki.js`-Caching & `SKIP_WAITING` im Service Worker sowie `display_override`/`shortcuts` im Pip-Boy-Manifest.
+
+## v15.59 (Monat 3 Teil 1 · Coop-Session-Splitting, Coop 2.0 & Mobile-3D-CI, 2026-11-24)
+- **Coop-Modularisierung (`src/coop/coop_session.js` -> `coop_hud.js`, `coop_input.js`, `coop_tactical.js`)**: HUD/Chat-Rendering, Eingabesperre/Clock/Loot-Policy und Taktik-Logik aus `coop_session.js` herausgelöst (-744 Zeilen in `coop_session.js`).
+- **Coop 2.0 Taktik-Pings & Synergie (`src/coop/coop_tactical.js`, `src/game/game_combat.js`, `src/game/world3d/overworld_stage.js`)**: 4 typisierte Pings (`rally`, `danger`, `loot`, `switch`) mit farbcodierten 3D-Markern sowie `+10%` V.A.T.S.-Trefferbonus bei Trupp-Nähe (`<= 6` Felder).
+- **Mobile-3D-CI (`tools/viewport-check.mjs`)**: SwiftShader-WebGL-Test deckt nun zusätzlich `390x844` Mobile Portrait ab.
+
 ## v15.58 (Monat 2 Teil 2 · Stadt-Ausbau, Fraktionen & Camp 2.0, 2026-11-24)
 - **Camp 2.0 bis Level 15 (`src/game/game_world_logic.js`, `src/game/game_combat.js`, `src/game/game_inv_logic.js`, `src/ui/ui_view_camp.js`)**: `CampModules` erweitert den Lager-Ausbau um Stufen 11–15 (bis zu 80 Truhenplätze) mit *Feldtüftler-Werkbank* (Lv 11), *RAD-Wäscher-Pylon* (Lv 12), *Automatik-Wachturm* (Lv 13, +15% Trefferchance & Eröffnungssalve nahe des Camps) und *Langstrecken-Funkbake* (Lv 15).
 - **Stadt-Ausbau & Fraktionen (`src/game/game_world_logic.js`, `src/ui/ui_view_town.js`)**: `CityReputation` ergänzt für alle drei Hauptstädte Fraktions-Ausbauten (Stufe 1–3) mit steigenden Verkaufserlösen (`+5%` bis `+20%`) und Live-3D-Ausbau.
@@ -264,7 +273,7 @@
 ## v15.12 (Kampf-Reload-Rettung, Cache-Busting & CRT-Monitor-Politur, 2026-11-24)
 - **Kampf-Reload-Schwarzbild behoben (`src/game/game_core.js`, `src/ui/ui_render_core.js`, `src/game/game_combat.js`)**: `Game.init()` prüft beim Laden gespeicherte aktive Kämpfe (`view === 'combat'` mit lebendem Gegner) und stellt die Kampfansicht samt V.A.T.S.-Zustand wieder her, statt `UI.switchView('map')` in `UI.isCombatLocked('map')` mit leerem/schwarzem `#view-container` zu blockieren; verwaiste oder fehlgeschlagene Kampf-Saves setzen sauber auf `'map'` zurück.
 - **`UI.switchView` & `Combat.start` abgesichert**: Bei leerem `#view-container` während aktiver Kampfsperre lenkt `UI.switchView` auf `'combat'` um und liefert explizite `true`/`false`-Rückgaben; `Combat.start` räumt bei fehlgeschlagenem View-Wechsel `Game.state.view`/`enemy` sowie `Combat.enemy` wieder auf.
-- **Cache-Busting (`15.12`) & Firebase-Rules-Test-Pfad**: Version `15.12` erzwingt frische `style.css?v=15.58`/`sw.js`-Caches (Behebung von gestylten CRT-Header-Restcaches auf iOS Safari) und `firebase/rules-test/guest-save-integration.test.mjs` verweist korrigiert auf `../../src/coop/coop_guards.js`.
+- **Cache-Busting (`15.12`) & Firebase-Rules-Test-Pfad**: Version `15.12` erzwingt frische `style.css?v=15.60`/`sw.js`-Caches (Behebung von gestylten CRT-Header-Restcaches auf iOS Safari) und `firebase/rules-test/guest-save-integration.test.mjs` verweist korrigiert auf `../../src/coop/coop_guards.js`.
 
 ## v15.11 (Aufgeräumtes Karten-HUD, Radar-Weltkarte, 60-FPS-Schleife, Mobil-V.A.T.S., Weltkarten-Buttons & Perk-Scrollschutz, 2026-11-24)
 - **Sektor-HUD rechts am Radar & Radar-Tap (`src/ui/ui_render_core.js`, `src/game/game_render.js`, `src/ui/ui_input.js`, `shell/style.css`)**: `.sector-hud-top` (`#val-sector-display` + `#nav-pfeil`) sitzt kompakt unter dem Sektor-Radar oben rechts und gibt die obere Bildschirmmitte frei; ein Klick/Tap aufs Radar (`UI._isClientInRadar`) öffnet direkt die Weltkarte (`UI.switchView('worldmap')`).

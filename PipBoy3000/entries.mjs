@@ -27,6 +27,9 @@ export const ORDER = [
   'src/firebase-sdk.js',
   'src/network.js',
   'src/social.js',
+  'src/coop/coop_tactical.js',
+  'src/coop/coop_input.js',
+  'src/coop/coop_hud.js',
   'src/coop/coop_session.js',
   'src/ui/ui_core.js',
   'src/ui/ui_bug_report.js',
@@ -51,9 +54,6 @@ export const ORDER = [
   'src/ui/ui_view_world.js',
   'src/ui/ui_view_town.js',
   'src/ui/ui_view_journal.js',
-  'src/wiki/wiki_registry.js',
-  'src/wiki/wiki_manual.js',
-  'src/wiki/wiki_render.js',
   'src/ui/ui_view_camp.js',
   'src/ui/ui_friends.js',
   'src/ui/ui_render_core.js',
@@ -104,6 +104,12 @@ export const LAZY_ORDER = [
   'src/ui/ui_patch_notes_archive.js'
 ];
 
+export const WIKI_ORDER = [
+  'src/wiki/wiki_registry.js',
+  'src/wiki/wiki_manual.js',
+  'src/wiki/wiki_render.js'
+];
+
 export const WORLD3D_ORDER = [
   'src/game/world3d/gfx_pipeline.js',
   'src/game/world3d/atmosphere_cam.js',
@@ -126,7 +132,7 @@ export const WORLD3D_ORDER = [
 
 // Alle Einstiegspunkte als benannte Bündel. Jedes wird für sich geprüft:
 // network.js steckt in game & admin, ist aber pro Bündel genau einmal geladen.
-export const BUNDLES = {game: ORDER, admin: ADMIN_ORDER, patchArchive: LAZY_ORDER, world3d: WORLD3D_ORDER};
+export const BUNDLES = {game: ORDER, admin: ADMIN_ORDER, patchArchive: LAZY_ORDER, wiki: WIKI_ORDER, world3d: WORLD3D_ORDER};
 
 export function files(order = ORDER) {
   return order.map(rel => ({rel, code: readFileSync(join(DIR, rel), 'utf8')}));

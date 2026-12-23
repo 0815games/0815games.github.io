@@ -3153,7 +3153,7 @@ class OverworldStageMethods {
             ? window.CoopSession.getMyPing()
             : null;
         const partnerKey = coopPartner && Number.isInteger(coopPartner.x) ? `${coopPartner.x},${coopPartner.y}` : '';
-        const pingKey = `${coopPartnerPing ? `${coopPartnerPing.x},${coopPartnerPing.y}` : ''}|${coopMyPing ? `${coopMyPing.x},${coopMyPing.y}` : ''}`;
+        const pingKey = `${coopPartnerPing ? `${coopPartnerPing.x},${coopPartnerPing.y},${coopPartnerPing.kind || ''}` : ''}|${coopMyPing ? `${coopMyPing.x},${coopMyPing.y},${coopMyPing.kind || ''}` : ''}`;
         const nonMonsterSig = `${armorId}|${headId}|${weaponId}|${compId}|${partnerKey}|${pingKey}|${campHere ? `${st.camp.x},${st.camp.y},${st.camp.level || 1}` : ''}|W:${wanderers.map(w => `${w.x},${w.y}`).join(';')}|C:${clouds.map(c => `${c.x},${c.y},${c.radius}`).join(';')}`;
         const mIdsSig = monsters.map(m => (m.info && m.info.uid) ? m.info.uid : `${m.x},${m.y}`).join(';');
         const dynSig = `${nonMonsterSig}|M:${monsters.map(m => `${m.x},${m.y},${m.info?.alerted ? 1 : 0}`).join(';')}`;
@@ -3229,9 +3229,15 @@ class OverworldStageMethods {
             this.dynamicGroup.add(pg);
         }
 
+        const resolvePingCol = (ping, fallback) => {
+            if (typeof window !== 'undefined' && window.CoopTactical && typeof window.CoopTactical.resolvePingPreset === 'function') {
+                return window.CoopTactical.resolvePingPreset(ping.kind || ping.label).color3d;
+            }
+            return fallback;
+        };
         const pingSpecs = [
-            coopPartnerPing && Number.isInteger(coopPartnerPing.x) && Number.isInteger(coopPartnerPing.y) ? { ping: coopPartnerPing, col: 0x22d3ee } : null,
-            coopMyPing && Number.isInteger(coopMyPing.x) && Number.isInteger(coopMyPing.y) ? { ping: coopMyPing, col: 0xfde047 } : null
+            coopPartnerPing && Number.isInteger(coopPartnerPing.x) && Number.isInteger(coopPartnerPing.y) ? { ping: coopPartnerPing, col: resolvePingCol(coopPartnerPing, 0x22d3ee) } : null,
+            coopMyPing && Number.isInteger(coopMyPing.x) && Number.isInteger(coopMyPing.y) ? { ping: coopMyPing, col: resolvePingCol(coopMyPing, 0xfde047) } : null
         ].filter(Boolean);
         for (const spec of pingSpecs) {
             const pGrp = new THREE.Group();
