@@ -1035,7 +1035,11 @@ window.Combat = {
             let isCrit = false;
             const stealthCrit = (this.enemy && this.enemy._vatsDebuffs && this.enemy._vatsDebuffs.stealthCrit) ? 25 : 0;
             const nightCrit = (nightStalkerLvl > 0 && isNightCombat) ? (nightStalkerLvl * 4) : 0;
-            let critChance = (Game.state.critChance || 5) + ((wpn.props && wpn.props.critBonus) || 0) + ((wpn.props && wpn.props.upgradeCritBonus) || 0) + (pMod.critBonus || 0) + (mastery ? mastery.critBonus : 0) + stealthCrit + nightCrit; 
+            const dunAnom = (typeof Game !== 'undefined' && Game.state && (Game.state.dungeonLevel || 0) > 0 && window.DungeonMechanisms && typeof window.DungeonMechanisms.getAnomaly === 'function')
+                ? window.DungeonMechanisms.getAnomaly(Game.state)
+                : null;
+            const cryoCrit = (dunAnom && dunAnom.id === 'cryo_leak') ? 15 : 0;
+            let critChance = (Game.state.critChance || 5) + ((wpn.props && wpn.props.critBonus) || 0) + ((wpn.props && wpn.props.upgradeCritBonus) || 0) + (pMod.critBonus || 0) + (mastery ? mastery.critBonus : 0) + stealthCrit + nightCrit + cryoCrit; 
             if (stealthCrit && this.enemy && this.enemy._vatsDebuffs) this.enemy._vatsDebuffs.stealthCrit = false; 
             
             if(Math.random() * 100 <= critChance) {
@@ -1056,15 +1060,26 @@ window.Combat = {
             dmg = Math.max(1, Math.floor(dmg));
 
             const activeWpnMods = window.VatsSystem ? window.VatsSystem.getActiveModIds(wpn) : [];
+            const wpnArchetype = window.VatsSystem ? window.VatsSystem.getWeaponClass(wpn).archetype : '';
             const isElectricWpn = activeWpnMods.includes('mod_overcharge_coil') ||
                 wId.includes('tesla') || wId.includes('gauss') || wId.includes('pulse') ||
-                wId === 'alien_blaster' || (wpn.props && (wpn.props.damageType === 'emp' || wpn.props.damageType === 'electric'));
+                wId === 'alien_blaster' || wpnArchetype === 'laser' || wpnArchetype === 'plasma' ||
+                (wpn.props && (wpn.props.damageType === 'emp' || wpn.props.damageType === 'electric'));
             if (isElectricWpn && typeof Game !== 'undefined' && Game.state && window.WorldWeather && typeof window.WorldWeather.getTacticalEffects === 'function') {
                 const wxEmp = window.WorldWeather.getTacticalEffects(Game.state);
                 if (wxEmp && Number(wxEmp.lightningEmpMult) > 1) {
                     dmg = Math.max(1, Math.floor(dmg * Number(wxEmp.lightningEmpMult)));
                     this.log(`⚡ NÄSSE-/PFÜTZEN-LEITUNG: +${Math.round((wxEmp.lightningEmpMult - 1) * 100)}% Blitz-/EMP-Schaden!`, 'text-cyan-300 text-xs font-bold');
                 }
+            }
+            if (isElectricWpn && dunAnom && dunAnom.id === 'overcharge_grid') {
+                dmg = Math.max(1, Math.floor(dmg * 1.25));
+                this.log('⚡ ÜBERLADUNGS-GITTER: +25% Energie-/EMP-Schaden!', 'text-yellow-300 text-xs font-bold');
+            }
+            if (isElectricWpn && Game.state && (Number(Game.state._plasmaOverchargeTurns) || 0) > 0) {
+                dmg = Math.max(1, Math.floor(dmg * 1.20));
+                Game.state._plasmaOverchargeTurns = Math.max(0, Number(Game.state._plasmaOverchargeTurns) - 1);
+                this.log(`⚡ PLASMA-ÜBERLADUNG: +20% Energieschaden (${Game.state._plasmaOverchargeTurns} Züge übrig)`, 'text-cyan-300 text-xs');
             }
 
             if (pMod.followUpChance > 0 && Math.random() < pMod.followUpChance) {
@@ -1382,7 +1397,11 @@ window.Combat = {
 
             if(roll <= enemyHitChance) {
                 const tgMult = activeTelegraph ? (activeTelegraph.mult || 1.7) : 1;
-                let dmg = Math.max(1, Math.round(this.enemy.dmg * tgMult * (debuffs.dmgMult || 1)));
+                const dunAnomEnemy = (typeof Game !== 'undefined' && Game.state && (Game.state.dungeonLevel || 0) > 0 && window.DungeonMechanisms && typeof window.DungeonMechanisms.getAnomaly === 'function')
+                    ? window.DungeonMechanisms.getAnomaly(Game.state)
+                    : null;
+                const anomDmgMult = (dunAnomEnemy && dunAnomEnemy.id === 'rad_surge' && !dunAnomEnemy.stabilized) ? 1.10 : 1;
+                let dmg = Math.max(1, Math.round(this.enemy.dmg * tgMult * anomDmgMult * (debuffs.dmgMult || 1)));
                 // Rüstungsschutz aus allen fünf Slots. Vorher las dieser Block
                 // `equip[slot].def` - ein Feld, das kein Rüstungsteil besaß.
                 // Rüstung schützte damit gar nicht (docs/BALANCE_BEFUNDE.md, B1).

@@ -1,5 +1,5 @@
 // Ausgelagerte Koop-HUD- & Chat-Darstellung + Coop 2.0 Taktik-Pings & Synergie (aus coop_session.js)
-import {COOP_PING_TYPES, getTeamSynergyBonus} from './coop_tactical.js';
+import {COOP_PING_TYPES, COOP_SQUAD_ORDERS, getTeamSynergyBonus} from './coop_tactical.js';
 
 export function formatChatTime(ts) {
     if (!Number.isFinite(ts) || ts <= 0) return '';
@@ -432,7 +432,21 @@ export function renderCoopHud(sessionState, actions) {
 
     panel.appendChild(row);
 
-    // Coop 2.0: Taktik-Ping-Leiste (Gefahr, Beute, Schalter, Hierhin)
+    // Coop 2.0: Trupp-Mission & Taktik-Ping-/Befehls-Leiste
+    if (sessionState.phase === 'active' && sessionState.squadChallenge) {
+        const sc = sessionState.squadChallenge;
+        const scRow = document.createElement('div');
+        scRow.id = 'coop-squad-challenge-row';
+        scRow.className = 'text-[10px] font-mono px-1.5 py-0.5 rounded border border-emerald-700/70 bg-emerald-950/30 flex items-center justify-between gap-2';
+        const scLabel = document.createElement('span');
+        scLabel.className = sc.completed ? 'text-[#39ff14] font-bold' : 'text-emerald-200';
+        scLabel.textContent = sc.completed
+            ? `✅ ${sc.title} (${sc.max}/${sc.max}) · +${sc.xp} XP / +${sc.caps} KK`
+            : `🎯 TRUPP-MISSION: ${sc.title} (${sc.progress || 0}/${sc.max}) — ${sc.desc}`;
+        scRow.appendChild(scLabel);
+        panel.appendChild(scRow);
+    }
+
     if (sessionState.phase === 'active' && hud.dataset.pingOpen === '1' && typeof actions.sendPing === 'function') {
         const pingBar = document.createElement('div');
         pingBar.id = 'coop-tactical-ping-bar';
@@ -448,6 +462,20 @@ export function renderCoopHud(sessionState, actions) {
                 actions.sendPing(preset.kind);
             };
             pingBar.appendChild(pBtn);
+        }
+        if (typeof actions.sendSquadOrder === 'function') {
+            for (const ord of Object.values(COOP_SQUAD_ORDERS)) {
+                const oBtn = document.createElement('button');
+                oBtn.type = 'button';
+                oBtn.dataset.orderKind = ord.kind;
+                oBtn.className = 'coop-btn-compact border-amber-700 text-amber-200';
+                oBtn.textContent = `${ord.icon} ${ord.label}`;
+                oBtn.onclick = () => {
+                    hud.dataset.pingOpen = '0';
+                    actions.sendSquadOrder(ord.kind);
+                };
+                pingBar.appendChild(oBtn);
+            }
         }
         panel.appendChild(pingBar);
     }

@@ -154,6 +154,8 @@ class World3DController {
         };
         this._sharedGeo = {};
         this._sharedMat = {};
+        this._warmed = false;
+        this._warmupMs = 0;
         this._boundResize = () => this.resize();
 
         // Separater Zustand für das drehbare 3D-Weltkarten-Hologramm
@@ -400,8 +402,56 @@ class World3DController {
         return next;
     }
 
+    warmup(opts = {}) {
+        const start = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+        let texturesReady = false;
+        try {
+            const maps = getPbrSurfaceMaps();
+            texturesReady = Boolean(maps && Object.keys(maps).length > 0);
+        } catch (_) {}
+        try {
+            if (typeof this._ensureSharedAssets === 'function') this._ensureSharedAssets();
+        } catch (_) {}
+        if (opts && opts.compileShaders && typeof document !== 'undefined' && typeof navigator !== 'undefined' && !/jsdom/i.test(String(navigator.userAgent || ''))) {
+            try {
+                const cvs = document.createElement('canvas');
+                cvs.width = 64;
+                cvs.height = 64;
+                const r = new THREE.WebGLRenderer({ canvas: cvs, antialias: false, powerPreference: 'high-performance' });
+                const sc = new THREE.Scene();
+                const cam = new THREE.PerspectiveCamera(45, 1, 0.1, 20);
+                const mat = this._sharedMat && this._sharedMat.crate ? this._sharedMat.crate : new THREE.MeshStandardMaterial({ color: 0x39ff14 });
+                const geo = this._sharedGeo && this._sharedGeo.box ? this._sharedGeo.box : new THREE.BoxGeometry(1, 1, 1);
+                sc.add(new THREE.AmbientLight(0xffffff, 0.8));
+                sc.add(new THREE.DirectionalLight(0xffffff, 1.0));
+                sc.add(new THREE.Mesh(geo, mat));
+                if (typeof r.compile === 'function') r.compile(sc, cam);
+                if (typeof r.dispose === 'function') r.dispose();
+            } catch (_) {}
+        }
+        const end = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+        this._warmed = true;
+        this._warmupMs = Math.max(0, Math.round(end - start));
+        return this.getWarmupInfo();
+    }
+
+    getWarmupInfo() {
+        return {
+            warmed: Boolean(this._warmed),
+            warmupMs: this._warmupMs || 0,
+            texturesReady: Boolean(this._warmed),
+            sharedGeometries: Object.keys(this._sharedGeo || {}).length,
+            sharedMaterials: Object.keys(this._sharedMat || {}).length
+        };
+    }
+
     getPerfStats() {
-        return this.perfMonitor ? this.perfMonitor.getStats() : null;
+        if (!this.perfMonitor) return null;
+        return {
+            ...this.perfMonitor.getStats(),
+            warmed: Boolean(this._warmed),
+            warmupMs: this._warmupMs || 0
+        };
     }
 
     _recordPerfFrame(nowMs, explicitDtMs = null, opts = null) {

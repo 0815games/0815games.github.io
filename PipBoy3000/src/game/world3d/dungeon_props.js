@@ -566,5 +566,67 @@ export function buildDungeonMechanisms(staticGroup, entityCache, st, mw, mh, isK
         entityCache.dungeonPulses.push({ mesh: eye, baseY: 0.44, phase: tur.x * 2 + tur.y });
         staticGroup.add(g);
     }
+
+    // 5. Tiefe Dungeon-Anomalie-Knoten (Kühlmittel-Leck, Reaktor-Leck, Überladungs-Gitter)
+    if (data.anomaly && Array.isArray(data.anomaly.nodes)) {
+        const anom = data.anomaly;
+        const stabilized = Boolean(anom.stabilized);
+        const anomCol = stabilized ? 0x39ff14 : (anom.color3d || 0x38bdf8);
+        for (const node of anom.nodes) {
+            if (!node || (isKnownFn && !isKnownFn(node.x, node.y))) continue;
+            const g = new THREE.Group();
+            const pad = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.32, 0.36, 0.05, 8),
+                new THREE.MeshStandardMaterial({
+                    color: 0x1e293b,
+                    emissive: anomCol,
+                    emissiveIntensity: stabilized ? 0.2 : 0.75,
+                    roughness: 0.5
+                })
+            );
+            pad.position.y = 0.025;
+            g.add(pad);
+            if (anom.id === 'cryo_leak') {
+                for (let k = 0; k < 3; k++) {
+                    const spire = new THREE.Mesh(
+                        new THREE.ConeGeometry(0.08, 0.34 + k * 0.08, 5),
+                        new THREE.MeshStandardMaterial({ color: anomCol, emissive: anomCol, emissiveIntensity: 1.1, flatShading: true })
+                    );
+                    spire.position.set((k - 1) * 0.12, 0.22, (k % 2 ? 0.08 : -0.06));
+                    spire.rotation.z = (k - 1) * 0.22;
+                    g.add(spire);
+                }
+            } else if (anom.id === 'rad_surge') {
+                const vent = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.14, 0.18, 0.26, 6),
+                    new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.5, flatShading: true })
+                );
+                vent.position.y = 0.15;
+                const glow = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.11, 8, 8),
+                    new THREE.MeshStandardMaterial({ color: anomCol, emissive: anomCol, emissiveIntensity: stabilized ? 0.3 : 1.55 })
+                );
+                glow.position.y = 0.32;
+                g.add(vent, glow);
+                entityCache.dungeonPulses.push({ mesh: glow, baseY: 0.32, phase: node.x * 1.7 + node.y });
+            } else {
+                const coil = new THREE.Mesh(
+                    new THREE.TorusGeometry(0.18, 0.035, 6, 12),
+                    new THREE.MeshStandardMaterial({ color: anomCol, emissive: anomCol, emissiveIntensity: 1.35 })
+                );
+                coil.rotation.x = Math.PI / 2;
+                coil.position.y = 0.28;
+                const core = new THREE.Mesh(
+                    new THREE.OctahedronGeometry(0.09, 0),
+                    new THREE.MeshStandardMaterial({ color: anomCol, emissive: anomCol, emissiveIntensity: 1.6 })
+                );
+                core.position.y = 0.28;
+                g.add(coil, core);
+                entityCache.dungeonPulses.push({ mesh: core, baseY: 0.28, phase: node.x + node.y * 1.3 });
+            }
+            g.position.set(node.x - mw / 2 + 0.5, 0, node.y - mh / 2 + 0.5);
+            staticGroup.add(g);
+        }
+    }
 }
 

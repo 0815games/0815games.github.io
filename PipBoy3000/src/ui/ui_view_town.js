@@ -925,6 +925,9 @@ Object.assign(UI, {
         const repPts = (window.CityReputation && typeof window.CityReputation.get === 'function') ? window.CityReputation.get(Game.state, cid) : 0;
         const repRank = (window.CityReputation && typeof window.CityReputation.getRank === 'function') ? window.CityReputation.getRank(Game.state, cid) : { label: 'FREMDER', color: 'text-green-500', shopFactor: 1, serviceFactor: 1, freeTravel: false };
         const faction = (window.CityReputation && typeof window.CityReputation.getFactionProfile === 'function') ? window.CityReputation.getFactionProfile(cid) : { name: 'Stadt-Fraktion', motto: '' };
+        const factionProg = (window.CityReputation && typeof window.CityReputation.getFactionProgress === 'function')
+            ? window.CityReputation.getFactionProgress(Game.state, cid)
+            : { completedCount: 0, totalCount: 2, activeQuest: null, title: null };
         const cityUpgLvl = (window.CityReputation && typeof window.CityReputation.getUpgradeLevel === 'function') ? window.CityReputation.getUpgradeLevel(Game.state, cid) : 0;
         const cityUpgCheck = (window.CityReputation && typeof window.CityReputation.canUpgradeCity === 'function') ? window.CityReputation.canUpgradeCity(Game.state, cid) : { ok: false, reason: '' };
         const sellBonusPct = Math.round(((window.CityReputation && typeof window.CityReputation.getSellBonusFactor === 'function') ? window.CityReputation.getSellBonusFactor(Game.state, cid) - 1 : 0) * 100);
@@ -975,9 +978,17 @@ Object.assign(UI, {
 
             <div id="city-faction-upgrade-bar" class="mt-2 border border-yellow-700/60 bg-[#0b0902] rounded px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
                 <div>
-                    <span class="text-yellow-300 font-bold">🏙️ STADT-AUSBAU (${faction.name} · Stufe ${cityUpgLvl}/3)</span>
+                    <span class="text-yellow-300 font-bold">🏙️ STADT-AUSBAU (${faction.name} · Stufe ${cityUpgLvl}/3${factionProg.title ? ` · ★ ${factionProg.title.toUpperCase()}` : ''})</span>
                     <div class="text-green-300/85 text-[11px]">
                         Verkaufserlös: <span class="text-[#39ff14] font-bold">+${sellBonusPct}%</span> · 3D-Stadtplatz wächst mit jeder Ausbaustufe.
+                    </div>
+                    <div id="city-faction-quest-status" class="text-[11px] mt-0.5 ${factionProg.title ? 'text-yellow-300 font-bold' : 'text-cyan-300'}">
+                        ${factionProg.activeQuest
+                            ? `📌 Fraktions-Auftrag: ${factionProg.activeQuest.title} (${factionProg.activeQuest.progress || 0}/${factionProg.activeQuest.max || 1})`
+                            : (factionProg.completedCount >= factionProg.totalCount
+                                ? `✓ Alle ${factionProg.totalCount} Fraktions-Aufträge erfüllt — Ehrentitel: ${factionProg.title}`
+                                : `⚑ Fraktions-Kette: ${factionProg.completedCount}/${factionProg.totalCount} abgeschlossen (ab Level 5–9 im Quest-Log)`)
+                        }
                     </div>
                 </div>
                 ${cityUpgLvl >= 3

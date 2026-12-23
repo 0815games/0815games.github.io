@@ -85,13 +85,19 @@
                     const zones=[
                         {name:'KOPF',hit:0.6,dmg:2.0},
                         {name:'KÖRPER',hit:1.0,dmg:1.0},
-                        {name:'BEINE',hit:1.3,dmg:0.8}
+                        {name:'BEINE',hit:1.3,dmg:0.8},
+                        {name:'⚡ SCHWACHSTELLE',hit:0.85,dmg:1.8}
                     ];
                     const z=zones[idx]||zones[1];
-                    const hitChance=Math.min(95,Math.floor((50+perStat*5)*z.hit+(isRanged?0:20)));
-                    const estDmg=Math.max(1,Math.floor(Math.floor((baseDmg+(isRanged?0:Math.floor(strStat/2)))*(1+perkLevel*0.1))*z.dmg));
+                    const comboReady=Boolean(state.comboArmed&&state.comboArmed.by!==options.uid);
+                    const comboHit=comboReady?15:0;
+                    const comboMult=comboReady?(1+(Number(state.comboArmed.bonusPct)||20)/100):1;
+                    const hitChance=Math.min(95,Math.floor((50+perStat*5)*z.hit+(isRanged?0:20)+comboHit));
+                    const estDmg=Math.max(1,Math.floor(Math.floor((baseDmg+(isRanged?0:Math.floor(strStat/2)))*(1+perkLevel*0.1))*z.dmg*comboMult));
                     return {...z,hitChance,estDmg};
                 };
+                const hasTelegraph=Boolean(state.bossTelegraph);
+                const visibleZoneIndices=hasTelegraph?[0,1,2,3]:[0,1,2];
                 const noAmmo=player.ranged===true&&integer(player.ammo,0,1000000)&&integer(player.ammoCost,1,1000)&&player.ammo<player.ammoCost;
                 const disabled=!valid()||busy||refreshing||uncertain||!connected||!own;
                 const enemyImgSrc=monsterImgFor(state.enemy);
@@ -113,13 +119,13 @@
                 }
                 if(state.status==='active'){
                     const zonesOverlay=node('div','','absolute inset-0 z-30 flex flex-col justify-between p-1.5');
-                    [0,1,2].forEach(i=>{
+                    visibleZoneIndices.forEach(i=>{
                         const zs=calcZoneStats(i);
                         const zBtn=document.createElement('div');
                         zBtn.setAttribute('role','button');
                         zBtn.tabIndex=(disabled||noAmmo)?-1:0;
                         zBtn.setAttribute('aria-disabled',String(Boolean(disabled||noAmmo)));
-                        zBtn.className=`flex items-center justify-between px-2.5 py-0.5 text-xs font-mono border rounded transition-colors select-none ${own&&!disabled&&!noAmmo?'border-green-500/60 bg-black/60 text-yellow-300 hover:bg-green-900/50 hover:border-yellow-400 cursor-pointer':'border-green-900/40 bg-black/45 text-green-600/70 cursor-not-allowed'}`;
+                        zBtn.className=`flex items-center justify-between px-2.5 py-0.5 text-xs font-mono border rounded transition-colors select-none ${own&&!disabled&&!noAmmo?(i===3?'border-amber-400 bg-red-950/75 text-amber-200 hover:bg-red-900/70 cursor-pointer':'border-green-500/60 bg-black/60 text-yellow-300 hover:bg-green-900/50 hover:border-yellow-400 cursor-pointer'):'border-green-900/40 bg-black/45 text-green-600/70 cursor-not-allowed'}`;
                         const left=node('span',zs.name,'font-bold tracking-wider');
                         const right=node('span',`${zs.hitChance}% · ~${zs.estDmg} DMG (×${zs.dmg})`,'font-bold');
                         zBtn.append(left,right);
@@ -158,7 +164,13 @@
                         }
                     }
                 }
-                box.appendChild(node('p',`${state.enemy.name} · ${state.enemy.hp}/${state.enemy.maxHp} TP`,'text-xl font-bold text-red-400 mb-1'));
+                box.appendChild(node('p',`${state.enemy.name}${state.enemy.isBoss?` · PHASE ${state.bossPhase||1}/3`:''} · ${state.enemy.hp}/${state.enemy.maxHp} TP`,'text-xl font-bold text-red-400 mb-1'));
+                if(state.bossTelegraph){
+                    box.appendChild(node('div',`☢️ BOSS-TELEGRAPH: ${state.bossTelegraph.title} (${state.bossTelegraph.dmgMult}× AoE) — SCHWACHSTELLE [4] zum Kontern oder 💨 AUSWEICHEN (-75%)!`,'mb-2 px-2.5 py-1.5 border border-red-500 bg-red-950/60 text-amber-200 font-mono text-xs font-bold'));
+                }
+                if(state.comboArmed&&state.comboArmed.by!==options.uid){
+                    box.appendChild(node('div',`🤝 TRUPP-KOMBO BEREIT: Dein nächster V.A.T.S.-Treffer erhält +${state.comboArmed.bonusPct||20}% DMG & +15% Trefferchance!`,'mb-2 px-2.5 py-1 border border-cyan-500 bg-cyan-950/50 text-cyan-200 font-mono text-xs font-bold'));
+                }
                 const enemyPct=Math.max(0,Math.min(100,Math.round((state.enemy.hp/state.enemy.maxHp)*100)));
                 const hpBarWrap=node('div','','w-full h-3 bg-green-950 border border-green-700 mb-3 relative overflow-hidden');
                 const hpBarFill=node('div','','h-full bg-green-500 transition-all duration-300');
@@ -178,13 +190,19 @@
                 const formatLastEvent=ev=>{
                     if(!ev||typeof ev!=='object')return '';
                     const actor=aUid=>aUid===options.uid?'Du':'Partner';
-                    if(ev.type==='hit')return `${actor(ev.uid)} trifft für ${ev.damage} TP${ev.crit?' (KRIT!)':''}.`;
+                    if(ev.type==='hit')return `${actor(ev.uid)} trifft für ${ev.damage} TP${ev.crit?' (KRIT!)':''}${ev.combo?' (🤝 KOMBO!)':''}${ev.interrupted?' (⚡ BOSS UNTERBROCHEN!)':''}.`;
                     if(ev.type==='miss')return `${actor(ev.uid)} verfehlt das Ziel.`;
                     if(ev.type==='heal')return `${actor(ev.uid)} heilt +${ev.healed} TP.`;
                     if(ev.type==='aid')return `${actor(ev.uid)} heilt Partner für +${ev.healed} TP.`;
-                    if(ev.type==='cover')return `${actor(ev.uid)} gibt Deckungsfeuer (-25% Feind-Treffer, -35% DMG).`;
+                    if(ev.type==='cover')return `${actor(ev.uid)} gibt Deckungsfeuer (-25% Feind-Treffer, -35% DMG, Kombo +25% bereit!).`;
+                    if(ev.type==='evade')return `${actor(ev.uid)} geht in Ausweich-Deckung (-75% AoE-Schaden).`;
                     if(ev.type==='flee')return `${actor(ev.uid)} leitet Rückzug ein.`;
                     if(ev.type==='flee-failed')return `${actor(ev.uid)}: Fluchtversuch gescheitert!`;
+                    if(ev.type==='boss-aoe'){
+                        const pre=ev.after?formatLastEvent(ev.after)+' ':'';
+                        const myDmg=ev.damages?.[options.uid]||0;
+                        return `${pre}☢️ ${ev.title||'BOSS-AOE'} trifft den Trupp (-${myDmg} TP)!`;
+                    }
                     if(ev.type==='enemy'){
                         const pre=ev.after?formatLastEvent(ev.after)+' ':'';
                         return pre+(ev.damage>0?`${state.enemy.name} trifft ${actor(ev.target)} für ${ev.damage} TP!`:`${state.enemy.name} verfehlt ${actor(ev.target)}.`);
@@ -213,7 +231,7 @@
                 const noAid=!partner||(integer(player.stimpacks,0,100000)&&player.stimpacks===0)||partner.hp>=partner.maxHp;
                 const zonesRow=node('div','','flex flex-wrap gap-2 mb-2');
                 controls.appendChild(zonesRow);
-                [0,1,2].forEach(i=>{
+                visibleZoneIndices.forEach(i=>{
                     const zs=calcZoneStats(i);
                     const cell=node('div','','inline-flex flex-col items-center');
                     button(cell,zs.name,()=>perform('attack',i),disabled||noAmmo);
@@ -223,6 +241,7 @@
                 button(controls,'HEILEN',()=>perform('heal'),disabled||noHeal);
                 button(controls,'PARTNER HEILEN',()=>perform('aid'),disabled||noAid);
                 button(controls,'DECKUNG',()=>perform('cover'),disabled);
+                if(state.enemy.isBoss||hasTelegraph)button(controls,'💨 AUSWEICHEN',()=>perform('evade'),disabled);
                 button(controls,'FLUCHT',()=>perform('flee'),disabled);
                 if(uncertain){button(controls,'VORGANG ERNEUT PRÜFEN',()=>perform(undefined,undefined,true),!valid()||busy||refreshing);
                     if(typeof options.onResolve==='function')button(controls,'VORGANG SICHER KLÄREN',resolve,!valid()||busy||refreshing);}
@@ -234,7 +253,7 @@
             const onKeyDown=e=>{
                 if(!valid())return;
                 if(e.target&&typeof e.target.closest==='function'&&e.target.closest('input, textarea, select'))return;
-                if(e.key==='1'||e.key==='2'||e.key==='3'){
+                if(e.key==='1'||e.key==='2'||e.key==='3'||(e.key==='4'&&state.bossTelegraph)){
                     const part=Number(e.key)-1;
                     const p=state.players.find(pl=>pl.uid===options.uid);
                     const noAmmoNow=p?.ranged===true&&integer(p.ammo,0,1000000)&&integer(p.ammoCost,1,1000)&&p.ammo<p.ammoCost;

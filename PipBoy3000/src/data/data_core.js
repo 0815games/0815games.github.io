@@ -380,6 +380,100 @@ window.GameData.questDefs = [
             { id: "mat_nuke", label: "Nukleares Material im Inventar", type: "collect", target: "nuclear_mat", max: 3 }
         ],
         reward: { xp: 1800, caps: 1000, uniqueItem: "unique_reaktor_plasma", items: [{ id: "ammo_cell", c: 30 }, { id: "legendary_part", c: 1 }] }
+    },
+    // FRAKTIONS-ENDGAME-QUESTKETTEN (KARAWANEN-GILDE, OASEN-ZIRKEL, STÄHLERNE BASTION)
+    {
+        id: "q_faction_guild_1",
+        title: "Karawanen-Gilde: Route 9 sichern",
+        desc: "Schwer bewaffnete Ödland-Söldner bedrohen die Handelsstraßen vor Rusty Springs. Schalte 4 Ödland-Söldner aus und stärke das Ansehen der Karawanen-Gilde.",
+        type: "kill",
+        target: "gunner",
+        amount: 4,
+        navTarget: "city",
+        factionCityId: "rusty_springs",
+        factionRep: 20,
+        preReq: "q_visit_arroyo",
+        minLvl: 5,
+        reward: { xp: 380, caps: 260, items: [{ id: "ballistic_fiber", c: 2 }] }
+    },
+    {
+        id: "q_faction_guild_2",
+        title: "Karawanen-Gilde: Gilden-Schatzkammer",
+        desc: "Errichte mindestens Stadt-Ausbaustufe 2 in Rusty Springs, räume einen verfallenen Supermarkt (S) bis Ebene 3 und bringe 2× Goldplatine für die Handelskammer.",
+        type: "multi_trial",
+        navTarget: "city",
+        factionCityId: "rusty_springs",
+        factionRep: 35,
+        preReq: "q_faction_guild_1",
+        minLvl: 7,
+        steps: [
+            { id: "city_upg_guild", label: "Rusty Springs auf Ausbaustufe 2+", type: "city_upgrade", target: "rusty_springs", minUpgrade: 2, max: 1 },
+            { id: "guild_market", label: "Supermarkt (S) Ebene 3 räumen", type: "dungeon_clear", target: "market", max: 1 },
+            { id: "guild_gold", label: "Goldplatinen im Inventar", type: "collect", target: "gold_circuit", max: 2 }
+        ],
+        reward: { xp: 850, caps: 500, items: [{ id: "legendary_part", c: 1 }, { id: "mod_suppressor", c: 1 }] }
+    },
+    {
+        id: "q_faction_oasis_1",
+        title: "Oasen-Zirkel: Gift im Grundwasser",
+        desc: "Gefräßige Schlinger verseuchen die äußeren Zisternen von Oase Neu-Arroyo. Besiege 4 Schlinger, um die Wasserfilter zu retten.",
+        type: "kill",
+        target: "gulper",
+        amount: 4,
+        navTarget: "oasis",
+        factionCityId: "new_arroyo",
+        factionRep: 20,
+        preReq: "q_visit_arroyo",
+        minLvl: 6,
+        reward: { xp: 440, caps: 240, items: [{ id: "radaway", c: 2 }, { id: "rad_antidote_broth", c: 2 }] }
+    },
+    {
+        id: "q_faction_oasis_2",
+        title: "Oasen-Zirkel: Herz der Grünen Kuppel",
+        desc: "Errichte die Hydroponik-Gewächskuppel (Ausbaustufe 2+) in Neu-Arroyo, bezwinge 5 Cazadore und beschaffe 3× Nukleares Material für die Bio-Batterien.",
+        type: "multi_trial",
+        navTarget: "oasis",
+        factionCityId: "new_arroyo",
+        factionRep: 35,
+        preReq: "q_faction_oasis_1",
+        minLvl: 8,
+        steps: [
+            { id: "city_upg_oasis", label: "Neu-Arroyo auf Ausbaustufe 2+", type: "city_upgrade", target: "new_arroyo", minUpgrade: 2, max: 1 },
+            { id: "oasis_cazador", label: "Cazadore besiegen", type: "kill", target: "cazador", max: 5 },
+            { id: "oasis_nuke", label: "Nukleares Material im Inventar", type: "collect", target: "nuclear_mat", max: 3 }
+        ],
+        reward: { xp: 980, caps: 520, items: [{ id: "legendary_part", c: 1 }, { id: "mod_cryo_coil", c: 1 }] }
+    },
+    {
+        id: "q_faction_steel_1",
+        title: "Stählerne Bastion: Relais-Sicherung",
+        desc: "Abtrünnige Vorkriegs-Wachbots patrouillieren vor der Stahl-Zitadelle. Zerstöre 3 Wachbots im Auftrag der Stählernen Bastion.",
+        type: "kill",
+        target: "sentryBot",
+        amount: 3,
+        navTarget: "citadel",
+        factionCityId: "steel_citadel",
+        factionRep: 20,
+        preReq: "q_visit_citadel",
+        minLvl: 7,
+        reward: { xp: 620, caps: 360, items: [{ id: "fusion_core", c: 2 }] }
+    },
+    {
+        id: "q_faction_steel_2",
+        title: "Stählerne Bastion: Direktive OMEGA",
+        desc: "Vollende den Schmiedekran (Ausbaustufe 2+) in der Stahl-Zitadelle, erlege 1 Apex-Weltboss und besiege 1 Dungeon-Endboss.",
+        type: "multi_trial",
+        navTarget: "citadel",
+        factionCityId: "steel_citadel",
+        factionRep: 35,
+        preReq: "q_faction_steel_1",
+        minLvl: 9,
+        steps: [
+            { id: "city_upg_steel", label: "Stahl-Zitadelle auf Ausbaustufe 2+", type: "city_upgrade", target: "steel_citadel", minUpgrade: 2, max: 1 },
+            { id: "steel_apex", label: "Apex-Weltboss erlegen", type: "apex_kill", target: "any", max: 1 },
+            { id: "steel_boss", label: "Dungeon-Endboss besiegen", type: "dungeon_boss", target: "any", max: 1 }
+        ],
+        reward: { xp: 1450, caps: 750, items: [{ id: "legendary_part", c: 2 }, { id: "nuka_quantum", c: 1 }] }
     }
 ];
 

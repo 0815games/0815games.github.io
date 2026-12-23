@@ -1,14 +1,14 @@
 // Pip-Boy 3003 Service Worker — App-Shell-Caching für Offline-Spielbetrieb.
-// Quelle: shell/sw.js (Build ersetzt 15.60 und liefert als sw.js aus).
+// Quelle: shell/sw.js (Build ersetzt 15.61 und liefert als sw.js aus).
 
-const CACHE_NAME = 'pipboy3000-15.60';
+const CACHE_NAME = 'pipboy3000-15.61';
+const CACHE_3D_NAME = 'pipboy3000-3d-15.61';
 const APP_SHELL = [
     './',
     './index.html',
     './app.js',
     './patch_notes_archive.js',
     './wiki.js',
-    './world3d.js',
     './app.css',
     './style.css',
     './fonts/vt323-latin-400-normal.woff2',
@@ -35,9 +35,10 @@ const APP_SHELL = [
 
 self.addEventListener('install', (event) => {
     event.waitUntil(
-        caches.open(CACHE_NAME)
-            .then((cache) => cache.addAll(APP_SHELL))
-            .then(() => self.skipWaiting())
+        Promise.all([
+            caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)),
+            caches.open(CACHE_3D_NAME).then((cache) => cache.add('./world3d.js').catch(() => {}))
+        ]).then(() => self.skipWaiting())
     );
 });
 
@@ -45,16 +46,35 @@ self.addEventListener('activate', (event) => {
     event.waitUntil(
         caches.keys()
             .then((keys) => Promise.all(
-                keys.filter((k) => k.startsWith('pipboy3000-') && k !== CACHE_NAME)
-                    .map((k) => caches.delete(k))
+                keys.filter((k) =>
+                    (k.startsWith('pipboy3000-3d-') && k !== CACHE_3D_NAME) ||
+                    (k.startsWith('pipboy3000-') && !k.startsWith('pipboy3000-3d-') && k !== CACHE_NAME)
+                ).map((k) => caches.delete(k))
             ))
             .then(() => self.clients.claim())
     );
 });
 
 self.addEventListener('message', (event) => {
-    if (event && event.data && event.data.type === 'SKIP_WAITING') {
+    const data = event && event.data;
+    if (!data) return;
+    if (data.type === 'SKIP_WAITING') {
         self.skipWaiting();
+    } else if (data.type === 'PRECACHE_3D') {
+        const target = typeof data.url === 'string' && data.url ? data.url : './world3d.js';
+        event.waitUntil(
+            caches.open(CACHE_3D_NAME)
+                .then((c) => c.add(target))
+                .catch(() => {})
+        );
+    } else if (data.type === 'CLEAR_3D_CACHE') {
+        event.waitUntil(
+            caches.keys()
+                .then((keys) => Promise.all(
+                    keys.filter((k) => k.startsWith('pipboy3000-3d-')).map((k) => caches.delete(k))
+                ))
+                .catch(() => {})
+        );
     }
 });
 
@@ -66,18 +86,36 @@ self.addEventListener('fetch', (event) => {
     if (url.origin !== self.location.origin) return;
     if (url.pathname.endsWith('/admin.html') || url.pathname.endsWith('/admin.js')) return;
 
+    const matchWithIgnoreSearch = () => caches.match(req)
+        .then((hit) => hit || caches.match(req, { ignoreSearch: true }));
+
+    // 3D-Engine (world3d.js?v=...): Cache-First im dedizierten 3D-Browser-Cache für sofortiges, ruckelfreies Laden.
+    if (url.pathname.endsWith('/world3d.js')) {
+        event.respondWith(
+            caches.open(CACHE_3D_NAME).then((cache3d) =>
+                cache3d.match(req).then((hit) => hit || cache3d.match(req, { ignoreSearch: true }))
+                    .then((cached) => {
+                        if (cached) return cached;
+                        return fetch(req).then((res) => {
+                            if (res && res.ok) {
+                                cache3d.put(req, res.clone()).catch(() => {});
+                            }
+                            return res;
+                        }).catch(() => matchWithIgnoreSearch().then((fallback) => fallback || Response.error()));
+                    })
+            )
+        );
+        return;
+    }
+
     const isCore = req.mode === 'navigate'
         || url.pathname.endsWith('/index.html')
         || url.pathname.endsWith('/app.js')
         || url.pathname.endsWith('/wiki.js')
-        || url.pathname.endsWith('/world3d.js')
         || url.pathname.endsWith('/patch_notes_archive.js')
         || url.pathname.endsWith('/app.css')
         || url.pathname.endsWith('/style.css')
         || url.pathname.endsWith('/Version');
-
-    const matchWithIgnoreSearch = () => caches.match(req)
-        .then((hit) => hit || caches.match(req, { ignoreSearch: true }));
 
     if (isCore) {
         // Network-First: Updates greifen sofort, offline dient die gecachte App-Shell.

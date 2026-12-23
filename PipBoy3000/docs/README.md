@@ -1,4 +1,4 @@
-# 📖 ÖDLAND-ÜBERLEBENSHANDBUCH (Ausgabe 3003 · v15.60)
+# 📖 ÖDLAND-ÜBERLEBENSHANDBUCH (Ausgabe 3003 · v15.61)
 **Herausgeber:** Vault-Tec Publikationen (Post-War Edition) · **Status:** Genehmigt für Vault-101-Bewohner
 
 Willkommen an der Oberfläche! Die Welt hat sich verändert. Dieses Handbuch zeigt dir alles, was du über Kämpfe, V.A.T.S. 3.0, Waffen-Modding, Notizbuch & Weltkarte, Dungeons, Karawanen, das Ödland-Lager und den Koop-Modus wissen musst.
@@ -103,12 +103,12 @@ Im Ödland warten **5 Dungeon-Typen** mit je **3 Ebenen**:
 
 <!-- AUTO-WIKI-CATALOG:START -->
 
-## 📋 11. Aktueller Live-Katalog (Auto-Sync · v15.60)
+## 📋 11. Aktueller Live-Katalog (Auto-Sync · v15.61)
 - **Ausrüstung & Items (205):** **51 Waffen**, **48 Rüstungsteile & Rucksäcke**, **24 Waffen-/Rüstungs-Mods**, **25 Verbrauchsgüter** und **6 Munitionsarten** (Schrott-Munition (.38), 10mm-Munition, .308-Munition, Schrotpatronen, Mikro-Zellen, Energiezellen).
 - **Baupläne & Küche (77):** **62 Werkbank-Rezepte** + **15 Lagerfeuer-Gerichte** (direkt mit Inventar-Vorratscheck unter `WIKI → BAUPLÄNE`).
 - **Bestiarium (19 Kreaturen · 5 Ebene-3-Bosse · 3 Apex-Bosse):**
   - **Ebene-3-Bosse:** Plünderer-Boss „Klingenzahn“ (MARKET) · Königin der Tiefe (CAVE) · Bunker-Wachbot MK-IX (MILITARY) · Kriegsherr „Eisenfaust“ (RAIDER) · Alpha-Todeskralle des Turms (TOWER)
   - **Apex-Weltbosse:** Matriarchin der Todeskrallen (APEX-BESTIE · LVL 8+) · Supermutanten-Behemoth (APEX-MUTANT · LVL 8+) · Wachbot-Koloss OMEGA (APEX-MASCHINE · LVL 9+)
-- **Welt & Progression:** **10×10 Sektoren**, **7 Biome** (), **17 Perks**, **50 Quests** und **11 eingetragene Landmarken**.
+- **Welt & Progression:** **10×10 Sektoren**, **7 Biome** (), **17 Perks**, **56 Quests** und **11 eingetragene Landmarken**.
 
 <!-- AUTO-WIKI-CATALOG:END -->

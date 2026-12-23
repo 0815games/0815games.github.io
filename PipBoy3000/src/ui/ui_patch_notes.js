@@ -32,6 +32,17 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.61',
+    datum: '2026-11-24',
+    title: 'Fraktions-Endgame-Quests, 3D-Dungeon-Anomalien, Plasma-Relais & Coop 2.0 Boss-Phasen',
+    punkte: [
+      'Fraktions-Endgame-Quests & Ehrentitel (`src/data/data_core.js`, `src/game/game_core.js`, `src/game/game_world_logic.js`, `src/ui/ui_view_town.js`): 6 neue Fraktions-Quests für Karawanen-Gilde (`q_faction_guild_1`/`2`), Oasen-Zirkel (`q_faction_oasis_1`/`2`) und Stählerne Bastion (`q_faction_steel_1`/`2`) mit Ausbaustufen-Prüfung (`city_upgrade`), Fraktionsruf-Belohnung und den Ehrentiteln *Gilden-Meister*, *Oasen-Hüter* & *Bastions-Paladin* im Rathaus.',
+      'Dynamische 3D-Dungeons & Plasma-Relais (`src/game/game_terrain.js`, `src/game/game_combat.js`, `src/game/world3d/dungeon_props.js`, `src/game/world3d/overworld_stage.js`, `src/ui/ui_render_core.js`): Neues Overworld-Event `plasma_relay` in Gefahrensektoren (bis zu 4× `ammo_cell` bei Sturm, +20 % Energie-/EMP-Überladung & 3D-Schockwellen), deterministische Dungeon-Anomalien (`cryo_leak`, `rad_surge`, `overcharge_grid`) inkl. Schalter-Stabilisierung sowie Live-Status im `#hud-anomaly-badge`.',
+      'Coop 2.0 Boss-Phasen, Trupp-Kombo & Trupp-Missionen (`src/multiplayer/shared-combat-engine.mjs`, `firebase-coop-client.mjs`, `src/ui/ui_coop_combat.js`, `src/coop/coop_tactical.js`, `coop_hud.js`, `coop_session.js`): Koop-Dungeon-Bosse erhalten 3 Boss-Phasen, AoE-Telegraphs, konterbare `⚡ SCHWACHSTELLE`-Zonen, `💨 AUSWEICHEN` (-75 % AoE-Schaden), Trupp-Kombos über `DECKUNG` (+25 % DMG / +15 % Treffer) sowie taktische Trupp-Befehle und dynamische Trupp-Missionen im HUD.',
+      '3D Browser-Cache, Vorladen & Shader-Warmup (`shell/sw.js`, `src/game/world3d_bridge.js`, `world3d_engine.js`, `world3d/overworld_stage.js`, `src/ui/ui_settings.js`, `ui_core.js`): `world3d.js` liegt nun in einem eigenen Cache-First-3D-Browser-Cache (`pipboy3000-3d-*`), kann über die Systemeinstellungen (`AUS` / `LEERLAUF` / `BEIM START`) oder Startabfrage vorgeladen sowie manuell gecacht/geleert werden, und `World3DEngine.warmup()` + Sektor-`renderer.compile()` bereiten Texturen, Geometrien und Shader vorab gegen erste Ruckler vor.'
+    ]
+  },
+  {
     version: '15.60',
     datum: '2026-11-24',
     title: 'Monat 3 Teil 2 — app.js Code-Splitting, Wiki-Lazy-Chunk & Arcade-Portal-/PWA-Polish',

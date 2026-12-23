@@ -1254,6 +1254,7 @@ export function createFirebaseCoopClient({
                     dmg: Math.max(5, Math.round((Number(tmpl.dmg) || 10) * cfg.dmgMult)),
                     xp: [Math.round(minXp * 3), Math.round(maxXp * 3)],
                     loot: Math.round((Number(tmpl.loot) || 30) * cfg.lootMult),
+                    isBoss: true,
                 };
             } else {
                 const mult = dLevel === 2 ? 1.5 : 1.2;
@@ -1284,7 +1285,7 @@ export function createFirebaseCoopClient({
 
     async function actLabCombat(operationId, input) {
         if (!HEX_ID.test(operationId || '') || !isObj(input) || !HEX_ID.test(input.teamId || '') || !HEX_ID.test(input.battleId || '') ||
-            !Number.isSafeInteger(input.revision) || !['attack', 'heal', 'flee', 'cover', 'aid'].includes(input.action)) {
+            !Number.isSafeInteger(input.revision) || !['attack', 'heal', 'flee', 'cover', 'aid', 'evade'].includes(input.action)) {
             throw new Error('Kampfzug ungültig.');
         }
         const {uid, session} = await requireActiveMember(input.teamId);
