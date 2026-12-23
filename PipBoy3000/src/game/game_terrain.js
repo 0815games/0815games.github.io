@@ -183,8 +183,83 @@ window.TerrainSystem = {
             });
         }
 
+        // 3. Plünderbares Schrottauto (bevorzugt nahe Straßen '=' oder Ödland)
+        const carCandidates = [];
+        for (let y = 4; y < mh - 4; y++) {
+            const row = map[y];
+            if (!row) continue;
+            for (let x = 4; x < mw - 4; x++) {
+                if (!['.', ',', ';', '_'].includes(row[x])) continue;
+                if (x === px && y === py) continue;
+                if (events.some(ev => Math.abs(ev.x - x) + Math.abs(ev.y - y) <= 2)) continue;
+                const nearRoad =
+                    map[y - 1]?.[x] === '=' || map[y + 1]?.[x] === '=' ||
+                    map[y]?.[x - 1] === '=' || map[y]?.[x + 1] === '=';
+                if (nearRoad) carCandidates.push({ x, y });
+            }
+        }
+        const carPool = carCandidates.length > 0 ? carCandidates : cacheCandidates;
+        if (carPool.length > 0 && (this._hash2D(seed, sx, sy, 53) % 100) < 85) {
+            const pick = carPool[this._hash2D(seed, sx, sy, 59) % carPool.length];
+            if (pick && !events.some(ev => ev.x === pick.x && ev.y === pick.y)) {
+                events.push({
+                    id: `car_${sk}`,
+                    type: 'scrap_car',
+                    x: pick.x,
+                    y: pick.y,
+                    triggered: false
+                });
+            }
+        }
+
+        // 4. Zerstörbares Gift-/Treibstoff-Fass (bevorzugt nahe Gegnern oder Ruinen)
+        const barrelCandidates = [];
+        for (let y = 4; y < mh - 4; y++) {
+            const row = map[y];
+            if (!row) continue;
+            for (let x = 4; x < mw - 4; x++) {
+                if (!['.', ',', ';', '_'].includes(row[x])) continue;
+                if (x === px && y === py) continue;
+                if (events.some(ev => Math.abs(ev.x - x) + Math.abs(ev.y - y) <= 2)) continue;
+                barrelCandidates.push({ x, y });
+            }
+        }
+        if (barrelCandidates.length > 0 && (this._hash2D(seed, sx, sy, 71) % 100) < 90) {
+            const pick = barrelCandidates[this._hash2D(seed, sx, sy, 79) % barrelCandidates.length];
+            events.push({
+                id: `barrel_${sk}`,
+                type: 'toxic_barrel',
+                x: pick.x,
+                y: pick.y,
+                triggered: false
+            });
+        }
+
         state.sectorTerrainEvents[sk] = events;
         return events;
+    },
+
+    hasConductiveWaterNear: function(state, x, y, radius = 1) {
+        if (!state || !Array.isArray(state.currentMap)) return false;
+        const map = state.currentMap;
+        const px = Number.isFinite(Number(x)) ? Number(x) : Number(state.player?.x || 0);
+        const py = Number.isFinite(Number(y)) ? Number(y) : Number(state.player?.y || 0);
+        for (let dy = -radius; dy <= radius; dy++) {
+            const row = map[py + dy];
+            if (!row) continue;
+            for (let dx = -radius; dx <= radius; dx++) {
+                const ch = row[px + dx];
+                if (ch === '~' || ch === 'p') return true;
+            }
+        }
+        return false;
+    },
+
+    canRemoteInteract: function(ev, px, py) {
+        if (!ev || ev.triggered) return false;
+        const dist = Math.abs(Number(ev.x) - Number(px)) + Math.abs(Number(ev.y) - Number(py));
+        if (ev.type === 'toxic_barrel') return dist <= 4;
+        return dist <= 1;
     },
 
     getSectorEvents: function(state) {
@@ -214,6 +289,9 @@ window.TerrainSystem = {
         if (ev.type === 'radio_tower') {
             if (typeof game.reveal === 'function') game.reveal(x, y, 14);
             if (typeof game.gainExp === 'function') game.gainExp(15);
+            if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.triggerTerrainEventFx === 'function') {
+                window.World3D.triggerTerrainEventFx(x, y, 'radio_tower');
+            }
             if (typeof window !== 'undefined' && window.PipAudio && typeof window.PipAudio.play === 'function') {
                 window.PipAudio.play('ui');
             }
@@ -247,6 +325,10 @@ window.TerrainSystem = {
                 itemLabel = `${itemQty}× ${game.items[itemId].name}`;
             }
             if (typeof game.gainExp === 'function') game.gainExp(10);
+            if (typeof game.spawnParticle === 'function') game.spawnParticle(x, y, 'rubble', 8);
+            if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.triggerTerrainEventFx === 'function') {
+                window.World3D.triggerTerrainEventFx(x, y, 'buried_cache');
+            }
             if (typeof window !== 'undefined' && window.PipAudio && typeof window.PipAudio.play === 'function') {
                 window.PipAudio.play('loot');
             }
@@ -256,6 +338,91 @@ window.TerrainSystem = {
                 }
                 if (typeof UI.showToast === 'function') {
                     UI.showToast(`⛏️ Bergfuß-Versteck: +${capsGain} KK & ${itemLabel}`);
+                }
+            }
+            if (typeof game.saveGame === 'function') game.saveGame();
+            return true;
+        }
+
+        if (ev.type === 'scrap_car') {
+            const lvl = Math.max(1, Number(game.state.lvl) || 1);
+            const capsGain = 10 + lvl * 3;
+            game.state.caps = (Number(game.state.caps) || 0) + capsGain;
+            const lootPool = ['scrap_metal', 'duct_tape', 'circuit', 'fuse'];
+            const h = this._hash2D(game.state.worldSeed || 1337, ev.x, ev.y, 131);
+            const itemId = lootPool[h % lootPool.length];
+            const qty = itemId === 'scrap_metal' ? 2 : 1;
+            let itemLabel = `${qty}× ${itemId}`;
+            if (typeof game.safeGiveItem === 'function') {
+                game.safeGiveItem(itemId, qty);
+            } else if (typeof game.addToInventory === 'function') {
+                game.addToInventory(itemId, qty);
+            }
+            if (game.items && game.items[itemId] && game.items[itemId].name) {
+                itemLabel = `${qty}× ${game.items[itemId].name}`;
+            }
+            if (typeof game.gainExp === 'function') game.gainExp(8);
+            if (typeof game.spawnParticle === 'function') game.spawnParticle(x, y, 'dust', 6);
+            if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.triggerTerrainEventFx === 'function') {
+                window.World3D.triggerTerrainEventFx(x, y, 'scrap_car');
+            }
+            if (typeof window !== 'undefined' && window.PipAudio && typeof window.PipAudio.play === 'function') {
+                window.PipAudio.play('loot');
+            }
+            if (typeof UI !== 'undefined') {
+                if (typeof UI.log === 'function') {
+                    UI.log(`🚗 SCHROTTAUTO GEPLÜNDERT! +${capsGain} KK, ${itemLabel} (+8 XP).`, 'text-amber-300 font-bold');
+                }
+                if (typeof UI.showToast === 'function') {
+                    UI.showToast(`🚗 Schrottauto: +${capsGain} KK & ${itemLabel}`);
+                }
+            }
+            if (typeof game.saveGame === 'function') game.saveGame();
+            return true;
+        }
+
+        if (ev.type === 'toxic_barrel') {
+            const lvl = Math.max(1, Number(game.state.lvl) || 1);
+            const blastDmg = 14 + lvl * 4;
+            let hitMonsters = 0;
+            let defeatedMonsters = 0;
+            const map = game.state.currentMap;
+            if (Array.isArray(game.state.monsters)) {
+                for (let i = game.state.monsters.length - 1; i >= 0; i--) {
+                    const m = game.state.monsters[i];
+                    if (!m) continue;
+                    const d = Math.abs(m.x - x) + Math.abs(m.y - y);
+                    if (d <= 2) {
+                        hitMonsters++;
+                        m.hp = Math.max(0, (Number(m.hp) || 20) - blastDmg);
+                        if (m.hp <= 0) {
+                            defeatedMonsters++;
+                            if (map && map[m.y] && map[m.y][m.x] === 'M') map[m.y][m.x] = '.';
+                            game.state.monsters.splice(i, 1);
+                        } else {
+                            m.alerted = true;
+                        }
+                    }
+                }
+            }
+            if (typeof game.gainExp === 'function') game.gainExp(10 + defeatedMonsters * 12);
+            if (typeof game.spawnParticle === 'function') game.spawnParticle(x, y, 'explosion', 10);
+            if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.triggerTerrainEventFx === 'function') {
+                window.World3D.triggerTerrainEventFx(x, y, 'toxic_barrel');
+            }
+            if (typeof window !== 'undefined' && window.PipAudio && typeof window.PipAudio.play === 'function') {
+                window.PipAudio.play('explosion');
+            }
+            if (typeof game.renderStaticMap === 'function') game.renderStaticMap();
+            if (typeof UI !== 'undefined') {
+                const hitTxt = hitMonsters > 0
+                    ? ` (${hitMonsters} Gegner getroffen, ${defeatedMonsters} ausgeschaltet!)`
+                    : ' (Schockwelle erschüttert den Sektor)';
+                if (typeof UI.log === 'function') {
+                    UI.log(`🛢️ GIFT-FASS DETONIERT! -${blastDmg} Explosionsschaden${hitTxt}.`, 'text-lime-300 font-bold');
+                }
+                if (typeof UI.showToast === 'function') {
+                    UI.showToast(`🛢️ Fass detoniert!${hitMonsters > 0 ? ` (${hitMonsters}× -${blastDmg} DMG)` : ''}`);
                 }
             }
             if (typeof game.saveGame === 'function') game.saveGame();
@@ -478,3 +645,273 @@ window.TerrainSystem = {
         };
     }
 };
+
+// Dungeon-Schalter, Abkürzungs-Bunkertore, Geschütztürme & Boden-Kabel (Monat 2)
+window.DungeonMechanisms = {
+    _levelKey: function(state) {
+        if (!state || !(state.dungeonLevel > 0)) return null;
+        return `${state.dungeonType || 'cave'}_${state.dungeonTier || 1}_${state.dungeonLevel || 1}`;
+    },
+
+    _buildCablePath: function(ax, ay, bx, by) {
+        const pts = [];
+        let cx = Number(ax), cy = Number(ay);
+        const tx = Number(bx), ty = Number(by);
+        pts.push({ x: cx, y: cy });
+        let guard = 0;
+        while ((cx !== tx || cy !== ty) && guard++ < 80) {
+            if (cx !== tx) cx += (tx > cx ? 1 : -1);
+            else if (cy !== ty) cy += (ty > cy ? 1 : -1);
+            pts.push({ x: cx, y: cy });
+        }
+        return pts;
+    },
+
+    ensureLevelMechanisms: function(state) {
+        if (!state || !(state.dungeonLevel > 0) || !Array.isArray(state.currentMap)) return null;
+        const map = state.currentMap;
+        const mh = map.length;
+        const mw = map[0] ? map[0].length : 0;
+        if (mw < 10 || mh < 10) return null;
+
+        if (!state.dungeonMechanisms || typeof state.dungeonMechanisms !== 'object') {
+            state.dungeonMechanisms = {};
+        }
+        const key = this._levelKey(state);
+        if (state.dungeonMechanisms[key]) return state.dungeonMechanisms[key];
+
+        const seed = Number(state.worldSeed) || 4242;
+        const px = Number(state.player?.x) || Math.floor(mw / 2);
+        const py = Number(state.player?.y) || (mh - 2);
+        const isWall = (ch) => ch === '#' || ch === '^';
+
+        // 1. Abkürzungs-Tor zwischen zwei begehbaren Bereichen suchen (ersetzt Wand '#'/'^' durch gesichertes Tor '%' bzw. offen '.')
+        let gate = null;
+        const gateCandidates = [];
+        for (let y = 4; y < mh - 5; y++) {
+            for (let x = 4; x < mw - 4; x++) {
+                if (!isWall(map[y][x])) continue;
+                const openNS = map[y - 1]?.[x] === '.' && map[y + 1]?.[x] === '.' && isWall(map[y][x - 1]) && isWall(map[y][x + 1]);
+                const openEW = map[y][x - 1] === '.' && map[y][x + 1] === '.' && isWall(map[y - 1]?.[x]) && isWall(map[y + 1]?.[x]);
+                if (!openNS && !openEW) continue;
+                const dStart = Math.abs(x - px) + Math.abs(y - py);
+                if (dStart < 6 || dStart > 36) continue;
+                gateCandidates.push({ x, y, axis: openNS ? 'ns' : 'ew' });
+            }
+        }
+        if (gateCandidates.length > 0) {
+            const pick = gateCandidates[(window.TerrainSystem._hash2D(seed, state.dungeonLevel, 17, 1) % gateCandidates.length)];
+            gate = { id: `gate_${key}`, x: pick.x, y: pick.y, axis: pick.axis, opened: false };
+        }
+
+        // 2. Schalter-Konsole auf freiem Boden '.' nahe Start/Mitte platzieren
+        const switchCandidates = [];
+        for (let y = 5; y < mh - 4; y++) {
+            for (let x = 4; x < mw - 4; x++) {
+                if (map[y][x] !== '.') continue;
+                const dStart = Math.abs(x - px) + Math.abs(y - py);
+                if (dStart < 3 || dStart > 18) continue;
+                if (gate && Math.abs(x - gate.x) + Math.abs(y - gate.y) > 18) continue;
+                if (gate && x === gate.x && y === gate.y) continue;
+                switchCandidates.push({ x, y });
+            }
+        }
+        const swPick = switchCandidates.length > 0
+            ? switchCandidates[window.TerrainSystem._hash2D(seed, state.dungeonLevel, 29, 2) % switchCandidates.length]
+            : null;
+
+        // 3. Automatischer Geschützturm auf begehbarem Feld weiter vorne im Gang
+        const turretCandidates = [];
+        for (let y = 5; y < mh - 8; y++) {
+            for (let x = 4; x < mw - 4; x++) {
+                if (map[y][x] !== '.') continue;
+                const dStart = Math.abs(x - px) + Math.abs(y - py);
+                if (dStart < 7) continue;
+                if (swPick && Math.abs(x - swPick.x) + Math.abs(y - swPick.y) < 3) continue;
+                if (gate && Math.abs(x - gate.x) + Math.abs(y - gate.y) < 2) continue;
+                turretCandidates.push({ x, y });
+            }
+        }
+        const turPick = turretCandidates.length > 0
+            ? turretCandidates[window.TerrainSystem._hash2D(seed, state.dungeonLevel, 43, 3) % turretCandidates.length]
+            : null;
+
+        const switches = [];
+        const turrets = [];
+        const cables = [];
+
+        if (swPick) {
+            const swId = `sw_${key}`;
+            switches.push({
+                id: swId,
+                x: swPick.x,
+                y: swPick.y,
+                activated: false,
+                label: 'Sicherheits-Konsole'
+            });
+            if (gate) {
+                cables.push({ fromId: swId, toId: gate.id, kind: 'gate', points: this._buildCablePath(swPick.x, swPick.y, gate.x, gate.y) });
+            }
+            if (turPick) {
+                const tId = `tur_${key}`;
+                turrets.push({
+                    id: tId,
+                    x: turPick.x,
+                    y: turPick.y,
+                    friendly: false,
+                    disabled: false,
+                    lastFiredTurn: -99
+                });
+                cables.push({ fromId: swId, toId: tId, kind: 'turret', points: this._buildCablePath(swPick.x, swPick.y, turPick.x, turPick.y) });
+            }
+        } else if (turPick) {
+            turrets.push({ id: `tur_${key}`, x: turPick.x, y: turPick.y, friendly: false, disabled: false, lastFiredTurn: -99 });
+        }
+
+        const data = {
+            switches,
+            gates: gate ? [gate] : [],
+            turrets,
+            cables
+        };
+        state.dungeonMechanisms[key] = data;
+        return data;
+    },
+
+    getLevelData: function(state) {
+        if (!state || !(state.dungeonLevel > 0)) return null;
+        const key = this._levelKey(state);
+        if (state.dungeonMechanisms && state.dungeonMechanisms[key]) return state.dungeonMechanisms[key];
+        return this.ensureLevelMechanisms(state);
+    },
+
+    getSwitchAt: function(state, x, y) {
+        const d = this.getLevelData(state);
+        if (!d || !Array.isArray(d.switches)) return null;
+        return d.switches.find(s => s && s.x === x && s.y === y) || null;
+    },
+
+    getGateAt: function(state, x, y) {
+        const d = this.getLevelData(state);
+        if (!d || !Array.isArray(d.gates)) return null;
+        return d.gates.find(g => g && g.x === x && g.y === y) || null;
+    },
+
+    getTurretAt: function(state, x, y) {
+        const d = this.getLevelData(state);
+        if (!d || !Array.isArray(d.turrets)) return null;
+        return d.turrets.find(t => t && t.x === x && t.y === y) || null;
+    },
+
+    activateSwitch: function(game, x, y) {
+        if (!game || !game.state || !(game.state.dungeonLevel > 0)) return false;
+        const d = this.getLevelData(game.state);
+        if (!d) return false;
+        const sw = d.switches.find(s => s && !s.activated && ((s.x === x && s.y === y) || s.id === x));
+        if (!sw) return false;
+        sw.activated = true;
+
+        let openedGates = 0;
+        const map = game.state.currentMap;
+        for (const g of d.gates) {
+            if (!g || g.opened) continue;
+            g.opened = true;
+            openedGates++;
+            if (map && map[g.y]) map[g.y][g.x] = '.';
+        }
+
+        let hackedTurrets = 0;
+        let turretKills = 0;
+        for (const t of d.turrets) {
+            if (!t) continue;
+            if (!t.friendly) {
+                t.friendly = true;
+                hackedTurrets++;
+            }
+            if (Array.isArray(game.state.monsters)) {
+                const dmg = 12 + (game.state.dungeonLevel || 1) * 5;
+                for (let i = game.state.monsters.length - 1; i >= 0; i--) {
+                    const m = game.state.monsters[i];
+                    if (!m) continue;
+                    if (Math.abs(m.x - t.x) + Math.abs(m.y - t.y) <= 5) {
+                        m.hp = Math.max(0, (Number(m.hp) || 20) - dmg);
+                        if (m.hp <= 0) {
+                            turretKills++;
+                            if (map && map[m.y] && map[m.y][m.x] === 'M') map[m.y][m.x] = '.';
+                            game.state.monsters.splice(i, 1);
+                        }
+                    }
+                }
+            }
+        }
+
+        if (typeof game.gainExp === 'function') game.gainExp(15 + turretKills * 10);
+        if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.triggerTerrainEventFx === 'function') {
+            window.World3D.triggerTerrainEventFx(sw.x, sw.y, 'dungeon_switch');
+        }
+        if (typeof window !== 'undefined' && window.PipAudio && typeof window.PipAudio.play === 'function') {
+            window.PipAudio.play('ui');
+        }
+        if (typeof game.renderStaticMap === 'function') game.renderStaticMap();
+        if (typeof UI !== 'undefined') {
+            const notes = [];
+            if (openedGates > 0) notes.push('Abkürzungs-Schott entriegelt');
+            if (hackedTurrets > 0) notes.push('Geschützturm gehackt (verbündet)');
+            if (turretKills > 0) notes.push(`${turretKills} Gegner ausgeschaltet`);
+            const summary = notes.length ? notes.join(' · ') : 'Systeme umgeschaltet';
+            if (typeof UI.log === 'function') UI.log(`💻 KONSOLE GEHACKT! ${summary} (+15 XP).`, 'text-cyan-300 font-bold');
+            if (typeof UI.showToast === 'function') UI.showToast(`💻 ${summary}`);
+        }
+        if (typeof game.saveGame === 'function') game.saveGame();
+        return true;
+    },
+
+    stepTurrets: function(game) {
+        if (!game || !game.state || !(game.state.dungeonLevel > 0)) return;
+        const d = this.getLevelData(game.state);
+        if (!d || !Array.isArray(d.turrets) || !d.turrets.length) return;
+        const px = Number(game.state.player?.x);
+        const py = Number(game.state.player?.y);
+        const turnTick = Number(game.state._livingTick || 0);
+        const map = game.state.currentMap;
+
+        for (const t of d.turrets) {
+            if (!t || t.disabled) continue;
+            if (t.friendly) {
+                if (Array.isArray(game.state.monsters)) {
+                    for (let i = game.state.monsters.length - 1; i >= 0; i--) {
+                        const m = game.state.monsters[i];
+                        if (!m) continue;
+                        if (Math.abs(m.x - t.x) + Math.abs(m.y - t.y) <= 4) {
+                            const dmg = 8 + (game.state.dungeonLevel || 1) * 3;
+                            m.hp = Math.max(0, (Number(m.hp) || 20) - dmg);
+                            if (m.hp <= 0) {
+                                if (map && map[m.y] && map[m.y][m.x] === 'M') map[m.y][m.x] = '.';
+                                game.state.monsters.splice(i, 1);
+                                if (typeof UI !== 'undefined' && UI.log) {
+                                    UI.log('🤖 Verbündeter Geschützturm eliminiert einen Gegner!', 'text-cyan-300 text-xs');
+                                }
+                            }
+                            break;
+                        }
+                    }
+                }
+            } else {
+                const dist = Math.abs(px - t.x) + Math.abs(py - t.y);
+                if (dist <= 2 && Math.abs(turnTick - (t.lastFiredTurn || -99)) >= 2) {
+                    const hasLos = typeof game.checkLineOfSight !== 'function' || game.checkLineOfSight(t.x, t.y, px, py);
+                    if (hasLos) {
+                        t.lastFiredTurn = turnTick;
+                        const dmg = Math.max(2, 2 + (game.state.dungeonLevel || 1));
+                        game.state.hp = Math.max(1, (Number(game.state.hp) || 10) - dmg);
+                        if (typeof UI !== 'undefined' && UI.log) {
+                            UI.log(`🚨 FEINDLICHER GESCHÜTZTURM FEUERT (-${dmg} HP)! Deaktiviere ihn über die Sicherheits-Konsole!`, 'text-red-400 font-bold');
+                        }
+                        if (typeof UI !== 'undefined' && UI.shakeView) UI.shakeView();
+                    }
+                }
+            }
+        }
+    }
+};
+

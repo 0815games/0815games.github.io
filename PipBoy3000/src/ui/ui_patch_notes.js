@@ -32,6 +32,16 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.57',
+    datum: '2026-11-24',
+    title: 'Monat 2 Teil 1 — Interaktive 3D-Umgebung, Wetter-Gameplay 2.0 & Boss-Phasen',
+    punkte: [
+      'Interaktive 3D-Umgebung & Terrain-Ereignisse (`src/game/game_terrain.js`, `src/game/world3d/overworld_stage.js`, `src/ui/ui_input.js`): Neben *Funkmast* (`radio_tower`) und *Bergfuß-Versteck* (`buried_cache`) spawnen nun direkt anklickbare *Schrottautos* (`scrap_car`) und aus bis zu 4 Feldern sprengbare *Gift-/Treibstoff-Fässer* (`toxic_barrel`, Flächenschaden gegen nahe Monster) samt sichtbaren 3D-Schockwellen, Ausgrabungs-Partikeln & Krater-/Hauben-Zuständen (`World3D.triggerTerrainEventFx`).',
+      'Wetter-Gameplay-Kopplung 2.0 (`src/game/world_air.js`, `src/game/game_combat.js`, `src/game/game_map.js`, `src/game/game_radar.js`): Regen und Wassernähe (`~`/`p`) verstärken `emp_grenade` und Blitz-/Überladungs-Waffen (`+25%` bis `+60%` EMP-/Blitzschaden), während Staubwind und RAD-Sturm die Gegner-Entdeckungsweite (`aggroRange`), den Radar-Sichtkreis und sichtbar den Kegel/die Reichweite der 3D-Taschenlampe komprimieren.',
+      'Dungeon-Schalter, 3D-Kabel & mehrphasige Boss-AoE (`src/game/world3d/dungeon_props.js`, `src/game/game_combat.js`, `src/game/world3d/vats_stage.js`, `src/ui/ui_view_combat.js`): `DungeonMechanisms` verknüpft Sicherheits-Konsolen per sichtbaren 3D-/2D-Bodenkabeln mit verriegelten Abkürzungs-Bunkertoren und automatischen Geschütztürmen; Bosse durchlaufen 3 Phasen (66 % / 33 % HP) mit AoE-Warnzonen auf dem 3D-V.A.T.S.-Boden, leuchtender `⚡ SCHWACHSTELLE` (`weak`) zum Abbrechen und `💨 AUSWEICHEN (-75%)` (`Combat.evadeTelegraph()`).'
+    ]
+  },
+  {
     version: '15.56',
     datum: '2026-11-24',
     title: 'Monat 1 Abschluss · 3D-Stage-Splitting & deterministische Test-Suite ohne Force-Exit',
@@ -494,7 +504,7 @@ window.GameData.RELEASED_PATCHES = [
     punkte: [
       'Kein Schwarzbild mehr nach Kampf-Reload (`src/game/game_core.js`, `src/ui/ui_render_core.js`, `src/game/game_combat.js`): Lädt ein Spielstand mit aktivem Kampf (`view === \'combat\'` und lebendem Gegner), stellt `Game.init()` den Kampf direkt im `#view-container` wieder her statt in `UI.isCombatLocked(\'map\')` hängen zu bleiben; defekte Kampfstände ohne Gegner oder bei gescheitertem Template-Load fallen sauber auf die Karte zurück.',
       'Leer-Container-Schutz in `UI.switchView` & Abbruch-Cleanup in `Combat.start`: Blockiert ein laufender Kampf den Wechsel zu einer anderen Ansicht bei leerem `#view-container`, wird automatisch die Kampf-Ansicht nachgeladen; schlägt der Kampf-Template-Aufruf fehl, wird der Kampf-Lock wieder zurückgesetzt.',
-      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.56`, `app.css?v=15.56`, `app.js?v=15.56` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
+      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.57`, `app.css?v=15.57`, `app.js?v=15.57` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
     ]
   },
   {

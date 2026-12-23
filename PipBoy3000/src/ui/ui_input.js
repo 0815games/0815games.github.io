@@ -866,10 +866,33 @@ Object.assign(UI, {
         if (typeof window !== 'undefined' && window.TerrainSystem && !(Game.state.dungeonLevel > 0)) {
             const tev = window.TerrainSystem.getEventAt(Game.state, tx, ty);
             if (tev) {
+                const evLabels = {
+                    radio_tower: '📡 Funkmast (Radarscan)',
+                    buried_cache: '⛏️ Bergfuß-Versteck (Ausgraben)',
+                    scrap_car: '🚗 Schrottauto (Plündern)',
+                    toxic_barrel: '🛢️ Gift-Fass (Klick: Sprengen)'
+                };
                 return {
-                    label: tev.type === 'radio_tower' ? '📡 Funkmast (Radarscan)' : '⛏️ Bergfuß-Versteck',
+                    label: evLabels[tev.type] || '✨ Sektor-Objekt',
                     interactive: true
                 };
+            }
+        }
+        if ((Game.state.dungeonLevel || 0) > 0 && typeof window !== 'undefined' && window.DungeonMechanisms) {
+            const sw = window.DungeonMechanisms.getSwitchAt(Game.state, tx, ty);
+            if (sw) {
+                return {
+                    label: sw.activated ? '💻 Konsole (Bereits gehackt)' : '💻 Sicherheits-Konsole (Hacken: Tor & Turm)',
+                    interactive: !sw.activated
+                };
+            }
+            const gate = window.DungeonMechanisms.getGateAt(Game.state, tx, ty);
+            if (gate && !gate.opened) {
+                return { label: '🔒 Abkürzungs-Schott (Verriegelt · Konsole aktivieren)', interactive: false };
+            }
+            const tur = window.DungeonMechanisms.getTurretAt(Game.state, tx, ty);
+            if (tur) {
+                return { label: tur.friendly ? '🤖 Verbündeter Geschützturm' : '🚨 Feindlicher Geschützturm (per Konsole hackbar)', interactive: false };
             }
         }
         if (Game.state.camp && Game.state.camp.sector && Game.state.sector &&
@@ -948,11 +971,20 @@ Object.assign(UI, {
         const blocked = inDungeon
             ? new Set(['#', '^', 'Y', 't', '~'])
             : new Set(['#', 't', '~']);
+        const closedGates = new Set();
+        if (inDungeon && typeof window !== 'undefined' && window.DungeonMechanisms) {
+            const dMech = window.DungeonMechanisms.getLevelData(Game.state);
+            if (dMech && Array.isArray(dMech.gates)) {
+                for (const g of dMech.gates) {
+                    if (g && !g.opened) closedGates.add(`${g.x},${g.y}`);
+                }
+            }
+        }
         const stopOnTile = inCityHub
             ? new Set(['W', 'E'])
             : new Set(['X', 'M', 'W', 'V', 'C', 'O', 'Z', 'G', 'S', 'H', 'A', 'R', 'K', 'N', 'v', 'E', 'b', 'p', '!']);
         const targetTile = map[ty] && map[ty][tx];
-        if (blocked.has(targetTile)) return null;
+        if (blocked.has(targetTile) || closedGates.has(`${tx},${ty}`)) return null;
 
         const key = (x, y) => y * mw + x;
         const visited = new Uint8Array(mw * mh);
@@ -981,7 +1013,7 @@ Object.assign(UI, {
                 const nk = key(nx, ny);
                 if (visited[nk]) continue;
                 const t = map[ny] && map[ny][nx];
-                if (blocked.has(t)) continue;
+                if (blocked.has(t) || closedGates.has(`${nx},${ny}`)) continue;
                 if (nk !== targetK && stopOnTile.has(t)) continue;
                 visited[nk] = 1;
                 parent[nk] = cur;
@@ -1076,6 +1108,25 @@ Object.assign(UI, {
                 if (Game.state._cityPadCooldownKey === `${goalX},${goalY}`) {
                     delete Game.state._cityPadCooldownKey;
                 }
+            }
+        }
+
+        if (!inDungeon && !inCityHub && typeof window !== 'undefined' && window.TerrainSystem) {
+            const ev = window.TerrainSystem.getEventAt(Game.state, tx, ty);
+            if (ev && window.TerrainSystem.canRemoteInteract(ev, px, py)) {
+                this.cancelSectorAutoWalk();
+                window.TerrainSystem.triggerEventAt(Game, tx, ty);
+                if (typeof UI !== 'undefined' && typeof UI.update === 'function') UI.update();
+                return true;
+            }
+        }
+        if (inDungeon && typeof window !== 'undefined' && window.DungeonMechanisms) {
+            const sw = window.DungeonMechanisms.getSwitchAt(Game.state, tx, ty);
+            if (sw && !sw.activated && (Math.abs(sw.x - px) + Math.abs(sw.y - py) <= 1)) {
+                this.cancelSectorAutoWalk();
+                window.DungeonMechanisms.activateSwitch(Game, tx, ty);
+                if (typeof UI !== 'undefined' && typeof UI.update === 'function') UI.update();
+                return true;
             }
         }
 

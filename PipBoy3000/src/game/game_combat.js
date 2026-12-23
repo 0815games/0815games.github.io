@@ -490,32 +490,48 @@ window.BossTelegraph = {
             id: 'overcharge',
             icon: '⚡',
             title: 'ÜBERLADENER PLASMA-STRAHL',
+            aoeLabel: 'PLASMA-SCHOCKWELLE (AoE)',
             mult: 1.8,
             ignoreDodge: false,
-            counterParts: ['head', 'core', 'sensor'],
+            counterParts: ['weak', 'head', 'core', 'sensor'],
             counterItems: ['emp_grenade', 'flash_grenade', 'stealth_boy'],
-            counterHint: 'Konter: Kopf/Sensor/Kern treffen, Kryo-Mod oder EMP/Blitz/Stealth einsetzen'
+            counterHint: 'Konter: Leuchtende Schwachstelle / Kopf / Kern treffen, Ausweichen oder EMP/Blitz/Stealth'
         },
         frenzy: {
             id: 'frenzy',
             icon: '🔥',
             title: 'SPRUNG-RASEREI',
+            aoeLabel: 'BODENBEBEN-SPRUNG (AoE)',
             mult: 1.75,
             ignoreDodge: true,
-            counterParts: ['legs'],
+            counterParts: ['weak', 'legs'],
             counterItems: ['flash_grenade', 'emp_grenade', 'stealth_boy'],
-            counterHint: 'Konter: Beine verkrüppeln oder Blitz/EMP/Stealth einsetzen'
+            counterHint: 'Konter: Leuchtende Schwachstelle / Beine treffen, Ausweichen oder Blitz/EMP/Stealth'
         },
         smash: {
             id: 'smash',
             icon: '💥',
             title: 'WUCHT-SCHMETTERER',
+            aoeLabel: 'SCHMETTER-DRUCKWELLE (AoE)',
             mult: 1.7,
             ignoreDodge: false,
-            counterParts: ['arms', 'weapon'],
+            counterParts: ['weak', 'arms', 'weapon'],
             counterItems: ['flash_grenade', 'emp_grenade', 'stealth_boy'],
-            counterHint: 'Konter: Arme/Waffe treffen oder Blitz/EMP/Stealth einsetzen'
+            counterHint: 'Konter: Leuchtende Schwachstelle / Arme / Waffe treffen, Ausweichen oder Blitz/EMP'
         }
+    },
+    syncPhase: function(enemy) {
+        if (!enemy || !enemy.isBoss) return { phase: 1, changed: false };
+        const maxHp = Math.max(1, Number(enemy.maxHp || enemy.hp || 1));
+        const hpRatio = Math.max(0, Number(enemy.hp || 0) / maxHp);
+        const nextPhase = hpRatio <= 0.33 ? 3 : (hpRatio <= 0.66 ? 2 : 1);
+        const prevPhase = Number(enemy._bossPhase || 1);
+        if (nextPhase > prevPhase) {
+            enemy._bossPhase = nextPhase;
+            return { phase: nextPhase, changed: true };
+        }
+        enemy._bossPhase = Math.max(1, prevPhase);
+        return { phase: enemy._bossPhase, changed: false };
     },
     pickForEnemy: function(enemy) {
         if (!enemy || !enemy.isBoss) return null;
@@ -524,16 +540,47 @@ window.BossTelegraph = {
             : (enemy.bossBaseId || enemy.id || '');
         const dType = enemy.bossDungeonType || '';
         const name = String(enemy.name || '').toLowerCase();
+        let base = this.PROFILES.smash;
         if (dType === 'military' || eId === 'sentryBot' || eId === 'protectron' || name.includes('wachbot') || name.includes('koloss') || name.includes('robot')) {
-            return { ...this.PROFILES.overcharge };
+            base = this.PROFILES.overcharge;
+        } else if (dType === 'cave' || eId === 'deathclaw' || name.includes('todeskralle') || name.includes('matriarchin') || name.includes('königin') || name.includes('bestie')) {
+            base = this.PROFILES.frenzy;
         }
-        if (dType === 'cave' || eId === 'deathclaw' || name.includes('todeskralle') || name.includes('matriarchin') || name.includes('königin') || name.includes('bestie')) {
-            return { ...this.PROFILES.frenzy };
+        const phase = this.syncPhase(enemy).phase;
+        const isAoe = phase >= 2;
+        return {
+            ...base,
+            phase,
+            isAoe,
+            weakPart: 'weak',
+            mult: Number((base.mult + (phase - 1) * 0.15).toFixed(2))
+        };
+    },
+    syncChargeWeakPart: function(enemy, bodyParts) {
+        if (!Array.isArray(bodyParts)) return;
+        const hasTele = Boolean(enemy && enemy._bossTelegraph);
+        const tempIdx = bodyParts.findIndex(p => p && p._isChargeWeak);
+        if (hasTele) {
+            const hasWeak = bodyParts.some(p => p && p.key === 'weak');
+            if (!hasWeak) {
+                bodyParts.push({
+                    key: 'weak',
+                    name: '⚡ SCHWACHSTELLE',
+                    hitMod: 6,
+                    dmgMod: 2.0,
+                    armor: 0,
+                    effect: 'core_overload',
+                    _isChargeWeak: true
+                });
+            }
+        } else if (tempIdx >= 0) {
+            bodyParts.splice(tempIdx, 1);
         }
-        return { ...this.PROFILES.smash };
     },
     isPartCounter: function(telegraph, partKey) {
-        return Boolean(telegraph && partKey && Array.isArray(telegraph.counterParts) && telegraph.counterParts.includes(partKey));
+        if (!telegraph || !partKey) return false;
+        if (partKey === 'weak') return true;
+        return Boolean(Array.isArray(telegraph.counterParts) && telegraph.counterParts.includes(partKey));
     },
     isItemCounter: function(telegraph, itemId) {
         return Boolean(telegraph && itemId && Array.isArray(telegraph.counterItems) && telegraph.counterItems.includes(itemId));
@@ -589,6 +636,8 @@ window.Combat = {
         Game.state.enemy._vatsDebuffs = { hitPenalty: 0, dmgMult: 1, bleedDmg: 0, bleedTurns: 0, crippledParts: [] };
         Game.state.enemy._bossTelegraph = null;
         Game.state.enemy._bossTurnCount = 0;
+        Game.state.enemy._bossPhase = 1;
+        Game.state.enemy._aoeEvaded = false;
 
         this.enemy = Game.state.enemy;
         this.bodyParts = window.VatsSystem.getBodyParts(this.enemy);
@@ -989,6 +1038,18 @@ window.Combat = {
 
             dmg = Math.max(1, Math.floor(dmg));
 
+            const activeWpnMods = window.VatsSystem ? window.VatsSystem.getActiveModIds(wpn) : [];
+            const isElectricWpn = activeWpnMods.includes('mod_overcharge_coil') ||
+                wId.includes('tesla') || wId.includes('gauss') || wId.includes('pulse') ||
+                wId === 'alien_blaster' || (wpn.props && (wpn.props.damageType === 'emp' || wpn.props.damageType === 'electric'));
+            if (isElectricWpn && typeof Game !== 'undefined' && Game.state && window.WorldWeather && typeof window.WorldWeather.getTacticalEffects === 'function') {
+                const wxEmp = window.WorldWeather.getTacticalEffects(Game.state);
+                if (wxEmp && Number(wxEmp.lightningEmpMult) > 1) {
+                    dmg = Math.max(1, Math.floor(dmg * Number(wxEmp.lightningEmpMult)));
+                    this.log(`⚡ NÄSSE-/PFÜTZEN-LEITUNG: +${Math.round((wxEmp.lightningEmpMult - 1) * 100)}% Blitz-/EMP-Schaden!`, 'text-cyan-300 text-xs font-bold');
+                }
+            }
+
             if (pMod.followUpChance > 0 && Math.random() < pMod.followUpChance) {
                 const bonusShot = Math.max(1, Math.floor(dmg * 0.5));
                 dmg += bonusShot;
@@ -998,10 +1059,12 @@ window.Combat = {
             if (!this.enemy._vatsDebuffs) {
                 this.enemy._vatsDebuffs = { hitPenalty: 0, dmgMult: 1, bleedDmg: 0, bleedTurns: 0, crippledParts: [] };
             }
-            const activeWpnMods = window.VatsSystem ? window.VatsSystem.getActiveModIds(wpn) : [];
             if (this.enemy._bossTelegraph && window.BossTelegraph && (window.BossTelegraph.isPartCounter(this.enemy._bossTelegraph, part.key) || activeWpnMods.includes('mod_cryo_coil'))) {
                 const interrupted = this.enemy._bossTelegraph;
                 this.enemy._bossTelegraph = null;
+                this.enemy._aoeEvaded = false;
+                window.BossTelegraph.syncChargeWeakPart(this.enemy, this.bodyParts);
+                this.selectedPart = Math.max(0, Math.min(this.selectedPart, this.bodyParts.length - 1));
                 this.enemy._vatsDebuffs.hitPenalty = Math.min(45, (this.enemy._vatsDebuffs.hitPenalty || 0) + 15);
                 dmg = Math.max(1, Math.floor(dmg * 1.15));
                 this.log(`🛡️ KONTER! ${part.name}-Treffer unterbricht ${interrupted.title} (+15% DMG)!`, 'text-cyan-300 font-bold');
@@ -1077,6 +1140,17 @@ window.Combat = {
                 this.win();
                 return;
             }
+            if (this.enemy.isBoss && window.BossTelegraph && typeof window.BossTelegraph.syncPhase === 'function') {
+                const ph = window.BossTelegraph.syncPhase(this.enemy);
+                if (ph.changed) {
+                    const phaseTg = window.BossTelegraph.pickForEnemy(this.enemy);
+                    if (phaseTg) {
+                        this.enemy._bossTelegraph = phaseTg;
+                        window.BossTelegraph.syncChargeWeakPart(this.enemy, this.bodyParts);
+                        this.log(`🔥 BOSS-PHASE ${ph.phase}/3! ${this.enemy.name} lädt ${phaseTg.aoeLabel || phaseTg.title} — triff die leuchtende Schwachstelle oder weiche aus!`, 'text-red-300 font-bold');
+                    }
+                }
+            }
         } else {
             this.log("Daneben!", 'text-gray-500');
             this.triggerFeedback('miss');
@@ -1134,11 +1208,17 @@ window.Combat = {
                 this.triggerFeedback('crit', dmg, 'blast');
             } else if (itemDef.grenadeKind === 'emp') {
                 if (isRobot) dmg = Math.floor(dmg * 2.5);
+                const wxEmp = (typeof Game !== 'undefined' && Game.state && window.WorldWeather && typeof window.WorldWeather.getTacticalEffects === 'function')
+                    ? window.WorldWeather.getTacticalEffects(Game.state)
+                    : null;
+                const empMult = (wxEmp && Number(wxEmp.lightningEmpMult) > 1) ? Number(wxEmp.lightningEmpMult) : 1;
+                if (empMult > 1) dmg = Math.floor(dmg * empMult);
                 this.enemy.hp -= dmg;
                 debuffs.hitPenalty = Math.min(45, (debuffs.hitPenalty || 0) + 30);
                 debuffs.stunnedTurns = Math.max(debuffs.stunnedTurns || 0, 1);
                 if (typeof window !== 'undefined' && window.PipAudio) window.PipAudio.play('emp');
-                this.log(`⚡ EMP-GRANATE! -${dmg} DMG${isRobot ? ' (2.5× gegen Roboter!)' : ''} & BETÄUBT!`, 'text-cyan-300 font-bold');
+                const wetNote = empMult > 1 ? ` · 💧×${empMult.toFixed(2)} Nässe-Leitung!` : '';
+                this.log(`⚡ EMP-GRANATE! -${dmg} DMG${isRobot ? ' (2.5× gegen Roboter!)' : ''}${wetNote} & BETÄUBT!`, 'text-cyan-300 font-bold');
                 this.triggerFeedback(isRobot ? 'crit' : 'hit', dmg, 'emp');
             } else if (itemDef.grenadeKind === 'flash') {
                 this.enemy.hp -= dmg;
@@ -1202,6 +1282,9 @@ window.Combat = {
         if (this.enemy._bossTelegraph && window.BossTelegraph && window.BossTelegraph.isItemCounter(this.enemy._bossTelegraph, itemId)) {
             const interrupted = this.enemy._bossTelegraph;
             this.enemy._bossTelegraph = null;
+            this.enemy._aoeEvaded = false;
+            window.BossTelegraph.syncChargeWeakPart(this.enemy, this.bodyParts);
+            this.selectedPart = Math.max(0, Math.min(this.selectedPart, this.bodyParts.length - 1));
             debuffs.hitPenalty = Math.min(45, (debuffs.hitPenalty || 0) + 15);
             this.log(`🛡️ KONTER! ${itemDef.name} unterbricht ${interrupted.title}!`, 'text-cyan-300 font-bold');
             if (typeof UI !== 'undefined' && typeof UI.showCombatEffect === 'function') {
@@ -1210,6 +1293,23 @@ window.Combat = {
         }
 
         if (typeof UI !== 'undefined' && typeof UI.update === 'function') UI.update();
+        this.turn = 'enemy';
+        this._enemyTurnStartedAt = Date.now();
+        this.render();
+        if (this._enemyTurnTimer) clearTimeout(this._enemyTurnTimer);
+        this._enemyTurnTimer = setTimeout(() => { this._enemyTurnTimer = null; this.enemyTurn(); }, 800);
+        return true;
+    },
+
+    evadeTelegraph: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
+        if (this.ended || !this.enemy || this.enemy.hp <= 0 || this.turn !== 'player') return false;
+        if (!this.enemy._bossTelegraph) return false;
+        this.enemy._aoeEvaded = true;
+        this.log('💨 AUSWEICH-MANÖVER! Du verlässt die rote AoE-Warnzone (-75% Spezialschaden)!', 'text-cyan-300 font-bold');
+        if (typeof UI !== 'undefined' && typeof UI.showCombatEffect === 'function') {
+            UI.showCombatEffect('AUSWEICHEN!', '-75% AoE-SCHADEN', 'cyan', 1100);
+        }
+        this.triggerFeedback('dodge');
         this.turn = 'enemy';
         this._enemyTurnStartedAt = Date.now();
         this.render();
@@ -1239,6 +1339,8 @@ window.Combat = {
                 debuffs.stunnedTurns -= 1;
                 if (this.enemy._bossTelegraph) {
                     this.enemy._bossTelegraph = null;
+                    this.enemy._aoeEvaded = false;
+                    if (window.BossTelegraph) window.BossTelegraph.syncChargeWeakPart(this.enemy, this.bodyParts);
                     this.log(`⚡ Betäubung unterbricht den Boss-Spezialangriff!`, 'text-cyan-300 font-bold');
                 }
                 this.log(`⚡ ${this.enemy.name} ist betäubt und setzt diese Runde aus!`, 'text-cyan-300 font-bold');
@@ -1246,8 +1348,12 @@ window.Combat = {
             }
             
             const activeTelegraph = (this.enemy.isBoss && this.enemy._bossTelegraph) ? this.enemy._bossTelegraph : null;
+            const didEvadeAoe = Boolean(this.enemy._aoeEvaded);
+            this.enemy._aoeEvaded = false;
             if (activeTelegraph) {
                 this.enemy._bossTelegraph = null;
+                if (window.BossTelegraph) window.BossTelegraph.syncChargeWeakPart(this.enemy, this.bodyParts);
+                this.selectedPart = Math.max(0, Math.min(this.selectedPart, this.bodyParts.length - 1));
             }
 
             const agi = Game.getStat('AGI');
@@ -1266,6 +1372,9 @@ window.Combat = {
                 const armor = (typeof Game.equipDef === 'function') ? Game.equipDef() : 0;
                 
                 let dmgTaken = Math.max(1, dmg - Math.floor(armor / 2));
+                if (activeTelegraph && didEvadeAoe) {
+                    dmgTaken = Math.max(1, Math.round(dmgTaken * 0.25));
+                }
                 if (window.CompanionSystem && typeof window.CompanionSystem.getDefenseReduction === 'function') {
                     const red = window.CompanionSystem.getDefenseReduction(Game.state);
                     if (red > 0) {
@@ -1280,7 +1389,11 @@ window.Combat = {
                     window.World3D.triggerEnemyCounterHit();
                 }
                 if (activeTelegraph) {
-                    this.log(`${activeTelegraph.icon} BOSS-SPEZIALANGRIFF (${activeTelegraph.title}): -${dmgTaken} HP!`, 'text-red-400 font-bold');
+                    if (didEvadeAoe) {
+                        this.log(`💨 AUSGEWICHEN! ${activeTelegraph.aoeLabel || activeTelegraph.title} nur gestreift: -${dmgTaken} HP!`, 'text-cyan-300 font-bold');
+                    } else {
+                        this.log(`${activeTelegraph.icon} BOSS-SPEZIALANGRIFF (${activeTelegraph.isAoe ? activeTelegraph.aoeLabel : activeTelegraph.title}): -${dmgTaken} HP!`, 'text-red-400 font-bold');
+                    }
                 } else {
                     this.log(`${this.enemy.name} trifft dich: -${dmgTaken} HP`, 'text-red-500 font-bold');
                 }
@@ -1337,7 +1450,8 @@ window.Combat = {
                     const nextTg = window.BossTelegraph.pickForEnemy(this.enemy);
                     if (nextTg) {
                         this.enemy._bossTelegraph = nextTg;
-                        this.log(`⚠️ TELEGRAPH: ${this.enemy.name} bereitet ${nextTg.icon} ${nextTg.title} (${nextTg.mult}× DMG) vor! ${nextTg.counterHint}`, 'text-amber-300 font-bold');
+                        window.BossTelegraph.syncChargeWeakPart(this.enemy, this.bodyParts);
+                        this.log(`⚠️ TELEGRAPH (Phase ${nextTg.phase || 1}/3): ${this.enemy.name} bereitet ${nextTg.icon} ${nextTg.isAoe ? nextTg.aoeLabel : nextTg.title} (${nextTg.mult}× DMG) vor! ${nextTg.counterHint}`, 'text-amber-300 font-bold');
                     }
                 }
             }

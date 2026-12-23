@@ -749,12 +749,18 @@ const SectorCreatures = {
         let attacker = null;
         const tickNum = (st._livingTick || 0);
 
+        const wxEffects = (!inDungeon && typeof window !== 'undefined' && window.WorldWeather && typeof window.WorldWeather.getTacticalEffects === 'function')
+            ? window.WorldWeather.getTacticalEffects(st)
+            : null;
+        const sightMult = (wxEffects && Number.isFinite(wxEffects.enemySightMult)) ? wxEffects.enemySightMult : 1;
+
         for (let i = 0; i < st.monsters.length; i++) {
             const m = st.monsters[i];
             if (!m || !map[m.y] || map[m.y][m.x] !== 'M') continue;
 
             const dist = Math.abs(m.x - px) + Math.abs(m.y - py);
-            const aggroRange = Math.max(2, (Number(m.aggroRange) || 4) - (isNight && dist > 3 ? 1 : 0));
+            const rawAggro = Math.max(2, (Number(m.aggroRange) || 4) - (isNight && dist > 3 ? 1 : 0));
+            const aggroRange = Math.max(2, Math.round(rawAggro * sightMult));
             const seesPlayer = dist <= aggroRange && this._hasLos(game, map, m.x, m.y, px, py);
             m.alerted = seesPlayer;
 
@@ -1044,6 +1050,16 @@ Object.assign(Game, {
         }
 
         const inDungeon = (this.state.dungeonLevel || 0) > 0;
+        if (inDungeon && typeof window !== 'undefined' && window.DungeonMechanisms) {
+            const lockedGate = window.DungeonMechanisms.getGateAt(this.state, nx, ny);
+            if (lockedGate && !lockedGate.opened) {
+                if (typeof UI !== 'undefined' && UI.shakeView) UI.shakeView();
+                if (typeof UI !== 'undefined' && UI.log) {
+                    UI.log('🔒 Abkürzungs-Schott verriegelt! Aktiviere die Sicherheits-Konsole (Kabel-Linie folgen).', 'text-amber-300 font-bold');
+                }
+                return;
+            }
+        }
         const blockedTiles = inDungeon
             ? ['#', 'U', 't', 'o', 'Y', '|', 'F', 'T', '^', '~']
             : ['#', 'U', 't', 'o', '|', 'F', 'T', '~'];
@@ -1074,6 +1090,10 @@ Object.assign(Game, {
         this.reveal(nx, ny);
         if (typeof window !== 'undefined' && window.TerrainSystem && !(this.state.dungeonLevel > 0)) {
             window.TerrainSystem.triggerEventAt(this, nx, ny);
+        }
+        if (inDungeon && typeof window !== 'undefined' && window.DungeonMechanisms) {
+            window.DungeonMechanisms.activateSwitch(this, nx, ny);
+            window.DungeonMechanisms.stepTurrets(this);
         }
 
         // Wandernde RAD-Wolken: ziehen und pruefen, ob der Spieler drinsteht
@@ -1447,6 +1467,9 @@ Object.assign(Game, {
         const tierLabel=activeTier===3?' [STUFE III]':(activeTier===2?' [STUFE II]':'');
         const depthLabel=maxL>3?` (Ebene ${l}/${maxL})`:` (Ebene ${l})`;
         this.state.zone=`${dungeonNames[t]||'Dungeon'}${tierLabel}${depthLabel}`;
+        if (typeof window !== 'undefined' && window.DungeonMechanisms) {
+            window.DungeonMechanisms.ensureLevelMechanisms(this.state);
+        }
         SectorCreatures.syncDungeonCreatures(this);
         this.state.explored={};this.reveal(this.state.player.x,this.state.player.y);
         if(this.renderStaticMap)this.renderStaticMap();

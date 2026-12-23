@@ -1011,6 +1011,13 @@
             return false;
         },
 
+        triggerTerrainEventFx: function(tx, ty, kind) {
+            if (this.isEnabled() && typeof window !== 'undefined' && window.World3DEngine && typeof window.World3DEngine.triggerTerrainEventFx === 'function') {
+                return Boolean(window.World3DEngine.triggerTerrainEventFx(tx, ty, kind));
+            }
+            return false;
+        },
+
         clearEncounterFocus: function() {
             if (typeof window !== 'undefined' && window.World3DEngine && typeof window.World3DEngine.clearEncounterFocus === 'function') {
                 window.World3DEngine.clearEncounterFocus();

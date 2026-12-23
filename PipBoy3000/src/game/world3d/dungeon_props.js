@@ -409,7 +409,7 @@ export function buildDungeonPortalPreviewContent(root, dungeonType = 'cave') {
     g.add(base);
 
     const pillarMat = new THREE.MeshStandardMaterial({ color: theme.wallCol, roughness: 0.78, flatShading: true });
-    for (const px of [-0.72, 0.72]) {
+        for (const px of [-0.72, 0.72]) {
         const p = new THREE.Mesh(new THREE.BoxGeometry(0.36, theme.wallHeight * 1.1, 0.36), pillarMat);
         p.position.set(px, (theme.wallHeight * 1.1) / 2 - 0.23, -0.25);
         g.add(p);
@@ -433,3 +433,138 @@ export function buildDungeonPortalPreviewContent(root, dungeonType = 'cave') {
     root.add(g);
     return { itemMesh: g, theme };
 }
+
+export function buildDungeonMechanisms(staticGroup, entityCache, st, mw, mh, isKnownFn) {
+    if (!staticGroup || !st || !(st.dungeonLevel > 0) || typeof window === 'undefined' || !window.DungeonMechanisms) return;
+    const data = window.DungeonMechanisms.getLevelData(st);
+    if (!data) return;
+    if (!entityCache.interactiveProps) entityCache.interactiveProps = [];
+    if (!entityCache.dungeonPulses) entityCache.dungeonPulses = [];
+
+    const anyActive = Array.isArray(data.switches) && data.switches.some(s => s && s.activated);
+
+    // 1. 3D-Kabel-/Laserlinien am Boden zwischen Konsole, Tor & Geschützturm
+    for (const cable of (data.cables || [])) {
+        const pts = cable.points || [];
+        if (pts.length < 2) continue;
+        const cableCol = anyActive ? 0x39ff14 : (cable.kind === 'turret' ? 0xef4444 : 0xf59e0b);
+        const cableMat = new THREE.MeshStandardMaterial({
+            color: cableCol,
+            emissive: cableCol,
+            emissiveIntensity: anyActive ? 1.15 : 0.75,
+            roughness: 0.4
+        });
+        for (let i = 0; i < pts.length - 1; i++) {
+            const a = pts[i], b = pts[i + 1];
+            const knownA = !isKnownFn || isKnownFn(a.x, a.y);
+            const knownB = !isKnownFn || isKnownFn(b.x, b.y);
+            if (!knownA && !knownB) continue;
+            const ax = a.x - mw / 2 + 0.5, az = a.y - mh / 2 + 0.5;
+            const bx = b.x - mw / 2 + 0.5, bz = b.y - mh / 2 + 0.5;
+            const seg = new THREE.Mesh(
+                new THREE.BoxGeometry(Math.abs(bx - ax) > 0.1 ? 1.02 : 0.08, 0.035, Math.abs(bz - az) > 0.1 ? 1.02 : 0.08),
+                cableMat
+            );
+            seg.position.set((ax + bx) * 0.5, 0.025, (az + bz) * 0.5);
+            staticGroup.add(seg);
+        }
+    }
+
+    // 2. Sicherheits-Konsolen (anklickbar in 3D)
+    for (const sw of (data.switches || [])) {
+        if (!sw || (isKnownFn && !isKnownFn(sw.x, sw.y))) continue;
+        const g = new THREE.Group();
+        const ped = new THREE.Mesh(
+            new THREE.BoxGeometry(0.46, 0.48, 0.36),
+            new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6, metalness: 0.45, flatShading: true })
+        );
+        ped.position.y = 0.24;
+        const col = sw.activated ? 0x39ff14 : 0xfacc15;
+        const screen = new THREE.Mesh(
+            new THREE.BoxGeometry(0.34, 0.24, 0.08),
+            new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 1.45, roughness: 0.3 })
+        );
+        screen.position.set(0, 0.56, 0.08);
+        screen.rotation.x = -0.35;
+        const beacon = new THREE.Mesh(
+            new THREE.OctahedronGeometry(0.11, 0),
+            new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 1.5 })
+        );
+        beacon.position.y = 0.92;
+        g.add(ped, screen, beacon);
+        g.position.set(sw.x - mw / 2 + 0.5, 0, sw.y - mh / 2 + 0.5);
+        g.userData.dungeonMech = { kind: 'switch', x: sw.x, y: sw.y, id: sw.id };
+        entityCache.dungeonPulses.push({ mesh: beacon, baseY: 0.92, phase: sw.x + sw.y });
+        entityCache.interactiveProps.push(g);
+        staticGroup.add(g);
+    }
+
+    // 3. Verriegelte / geöffnete Abkürzungs-Bunkertore
+    for (const gate of (data.gates || [])) {
+        if (!gate || (isKnownFn && !isKnownFn(gate.x, gate.y))) continue;
+        const g = new THREE.Group();
+        const frameMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.5, roughness: 0.5, flatShading: true });
+        const doorCol = gate.opened ? 0x39ff14 : 0xef4444;
+        if (!gate.opened) {
+            const slab = new THREE.Mesh(
+                new THREE.BoxGeometry(gate.axis === 'ns' ? 0.96 : 0.26, 1.05, gate.axis === 'ns' ? 0.26 : 0.96),
+                frameMat
+            );
+            slab.position.y = 0.525;
+            slab.castShadow = true;
+            const stripe = new THREE.Mesh(
+                new THREE.BoxGeometry(gate.axis === 'ns' ? 0.72 : 0.30, 0.12, gate.axis === 'ns' ? 0.30 : 0.72),
+                new THREE.MeshStandardMaterial({ color: doorCol, emissive: doorCol, emissiveIntensity: 1.4 })
+            );
+            stripe.position.y = 0.62;
+            g.add(slab, stripe);
+        } else {
+            for (const side of [-0.42, 0.42]) {
+                const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.05, 0.22), frameMat);
+                post.position.set(gate.axis === 'ns' ? side : 0, 0.525, gate.axis === 'ns' ? 0 : side);
+                g.add(post);
+            }
+            const archLamp = new THREE.Mesh(
+                new THREE.BoxGeometry(0.30, 0.08, 0.12),
+                new THREE.MeshStandardMaterial({ color: 0x39ff14, emissive: 0x39ff14, emissiveIntensity: 1.4 })
+            );
+            archLamp.position.y = 1.02;
+            g.add(archLamp);
+        }
+        g.position.set(gate.x - mw / 2 + 0.5, 0, gate.y - mh / 2 + 0.5);
+        staticGroup.add(g);
+    }
+
+    // 4. Automatische Geschütztürme (rot = feindlich, grün/cyan = gehackt)
+    for (const tur of (data.turrets || [])) {
+        if (!tur || (isKnownFn && !isKnownFn(tur.x, tur.y))) continue;
+        const g = new THREE.Group();
+        const base = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.18, 0.28, 0.26, 6),
+            new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.5, roughness: 0.55, flatShading: true })
+        );
+        base.position.y = 0.13;
+        const head = new THREE.Mesh(
+            new THREE.BoxGeometry(0.32, 0.22, 0.36),
+            new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.6, roughness: 0.4, flatShading: true })
+        );
+        head.position.y = 0.38;
+        const barrel = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.035, 0.035, 0.34, 6),
+            new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.7 })
+        );
+        barrel.rotation.x = Math.PI / 2;
+        barrel.position.set(0, 0.38, 0.26);
+        const eyeCol = tur.friendly ? 0x22d3ee : 0xef4444;
+        const eye = new THREE.Mesh(
+            new THREE.SphereGeometry(0.065, 8, 8),
+            new THREE.MeshStandardMaterial({ color: eyeCol, emissive: eyeCol, emissiveIntensity: 1.7 })
+        );
+        eye.position.set(0, 0.44, 0.19);
+        g.add(base, head, barrel, eye);
+        g.position.set(tur.x - mw / 2 + 0.5, 0, tur.y - mh / 2 + 0.5);
+        entityCache.dungeonPulses.push({ mesh: eye, baseY: 0.44, phase: tur.x * 2 + tur.y });
+        staticGroup.add(g);
+    }
+}
+

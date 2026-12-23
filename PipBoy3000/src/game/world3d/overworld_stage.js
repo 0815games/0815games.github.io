@@ -41,7 +41,8 @@ import {
     getDungeonTheme,
     buildDungeonPoiProp,
     buildDungeonInteriorDetails,
-    buildDungeonPortalPreviewContent
+    buildDungeonPortalPreviewContent,
+    buildDungeonMechanisms
 } from './dungeon_props.js';
 import {
     buildMinigameSceneContent
@@ -815,6 +816,19 @@ class OverworldStageMethods {
         this.raycaster.setFromCamera(ndc, this.camera);
         const mw = Game.MAP_W || 50;
         const mh = Game.MAP_H || 50;
+        if (this.entityCache?.interactiveProps?.length && typeof this.raycaster.intersectObjects === 'function') {
+            const propHits = this.raycaster.intersectObjects(this.entityCache.interactiveProps, true);
+            if (propHits && propHits.length > 0) {
+                let obj = propHits[0].object;
+                while (obj) {
+                    const meta = obj.userData?.terrainEvent || obj.userData?.dungeonMech;
+                    if (meta && Number.isFinite(meta.x) && Number.isFinite(meta.y)) {
+                        return { x: meta.x, y: meta.y, interactiveProp: meta };
+                    }
+                    obj = obj.parent;
+                }
+            }
+        }
         const terrainTargets = [];
         if (this.rockHighMesh) terrainTargets.push(this.rockHighMesh);
         if (this.rockLowMesh) terrainTargets.push(this.rockLowMesh);
@@ -968,11 +982,34 @@ class OverworldStageMethods {
             this.pointer.down = false;
             this.pointer.dragging = false;
             this.pointer.pinchDist = 0;
-            if (!wasDrag && e.type === 'pointerup' && typeof UI !== 'undefined' && typeof UI._startSectorAutoWalk === 'function') {
+            if (!wasDrag && e.type === 'pointerup') {
                 const tile = this._screenToMapTile(e.clientX, e.clientY);
                 if (tile) {
-                    this.targetPulseState = { x: tile.x, y: tile.y, until: Date.now() + 2000 };
-                    UI._startSectorAutoWalk(tile.x, tile.y, tile.isBorderExit ? { exitDx: tile.exitDx, exitDy: tile.exitDy } : undefined);
+                    const px = Number(Game.state?.player?.x);
+                    const py = Number(Game.state?.player?.y);
+                    const inDungeon = (Game.state?.dungeonLevel || 0) > 0;
+                    if (!inDungeon && typeof window !== 'undefined' && window.TerrainSystem) {
+                        const ev = window.TerrainSystem.getEventAt(Game.state, tile.x, tile.y);
+                        if (ev && window.TerrainSystem.canRemoteInteract(ev, px, py)) {
+                            this.targetPulseState = { x: tile.x, y: tile.y, until: Date.now() + 1400 };
+                            window.TerrainSystem.triggerEventAt(Game, tile.x, tile.y);
+                            if (typeof UI !== 'undefined' && typeof UI.update === 'function') UI.update();
+                            return;
+                        }
+                    }
+                    if (inDungeon && typeof window !== 'undefined' && window.DungeonMechanisms) {
+                        const sw = window.DungeonMechanisms.getSwitchAt(Game.state, tile.x, tile.y);
+                        if (sw && !sw.activated && (Math.abs(sw.x - px) + Math.abs(sw.y - py) <= 1)) {
+                            this.targetPulseState = { x: tile.x, y: tile.y, until: Date.now() + 1400 };
+                            window.DungeonMechanisms.activateSwitch(Game, tile.x, tile.y);
+                            if (typeof UI !== 'undefined' && typeof UI.update === 'function') UI.update();
+                            return;
+                        }
+                    }
+                    if (typeof UI !== 'undefined' && typeof UI._startSectorAutoWalk === 'function') {
+                        this.targetPulseState = { x: tile.x, y: tile.y, until: Date.now() + 2000 };
+                        UI._startSectorAutoWalk(tile.x, tile.y, tile.isBorderExit ? { exitDx: tile.exitDx, exitDy: tile.exitDy } : undefined);
+                    }
                 }
             }
         };
@@ -1010,6 +1047,12 @@ class OverworldStageMethods {
         const doorSig = (!inCityHub && !(st.dungeonLevel > 0) && st.unlockedDoors)
             ? ['market', 'military', 'tower', 'raider'].map(dt => st.unlockedDoors[`${sec}_${dt}`] ? '1' : '0').join('')
             : '';
+        const mechData = (st.dungeonLevel > 0 && typeof window !== 'undefined' && window.DungeonMechanisms)
+            ? window.DungeonMechanisms.getLevelData(st)
+            : null;
+        const mechSig = mechData
+            ? `${(mechData.switches || []).map(s => s.activated ? '1' : '0').join('')}:${(mechData.gates || []).map(g => g.opened ? '1' : '0').join('')}`
+            : '';
         const worldEvSig = (!inCityHub && !(st.dungeonLevel > 0) && typeof window !== 'undefined' && window.SectorEvents && typeof window.SectorEvents.getActive === 'function' && st.sector)
             ? window.SectorEvents.getActive(st)
                 .filter(ev => ev && !ev.resolved && Number(ev.x) === Number(st.sector.x) && Number(ev.y) === Number(st.sector.y))
@@ -1017,7 +1060,7 @@ class OverworldStageMethods {
                 .join('|')
             : '';
         const mapHash = hashMapStrings(st.currentMap);
-        return `${inCityHub}|${sec}|${st.dungeonLevel || 0}|${st.dungeonType || ''}|${st.currentBiome || ''}|${expSig}|${mapHash}|${evs}|${doorSig}|${worldEvSig}`;
+        return `${inCityHub}|${sec}|${st.dungeonLevel || 0}|${st.dungeonType || ''}|${st.currentBiome || ''}|${expSig}|${mapHash}|${evs}|${doorSig}|${mechSig}|${worldEvSig}`;
     }
 
     _buildStaticTerrain(game) {
@@ -1032,6 +1075,7 @@ class OverworldStageMethods {
         this.entityCache.dungeonPulses = [];
         this.entityCache.dungeonFlames = [];
         this.entityCache.sectorEventAnims = [];
+        this.entityCache.interactiveProps = [];
         this.floorMesh = null;
         this.hillMesh = null;
         this.rockLowMesh = null;
@@ -1950,17 +1994,17 @@ class OverworldStageMethods {
             buildTownWalkableProps(this.staticGroup, this.entityCache, st, mw, mh, (tx, ty) => isTileKnown(st, tx, ty, mw, mh, expGrid));
         }
 
-        // 10c. Thematische 3D-Dungeon-Interieur-Details (Phase 1C)
+        // 10c. Thematische 3D-Dungeon-Interieur-Details (Phase 1C) + Schalter/Kabel/Tore/Geschütztürme (Monat 2)
         if (isDungeon) {
             buildDungeonInteriorDetails(this.staticGroup, this.entityCache, st, mw, mh, (tx, ty) => isTileKnown(st, tx, ty, mw, mh, expGrid));
+            buildDungeonMechanisms(this.staticGroup, this.entityCache, st, mw, mh, (tx, ty) => isTileKnown(st, tx, ty, mw, mh, expGrid));
         }
 
-        // 10. Sektor-Terrain-Ereignisse
+        // 10. Sektor-Terrain-Ereignisse (anklickbare 3D-Umgebungsobjekte)
         if (!isDungeon && !inCityHub && typeof window !== 'undefined' && window.TerrainSystem) {
             const evs = window.TerrainSystem.getSectorEvents(st);
             for (const ev of evs) {
                 if (!ev || !isTileKnown(st, ev.x, ev.y, mw, mh, expGrid)) continue;
-                if (ev.type === 'buried_cache' && ev.triggered) continue;
                 const wx = ev.x - mw / 2 + 0.5;
                 const wz = ev.y - mh / 2 + 0.5;
                 const baseH = this._sampleTerrainHeight(ev.x + 0.5, ev.y + 0.5, game);
@@ -2010,6 +2054,8 @@ class OverworldStageMethods {
                     this.entityCache.towerLights.push({ mesh: beacon, baseY: 2.3, phase: ev.x + ev.y });
 
                     tower.position.set(wx, baseH, wz);
+                    tower.userData.terrainEvent = { x: ev.x, y: ev.y, type: ev.type, id: ev.id };
+                    if (!ev.triggered) this.entityCache.interactiveProps.push(tower);
                     this.staticGroup.add(tower);
                 } else if (ev.type === 'buried_cache') {
                     const cache = new THREE.Group();
@@ -2023,34 +2069,113 @@ class OverworldStageMethods {
                     }
                     const crate = new THREE.Mesh(
                         this._sharedGeo.crate,
-                        new THREE.MeshStandardMaterial({ color: 0xa16207, emissive: 0x422006, emissiveIntensity: 0.4, roughness: 0.8, flatShading: true })
+                        new THREE.MeshStandardMaterial({
+                            color: ev.triggered ? 0x4b5563 : 0xa16207,
+                            emissive: ev.triggered ? 0x000000 : 0x422006,
+                            emissiveIntensity: 0.4,
+                            roughness: 0.85,
+                            flatShading: true
+                        })
                     );
-                    crate.position.y = 0.2;
+                    crate.position.y = ev.triggered ? 0.10 : 0.20;
+                    crate.scale.y = ev.triggered ? 0.55 : 1.0;
                     crate.rotation.y = 0.35;
                     crate.castShadow = true;
                     cache.add(crate);
-                    const shovelHandle = new THREE.Mesh(
-                        new THREE.CylinderGeometry(0.018, 0.018, 0.56, 5),
-                        new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.88 })
-                    );
-                    shovelHandle.position.set(-0.26, 0.34, 0.16);
-                    shovelHandle.rotation.set(0.25, 0, 0.38);
-                    const shovelBlade = new THREE.Mesh(
-                        new THREE.BoxGeometry(0.12, 0.14, 0.02),
-                        new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.55, flatShading: true })
-                    );
-                    shovelBlade.position.set(-0.34, 0.12, 0.12);
-                    shovelBlade.rotation.set(0.25, 0, 0.38);
-                    cache.add(shovelHandle, shovelBlade);
-                    const gem = new THREE.Mesh(
-                        this._sharedGeo.beacon,
-                        new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xfacc15, emissiveIntensity: 1.1 })
-                    );
-                    gem.scale.setScalar(0.55);
-                    gem.position.y = 0.62;
-                    cache.add(gem);
+                    if (!ev.triggered) {
+                        const shovelHandle = new THREE.Mesh(
+                            new THREE.CylinderGeometry(0.018, 0.018, 0.56, 5),
+                            new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.88 })
+                        );
+                        shovelHandle.position.set(-0.26, 0.34, 0.16);
+                        shovelHandle.rotation.set(0.25, 0, 0.38);
+                        const shovelBlade = new THREE.Mesh(
+                            new THREE.BoxGeometry(0.12, 0.14, 0.02),
+                            new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.55, flatShading: true })
+                        );
+                        shovelBlade.position.set(-0.34, 0.12, 0.12);
+                        shovelBlade.rotation.set(0.25, 0, 0.38);
+                        const gem = new THREE.Mesh(
+                            this._sharedGeo.beacon,
+                            new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xfacc15, emissiveIntensity: 1.1 })
+                        );
+                        gem.scale.setScalar(0.55);
+                        gem.position.y = 0.62;
+                        cache.add(shovelHandle, shovelBlade, gem);
+                        this.entityCache.interactiveProps.push(cache);
+                    }
                     cache.position.set(wx, baseH, wz);
+                    cache.userData.terrainEvent = { x: ev.x, y: ev.y, type: ev.type, id: ev.id };
                     this.staticGroup.add(cache);
+                } else if (ev.type === 'scrap_car') {
+                    const car = new THREE.Group();
+                    const rustMat = new THREE.MeshStandardMaterial({
+                        color: ev.triggered ? 0x44403c : 0x7c2d12,
+                        roughness: 0.85,
+                        metalness: 0.35,
+                        flatShading: true
+                    });
+                    const body = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.24, 0.48), rustMat);
+                    body.position.y = 0.20;
+                    body.castShadow = true;
+                    const cabin = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.20, 0.42), rustMat);
+                    cabin.position.set(-0.06, 0.40, 0);
+                    const wheelMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.95 });
+                    for (const [wxOff, wzOff] of [[-0.26, -0.25], [0.26, -0.25], [-0.26, 0.25], [0.26, 0.25]]) {
+                        const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.08, 8), wheelMat);
+                        wh.rotation.x = Math.PI / 2;
+                        wh.position.set(wxOff, 0.11, wzOff);
+                        car.add(wh);
+                    }
+                    const hood = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.05, 0.42), rustMat);
+                    if (ev.triggered) {
+                        hood.position.set(0.26, 0.44, 0);
+                        hood.rotation.z = 0.68;
+                    } else {
+                        hood.position.set(0.28, 0.33, 0);
+                        const glint = new THREE.Mesh(
+                            this._sharedGeo.beacon,
+                            new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xfbbf24, emissiveIntensity: 1.15 })
+                        );
+                        glint.scale.setScalar(0.48);
+                        glint.position.set(0, 0.72, 0);
+                        car.add(glint);
+                        this.entityCache.interactiveProps.push(car);
+                    }
+                    car.add(body, cabin, hood);
+                    car.rotation.y = (ev.x % 3) * 0.45 - 0.3;
+                    car.position.set(wx, baseH, wz);
+                    car.userData.terrainEvent = { x: ev.x, y: ev.y, type: ev.type, id: ev.id };
+                    this.staticGroup.add(car);
+                } else if (ev.type === 'toxic_barrel') {
+                    const drum = new THREE.Group();
+                    const barrelCol = ev.triggered ? 0x292524 : 0xca8a04;
+                    const cyl = new THREE.Mesh(
+                        new THREE.CylinderGeometry(0.22, 0.22, ev.triggered ? 0.24 : 0.56, 10),
+                        new THREE.MeshStandardMaterial({ color: barrelCol, roughness: 0.65, metalness: 0.4, flatShading: true })
+                    );
+                    cyl.position.y = ev.triggered ? 0.12 : 0.28;
+                    cyl.castShadow = true;
+                    drum.add(cyl);
+                    if (!ev.triggered) {
+                        const hazRing = new THREE.Mesh(
+                            new THREE.CylinderGeometry(0.23, 0.23, 0.12, 10),
+                            new THREE.MeshStandardMaterial({ color: 0x84cc16, emissive: 0x84cc16, emissiveIntensity: 1.35 })
+                        );
+                        hazRing.position.y = 0.32;
+                        const warnOrb = new THREE.Mesh(
+                            this._sharedGeo.beacon,
+                            new THREE.MeshStandardMaterial({ color: 0xa3e635, emissive: 0x84cc16, emissiveIntensity: 1.4 })
+                        );
+                        warnOrb.scale.setScalar(0.5);
+                        warnOrb.position.y = 0.76;
+                        drum.add(hazRing, warnOrb);
+                        this.entityCache.towerLights.push({ mesh: warnOrb, baseY: 0.76, phase: ev.x + ev.y * 2 });
+                        this.entityCache.interactiveProps.push(drum);
+                    }
+                    drum.position.set(wx, baseH, wz);
+                    drum.userData.terrainEvent = { x: ev.x, y: ev.y, type: ev.type, id: ev.id };
+                    this.staticGroup.add(drum);
                 }
             }
         }
@@ -4137,8 +4262,15 @@ class OverworldStageMethods {
 
         if (this.flashlight && this.flashTarget) {
             const pRot = st.player.rot || 0;
+            const wxEffects = (!isDungeon && typeof window !== 'undefined' && window.WorldWeather && typeof window.WorldWeather.getTacticalEffects === 'function')
+                ? window.WorldWeather.getTacticalEffects(st)
+                : null;
+            const flashRangeMult = (wxEffects && Number.isFinite(wxEffects.flashlightRangeMult)) ? wxEffects.flashlightRangeMult : 1;
+            if (typeof this.flashlight.distance === 'number') {
+                this.flashlight.distance = 14 * flashRangeMult;
+            }
             this.flashlight.position.set(wx, playerLift + 0.9, wz);
-            this.flashTarget.position.set(wx + Math.sin(pRot) * 6, playerLift, wz - Math.cos(pRot) * 6);
+            this.flashTarget.position.set(wx + Math.sin(pRot) * (6 * flashRangeMult), playerLift, wz - Math.cos(pRot) * (6 * flashRangeMult));
             this.flashTarget.updateMatrixWorld();
             if (this.flashConeMesh) {
                 const flashOn = this.flashlight.intensity > 0.05;
@@ -4146,12 +4278,18 @@ class OverworldStageMethods {
                 if (flashOn) {
                     this.flashConeMesh.position.set(wx, playerLift + 0.12, wz);
                     this.flashConeMesh.rotation.y = -pRot;
+                    if (this.flashConeMesh.scale && typeof this.flashConeMesh.scale.set === 'function') {
+                        this.flashConeMesh.scale.set(flashRangeMult, 1, flashRangeMult);
+                    }
                 }
                 if (this.flashVolCone) {
                     this.flashVolCone.visible = flashOn;
                     if (flashOn) {
                         this.flashVolCone.position.set(wx, playerLift + 0.85, wz);
                         this.flashVolCone.rotation.set(0.10, -pRot, 0);
+                        if (this.flashVolCone.scale && typeof this.flashVolCone.scale.set === 'function') {
+                            this.flashVolCone.scale.set(flashRangeMult, flashRangeMult, flashRangeMult);
+                        }
                     }
                 }
             }
@@ -4393,6 +4531,34 @@ class OverworldStageMethods {
                 }
             }
         }
+        if (this.entityCache.terrainFxRings && this.entityCache.terrainFxRings.length && this.fxGroup) {
+            for (let i = this.entityCache.terrainFxRings.length - 1; i >= 0; i--) {
+                const tr = this.entityCache.terrainFxRings[i];
+                tr.life -= 0.045;
+                const sc = 1 + (1 - tr.life) * (tr.maxScale || 3.2);
+                tr.mesh.scale.set(sc, sc, 1);
+                if (tr.mesh.material) tr.mesh.material.opacity = Math.max(0, tr.life * 0.85);
+                if (tr.life <= 0) {
+                    this.fxGroup.remove(tr.mesh);
+                    this.entityCache.terrainFxRings.splice(i, 1);
+                }
+            }
+        }
+        if (this.entityCache.terrainFxParticles && this.entityCache.terrainFxParticles.length && this.fxGroup) {
+            for (let i = this.entityCache.terrainFxParticles.length - 1; i >= 0; i--) {
+                const tp = this.entityCache.terrainFxParticles[i];
+                tp.life -= 0.04;
+                tp.mesh.position.x += tp.vx;
+                tp.mesh.position.y += tp.vy;
+                tp.mesh.position.z += tp.vz;
+                tp.vy -= 0.003;
+                if (tp.mesh.material) tp.mesh.material.opacity = Math.max(0, tp.life);
+                if (tp.life <= 0) {
+                    this.fxGroup.remove(tp.mesh);
+                    this.entityCache.terrainFxParticles.splice(i, 1);
+                }
+            }
+        }
 
         // Phase 1C: Begegnungs- & Dialog-Kamera (sanfter Over-Shoulder-/Nah-Zoom)
         const wantDialogCam = Boolean(
@@ -4523,6 +4689,58 @@ class OverworldStageMethods {
         this.dialogCam.active = true;
         this.dialogCam.targetTx = Number.isFinite(tx) ? tx : null;
         this.dialogCam.targetTy = Number.isFinite(ty) ? ty : null;
+        return true;
+    }
+
+    triggerTerrainEventFx(tx, ty, kind = 'buried_cache') {
+        if (!this.fxGroup || typeof Game === 'undefined' || !Game.state) return false;
+        const mw = Game.MAP_W || 50;
+        const mh = Game.MAP_H || 50;
+        const wx = Number(tx) - mw / 2 + 0.5;
+        const wz = Number(ty) - mh / 2 + 0.5;
+        const baseY = this._sampleTerrainHeight(Number(tx) + 0.5, Number(ty) + 0.5, Game) + 0.12;
+        const colMap = {
+            toxic_barrel: 0x84cc16,
+            buried_cache: 0xfacc15,
+            scrap_car: 0xfbbf24,
+            radio_tower: 0x22d3ee,
+            dungeon_switch: 0x39ff14
+        };
+        const col = colMap[kind] || 0x39ff14;
+        if (!this.entityCache.terrainFxRings) this.entityCache.terrainFxRings = [];
+        if (!this.entityCache.terrainFxParticles) this.entityCache.terrainFxParticles = [];
+
+        const ring = new THREE.Mesh(
+            new THREE.RingGeometry(0.18, 0.30, 22),
+            new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide, transparent: true, opacity: 0.9, depthWrite: false })
+        );
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.set(wx, baseY, wz);
+        this.fxGroup.add(ring);
+        this.entityCache.terrainFxRings.push({
+            mesh: ring,
+            life: 1.0,
+            maxScale: kind === 'toxic_barrel' ? 4.4 : 2.8
+        });
+
+        const count = kind === 'toxic_barrel' ? 14 : 9;
+        for (let i = 0; i < count; i++) {
+            const p = new THREE.Mesh(
+                new THREE.OctahedronGeometry(0.06, 0),
+                new THREE.MeshBasicMaterial({ color: (kind === 'buried_cache' && i % 2 === 0) ? 0x78350f : col, transparent: true, opacity: 0.95 })
+            );
+            p.position.set(wx, baseY + 0.1, wz);
+            const ang = (i / count) * Math.PI * 2 + Math.random() * 0.4;
+            const spd = (kind === 'toxic_barrel' ? 0.08 : 0.05) * (0.7 + Math.random() * 0.6);
+            this.fxGroup.add(p);
+            this.entityCache.terrainFxParticles.push({
+                mesh: p,
+                vx: Math.cos(ang) * spd,
+                vy: 0.05 + Math.random() * 0.05,
+                vz: Math.sin(ang) * spd,
+                life: 1.0
+            });
+        }
         return true;
     }
 

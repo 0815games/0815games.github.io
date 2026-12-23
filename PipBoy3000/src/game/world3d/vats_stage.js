@@ -395,6 +395,31 @@ class VatsStageMethods {
         telegraphRing.visible = false;
         stageGroup.add(telegraphRing);
 
+        const aoeWarningMesh = new THREE.Group();
+        const aoeDisc = new THREE.Mesh(
+            new THREE.CircleGeometry(0.86, 28),
+            new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false })
+        );
+        aoeDisc.rotation.x = -Math.PI / 2;
+        const aoeRim = new THREE.Mesh(
+            new THREE.RingGeometry(0.76, 0.90, 28),
+            new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false })
+        );
+        aoeRim.rotation.x = -Math.PI / 2;
+        aoeRim.position.y = 0.008;
+        aoeWarningMesh.add(aoeDisc, aoeRim);
+        aoeWarningMesh.position.set(-0.92, -0.77, 1.05);
+        aoeWarningMesh.visible = false;
+        aoeWarningMesh.userData = { disc: aoeDisc, rim: aoeRim };
+        stageGroup.add(aoeWarningMesh);
+
+        const weakSpotOrb = new THREE.Mesh(
+            new THREE.OctahedronGeometry(0.14, 1),
+            new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.92 })
+        );
+        weakSpotOrb.visible = false;
+        stageGroup.add(weakSpotOrb);
+
         scene.add(stageGroup);
 
         const beamGroup = new THREE.Group();
@@ -457,6 +482,8 @@ class VatsStageMethods {
         this.vats.playerRingMesh = playerRingMesh;
         this.vats.healRingMesh = healRingMesh;
         this.vats.telegraphRing = telegraphRing;
+        this.vats.aoeWarningMesh = aoeWarningMesh;
+        this.vats.weakSpotOrb = weakSpotOrb;
         this.vats.scanRing = scanRing;
         this.vats.targetBracket = targetBracket;
         this.vats.beamGroup = beamGroup;
@@ -1239,6 +1266,45 @@ class VatsStageMethods {
                     }
                 } else {
                     v.telegraphRing.visible = false;
+                }
+            }
+            if (v.aoeWarningMesh) {
+                if (tele && tele.id && (tele.isAoe || tele.phase >= 2 || isDuel)) {
+                    const evaded = Boolean(liveEnemy && liveEnemy._aoeEvaded);
+                    const zoneCol = evaded ? 0x22d3ee : 0xef4444;
+                    const rimCol = evaded ? 0x39ff14 : 0xf97316;
+                    v.aoeWarningMesh.visible = true;
+                    v.aoeWarningMesh.position.set(isDuel ? -0.92 : baseEx, -0.76, isDuel ? 1.05 : baseEz);
+                    const pulse = 0.90 + Math.sin(timeMs * 0.015) * 0.12;
+                    v.aoeWarningMesh.scale.set(pulse, 1, pulse);
+                    const udAoe = v.aoeWarningMesh.userData || {};
+                    if (udAoe.disc && udAoe.disc.material) {
+                        udAoe.disc.material.color.setHex(zoneCol);
+                        udAoe.disc.material.opacity = evaded ? 0.14 : (0.22 + Math.sin(timeMs * 0.018) * 0.12);
+                    }
+                    if (udAoe.rim && udAoe.rim.material) {
+                        udAoe.rim.material.color.setHex(rimCol);
+                        udAoe.rim.material.opacity = evaded ? 0.45 : (0.68 + Math.sin(timeMs * 0.018) * 0.25);
+                    }
+                } else {
+                    v.aoeWarningMesh.visible = false;
+                }
+            }
+            if (v.weakSpotOrb) {
+                if (tele && tele.id) {
+                    const counterKey = Array.isArray(tele.counterParts) && tele.counterParts.find(k => k !== 'weak') || 'core';
+                    const weakPt = this._resolveVatsPartFocusPoint(counterKey) || new THREE.Vector3(baseEx, 0.22, baseEz);
+                    v.weakSpotOrb.visible = true;
+                    v.weakSpotOrb.position.set(weakPt.x, weakPt.y + 0.05 + Math.sin(timeMs * 0.012) * 0.04, weakPt.z + 0.18);
+                    v.weakSpotOrb.rotation.y = timeMs * 0.008;
+                    v.weakSpotOrb.rotation.x = timeMs * 0.005;
+                    const ws = 0.9 + Math.sin(timeMs * 0.02) * 0.28;
+                    v.weakSpotOrb.scale.setScalar(ws);
+                    if (v.weakSpotOrb.material && v.weakSpotOrb.material.color) {
+                        v.weakSpotOrb.material.color.setHex(Math.sin(timeMs * 0.02) > 0 ? 0x22d3ee : 0xfacc15);
+                    }
+                } else {
+                    v.weakSpotOrb.visible = false;
                 }
             }
             if (v.enemyGroup.userData.wingL && v.enemyGroup.userData.wingR) {

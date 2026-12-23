@@ -362,6 +362,38 @@ function _drawTerrainEventSprite(ctx, ev, ts, time, liftPx = 0) {
             ctx.fillStyle = `rgba(250, 204, 21, ${glint.toFixed(2)})`;
             ctx.fillRect(cx - 2, cy - 1, 4, 3);
         }
+    } else if (ev.type === 'scrap_car') {
+        // Plünderbares Schrottauto am Straßen-/Ödlandrand
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.48)';
+        ctx.fillRect(cx - 11, ev.y * ts + ts * 0.74, 22, 4);
+        ctx.fillStyle = ev.triggered ? '#44403c' : '#9a3412';
+        ctx.fillRect(cx - 10, cy - 2, 20, 9);
+        ctx.fillStyle = ev.triggered ? '#292524' : '#7c2d12';
+        ctx.fillRect(cx - 6, cy - 6, 11, 5);
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(cx - 8, cy + 6, 4, 3);
+        ctx.fillRect(cx + 4, cy + 6, 4, 3);
+        if (!ev.triggered) {
+            const glint = 0.45 + Math.abs(Math.sin((time || 0) / 300 + ev.y)) * 0.55;
+            ctx.fillStyle = `rgba(251, 191, 36, ${glint.toFixed(2)})`;
+            ctx.fillRect(cx + 6, cy - 1, 3, 3);
+        }
+    } else if (ev.type === 'toxic_barrel') {
+        // Zerstörbares Gift-/Treibstoff-Fass
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+        ctx.beginPath();
+        ctx.ellipse(cx + 1, ev.y * ts + ts * 0.78, 7, 3, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = ev.triggered ? '#292524' : '#ca8a04';
+        ctx.fillRect(cx - 5, cy - 5, 10, 13);
+        if (!ev.triggered) {
+            const glow = 0.55 + Math.abs(Math.sin((time || 0) / 230 + ev.x)) * 0.45;
+            ctx.fillStyle = `rgba(132, 204, 22, ${glow.toFixed(2)})`;
+            ctx.fillRect(cx - 5, cy - 1, 10, 4);
+            ctx.strokeStyle = '#a3e635';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(cx - 5, cy - 5, 10, 13);
+        }
     }
     ctx.restore();
 }
@@ -2510,6 +2542,57 @@ Object.assign(Game, {
 
         // Wolken unter die Y-sortierte Vordergrund-Ebene legen
         this.drawRadClouds(ctx, time);
+
+        // Dungeon-Bodenkabel & Mechanismen (Schalter, Abkürzungstore, Geschütztürme) in 2D
+        if ((this.state.dungeonLevel || 0) > 0 && typeof window !== 'undefined' && window.DungeonMechanisms) {
+            const dMech = window.DungeonMechanisms.getLevelData(this.state);
+            if (dMech) {
+                const anyActive = Array.isArray(dMech.switches) && dMech.switches.some(s => s && s.activated);
+                ctx.save();
+                for (const cable of (dMech.cables || [])) {
+                    const pts = cable.points || [];
+                    if (pts.length < 2) continue;
+                    ctx.strokeStyle = anyActive ? 'rgba(57, 255, 20, 0.72)' : (cable.kind === 'turret' ? 'rgba(239, 68, 68, 0.65)' : 'rgba(245, 158, 11, 0.7)');
+                    ctx.lineWidth = 2.2;
+                    ctx.setLineDash([4, 3]);
+                    ctx.beginPath();
+                    for (let p = 0; p < pts.length; p++) {
+                        const pxC = pts[p].x * this.TILE + this.TILE / 2;
+                        const pyC = pts[p].y * this.TILE + this.TILE / 2;
+                        if (p === 0) ctx.moveTo(pxC, pyC);
+                        else ctx.lineTo(pxC, pyC);
+                    }
+                    ctx.stroke();
+                }
+                ctx.setLineDash([]);
+                for (const gate of (dMech.gates || [])) {
+                    if (!gate || gate.x < startX || gate.x >= endX || gate.y < startY || gate.y >= endY) continue;
+                    const gx = gate.x * this.TILE, gy = gate.y * this.TILE;
+                    ctx.fillStyle = gate.opened ? 'rgba(57, 255, 20, 0.20)' : '#475569';
+                    ctx.fillRect(gx + 2, gy + 2, this.TILE - 4, this.TILE - 4);
+                    ctx.strokeStyle = gate.opened ? '#39ff14' : '#ef4444';
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(gx + 2, gy + 2, this.TILE - 4, this.TILE - 4);
+                }
+                for (const sw of (dMech.switches || [])) {
+                    if (!sw || sw.x < startX || sw.x >= endX || sw.y < startY || sw.y >= endY) continue;
+                    const scx = sw.x * this.TILE + this.TILE / 2, scy = sw.y * this.TILE + this.TILE / 2;
+                    ctx.fillStyle = '#1e293b';
+                    ctx.fillRect(scx - 7, scy - 7, 14, 14);
+                    ctx.fillStyle = sw.activated ? '#39ff14' : '#facc15';
+                    ctx.fillRect(scx - 4, scy - 4, 8, 6);
+                }
+                for (const tur of (dMech.turrets || [])) {
+                    if (!tur || tur.x < startX || tur.x >= endX || tur.y < startY || tur.y >= endY) continue;
+                    const tcx = tur.x * this.TILE + this.TILE / 2, tcy = tur.y * this.TILE + this.TILE / 2;
+                    ctx.fillStyle = '#334155';
+                    ctx.beginPath(); ctx.arc(tcx, tcy, 7, 0, Math.PI * 2); ctx.fill();
+                    ctx.fillStyle = tur.friendly ? '#22d3ee' : '#ef4444';
+                    ctx.beginPath(); ctx.arc(tcx, tcy, 3.2, 0, Math.PI * 2); ctx.fill();
+                }
+                ctx.restore();
+            }
+        }
 
         // 2.5D-Oblique Y-Sortierung für Bäume, POIs, Gegenstände, Lager, Terrain-Ereignisse & Akteure
         const yDrawables = [];

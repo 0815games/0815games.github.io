@@ -22,7 +22,7 @@ const gameMethods=['reveal','move','changeSector','ensureWalkableSpawn','loadSec
  'deleteSave','recalcStats','ordneInventarStapel','syncAmmo','gainExp','checkNewQuests','updateQuestProgress',
  'completeQuest','checkShopRestock','heileInventarUndLager','heileAusruestung','nachruestenZelt','init','baueRadWolken','_neueRadWolke',
  'bewegeRadWolken','tickRadWolken','trackQuest'];
-const combatMethods=['repairState','start','moveSelection','selectPart','confirmSelection','getSafeWeapon','playerAttack','useCombatItem','enemyTurn','win','flee'];
+const combatMethods=['repairState','start','moveSelection','selectPart','confirmSelection','getSafeWeapon','playerAttack','useCombatItem','evadeTelegraph','enemyTurn','win','flee'];
 test('Markierte Spiel-, Kampf- und Minispielaktionen verweigern direkte Aufrufe',()=>{
  const x=setup();try{
   const {game,w,guard}=x,before=clone(game.state),token=guard.acquire({canRelease:()=>true});
