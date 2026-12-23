@@ -1051,7 +1051,7 @@ class OverworldStageMethods {
             ? window.DungeonMechanisms.getLevelData(st)
             : null;
         const mechSig = mechData
-            ? `${(mechData.switches || []).map(s => s.activated ? '1' : '0').join('')}:${(mechData.gates || []).map(g => g.opened ? '1' : '0').join('')}`
+            ? `${(mechData.switches || []).map(s => s.activated ? '1' : '0').join('')}:${(mechData.gates || []).map(g => g.opened ? '1' : '0').join('')}:${mechData.anomaly ? `${mechData.anomaly.id}:${mechData.anomaly.stabilized ? '1' : '0'}` : ''}`
             : '';
         const worldEvSig = (!inCityHub && !(st.dungeonLevel > 0) && typeof window !== 'undefined' && window.SectorEvents && typeof window.SectorEvents.getActive === 'function' && st.sector)
             ? window.SectorEvents.getActive(st)
@@ -2179,6 +2179,41 @@ class OverworldStageMethods {
                     drum.position.set(wx, baseH, wz);
                     drum.userData.terrainEvent = { x: ev.x, y: ev.y, type: ev.type, id: ev.id };
                     this.staticGroup.add(drum);
+                } else if (ev.type === 'plasma_relay') {
+                    const relay = new THREE.Group();
+                    const base = new THREE.Mesh(
+                        new THREE.CylinderGeometry(0.26, 0.34, 0.22, 6),
+                        new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.55, metalness: 0.5, flatShading: true })
+                    );
+                    base.position.y = 0.11;
+                    base.castShadow = true;
+                    const mast = new THREE.Mesh(
+                        new THREE.CylinderGeometry(0.08, 0.12, 0.92, 6),
+                        new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.65, flatShading: true })
+                    );
+                    mast.position.y = 0.56;
+                    mast.castShadow = true;
+                    relay.add(base, mast);
+                    if (!ev.triggered) {
+                        const ring = new THREE.Mesh(
+                            new THREE.TorusGeometry(0.24, 0.035, 6, 12),
+                            new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x22d3ee, emissiveIntensity: 1.5 })
+                        );
+                        ring.rotation.x = Math.PI / 2;
+                        ring.position.y = 0.72;
+                        const core = new THREE.Mesh(
+                            this._sharedGeo.beacon,
+                            new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x22d3ee, emissiveIntensity: 1.7 })
+                        );
+                        core.scale.setScalar(0.55);
+                        core.position.y = 1.12;
+                        relay.add(ring, core);
+                        this.entityCache.towerLights.push({ mesh: core, baseY: 1.12, phase: ev.x * 1.3 + ev.y });
+                        this.entityCache.interactiveProps.push(relay);
+                    }
+                    relay.position.set(wx, baseH, wz);
+                    relay.userData.terrainEvent = { x: ev.x, y: ev.y, type: ev.type, id: ev.id };
+                    this.staticGroup.add(relay);
                 }
             }
         }
@@ -4150,12 +4185,17 @@ class OverworldStageMethods {
         const timeMs = Date.now();
         const animOn = !(typeof window !== 'undefined' && window.PipSettings && typeof window.PipSettings.get === 'function' && window.PipSettings.get('animations') === false);
         const sig = this._computeStaticSignature(game);
+        let staticChanged = false;
         if (sig !== this.lastStaticSig) {
             this.lastStaticSig = sig;
             this._buildStaticTerrain(game);
+            staticChanged = true;
         }
 
         this._syncDynamicEntities(game);
+        if (staticChanged && this.renderer && typeof this.renderer.compile === 'function') {
+            try { this.renderer.compile(this.scene, this.camera); } catch (_) {}
+        }
         this._syncPathPreview(game, timeMs);
         this._syncWeatherParticles(weatherStatus, timeMs, st.currentBiome, (st.dungeonLevel || 0) > 0);
         this._updateAtmosphere(game, timePhase, weatherStatus);
@@ -4777,6 +4817,7 @@ class OverworldStageMethods {
             buried_cache: 0xfacc15,
             scrap_car: 0xfbbf24,
             radio_tower: 0x22d3ee,
+            plasma_relay: 0x38bdf8,
             dungeon_switch: 0x39ff14
         };
         const col = colMap[kind] || 0x39ff14;
@@ -4793,7 +4834,7 @@ class OverworldStageMethods {
         this.entityCache.terrainFxRings.push({
             mesh: ring,
             life: 1.0,
-            maxScale: kind === 'toxic_barrel' ? 4.4 : 2.8
+            maxScale: (kind === 'toxic_barrel' || kind === 'plasma_relay') ? 4.4 : 2.8
         });
 
         const count = kind === 'toxic_barrel' ? 14 : 9;

@@ -34,6 +34,7 @@ Object.assign(UI, {
                         <span data-nav-text class="text-[11px] font-bold text-[#39ff14] tracking-wider leading-none whitespace-nowrap"></span>
                     </button>
                     <div id="hud-elevation-badge" class="hidden shrink-0 bg-black/90 border border-yellow-500/80 rounded px-1.5 py-0.5 text-[10px] sm:text-[11px] font-mono font-bold text-yellow-300 tracking-wider leading-none shadow-[0_0_8px_rgba(250,204,21,0.3)] whitespace-nowrap pointer-events-none" title="Erhöhte Position: +2 Felder Sichtradius, +10% Fernkampf-V.A.T.S. und -30% bodennahe RAD-Wolken">▲ ANHÖHE</div>
+                    <div id="hud-anomaly-badge" class="hidden shrink-0 bg-black/90 border border-cyan-500/80 rounded px-1.5 py-0.5 text-[10px] sm:text-[11px] font-mono font-bold text-cyan-300 tracking-wider leading-none shadow-[0_0_8px_rgba(34,211,238,0.3)] whitespace-nowrap pointer-events-none"></div>
                 </div>
                 <div class="sector-hud-stack absolute inset-3 flex flex-col justify-between items-start gap-2 z-20 pointer-events-none">
                     <div id="city-hub-banner" class="hidden no-joystick pointer-events-auto bg-black/90 border-2 border-cyan-500/80 rounded px-2.5 py-1 shadow-[0_0_14px_rgba(34,211,238,0.35)] flex flex-wrap items-center gap-2 max-w-[78vw]">
@@ -106,13 +107,18 @@ Object.assign(UI, {
         const qUnread = (Game.state.quests || []).filter(q => q && !q.read).length;
         const displayName = Game.state.playerName || (typeof Network !== 'undefined' ? Network.myDisplayName : "SURVIVOR");
 
+        const dunAnomSig = (Game.state.dungeonLevel > 0 && window.DungeonMechanisms && typeof window.DungeonMechanisms.getAnomaly === 'function')
+            ? (() => { const a = window.DungeonMechanisms.getAnomaly(Game.state); return a ? `${a.id}:${a.stabilized ? 1 : 0}` : ''; })()
+            : '';
+        const plasmaSig = Number(Game.state._plasmaOverchargeTurns) || 0;
+
         const hudSig = [
             Game.state.view || '', displayName, Game.state.lvl, Math.round(Game.state.hp),
             Math.round(Game.state.maxHp), Math.round(Game.state.rads || 0), Math.floor(Game.state.xp || 0),
             Game.state.caps, ammoType || '', ammoCount, Game.state.statPoints || 0, Game.state.perkPoints || 0,
             hasCampKit ? 1 : 0, campSig, navSig, secSig, posSig, Game.state.zone || '',
             Game.state.dungeonLevel || 0, inv.length, invSum, quickSig, aqSig, qUnread,
-            showDetailedXp ? 1 : 0, buffActive ? 1 : 0, onlineCount
+            showDetailedXp ? 1 : 0, buffActive ? 1 : 0, onlineCount, dunAnomSig, plasmaSig
         ].join('|');
 
         if (force !== true && this._lastHudSig === hudSig) {
@@ -317,6 +323,28 @@ Object.assign(UI, {
                 window.TerrainSystem.getTacticalElevation(Game.state).isHighGround
             );
             elevBadge.classList.toggle('hidden', !onHighGround);
+        }
+        const anomBadge = document.getElementById('hud-anomaly-badge');
+        if (anomBadge) {
+            const dunAnom = (Game.state.view === 'map' && (Game.state.dungeonLevel || 0) > 0 && window.DungeonMechanisms && typeof window.DungeonMechanisms.getAnomaly === 'function')
+                ? window.DungeonMechanisms.getAnomaly(Game.state)
+                : null;
+            const plasmaLeft = Number(Game.state._plasmaOverchargeTurns) || 0;
+            if (dunAnom) {
+                anomBadge.classList.remove('hidden');
+                anomBadge.textContent = dunAnom.stabilized ? `${dunAnom.icon} ${dunAnom.title} (STABIL)` : `${dunAnom.icon} ${dunAnom.title}`;
+                anomBadge.title = dunAnom.desc || '';
+                anomBadge.style.borderColor = dunAnom.stabilized ? '#39ff14' : (dunAnom.colorHex || '#22d3ee');
+                anomBadge.style.color = dunAnom.stabilized ? '#39ff14' : (dunAnom.colorHex || '#67e8f9');
+            } else if (Game.state.view === 'map' && plasmaLeft > 0) {
+                anomBadge.classList.remove('hidden');
+                anomBadge.textContent = `⚡ ÜBERLADUNG (${plasmaLeft})`;
+                anomBadge.title = '+20% Energie-/EMP-Schaden durch angezapftes Plasma-Relais';
+                anomBadge.style.borderColor = '#22d3ee';
+                anomBadge.style.color = '#67e8f9';
+            } else {
+                anomBadge.classList.add('hidden');
+            }
         }
         
         let hasAlert = false;

@@ -12,6 +12,59 @@
     let _vats3dOverride = null;
     let _lastError = null;
     let _loadTimeoutMs = 15000;
+    let _bgPreloadTimer = null;
+    let _cachedBundleVersion = null;
+    let _warmupPromise = null;
+
+    function get3dCacheName() {
+        return `pipboy3000-3d-${getVersion()}`;
+    }
+
+    function getBundleUrl() {
+        return `world3d.js?v=${encodeURIComponent(getVersion())}`;
+    }
+
+    function postSwMessage(msg) {
+        try {
+            if (typeof navigator !== 'undefined' && navigator.serviceWorker && navigator.serviceWorker.controller) {
+                navigator.serviceWorker.controller.postMessage(msg);
+            }
+        } catch (_) {}
+    }
+
+    async function writeBundleToBrowserCache() {
+        const ver = getVersion();
+        const url = getBundleUrl();
+        postSwMessage({ type: 'PRECACHE_3D', url });
+        if (typeof window === 'undefined' || !window.caches || typeof window.caches.open !== 'function') {
+            return { cached: false, cacheName: get3dCacheName(), supported: false };
+        }
+        if (typeof window.fetch !== 'function') {
+            return { cached: false, cacheName: get3dCacheName(), supported: false };
+        }
+        try {
+            const cacheName = get3dCacheName();
+            const cache = await window.caches.open(cacheName);
+            const existing = await cache.match(url) || await cache.match('world3d.js', { ignoreSearch: true });
+            if (!existing) {
+                const res = await window.fetch(url, { cache: 'default' });
+                if (!res || !res.ok) return { cached: false, cacheName, supported: true };
+                await cache.put(url, res.clone());
+                await cache.put('world3d.js', res);
+            }
+            _cachedBundleVersion = ver;
+            if (typeof window.caches.keys === 'function') {
+                const keys = await window.caches.keys();
+                await Promise.all(
+                    keys.filter(k => k.startsWith('pipboy3000-3d-') && k !== cacheName)
+                        .map(k => window.caches.delete(k).catch(() => false))
+                );
+            }
+            return { cached: true, cacheName, supported: true };
+        } catch (_) {
+            return { cached: false, cacheName: get3dCacheName(), supported: true };
+        }
+    }
 
     function formatDiagMsg(err) {
         if (!err) return 'Unbekannter Fehler';
@@ -169,6 +222,7 @@
                     _lastError = null;
                     cleanupScript(false);
                     applyEngineSettings(window.World3DEngine);
+                    writeBundleToBrowserCache().catch(() => {});
                     resolve(window.World3DEngine);
                 } else {
                     failLoad('loadEngineScript:missing_engine', 'World3DEngine fehlt nach Laden von world3d.js');
@@ -257,15 +311,148 @@
             );
         },
 
-        preload: function() {
-            if (!this.isEnabled() || !detectWebGL()) return Promise.resolve(null);
+        preload: function(opts = {}) {
+            const allowPreload = opts.force === true || this.isEnabled() || this.getPreloadMode() === 'always';
+            if (!allowPreload || !detectWebGL()) return Promise.resolve(null);
+            const shouldWarmup = opts.warmup !== false;
             if (typeof window !== 'undefined' && window.World3DEngine) {
+                if (shouldWarmup && typeof window.World3DEngine.warmup === 'function') {
+                    try { window.World3DEngine.warmup({ compileShaders: opts.compileShaders === true }); } catch (_) {}
+                }
                 return Promise.resolve(window.World3DEngine);
             }
-            return loadEngineScript().catch((err) => {
-                recordDiag('preload', err, { level: 'warn' });
-                return null;
+            writeBundleToBrowserCache().catch(() => {});
+            return loadEngineScript()
+                .then((engine) => {
+                    if (engine && shouldWarmup && typeof engine.warmup === 'function') {
+                        try { engine.warmup({ compileShaders: opts.compileShaders === true }); } catch (_) {}
+                    }
+                    return engine;
+                })
+                .catch((err) => {
+                    recordDiag('preload', err, { level: 'warn' });
+                    return null;
+                });
+        },
+
+        getPreloadMode: function() {
+            try {
+                if (typeof window !== 'undefined' && window.PipSettings && typeof window.PipSettings.get === 'function') {
+                    const m = window.PipSettings.get('preload3d');
+                    if (m === 'off' || m === 'wifi' || m === 'always') return m;
+                }
+            } catch (_) {}
+            return 'wifi';
+        },
+
+        setPreloadMode: function(mode) {
+            const next = (mode === 'off' || mode === 'always') ? mode : 'wifi';
+            try {
+                if (typeof window !== 'undefined' && window.PipSettings && typeof window.PipSettings.set === 'function') {
+                    window.PipSettings.set('preload3d', next);
+                }
+            } catch (_) {}
+            return next;
+        },
+
+        cacheBundle: function() {
+            return writeBundleToBrowserCache();
+        },
+
+        clearCache: async function() {
+            _cachedBundleVersion = null;
+            postSwMessage({ type: 'CLEAR_3D_CACHE' });
+            if (typeof window === 'undefined' || !window.caches || typeof window.caches.keys !== 'function') {
+                return { cleared: false };
+            }
+            try {
+                const keys = await window.caches.keys();
+                const targets = keys.filter(k => k.startsWith('pipboy3000-3d-'));
+                await Promise.all(targets.map(k => window.caches.delete(k).catch(() => false)));
+                return { cleared: true, removedCount: targets.length };
+            } catch (_) {
+                return { cleared: false };
+            }
+        },
+
+        getCacheStatus: async function() {
+            const ver = getVersion();
+            const cacheName = get3dCacheName();
+            let cached = _cachedBundleVersion === ver;
+            if (!cached && typeof window !== 'undefined' && window.caches && typeof window.caches.open === 'function') {
+                try {
+                    const cache = await window.caches.open(cacheName);
+                    const hit = await cache.match(getBundleUrl()) || await cache.match('world3d.js', { ignoreSearch: true });
+                    cached = Boolean(hit);
+                    if (cached) _cachedBundleVersion = ver;
+                } catch (_) {}
+            }
+            const engineLoaded = Boolean(typeof window !== 'undefined' && window.World3DEngine);
+            const warmInfo = (engineLoaded && typeof window.World3DEngine.getWarmupInfo === 'function')
+                ? window.World3DEngine.getWarmupInfo()
+                : { warmed: false, warmupMs: 0, texturesReady: false, sharedGeometries: 0, sharedMaterials: 0 };
+            return {
+                cached,
+                cacheName,
+                version: ver,
+                engineLoaded,
+                warmed: Boolean(warmInfo.warmed),
+                warmupMs: warmInfo.warmupMs || 0,
+                preloadMode: this.getPreloadMode(),
+                webgl: detectWebGL()
+            };
+        },
+
+        warmup: function(opts = {}) {
+            if (_warmupPromise) return _warmupPromise;
+            _warmupPromise = (async () => {
+                await writeBundleToBrowserCache().catch(() => {});
+                const canRunEngine = detectWebGL() || opts.force === true;
+                if (canRunEngine && typeof document !== 'undefined' && document.head) {
+                    try {
+                        const engine = await loadEngineScript();
+                        if (engine && typeof engine.warmup === 'function') {
+                            engine.warmup({ compileShaders: opts.compileShaders === true });
+                        }
+                    } catch (err) {
+                        recordDiag('warmup', err, { level: 'warn' });
+                    }
+                }
+                return this.getCacheStatus();
+            })().finally(() => {
+                _warmupPromise = null;
             });
+            return _warmupPromise;
+        },
+
+        scheduleBackgroundPreload: function(opts = {}) {
+            const mode = this.getPreloadMode();
+            if (mode === 'off') return false;
+            const conn = typeof navigator !== 'undefined' ? (navigator.connection || navigator.mozConnection || navigator.webkitConnection) : null;
+            const saveData = Boolean(conn && conn.saveData);
+            const online = typeof navigator === 'undefined' || navigator.onLine !== false;
+            if (mode === 'wifi' && (!online || saveData)) return false;
+            if (_bgPreloadTimer) {
+                clearTimeout(_bgPreloadTimer);
+                _bgPreloadTimer = null;
+            }
+            const delay = Number.isFinite(Number(opts.delayMs))
+                ? Math.max(0, Number(opts.delayMs))
+                : (mode === 'always' ? 250 : 1800);
+            _bgPreloadTimer = setTimeout(() => {
+                _bgPreloadTimer = null;
+                if (typeof document !== 'undefined' && document.hidden) return;
+                this.warmup({ compileShaders: false }).catch(() => {});
+            }, delay);
+            if (typeof _bgPreloadTimer?.unref === 'function') _bgPreloadTimer.unref();
+            return true;
+        },
+
+        stopBackgroundPreload: function() {
+            if (_bgPreloadTimer) {
+                clearTimeout(_bgPreloadTimer);
+                _bgPreloadTimer = null;
+            }
         },
 
         supportsWebGL: function() {

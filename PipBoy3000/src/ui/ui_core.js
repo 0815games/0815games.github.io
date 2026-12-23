@@ -607,9 +607,15 @@ const UI = {
                 if (typeof this._wikiPrefetchTimer?.unref === 'function') this._wikiPrefetchTimer.unref();
             }
         }
+        if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.scheduleBackgroundPreload === 'function') {
+            window.World3D.scheduleBackgroundPreload();
+        }
     },
 
     stoppeHintergrundTimer: function() {
+        if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.stopBackgroundPreload === 'function') {
+            window.World3D.stopBackgroundPreload();
+        }
         if (this._uiUpdateTimer) {
             clearInterval(this._uiUpdateTimer);
             this._uiUpdateTimer = null;
@@ -647,6 +653,10 @@ const UI = {
                 ? '3d'
                 : '2d';
             const hasWebGL = Boolean(typeof window !== 'undefined' && window.World3D && typeof window.World3D.supportsWebGL === 'function' && window.World3D.supportsWebGL());
+            const preloadMode = (typeof window !== 'undefined' && window.World3D && typeof window.World3D.getPreloadMode === 'function')
+                ? window.World3D.getPreloadMode()
+                : 'wifi';
+            const engineWarmed = Boolean(typeof window !== 'undefined' && window.World3DEngine && typeof window.World3DEngine.getWarmupInfo === 'function' && window.World3DEngine.getWarmupInfo().warmed);
             const prevFocus = document.activeElement;
             const host = document.getElementById('pipboy-case') || document.body;
 
@@ -676,11 +686,15 @@ const UI = {
                         <button type="button" id="btn-render-choice-3d" data-start-render-mode="3d" class="action-button w-full text-left p-3 flex flex-col gap-0.5 ${currentMode === '3d' ? 'border-cyan-400 bg-cyan-950/60 text-cyan-200' : 'border-cyan-700/80 text-cyan-300'}">
                             <div class="flex items-center justify-between gap-2 w-full">
                                 <span class="font-bold text-base tracking-wider">EXPERIMENTELLES 3D</span>
-                                <span class="text-[10px] font-mono px-1.5 py-0.5 border border-cyan-600/80 bg-black/70 text-cyan-300">${currentMode === '3d' ? 'AKTUELL · BETA' : 'BETA'}</span>
+                                <span id="render-choice-3d-badge" class="text-[10px] font-mono px-1.5 py-0.5 border border-cyan-600/80 bg-black/70 text-cyan-300">${engineWarmed ? '⚡ CACHE BEREIT' : (currentMode === '3d' ? 'AKTUELL · BETA' : 'BETA')}</span>
                             </div>
                             <span class="text-xs font-mono text-cyan-300/85">Low-Poly-3D-Diorama für Spielwelt, Weltkarte &amp; V.A.T.S.${hasWebGL ? '' : ' (kein WebGL erkannt → 2D-Fallback)'}</span>
                         </button>
                     </div>
+                    <label class="flex items-center gap-2 text-[11px] font-mono text-cyan-300/90 border border-cyan-900/70 bg-cyan-950/20 px-2.5 py-1.5 cursor-pointer select-none">
+                        <input id="chk-preload-3d-start" type="checkbox" class="accent-cyan-400" ${preloadMode === 'always' ? 'checked' : ''}>
+                        <span>⚡ 3D-Engine &amp; Texturen beim Laden im Browser-Cache vorhalten (flüssigerer 3D-Start)</span>
+                    </label>
                     <div class="text-[11px] font-mono text-yellow-300/90 border border-yellow-700/50 bg-yellow-950/25 px-2.5 py-1.5 leading-snug">
                         Hinweis: Ein späterer Wechsel ist in der Spielwelt über die Einstellungen möglich (mit Speichern &amp; Neustart).
                     </div>
@@ -691,7 +705,25 @@ const UI = {
             const btn2d = overlay.querySelector('#btn-render-choice-2d');
             const btn3d = overlay.querySelector('#btn-render-choice-3d');
             const btnCancel = overlay.querySelector('#btn-render-choice-cancel');
+            const chkPreload3d = overlay.querySelector('#chk-preload-3d-start');
+            const badge3d = overlay.querySelector('#render-choice-3d-badge');
             const buttons = [btn2d, btn3d, btnCancel].filter(Boolean);
+
+            if (badge3d && window.World3D && typeof window.World3D.getCacheStatus === 'function') {
+                window.World3D.getCacheStatus().then((st) => {
+                    if (st && (st.cached || st.warmed) && badge3d.isConnected) {
+                        badge3d.textContent = st.warmed ? '⚡ CACHE & WARM' : '💾 IM CACHE';
+                    }
+                }).catch(() => {});
+            }
+            if (chkPreload3d && window.World3D && typeof window.World3D.setPreloadMode === 'function') {
+                chkPreload3d.onchange = () => {
+                    window.World3D.setPreloadMode(chkPreload3d.checked ? 'always' : 'wifi');
+                    if (chkPreload3d.checked && typeof window.World3D.cacheBundle === 'function') {
+                        window.World3D.cacheBundle().catch(() => {});
+                    }
+                };
+            }
 
             let done = false;
             const finish = (choice) => {
@@ -766,15 +798,19 @@ const UI = {
             window.World3D.unmountScene();
         }
         let preloadPromise = null;
-        if (window.World3D && typeof window.World3D.preload === 'function' && typeof window.World3D.isEnabled === 'function' && window.World3D.isEnabled()) {
-            preloadPromise = window.World3D.preload();
+        const preloadMode = (window.World3D && typeof window.World3D.getPreloadMode === 'function')
+            ? window.World3D.getPreloadMode()
+            : 'wifi';
+        const is3dEnabled = Boolean(window.World3D && typeof window.World3D.isEnabled === 'function' && window.World3D.isEnabled());
+        if (window.World3D && typeof window.World3D.preload === 'function' && (is3dEnabled || preloadMode === 'always')) {
+            preloadPromise = window.World3D.preload({ force: preloadMode === 'always', warmup: true });
         }
-        
+
         await this.showLoadingSequence();
         if (preloadPromise && typeof window !== 'undefined' && !window.World3DEngine) {
             await Promise.race([
                 preloadPromise,
-                new Promise((resolve) => setTimeout(resolve, 1200))
+                new Promise((resolve) => setTimeout(resolve, is3dEnabled ? 1800 : 1200))
             ]);
         }
         if ((guard && (guard.isLocked() || guard.generation()!==guardGeneration)) ||

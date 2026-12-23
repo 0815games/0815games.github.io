@@ -1980,6 +1980,9 @@ window.CityReputation = {
         if (!state.cityUpgrades || typeof state.cityUpgrades !== 'object') state.cityUpgrades = {};
         state.cityUpgrades[cid] = check.targetLevel;
         this.add(state, cid, def.repGain, `Ausbau Stufe ${check.targetLevel}`);
+        if (typeof Game !== 'undefined' && typeof Game.updateQuestProgress === 'function') {
+            Game.updateQuestProgress('city_upgrade', cid, 1);
+        }
         const cname = this.NAMES[cid] || cid;
         if (typeof UI !== 'undefined' && UI.log) {
             UI.log(`🏙️ ${cname} ausgebaut (Stufe ${check.targetLevel}/3): ${def.title} — ${def.bonus}!`, 'text-[#39ff14] font-bold');
@@ -1989,6 +1992,49 @@ window.CityReputation = {
             Game.renderStaticMap();
         }
         return true;
+    },
+
+    getFactionQuestIds: function(cityId) {
+        const cid = this.FACTIONS[cityId] ? cityId : 'rusty_springs';
+        if (cid === 'rusty_springs') return ['q_faction_guild_1', 'q_faction_guild_2'];
+        if (cid === 'new_arroyo') return ['q_faction_oasis_1', 'q_faction_oasis_2'];
+        return ['q_faction_steel_1', 'q_faction_steel_2'];
+    },
+
+    getFactionTitle: function(state, cityId) {
+        const cid = this.FACTIONS[cityId] ? cityId : 'rusty_springs';
+        const ids = this.getFactionQuestIds(cid);
+        const done = Array.isArray(state?.completedQuests) ? state.completedQuests : [];
+        const completedCount = ids.filter(id => done.includes(id)).length;
+        if (completedCount < ids.length) return null;
+        if (cid === 'rusty_springs') return 'Gilden-Meister';
+        if (cid === 'new_arroyo') return 'Oasen-Hüter';
+        return 'Bastions-Paladin';
+    },
+
+    getFactionProgress: function(state, cityId) {
+        const cid = this.FACTIONS[cityId] ? cityId : 'rusty_springs';
+        const ids = this.getFactionQuestIds(cid);
+        const done = Array.isArray(state?.completedQuests) ? state.completedQuests : [];
+        const active = Array.isArray(state?.activeQuests) ? state.activeQuests : [];
+        const completedCount = ids.filter(id => done.includes(id)).length;
+        const activeQuestRaw = active.find(q => q && ids.includes(q.id) && !done.includes(q.id)) || null;
+        let activeQuest = activeQuestRaw;
+        if (activeQuestRaw && typeof Game !== 'undefined' && Array.isArray(Game.questDefs)) {
+            const def = Game.questDefs.find(d => d && d.id === activeQuestRaw.id);
+            if (def && !activeQuestRaw.title) {
+                activeQuest = { ...activeQuestRaw, title: def.title || activeQuestRaw.id };
+            }
+        }
+        return {
+            cityId: cid,
+            faction: this.getFactionProfile(cid),
+            questIds: ids,
+            completedCount,
+            totalCount: ids.length,
+            activeQuest,
+            title: this.getFactionTitle(state, cid)
+        };
     },
 
     claimHonorGift: function(state, cityId) {

@@ -24,7 +24,8 @@
         renderMode: '2d',
         quality3d: 'medium',
         autoQuality3d: true,
-        camera3dPreset: 'iso'
+        camera3dPreset: 'iso',
+        preload3d: 'wifi'
     };
 
     function sanitize(raw) {
@@ -44,6 +45,9 @@
         }
         if (['iso', 'chase', 'top'].includes(raw.camera3dPreset)) {
             out.camera3dPreset = raw.camera3dPreset;
+        }
+        if (['off', 'wifi', 'always'].includes(raw.preload3d)) {
+            out.preload3d = raw.preload3d;
         }
         if (['normal', 'large', 'xlarge'].includes(raw.fontSize)) {
             out.fontSize = raw.fontSize;
@@ -811,6 +815,17 @@ Object.assign(UI, {
                                     <button type="button" data-setting-cam3d="chase" class="action-button pip-setting-btn ${s.camera3dPreset === 'chase' ? 'border-cyan-400 text-cyan-300 bg-cyan-950/50 font-bold' : 'border-cyan-800 text-cyan-500'}">VERFOLGER</button>
                                     <button type="button" data-setting-cam3d="top" class="action-button pip-setting-btn ${s.camera3dPreset === 'top' ? 'border-yellow-400 text-yellow-300 bg-yellow-950/50 font-bold' : 'border-yellow-800 text-yellow-500'}">TAKTIK</button>
                                 </div>
+                                <div class="text-green-600 font-mono text-[11px] pt-1.5 mt-1 border-t border-green-900/50">3D-Browser-Cache &amp; Vorladen (für schnelleren, ruckelfreien 3D-Start):</div>
+                                <div class="grid grid-cols-3 gap-1.5 sm:gap-2">
+                                    <button type="button" data-setting-preload3d="off" class="action-button pip-setting-btn ${s.preload3d === 'off' ? 'border-yellow-400 text-yellow-300 bg-yellow-950/40 font-bold' : 'border-green-800 text-green-500'}">AUS</button>
+                                    <button type="button" data-setting-preload3d="wifi" class="action-button pip-setting-btn ${(s.preload3d || 'wifi') === 'wifi' ? 'border-green-400 text-[#39ff14] bg-green-950/60 font-bold' : 'border-green-800 text-green-500'}">LEERLAUF</button>
+                                    <button type="button" data-setting-preload3d="always" class="action-button pip-setting-btn ${s.preload3d === 'always' ? 'border-cyan-400 text-cyan-300 bg-cyan-950/50 font-bold' : 'border-cyan-800 text-cyan-500'}">BEIM START</button>
+                                </div>
+                                <div id="settings-3d-cache-status" class="text-[11px] font-mono text-cyan-300/90">⏳ 3D-Cache-Status wird geprüft…</div>
+                                <div class="grid grid-cols-2 gap-1.5 sm:gap-2">
+                                    <button type="button" id="btn-3d-warmup-now" class="action-button pip-setting-btn border-cyan-500 text-cyan-300 font-bold">⚡ 3D VORLADEN</button>
+                                    <button type="button" id="btn-3d-cache-clear" class="action-button pip-setting-btn border-red-800 text-red-400">🗑️ CACHE LEEREN</button>
+                                </div>
                             </div>
                             <div class="pip-card flex flex-col gap-2 p-3">
                                 <div class="text-green-300 font-bold text-base tracking-wide">PHOSPHOR-FARBSCHEMA</div>
@@ -961,6 +976,81 @@ Object.assign(UI, {
                     renderBody();
                 };
             });
+
+            const refresh3dCacheStatus = async () => {
+                const statusEl = box.querySelector('#settings-3d-cache-status');
+                if (!statusEl) return;
+                if (!window.World3D || typeof window.World3D.getCacheStatus !== 'function') {
+                    statusEl.textContent = 'ℹ️ 3D-Cache-Status in dieser Umgebung nicht aktiv.';
+                    return;
+                }
+                const info = await window.World3D.getCacheStatus().catch(() => null);
+                if (!statusEl.isConnected || !info) return;
+                if (info.cached && info.warmed) {
+                    statusEl.textContent = `✓ Im Browser-Cache (${info.cacheName}) & vorgeladen (${info.warmupMs} ms)`;
+                    statusEl.className = 'text-[11px] font-mono text-[#39ff14] font-bold';
+                } else if (info.cached) {
+                    statusEl.textContent = `💾 Im Browser-Cache (${info.cacheName}) — Texturen warten auf Start`;
+                    statusEl.className = 'text-[11px] font-mono text-cyan-300';
+                } else if (info.warmed) {
+                    statusEl.textContent = `⚡ Engine im Arbeitsspeicher vorgeladen (${info.warmupMs} ms)`;
+                    statusEl.className = 'text-[11px] font-mono text-cyan-300';
+                } else {
+                    statusEl.textContent = '⏳ Noch nicht im Browser-Cache — wird bei Bedarf oder per Klick vorgeladen';
+                    statusEl.className = 'text-[11px] font-mono text-green-500';
+                }
+            };
+            refresh3dCacheStatus();
+
+            box.querySelectorAll('[data-setting-preload3d]').forEach(btn => {
+                btn.onclick = () => {
+                    const raw = btn.getAttribute('data-setting-preload3d');
+                    const next = ['off', 'wifi', 'always'].includes(raw) ? raw : 'wifi';
+                    window.PipSettings.set('preload3d', next);
+                    if (window.World3D && typeof window.World3D.scheduleBackgroundPreload === 'function') {
+                        if (next === 'off' && typeof window.World3D.stopBackgroundPreload === 'function') {
+                            window.World3D.stopBackgroundPreload();
+                        } else {
+                            window.World3D.scheduleBackgroundPreload({ delayMs: next === 'always' ? 100 : 1200 });
+                        }
+                    }
+                    if (window.PipAudio) window.PipAudio.play('click');
+                    renderBody();
+                };
+            });
+
+            const warmBtn = box.querySelector('#btn-3d-warmup-now');
+            if (warmBtn) {
+                warmBtn.onclick = async () => {
+                    const statusEl = box.querySelector('#settings-3d-cache-status');
+                    warmBtn.disabled = true;
+                    warmBtn.textContent = '⏳ LADE 3D…';
+                    if (statusEl) statusEl.textContent = '⏳ Lade 3D-Engine in Browser-Cache & wärme Texturen vor…';
+                    try {
+                        if (window.World3D && typeof window.World3D.warmup === 'function') {
+                            await window.World3D.warmup({ force: true, compileShaders: true });
+                        }
+                        if (window.PipAudio) window.PipAudio.play('loot');
+                    } finally {
+                        if (warmBtn.isConnected) {
+                            warmBtn.disabled = false;
+                            warmBtn.textContent = '⚡ 3D VORLADEN';
+                        }
+                        await refresh3dCacheStatus();
+                    }
+                };
+            }
+
+            const clearCacheBtn = box.querySelector('#btn-3d-cache-clear');
+            if (clearCacheBtn) {
+                clearCacheBtn.onclick = async () => {
+                    if (window.World3D && typeof window.World3D.clearCache === 'function') {
+                        await window.World3D.clearCache();
+                    }
+                    if (window.PipAudio) window.PipAudio.play('click');
+                    await refresh3dCacheStatus();
+                };
+            }
 
             box.querySelectorAll('[data-setting-theme]').forEach(btn => {
                 btn.onclick = () => {

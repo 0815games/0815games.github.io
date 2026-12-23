@@ -1582,6 +1582,9 @@
     --tw-border-opacity: 1;
     border-color: rgb(110 231 183 / var(--tw-border-opacity, 1))
 }
+.border-emerald-700\/70 {
+    border-color: rgb(4 120 87 / 0.7)
+}
 .border-emerald-700\/80 {
     border-color: rgb(4 120 87 / 0.8)
 }
@@ -2287,6 +2290,9 @@
     --tw-bg-opacity: 1;
     background-color: rgb(52 211 153 / var(--tw-bg-opacity, 1))
 }
+.bg-emerald-950\/30 {
+    background-color: rgb(2 44 34 / 0.3)
+}
 .bg-gray-800 {
     --tw-bg-opacity: 1;
     background-color: rgb(31 41 55 / var(--tw-bg-opacity, 1))
@@ -2437,6 +2443,9 @@
 }
 .bg-red-950\/60 {
     background-color: rgb(69 10 10 / 0.6)
+}
+.bg-red-950\/75 {
+    background-color: rgb(69 10 10 / 0.75)
 }
 .bg-red-950\/85 {
     background-color: rgb(69 10 10 / 0.85)
@@ -3176,6 +3185,9 @@
 }
 .accent-amber-400 {
     accent-color: #fbbf24
+}
+.accent-cyan-400 {
+    accent-color: #22d3ee
 }
 .opacity-0 {
     opacity: 0
@@ -3922,6 +3934,9 @@
 }
 .hover\:bg-red-900\/40:hover {
     background-color: rgb(127 29 29 / 0.4)
+}
+.hover\:bg-red-900\/70:hover {
+    background-color: rgb(127 29 29 / 0.7)
 }
 .hover\:bg-red-950:hover {
     --tw-bg-opacity: 1;

@@ -21,7 +21,7 @@ import {captureHome} from '../multiplayer/guest-save.mjs';
 
 import {HEX_ID, BOOT_FENCE_KEY, randomHex, sameJson, createServerClockOffset, buildLootPolicy, createCoopInputController} from './coop_input.js';
 import {renderCoopHud} from './coop_hud.js';
-import {resolvePingPreset, getTeamSynergyBonus, formatPingLog} from './coop_tactical.js';
+import {resolvePingPreset, resolveSquadOrder, getTeamSynergyBonus, formatPingLog, getCoopSquadChallenge, advanceSquadChallenge} from './coop_tactical.js';
 
 (() => {
     const clock = createServerClockOffset();
@@ -38,12 +38,40 @@ import {resolvePingPreset, getTeamSynergyBonus, formatPingLog} from './coop_tact
         myPing: null,
         pendingSector: null,
         dungeon: null,
+        squadChallenge: null,
         trade: null,
         chat: [],
         unreadChat: 0,
         chatToast: null,
         syncHealth: 'online',
         lastError: null,
+    };
+
+    const ensureSquadChallenge = () => {
+        if (!state.teamId) return null;
+        if (!state.squadChallenge || state.squadChallenge.teamId !== state.teamId) {
+            state.squadChallenge = { ...getCoopSquadChallenge(state.teamId), teamId: state.teamId };
+        }
+        return state.squadChallenge;
+    };
+
+    const progressSquadChallenge = (eventKind, amount = 1) => {
+        const cur = ensureSquadChallenge();
+        if (!cur) return null;
+        const { challenge, justCompleted } = advanceSquadChallenge(cur, eventKind, amount);
+        state.squadChallenge = { ...challenge, teamId: state.teamId };
+        if (justCompleted && !state.squadChallenge.claimed) {
+            state.squadChallenge.claimed = true;
+            const g = window.Game;
+            if (g?.state) {
+                g.state.xp = (Number(g.state.xp) || 0) + (challenge.xp || 150);
+                g.state.caps = (Number(g.state.caps) || 0) + (challenge.caps || 120);
+                if (typeof g.checkLevelUp === 'function') g.checkLevelUp();
+                window.UI?.log?.(`🎯 TRUPP-MISSION ABGESCHLOSSEN: ${challenge.title}! +${challenge.xp} XP, +${challenge.caps} KK!`, 'text-[#39ff14] font-bold');
+                if (typeof window.UI?.update === 'function') window.UI.update();
+            }
+        }
+        return state.squadChallenge;
     };
 
     const appliedTradeIds = new Set();
@@ -69,6 +97,11 @@ import {resolvePingPreset, getTeamSynergyBonus, formatPingLog} from './coop_tact
     let busy = false;
 
     const notifyUi = () => {
+        if (state.phase === 'idle') {
+            state.squadChallenge = null;
+        } else if (['active', 'combat'].includes(state.phase) && state.teamId) {
+            ensureSquadChallenge();
+        }
         renderCoopHud(state, {
             move: (dx, dy) => api.move(dx, dy),
             reconnect: () => api.reconnect().catch(() => {}),
@@ -94,6 +127,10 @@ import {resolvePingPreset, getTeamSynergyBonus, formatPingLog} from './coop_tact
             }),
             sendPing: (kindOrLabel) => api.sendPing(kindOrLabel).catch(err => {
                 state.lastError = err?.message || 'Ping konnte nicht gesendet werden.';
+                notifyUi();
+            }),
+            sendSquadOrder: (kind) => api.sendSquadOrder(kind).catch(err => {
+                state.lastError = err?.message || 'Trupp-Befehl fehlgeschlagen.';
                 notifyUi();
             }),
             sendChat: text => api.sendChat(text).catch(err => {
@@ -341,6 +378,7 @@ import {resolvePingPreset, getTeamSynergyBonus, formatPingLog} from './coop_tact
                 game.updateQuestProgress('minigame', 'chest', 1);
                 game.updateQuestProgress('minigame_with_companion', 'chest', 1);
             }
+            progressSquadChallenge('chest', 1);
             const lootSummary = gained.join(', ') || 'Beute erhalten';
             window.UI?.log?.(`📦 KOOP-TRUHE GEPLÜNDERT: ${lootSummary}!`, 'text-yellow-300 font-bold');
             if (typeof window.UI?.update === 'function') window.UI.update();
@@ -1468,6 +1506,9 @@ import {resolvePingPreset, getTeamSynergyBonus, formatPingLog} from './coop_tact
         const res = await activeCombat.settleAndApply();
         activeCombat = null;
         if (state.phase === 'combat') state.phase = 'active';
+        if (res?.applied?.status === 'won') {
+            progressSquadChallenge('combat', 1);
+        }
         if (res?.applied?.status === 'won' && state.role === 'host' && state.dungeon?.status === 'active' &&
             typeof activeRuntime?.http?.advanceDungeon === 'function') {
             try {
@@ -1511,6 +1552,7 @@ import {resolvePingPreset, getTeamSynergyBonus, formatPingLog} from './coop_tact
             game.updateQuestProgress('dungeon_boss', 'any', 1);
             if (dungeon.type) game.updateQuestProgress('dungeon_boss', dungeon.type, 1);
         }
+        progressSquadChallenge('dungeon', 1);
         if (activeRuntime?.guestRuntime) {
             await activeRuntime.guestRuntime.transition.checkpoint().catch(() => {});
         } else if (typeof game.saveGame === 'function') {
@@ -1795,11 +1837,31 @@ import {resolvePingPreset, getTeamSynergyBonus, formatPingLog} from './coop_tact
             });
             if (!ping.kind) ping.kind = preset.kind;
             state.myPing = ping;
+            progressSquadChallenge('ping', 1);
             window.UI?.log?.(formatPingLog(ping), 'text-cyan-300');
             if (window.PipAudio && typeof window.PipAudio.play === 'function') window.PipAudio.play('ping');
             if (typeof window.Game?.draw === 'function') window.Game.draw();
             notifyUi();
             return ping;
+        },
+        getSquadChallenge() {
+            return ensureSquadChallenge();
+        },
+        async sendSquadOrder(kind = 'focus') {
+            if (!['active', 'combat'].includes(state.phase)) {
+                throw new Error('Trupp-Befehl nur im aktiven Koop-Team verfügbar.');
+            }
+            const ord = resolveSquadOrder(kind);
+            const pingPromise = activeRuntime?.http?.publishPing
+                ? api.sendPing(kind === 'regroup' ? 'rally' : 'danger').catch(() => null)
+                : Promise.resolve(null);
+            const chatPromise = typeof api.sendChat === 'function'
+                ? api.sendChat(ord.chatText).catch(() => null)
+                : Promise.resolve(null);
+            const [ping] = await Promise.all([pingPromise, chatPromise]);
+            progressSquadChallenge('order', 1);
+            notifyUi();
+            return { order: ord, ping };
         },
         move(dx, dy) {
             if (!api.isWalking() || !activeRuntime?.walkRuntime) return false;

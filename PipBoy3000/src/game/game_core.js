@@ -568,8 +568,13 @@ window.Game = {
                             if (s.type === 'collect' && s.target && Array.isArray(this.state.inventory)) {
                                 const inInv = this.state.inventory.filter(i => i && i.id === s.target).reduce((sum, i) => sum + (i.count || 0), 0);
                                 p = Math.min(inInv, s.max || 1);
+                            } else if (s.type === 'city_upgrade' && s.target && window.CityReputation && typeof window.CityReputation.getUpgradeLevel === 'function') {
+                                const reqLvl = s.minUpgrade || 2;
+                                if (window.CityReputation.getUpgradeLevel(this.state, s.target) >= reqLvl) {
+                                    p = s.max || 1;
+                                }
                             }
-                            return { id: s.id, label: s.label, type: s.type, target: s.target, progress: p, max: s.max || 1 };
+                            return { id: s.id, label: s.label, type: s.type, target: s.target, minUpgrade: s.minUpgrade, progress: p, max: s.max || 1 };
                         });
                         newQuest.max = newQuest.steps.length;
                         newQuest.progress = newQuest.steps.filter(s => s.progress >= s.max).length;
@@ -611,10 +616,19 @@ window.Game = {
                 });
                 changed = true;
             }
-            for (const step of q.steps) {
+            for (let si = 0; si < q.steps.length; si++) {
+                const step = q.steps[si];
+                const defStep = def.steps[si];
                 if (step.type === 'collect' && step.target) {
                     const inInv = inv.filter(i => i && i.id === step.target).reduce((sum, i) => sum + (i.count || 0), 0);
                     const nextP = Math.min(step.max || 1, inInv);
+                    if (step.progress !== nextP) {
+                        step.progress = nextP;
+                        changed = true;
+                    }
+                } else if (step.type === 'city_upgrade' && step.target && window.CityReputation && typeof window.CityReputation.getUpgradeLevel === 'function') {
+                    const reqLvl = (defStep && defStep.minUpgrade) || step.minUpgrade || 2;
+                    const nextP = window.CityReputation.getUpgradeLevel(this.state, step.target) >= reqLvl ? (step.max || 1) : 0;
                     if (step.progress !== nextP) {
                         step.progress = nextP;
                         changed = true;
@@ -708,7 +722,7 @@ window.Game = {
                     this.syncMultiTrialCollectSteps();
                 }
                 for (const step of q.steps) {
-                    if (step.type === 'collect') continue;
+                    if (step.type === 'collect' || step.type === 'city_upgrade') continue;
                     if (step.type === type && (step.target === target || step.target === 'any') && step.progress < step.max) {
                         step.progress = Math.min(step.max, step.progress + value);
                         updated = true;
@@ -755,6 +769,9 @@ window.Game = {
                     if(def.reward.uniqueItem && typeof this.grantUniqueQuestReward === 'function') {
                         this.grantUniqueQuestReward(def.reward.uniqueItem);
                     }
+                }
+                if (def.factionCityId && def.factionRep && window.CityReputation && typeof window.CityReputation.add === 'function') {
+                    window.CityReputation.add(this.state, def.factionCityId, def.factionRep, 'Fraktions-Auftrag');
                 }
                 if (def.unlockCompanion && window.CompanionSystem && typeof window.CompanionSystem.unlock === 'function') {
                     window.CompanionSystem.unlock(def.unlockCompanion);

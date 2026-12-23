@@ -235,6 +235,22 @@ window.TerrainSystem = {
             });
         }
 
+        // 5. Vorkriegs-Plasma-Relais in gefährlicheren Sektoren (sx+sy >= 6 oder Gebirge/Stadt)
+        const dangerSector = (sx + sy >= 6) || state.currentBiome === 'mountain' || state.currentBiome === 'city';
+        if (dangerSector && barrelCandidates.length > 1 && (this._hash2D(seed, sx, sy, 97) % 100) < 80) {
+            const relayPool = barrelCandidates.filter(c => !events.some(ev => Math.abs(ev.x - c.x) + Math.abs(ev.y - c.y) <= 3));
+            if (relayPool.length > 0) {
+                const pick = relayPool[this._hash2D(seed, sx, sy, 103) % relayPool.length];
+                events.push({
+                    id: `relay_${sk}`,
+                    type: 'plasma_relay',
+                    x: pick.x,
+                    y: pick.y,
+                    triggered: false
+                });
+            }
+        }
+
         state.sectorTerrainEvents[sk] = events;
         return events;
     },
@@ -423,6 +439,62 @@ window.TerrainSystem = {
                 }
                 if (typeof UI.showToast === 'function') {
                     UI.showToast(`🛢️ Fass detoniert!${hitMonsters > 0 ? ` (${hitMonsters}× -${blastDmg} DMG)` : ''}`);
+                }
+            }
+            if (typeof game.saveGame === 'function') game.saveGame();
+            return true;
+        }
+
+        if (ev.type === 'plasma_relay') {
+            const lvl = Math.max(1, Number(game.state.lvl) || 1);
+            const wxFx = (window.WorldWeather && typeof window.WorldWeather.getTacticalEffects === 'function')
+                ? window.WorldWeather.getTacticalEffects(game.state)
+                : null;
+            const stormBoost = Boolean(wxFx && Number(wxFx.lightningEmpMult) > 1);
+            const cellQty = stormBoost ? 4 : 2;
+            if (typeof game.safeGiveItem === 'function') {
+                game.safeGiveItem('ammo_cell', cellQty);
+                game.safeGiveItem('circuit', 1);
+            } else if (typeof game.addToInventory === 'function') {
+                game.addToInventory('ammo_cell', cellQty);
+                game.addToInventory('circuit', 1);
+            }
+            game.state._plasmaOverchargeTurns = Math.max(Number(game.state._plasmaOverchargeTurns) || 0, stormBoost ? 14 : 10);
+            let shocked = 0;
+            const map = game.state.currentMap;
+            if (Array.isArray(game.state.monsters)) {
+                const arcDmg = (stormBoost ? 24 : 16) + lvl * 3;
+                for (let i = game.state.monsters.length - 1; i >= 0; i--) {
+                    const m = game.state.monsters[i];
+                    if (!m) continue;
+                    if (Math.abs(m.x - x) + Math.abs(m.y - y) <= 4) {
+                        shocked++;
+                        m.hp = Math.max(0, (Number(m.hp) || 20) - arcDmg);
+                        if (m.hp <= 0) {
+                            if (map && map[m.y] && map[m.y][m.x] === 'M') map[m.y][m.x] = '.';
+                            game.state.monsters.splice(i, 1);
+                        } else {
+                            m.alerted = true;
+                        }
+                    }
+                }
+            }
+            if (typeof game.gainExp === 'function') game.gainExp(25 + shocked * 8);
+            if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.triggerTerrainEventFx === 'function') {
+                window.World3D.triggerTerrainEventFx(x, y, 'plasma_relay');
+            }
+            if (typeof window !== 'undefined' && window.PipAudio && typeof window.PipAudio.play === 'function') {
+                window.PipAudio.play('emp');
+            }
+            if (typeof game.renderStaticMap === 'function') game.renderStaticMap();
+            if (typeof UI !== 'undefined') {
+                const shockTxt = shocked > 0 ? ` · ${shocked} Gegner im Lichtbogen getroffen!` : '';
+                const wxTxt = stormBoost ? ' (Sturm-Leitung: +4 Energiezellen!)' : '';
+                if (typeof UI.log === 'function') {
+                    UI.log(`⚡ PLASMA-RELAIS ANGEZAPFT! +${cellQty}× Energiezelle, +1× Schaltkreis & +20% Energie-Überladung (${game.state._plasmaOverchargeTurns} Züge)${wxTxt}${shockTxt}`, 'text-cyan-300 font-bold');
+                }
+                if (typeof UI.showToast === 'function') {
+                    UI.showToast(`⚡ Plasma-Relais: +${cellQty} Zellen & Überladung`);
                 }
             }
             if (typeof game.saveGame === 'function') game.saveGame();
@@ -768,14 +840,76 @@ window.DungeonMechanisms = {
             turrets.push({ id: `tur_${key}`, x: turPick.x, y: turPick.y, friendly: false, disabled: false, lastFiredTurn: -99 });
         }
 
+        const anomalyDefs = [
+            {
+                id: 'cryo_leak',
+                icon: '❄️',
+                title: 'KÜHLMITTEL-LECK',
+                desc: '+15% V.A.T.S.-Krit durch spröde Kryo-Luft',
+                colorHex: '#38bdf8',
+                color3d: 0x38bdf8
+            },
+            {
+                id: 'rad_surge',
+                icon: '☢️',
+                title: 'REAKTOR-LECK',
+                desc: 'Strahlungs-Puls (+1 RAD / 8 Züge, Feinde +10% DMG) — über Konsole stabilisierbar',
+                colorHex: '#84cc16',
+                color3d: 0x84cc16
+            },
+            {
+                id: 'overcharge_grid',
+                icon: '⚡',
+                title: 'ÜBERLADUNGS-GITTER',
+                desc: '+25% Energie-/EMP-Schaden in dieser Ebene',
+                colorHex: '#facc15',
+                color3d: 0xfacc15
+            }
+        ];
+
+        let anomaly = null;
+        if ((state.dungeonLevel || 1) >= 2) {
+            const pickAnom = anomalyDefs[window.TerrainSystem._hash2D(seed, state.dungeonLevel, 67, 5) % anomalyDefs.length];
+            const nodeSpots = [];
+            for (let y = 5; y < mh - 5; y++) {
+                for (let x = 4; x < mw - 4; x++) {
+                    if (map[y][x] !== '.') continue;
+                    if (swPick && x === swPick.x && y === swPick.y) continue;
+                    if (turPick && x === turPick.x && y === turPick.y) continue;
+                    nodeSpots.push({ x, y });
+                }
+            }
+            const nodes = [];
+            if (nodeSpots.length > 0) {
+                for (let n = 0; n < Math.min(3, nodeSpots.length); n++) {
+                    const idx = window.TerrainSystem._hash2D(seed, state.dungeonLevel, 83 + n * 17, 6) % nodeSpots.length;
+                    const spot = nodeSpots[idx];
+                    if (spot && !nodes.some(existing => existing.x === spot.x && existing.y === spot.y)) {
+                        nodes.push(spot);
+                    }
+                }
+            }
+            anomaly = {
+                ...pickAnom,
+                stabilized: false,
+                nodes
+            };
+        }
+
         const data = {
             switches,
             gates: gate ? [gate] : [],
             turrets,
-            cables
+            cables,
+            anomaly
         };
         state.dungeonMechanisms[key] = data;
         return data;
+    },
+
+    getAnomaly: function(state) {
+        const d = this.getLevelData(state);
+        return (d && d.anomaly) ? d.anomaly : null;
     },
 
     getLevelData: function(state) {
@@ -845,7 +979,13 @@ window.DungeonMechanisms = {
             }
         }
 
-        if (typeof game.gainExp === 'function') game.gainExp(15 + turretKills * 10);
+        let stabilizedAnomaly = false;
+        if (d.anomaly && !d.anomaly.stabilized && d.anomaly.id === 'rad_surge') {
+            d.anomaly.stabilized = true;
+            stabilizedAnomaly = true;
+        }
+
+        if (typeof game.gainExp === 'function') game.gainExp(15 + turretKills * 10 + (stabilizedAnomaly ? 25 : 0));
         if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.triggerTerrainEventFx === 'function') {
             window.World3D.triggerTerrainEventFx(sw.x, sw.y, 'dungeon_switch');
         }
@@ -858,6 +998,7 @@ window.DungeonMechanisms = {
             if (openedGates > 0) notes.push('Abkürzungs-Schott entriegelt');
             if (hackedTurrets > 0) notes.push('Geschützturm gehackt (verbündet)');
             if (turretKills > 0) notes.push(`${turretKills} Gegner ausgeschaltet`);
+            if (stabilizedAnomaly) notes.push('Reaktor-Leck stabilisiert (+25 XP)');
             const summary = notes.length ? notes.join(' · ') : 'Systeme umgeschaltet';
             if (typeof UI.log === 'function') UI.log(`💻 KONSOLE GEHACKT! ${summary} (+15 XP).`, 'text-cyan-300 font-bold');
             if (typeof UI.showToast === 'function') UI.showToast(`💻 ${summary}`);
@@ -866,8 +1007,29 @@ window.DungeonMechanisms = {
         return true;
     },
 
+    stepAnomaly: function(game) {
+        if (!game || !game.state || !(game.state.dungeonLevel > 0)) return;
+        const anomaly = this.getAnomaly(game.state);
+        if (!anomaly || anomaly.stabilized) return;
+        if (anomaly.id === 'rad_surge') {
+            const tick = Number(game.state._livingTick || 0);
+            if (tick > 0 && tick % 8 === 0) {
+                const radRes = (window.Game && typeof window.Game.getArmorRadResist === 'function')
+                    ? window.Game.getArmorRadResist(game.state)
+                    : 0;
+                if (radRes < 40 && typeof game.addRadiation === 'function') {
+                    game.addRadiation(1);
+                    if (typeof UI !== 'undefined' && UI.log) {
+                        UI.log('☢️ Reaktor-Leck: +1 RAD (Sicherheits-Konsole aktivieren zum Stabilisieren)', 'text-lime-400 text-xs');
+                    }
+                }
+            }
+        }
+    },
+
     stepTurrets: function(game) {
         if (!game || !game.state || !(game.state.dungeonLevel > 0)) return;
+        this.stepAnomaly(game);
         const d = this.getLevelData(game.state);
         if (!d || !Array.isArray(d.turrets) || !d.turrets.length) return;
         const px = Number(game.state.player?.x);

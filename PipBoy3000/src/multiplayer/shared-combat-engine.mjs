@@ -6,7 +6,11 @@ const obj=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const int=(x,min,max)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
 const key=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(x)&&!['__proto__','prototype','constructor'].includes(x);
 const copy=x=>JSON.parse(JSON.stringify(x));
-const parts=[{hit:0.6,dmg:2},{hit:1,dmg:1},{hit:1.3,dmg:0.8}];
+const parts=[{hit:0.6,dmg:2},{hit:1,dmg:1},{hit:1.3,dmg:0.8},{hit:0.85,dmg:1.8}];
+const BOSS_TELEGRAPHS={
+ 2:{kind:'plasma_barrage',title:'PLASMA-SPERRFEUER',dmgMult:1.35},
+ 3:{kind:'reactor_shock',title:'REAKTOR-SCHOCKWELLE',dmgMult:1.55},
+};
 const random=fn=>{const value=fn();if(typeof value!=='number'||!Number.isFinite(value)||value<0||value>=1)throw Error('Zufallswert ungültig.');return value;};
 function validatePlayer(p){
  if(!obj(p)||!key(p.uid)||!int(p.hp,1,100000)||!int(p.maxHp,p.hp,100000)||!int(p.str,0,100)||!int(p.per,0,100)||!int(p.agi,0,100)||
@@ -33,16 +37,20 @@ function rewards(enemy,players,rng,lootPolicy){
 export function startSharedCombat({id,teamId,sectorX,sectorY,enemy,players}){
  if(!key(id)||!key(teamId)||!int(sectorX,0,9)||!int(sectorY,0,9)||!Array.isArray(players)||players.length!==2)throw Error('Kampfstart ungültig.');
  validateEnemy(enemy);for(const player of players)validatePlayer(player);if(players[0].uid===players[1].uid)throw Error('Zwei Accounts erforderlich.');
+ const isBoss=enemy.isBoss===true;
  return {version:1,id,teamId,sectorX,sectorY,status:'active',revision:0,turn:0,round:1,
-  enemy:{...copy(enemy),maxHp:enemy.hp},players:copy(players),reward:null,lastEvent:{type:'start'}};
+  enemy:{...copy(enemy),maxHp:enemy.hp},players:copy(players),reward:null,lastEvent:{type:'start'},
+  ...(isBoss?{bossPhase:1,bossTelegraph:null,comboArmed:null,evadingUids:[]}:{})};
 }
 export function advanceSharedCombat(state,{uid,revision,action,part},rng,lootPolicy){
  if(lootPolicy!==undefined&&(!obj(lootPolicy)||typeof lootPolicy.roll!=='function'))throw Error('Beutepolitik ungültig.');
  if(!obj(state)||state.version!==1||state.status!=='active'||!Array.isArray(state.players)||state.players.length!==2||!int(state.turn,0,1)||
   !int(state.revision,0,Number.MAX_SAFE_INTEGER-1)||!int(state.round,1,1000000)||!obj(state.enemy)||!key(uid)||typeof rng!=='function'||
   revision!==state.revision||state.players[state.turn]?.uid!==uid)throw Error('Kampfzug nicht aktuell.');
- if(!['attack','heal','flee','cover','aid'].includes(action)||action==='attack'&&!int(part,0,2)||action!=='attack'&&part!==undefined)throw Error('Kampfaktion ungültig.');
- const next=copy(state),player=next.players[next.turn],partner=next.players[next.turn===0?1:0];let event;
+ if(!['attack','heal','flee','cover','aid','evade'].includes(action)||action==='attack'&&!int(part,0,3)||action!=='attack'&&part!==undefined)throw Error('Kampfaktion ungültig.');
+ if(action==='attack'&&part===3&&!state.bossTelegraph)throw Error('Kampfaktion ungültig.');
+ if(action==='evade'&&state.enemy.isBoss!==true&&!state.bossTelegraph)throw Error('Kampfaktion ungültig.');
+ const next=copy(state),player=next.players[next.turn],partner=next.players[next.turn===0?1:0];let event,justArmedTelegraph=false;
  if(action==='flee'){
   if(random(rng)<0.5){next.status='fled';event={type:'fled',uid};}else event={type:'flee-failed',uid};
  }else if(action==='heal'){
@@ -52,32 +60,87 @@ export function advanceSharedCombat(state,{uid,revision,action,part},rng,lootPol
   if(player.stimpacks<1||partner.hp>=partner.maxHp)throw Error('Partner-Heilung nicht möglich.');
   player.stimpacks--;const healed=Math.min(player.heal,partner.maxHp-partner.hp);partner.hp+=healed;event={type:'aid',uid,target:partner.uid,healed};
  }else if(action==='cover'){
-  next.coverGuard=true;event={type:'cover',uid};
+  next.coverGuard=true;
+  next.comboArmed={by:uid,bonusPct:25};
+  event={type:'cover',uid};
+ }else if(action==='evade'){
+  next.evadingUids=[...new Set([...(Array.isArray(next.evadingUids)?next.evadingUids:[]),uid])];
+  event={type:'evade',uid};
  }else{
   if(player.ranged&&player.ammo<player.ammoCost)throw Error('Munition fehlt.');
   if(player.ranged)player.ammo-=player.ammoCost;
-  const hitChance=Math.min(95,Math.floor((50+player.per*5)*parts[part].hit+(player.ranged?0:20)));
+  const comboActive=Boolean(next.comboArmed&&next.comboArmed.by!==uid);
+  const comboHitBonus=comboActive?15:0;
+  const comboDmgMult=comboActive?(1+(Number(next.comboArmed.bonusPct)||20)/100):1;
+  const hitChance=Math.min(95,Math.floor((50+player.per*5)*parts[part].hit+(player.ranged?0:20)+comboHitBonus));
   if(random(rng)*100<=hitChance){
    let damage=player.damage+(player.ranged?0:Math.floor(player.str/2));damage=Math.floor(damage*(1+player.weaponPerk*0.1));
-   damage*=parts[part].dmg;const crit=random(rng)*100<=player.crit;if(crit)damage*=2;
-   damage=Math.max(0,Math.floor(damage));next.enemy.hp=Math.max(0,next.enemy.hp-damage);event={type:'hit',uid,part,damage,crit};
+   damage*=parts[part].dmg;
+   if(comboActive){damage*=comboDmgMult;next.comboArmed=null;}
+   const crit=random(rng)*100<=player.crit;if(crit)damage*=2;
+   damage=Math.max(0,Math.floor(damage));next.enemy.hp=Math.max(0,next.enemy.hp-damage);
+   let interrupted=false;
+   if(next.bossTelegraph&&(part===3||crit)){
+    next.bossTelegraph=null;
+    interrupted=true;
+   }
+   if(next.enemy.isBoss===true&&next.enemy.hp>0){
+    const ratio=next.enemy.hp/Math.max(1,next.enemy.maxHp);
+    const prevPhase=next.bossPhase||1;
+    const nextPhase=ratio<=0.33?3:(ratio<=0.66?2:1);
+    next.bossPhase=Math.max(prevPhase,nextPhase);
+    if(next.bossPhase>prevPhase&&!next.bossTelegraph&&!interrupted){
+     const cfg=BOSS_TELEGRAPHS[next.bossPhase]||BOSS_TELEGRAPHS[2];
+     next.bossTelegraph={...cfg,phase:next.bossPhase,round:next.round};
+     justArmedTelegraph=true;
+    }
+    if(!comboActive)next.comboArmed={by:uid,bonusPct:20};
+   }
+   event={type:'hit',uid,part,damage,crit,...(comboActive?{combo:true}:{}),...(interrupted?{interrupted:true}:{})};
    if(next.enemy.hp===0){next.status='won';next.reward=rewards(next.enemy,next.players,rng,lootPolicy);}
-  }else event={type:'miss',uid,part};
+  }else{
+   if(comboActive)next.comboArmed=null;
+   event={type:'miss',uid,part};
+  }
  }
  next.revision++;next.lastEvent=event;
  if(next.status==='active'){
   if(next.turn===0)next.turn=1;
   else{
-   const targetIndex=Math.floor(random(rng)*2),target=next.players[targetIndex];
    const coverActive=next.coverGuard===true;if(coverActive)delete next.coverGuard;
-   const chance=coverActive?Math.max(5,85-target.agi*3-25):(85-target.agi*3);
-   let damage=0;if(random(rng)*100<=chance){
-    damage=Math.max(1,next.enemy.dmg-Math.floor(target.armor/2));
-    if(coverActive)damage=Math.max(1,Math.floor(damage*0.65));
-    target.hp=Math.max(0,target.hp-damage);
+   if(next.enemy.isBoss===true&&next.bossTelegraph&&!justArmedTelegraph){
+    const evading=new Set(Array.isArray(next.evadingUids)?next.evadingUids:[]);
+    const tg=next.bossTelegraph;
+    next.bossTelegraph=null;
+    next.evadingUids=[];
+    const damages={};
+    for(const p of next.players){
+     let dmg=Math.max(1,Math.round(next.enemy.dmg*(tg.dmgMult||1.35))-Math.floor(p.armor/2));
+     if(coverActive)dmg=Math.max(1,Math.floor(dmg*0.65));
+     if(evading.has(p.uid))dmg=Math.max(1,Math.floor(dmg*0.25));
+     p.hp=Math.max(0,p.hp-dmg);
+     damages[p.uid]=dmg;
+    }
+    next.lastEvent={type:'boss-aoe',after:event,title:tg.title,damages};
+    if(next.players.some(p=>p.hp===0))next.status='down';else{next.turn=0;next.round++;}
+   }else{
+    const targetIndex=Math.floor(random(rng)*2),target=next.players[targetIndex];
+    const chance=coverActive?Math.max(5,85-target.agi*3-25):(85-target.agi*3);
+    let damage=0;if(random(rng)*100<=chance){
+     damage=Math.max(1,next.enemy.dmg-Math.floor(target.armor/2));
+     if(coverActive)damage=Math.max(1,Math.floor(damage*0.65));
+     target.hp=Math.max(0,target.hp-damage);
+    }
+    next.lastEvent={type:'enemy',after:event,target:target.uid,damage};
+    if(target.hp===0)next.status='down';
+    else{
+     next.turn=0;next.round++;
+     if(next.enemy.isBoss===true&&!next.bossTelegraph&&next.round%2===0){
+      const cfg=BOSS_TELEGRAPHS[next.bossPhase>=3?3:2];
+      next.bossTelegraph={...cfg,phase:next.bossPhase||1,round:next.round};
+     }
+    }
    }
-   next.lastEvent={type:'enemy',after:event,target:target.uid,damage};
-   if(target.hp===0)next.status='down';else{next.turn=0;next.round++;}
   }
  }
  return next;
