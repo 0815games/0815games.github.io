@@ -20,6 +20,11 @@
 
 # CHANGELOG
 
+## v15.58 (Monat 2 Teil 2 · Stadt-Ausbau, Fraktionen & Camp 2.0, 2026-11-24)
+- **Camp 2.0 bis Level 15 (`src/game/game_world_logic.js`, `src/game/game_combat.js`, `src/game/game_inv_logic.js`, `src/ui/ui_view_camp.js`)**: `CampModules` erweitert den Lager-Ausbau um Stufen 11–15 (bis zu 80 Truhenplätze) mit *Feldtüftler-Werkbank* (Lv 11), *RAD-Wäscher-Pylon* (Lv 12), *Automatik-Wachturm* (Lv 13, +15% Trefferchance & Eröffnungssalve nahe des Camps) und *Langstrecken-Funkbake* (Lv 15).
+- **Stadt-Ausbau & Fraktionen (`src/game/game_world_logic.js`, `src/ui/ui_view_town.js`)**: `CityReputation` ergänzt für alle drei Hauptstädte Fraktions-Ausbauten (Stufe 1–3) mit steigenden Verkaufserlösen (`+5%` bis `+20%`) und Live-3D-Ausbau.
+- **3D-Wachstum in Lager & Stadt (`src/game/world3d/scenes_diorama.js`, `src/game/world3d/overworld_stage.js`, `src/game/world3d/diorama_stage.js`)**: Barrikaden, RAD-Wäscher, Wachtürme, Funkbaken, Fraktionsbanner, Ausbau-Pavillons und rotierende Ehren-Monumente wachsen sichtbar in 3D.
+
 ## v15.57 (Monat 2 Teil 1 · Interaktive 3D-Umgebung, Wetter-Gameplay 2.0 & Boss-Phasen, 2026-11-24)
 - **Interaktive 3D-Umgebung (`src/game/game_terrain.js`, `src/game/world3d/overworld_stage.js`, `src/game/game_render.js`, `src/ui/ui_input.js`)**: `TerrainSystem` ergänzt plünderbare Schrottautos (`scrap_car`) und aus sicherer Distanz sprengbare Gift-Fässer (`toxic_barrel`) mit echtem Flächenschaden gegen nahe Monster sowie sichtbare 3D-Schockwellen/Partikel (`triggerTerrainEventFx`) und direktes 3D-Prop-Raycasting (`interactiveProps`).
 - **Wetter-Gameplay 2.0 (`src/game/world_air.js`, `src/game/game_combat.js`, `src/game/game_map.js`, `src/game/game_radar.js`)**: `WorldWeather.getTacticalEffects()` liefert `lightningEmpMult` (Regen + Wassernähe verstärken EMP-Granaten & elektrische Waffen bis `+60%`), `enemySightMult` (Stürme senken Gegner-`aggroRange` + Radar-Sichtring) und `flashlightRangeMult` (Stürme komprimieren 3D-Taschenlampenkegel).
@@ -259,7 +264,7 @@
 ## v15.12 (Kampf-Reload-Rettung, Cache-Busting & CRT-Monitor-Politur, 2026-11-24)
 - **Kampf-Reload-Schwarzbild behoben (`src/game/game_core.js`, `src/ui/ui_render_core.js`, `src/game/game_combat.js`)**: `Game.init()` prüft beim Laden gespeicherte aktive Kämpfe (`view === 'combat'` mit lebendem Gegner) und stellt die Kampfansicht samt V.A.T.S.-Zustand wieder her, statt `UI.switchView('map')` in `UI.isCombatLocked('map')` mit leerem/schwarzem `#view-container` zu blockieren; verwaiste oder fehlgeschlagene Kampf-Saves setzen sauber auf `'map'` zurück.
 - **`UI.switchView` & `Combat.start` abgesichert**: Bei leerem `#view-container` während aktiver Kampfsperre lenkt `UI.switchView` auf `'combat'` um und liefert explizite `true`/`false`-Rückgaben; `Combat.start` räumt bei fehlgeschlagenem View-Wechsel `Game.state.view`/`enemy` sowie `Combat.enemy` wieder auf.
-- **Cache-Busting (`15.12`) & Firebase-Rules-Test-Pfad**: Version `15.12` erzwingt frische `style.css?v=15.57`/`sw.js`-Caches (Behebung von gestylten CRT-Header-Restcaches auf iOS Safari) und `firebase/rules-test/guest-save-integration.test.mjs` verweist korrigiert auf `../../src/coop/coop_guards.js`.
+- **Cache-Busting (`15.12`) & Firebase-Rules-Test-Pfad**: Version `15.12` erzwingt frische `style.css?v=15.58`/`sw.js`-Caches (Behebung von gestylten CRT-Header-Restcaches auf iOS Safari) und `firebase/rules-test/guest-save-integration.test.mjs` verweist korrigiert auf `../../src/coop/coop_guards.js`.
 
 ## v15.11 (Aufgeräumtes Karten-HUD, Radar-Weltkarte, 60-FPS-Schleife, Mobil-V.A.T.S., Weltkarten-Buttons & Perk-Scrollschutz, 2026-11-24)
 - **Sektor-HUD rechts am Radar & Radar-Tap (`src/ui/ui_render_core.js`, `src/game/game_render.js`, `src/ui/ui_input.js`, `shell/style.css`)**: `.sector-hud-top` (`#val-sector-display` + `#nav-pfeil`) sitzt kompakt unter dem Sektor-Radar oben rechts und gibt die obere Bildschirmmitte frei; ein Klick/Tap aufs Radar (`UI._isClientInRadar`) öffnet direkt die Weltkarte (`UI.switchView('worldmap')`).

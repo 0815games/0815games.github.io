@@ -1059,8 +1059,11 @@ class OverworldStageMethods {
                 .map(ev => `${ev.type || ev.id}:${ev.resolved ? 1 : 0}`)
                 .join('|')
             : '';
+        const cityUpgSig = inCityHub && typeof window !== 'undefined' && window.CityReputation
+            ? `|cupg:${window.CityReputation.getUpgradeLevel(st, inCityHub)}`
+            : '';
         const mapHash = hashMapStrings(st.currentMap);
-        return `${inCityHub}|${sec}|${st.dungeonLevel || 0}|${st.dungeonType || ''}|${st.currentBiome || ''}|${expSig}|${mapHash}|${evs}|${doorSig}|${mechSig}|${worldEvSig}`;
+        return `${inCityHub}${cityUpgSig}|${sec}|${st.dungeonLevel || 0}|${st.dungeonType || ''}|${st.currentBiome || ''}|${expSig}|${mapHash}|${evs}|${doorSig}|${mechSig}|${worldEvSig}`;
     }
 
     _buildStaticTerrain(game) {
@@ -3151,7 +3154,7 @@ class OverworldStageMethods {
             : null;
         const partnerKey = coopPartner && Number.isInteger(coopPartner.x) ? `${coopPartner.x},${coopPartner.y}` : '';
         const pingKey = `${coopPartnerPing ? `${coopPartnerPing.x},${coopPartnerPing.y}` : ''}|${coopMyPing ? `${coopMyPing.x},${coopMyPing.y}` : ''}`;
-        const nonMonsterSig = `${armorId}|${headId}|${weaponId}|${compId}|${partnerKey}|${pingKey}|${campHere ? `${st.camp.x},${st.camp.y}` : ''}|W:${wanderers.map(w => `${w.x},${w.y}`).join(';')}|C:${clouds.map(c => `${c.x},${c.y},${c.radius}`).join(';')}`;
+        const nonMonsterSig = `${armorId}|${headId}|${weaponId}|${compId}|${partnerKey}|${pingKey}|${campHere ? `${st.camp.x},${st.camp.y},${st.camp.level || 1}` : ''}|W:${wanderers.map(w => `${w.x},${w.y}`).join(';')}|C:${clouds.map(c => `${c.x},${c.y},${c.radius}`).join(';')}`;
         const mIdsSig = monsters.map(m => (m.info && m.info.uid) ? m.info.uid : `${m.x},${m.y}`).join(';');
         const dynSig = `${nonMonsterSig}|M:${monsters.map(m => `${m.x},${m.y},${m.info?.alerted ? 1 : 0}`).join(';')}`;
 
@@ -3414,6 +3417,70 @@ class OverworldStageMethods {
             flame.add(flameCore);
             cg.add(tent, ridge, entry, bedroll, crate, crateBand, pot, flame);
             this.entityCache.campFlames.push(flame);
+
+            // Camp 2.0 (Lv 5..15): Wachsendes 3D-Lager auf der Sektorkarte
+            const cLvl = Math.max(1, Number(st.camp.level || 1));
+            if (cLvl >= 5) {
+                const pole = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.015, 0.02, 0.72, 5),
+                    new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.5 })
+                );
+                pole.position.set(-0.46, 0.36, -0.35);
+                const flag = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.24, 0.14, 0.02),
+                    new THREE.MeshStandardMaterial({ color: 0x39ff14, emissive: 0x166534, emissiveIntensity: 0.85 })
+                );
+                flag.position.set(-0.34, 0.64, -0.35);
+                cg.add(pole, flag);
+            }
+            if (cLvl >= 11) {
+                const wallMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.6, roughness: 0.4, flatShading: true });
+                for (const [wx, wz, ry] of [[-0.68, -0.25, 0.35], [0.68, -0.25, -0.35], [0.02, -0.68, Math.PI / 2]]) {
+                    const bWall = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.34, 0.52), wallMat);
+                    bWall.position.set(wx, 0.17, wz);
+                    bWall.rotation.y = ry;
+                    cg.add(bWall);
+                }
+            }
+            if (cLvl >= 12) {
+                const scrub = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.07, 0.09, 0.32, 6),
+                    new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.55 })
+                );
+                scrub.position.set(-0.56, 0.16, 0.48);
+                const scrubGem = new THREE.Mesh(
+                    new THREE.OctahedronGeometry(0.07, 0),
+                    new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x06b6d4, emissiveIntensity: 1.5 })
+                );
+                scrubGem.position.set(-0.56, 0.38, 0.48);
+                cg.add(scrub, scrubGem);
+            }
+            if (cLvl >= 13) {
+                const tBase = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.06, 0.10, 0.28, 6),
+                    new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.65 })
+                );
+                tBase.position.set(0.62, 0.14, 0.42);
+                const tHead = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.16, 0.12, 0.22),
+                    new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0x991b1b, emissiveIntensity: 0.7 })
+                );
+                tHead.position.set(0.62, 0.32, 0.42);
+                cg.add(tBase, tHead);
+            }
+            if (cLvl >= 15) {
+                const ant = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.02, 0.04, 1.05, 5),
+                    new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.65 })
+                );
+                ant.position.set(0.38, 0.52, -0.45);
+                const antOrb = new THREE.Mesh(
+                    new THREE.OctahedronGeometry(0.08, 0),
+                    new THREE.MeshStandardMaterial({ color: 0x39ff14, emissive: 0x39ff14, emissiveIntensity: 1.8 })
+                );
+                antOrb.position.set(0.38, 1.08, -0.45);
+                cg.add(ant, antOrb);
+            }
 
             const domeRing = new THREE.Mesh(
                 new THREE.RingGeometry(1.12, 1.24, 24),

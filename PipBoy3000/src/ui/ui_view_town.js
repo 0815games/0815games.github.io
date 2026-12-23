@@ -924,6 +924,10 @@ Object.assign(UI, {
 
         const repPts = (window.CityReputation && typeof window.CityReputation.get === 'function') ? window.CityReputation.get(Game.state, cid) : 0;
         const repRank = (window.CityReputation && typeof window.CityReputation.getRank === 'function') ? window.CityReputation.getRank(Game.state, cid) : { label: 'FREMDER', color: 'text-green-500', shopFactor: 1, serviceFactor: 1, freeTravel: false };
+        const faction = (window.CityReputation && typeof window.CityReputation.getFactionProfile === 'function') ? window.CityReputation.getFactionProfile(cid) : { name: 'Stadt-Fraktion', motto: '' };
+        const cityUpgLvl = (window.CityReputation && typeof window.CityReputation.getUpgradeLevel === 'function') ? window.CityReputation.getUpgradeLevel(Game.state, cid) : 0;
+        const cityUpgCheck = (window.CityReputation && typeof window.CityReputation.canUpgradeCity === 'function') ? window.CityReputation.canUpgradeCity(Game.state, cid) : { ok: false, reason: '' };
+        const sellBonusPct = Math.round(((window.CityReputation && typeof window.CityReputation.getSellBonusFactor === 'function') ? window.CityReputation.getSellBonusFactor(Game.state, cid) - 1 : 0) * 100);
         const svcFactor = repRank.serviceFactor || 1;
         const shopDiscountPct = Math.round((1 - (repRank.shopFactor || 1)) * 100);
         const svcDiscountPct = Math.round((1 - svcFactor) * 100);
@@ -965,7 +969,23 @@ Object.assign(UI, {
                 <div class="bg-[#020d02] px-2 py-1 border border-green-800">SEC: <span class="text-[#39ff14] font-bold">${data.sec}</span></div>
                 <div class="bg-[#020d02] px-2 py-1 border border-green-800">RAD: <span class="text-yellow-400 font-bold">${data.rad}</span></div>
                 <div class="bg-[#020d02] px-2 py-1 border border-cyan-800">RUF: <span class="${repRank.color} font-bold">${repRank.label} (${repPts})</span></div>
+                <div class="bg-[#020d02] px-2 py-1 border border-yellow-700/80">FRAKTION: <span class="text-yellow-300 font-bold">${faction.name} · AUSBAU ${cityUpgLvl}/3</span></div>
                 ${(typeof window !== 'undefined' && window.World3D && typeof window.World3D.isEnabled === 'function' && window.World3D.isEnabled() && window.TownHub) ? `<button type="button" id="btn-enter-3d-town-walk" class="ml-auto action-button px-2.5 py-0.5 text-xs border-[#39ff14] text-[#39ff14] font-bold">🚶 IN 3D-STADT HERUMLAUFEN</button>` : ''}
+            </div>
+
+            <div id="city-faction-upgrade-bar" class="mt-2 border border-yellow-700/60 bg-[#0b0902] rounded px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+                <div>
+                    <span class="text-yellow-300 font-bold">🏙️ STADT-AUSBAU (${faction.name} · Stufe ${cityUpgLvl}/3)</span>
+                    <div class="text-green-300/85 text-[11px]">
+                        Verkaufserlös: <span class="text-[#39ff14] font-bold">+${sellBonusPct}%</span> · 3D-Stadtplatz wächst mit jeder Ausbaustufe.
+                    </div>
+                </div>
+                ${cityUpgLvl >= 3
+                    ? `<span class="px-2.5 py-1 border border-[#39ff14]/70 text-[#39ff14] font-bold">★ VOLL AUSGEBAUT</span>`
+                    : `<button type="button" id="btn-city-upgrade" class="action-button px-3 py-1 text-xs font-bold ${cityUpgCheck.ok ? 'border-yellow-400 text-yellow-300' : 'border-red-900 text-red-400 opacity-80'}">
+                        ${cityUpgCheck.def ? `AUSBAUEN STUFE ${cityUpgCheck.targetLevel}: ${cityUpgCheck.def.title} (${cityUpgCheck.def.caps} KK + ${cityUpgCheck.def.itemCount}× ${cityUpgCheck.def.itemName})` : 'AUSBAUEN'}
+                    </button>`
+                }
             </div>
 
             <details id="city-briefing-panel" class="mt-2 border border-cyan-800/70 bg-[#010d0a] rounded px-3 py-2 text-left" ${openBriefingByDefault ? 'open' : ''}>
@@ -995,6 +1015,18 @@ Object.assign(UI, {
                 if (window.TownHub) {
                     const keepPos = window.TownHub.isActive(Game.state);
                     window.TownHub.enterHub(Game, cid, { keepSavedPos: true, keepSectorCache: keepPos, keepPlayerPos: keepPos });
+                }
+            };
+        }
+        const cityUpgBtn = header.querySelector('#btn-city-upgrade');
+        if (cityUpgBtn) {
+            cityUpgBtn.onclick = () => {
+                if (window.CityReputation && window.CityReputation.upgradeCity(Game.state, cid)) {
+                    UI.renderCity(cid);
+                    if (typeof UI.update === 'function') UI.update();
+                    if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.syncScene === 'function') {
+                        window.World3D.syncScene('town', { cityId: cid, subView: 'city', cityUpgradeLvl: window.CityReputation.getUpgradeLevel(Game.state, cid) });
+                    }
                 }
             };
         }

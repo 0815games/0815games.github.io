@@ -451,6 +451,63 @@ window.CaravanTrader = {
     }
 };
 
+// Camp 2.0: Ausbaustufen über Level 10 (Bastion-Module bis Level 15)
+window.CampModules = {
+    MAX_LEVEL: 15,
+
+    MODULE_DEFS: [
+        { id: 'workbench', minLevel: 11, name: 'Feldtüftler-Werkbank', icon: '🔧', desc: '+1 Bonus-Portion beim Kochen am Lagerfeuer' },
+        { id: 'rad_scrubber', minLevel: 12, name: 'RAD-Wäscher-Pylon', icon: '☢️', desc: 'Reinigt beim Schlafen -4 RAD (ab Lv 14: -8, Lv 15: -10)' },
+        { id: 'turret', minLevel: 13, name: 'Automatik-Wachturm', icon: '🔫', desc: 'Feuert Eröffnungssalve & +15% V.A.T.S.-Treffer im Sektor-Lager-Umkreis' },
+        { id: 'radio_beacon', minLevel: 15, name: 'Langstrecken-Funkbake', icon: '📡', desc: '+20% Sektor-Loot & sofortiges Bastion-Signal' }
+    ],
+
+    getTierInfo: function(level) {
+        const lvl = Math.max(1, Math.min(this.MAX_LEVEL, Number(level) || 1));
+        const title = lvl >= 15 ? 'Ödland-Zitadelle'
+            : (lvl >= 13 ? 'Geschützte Redoute'
+            : (lvl >= 12 ? 'Dekontaminations-Posten'
+            : (lvl >= 11 ? 'Befestigte Bastion'
+            : (lvl >= 10 ? 'Luxus-Bunker'
+            : (lvl === 1 ? 'Basis-Zelt' : 'Komfort-Zelt')))));
+        const healPct = lvl >= 10 ? 100 : Math.min(100, 30 + (lvl - 1) * 8);
+        const radCleanse = lvl >= 15 ? 10 : (lvl >= 14 ? 8 : (lvl >= 12 ? 4 : 0));
+        const storageSlots = 10 + (lvl - 1) * 5;
+        const craftBonusPct = lvl >= 14 ? 25 : (lvl >= 11 ? 15 : 0);
+        const turretSupport = lvl >= 13;
+        const beaconLuckPct = lvl >= 15 ? 20 : 0;
+        const unlockedModules = this.getModulesForLevel(lvl).filter(m => m.unlocked);
+        return { level: lvl, title, healPct, radCleanse, storageSlots, craftBonusPct, turretSupport, beaconLuckPct, unlockedModules };
+    },
+
+    getModulesForLevel: function(level) {
+        const lvl = Math.max(1, Number(level) || 1);
+        return this.MODULE_DEFS.map(m => ({ ...m, unlocked: lvl >= m.minLevel }));
+    },
+
+    getCampCraftBonus: function(state) {
+        const lvl = Number(state?.camp?.level || 0);
+        if (lvl >= 14) return 0.25;
+        if (lvl >= 11) return 0.15;
+        return 0;
+    },
+
+    getCampBeaconLuck: function(state) {
+        const lvl = Number(state?.camp?.level || 0);
+        return lvl >= 15 ? 0.20 : 0;
+    },
+
+    isTurretActiveNearPlayer: function(state) {
+        if (!state || !state.camp || !state.player || !state.sector || !state.camp.sector) return false;
+        if ((state.dungeonLevel || 0) > 0) return false;
+        if (typeof window !== 'undefined' && window.TownHub && window.TownHub.isActive(state)) return false;
+        if (Number(state.camp.level || 1) < 13) return false;
+        if (Number(state.camp.sector.x) !== Number(state.sector.x) || Number(state.camp.sector.y) !== Number(state.sector.y)) return false;
+        const dist = Math.max(Math.abs((state.player.x || 0) - (state.camp.x || 0)), Math.abs((state.player.y || 0) - (state.camp.y || 0)));
+        return dist <= 7;
+    }
+};
+
 Object.assign(Game, {
 
     getCampUpgradeCost: function(currentLevel) {
@@ -464,6 +521,11 @@ Object.assign(Game, {
             case 7: return { id: 'springs', count: 5, name: 'Federn' };
             case 8: return { id: 'circuit', count: 5, name: 'Schaltkreise' };
             case 9: return { id: 'nuclear_mat', count: 3, name: 'Nukleares Material' };
+            case 10: return { id: 'titanium', count: 6, name: 'Titan' };
+            case 11: return { id: 'copper', count: 8, name: 'Kupfer' };
+            case 12: return { id: 'gold_circuit', count: 5, name: 'Gold-Schaltkreis' };
+            case 13: return { id: 'ballistic_fiber', count: 6, name: 'Ballistische Faser' };
+            case 14: return { id: 'fusion_core', count: 2, name: 'Fusionskern' };
             default: return null;
         }
     },
@@ -541,8 +603,9 @@ Object.assign(Game, {
 
     upgradeCamp: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
         if(!this.state.camp) return;
+        const maxLvl = window.CampModules ? window.CampModules.MAX_LEVEL : 15;
         const lvl = this.state.camp.level;
-        if(lvl >= 10) { UI.log("Lager ist bereits auf Maximalstufe (10)!", "text-yellow-400"); return; }
+        if(lvl >= maxLvl) { UI.log(`Lager ist bereits auf Maximalstufe (${maxLvl})!`, "text-yellow-400"); return; }
 
         const cost = this.getCampUpgradeCost(lvl);
         if(!cost) { UI.log("Kein weiteres Upgrade verfügbar.", "text-gray-500"); return; }
@@ -572,7 +635,13 @@ Object.assign(Game, {
         this.state.inventory = this.state.inventory.filter(i => i.count > 0);
 
         this.state.camp.level++;
+        const unlockedMod = window.CampModules
+            ? window.CampModules.MODULE_DEFS.find(m => m.minLevel === this.state.camp.level)
+            : null;
         UI.log(`Lager verbessert auf Stufe ${this.state.camp.level}!`, "text-green-400 font-bold animate-pulse");
+        if (unlockedMod) {
+            UI.log(`${unlockedMod.icon} Neues Bastion-Modul freigeschaltet: ${unlockedMod.name} (${unlockedMod.desc})`, "text-cyan-300 font-bold");
+        }
         this.saveGame();
         if(typeof UI.renderCamp === 'function') UI.renderCamp();
     },
@@ -686,15 +755,19 @@ Object.assign(Game, {
     campSchlafVorschau: function() {
         if (!this.state || !this.state.camp || this.state.isGameOver) return null;
         const state = this.state;
+        const lvl = state.camp.level || 1;
+        const cleanse = (window.CampModules && lvl >= 12) ? window.CampModules.getTierInfo(lvl).radCleanse : 0;
         const dosis = this.strahlungsDosis(5, true);
-        const radDanach = Math.min(state.maxHp, Math.max(0, (state.rads || 0) + dosis));
+        const radAfterDose = Math.min(state.maxHp, Math.max(0, (state.rads || 0) + dosis));
+        const maxAfterDose = Math.max(0, state.maxHp - radAfterDose);
+        const hpAfterDose = Math.min(state.hp, maxAfterDose);
+        const toedlich = dosis > 0 && hpAfterDose <= 0;
+        const radDanach = toedlich ? radAfterDose : Math.max(0, radAfterDose - cleanse);
         const maxDanach = Math.max(0, state.maxHp - radDanach);
         const hpDanachRad = Math.min(state.hp, maxDanach);
-        const toedlich = dosis > 0 && hpDanachRad <= 0;
-        const lvl = state.camp.level || 1;
         const prozent = lvl >= 10 ? 100 : Math.min(100, 30 + (lvl - 1) * 8);
         const hpDanach = toedlich ? 0 : Math.min(maxDanach, hpDanachRad + Math.floor(maxDanach * prozent / 100));
-        return {dosis, radDanach, maxDanach, hpDanach, toedlich};
+        return {dosis, cleanse, radDanach, maxDanach, hpDanach, toedlich};
     },
 
     restInCamp: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
@@ -703,6 +776,14 @@ Object.assign(Game, {
         const dosis = this.strahlungsDosis(5, true);
         this.addRadiation(5);
         if(this.state.isGameOver) { this.saveGame(true); return; }
+
+        const cleanse = (window.CampModules && lvl >= 12) ? window.CampModules.getTierInfo(lvl).radCleanse : 0;
+        let cleansed = 0;
+        if (cleanse > 0 && (this.state.rads || 0) > 0) {
+            const beforeRad = this.state.rads;
+            this.state.rads = Math.max(0, beforeRad - cleanse);
+            cleansed = beforeRad - this.state.rads;
+        }
 
         const effectiveMax = this.state.maxHp - (this.state.rads || 0);
         let healPct = 30 + ((lvl - 1) * 8); 
@@ -716,7 +797,8 @@ Object.assign(Game, {
         const healed = Math.floor(this.state.hp - oldHp);
 
         UI.log(`Geschlafen (Lager Stufe ${lvl}).`, "text-blue-300");
-        UI.log(`Regeneration: ${healPct}% (+${healed} TP) / +${dosis} RADS`, "text-green-400 font-bold");
+        const radNote = cleansed > 0 ? `+${dosis} RADS / -${cleansed} RAD-Wäscher` : `+${dosis} RADS`;
+        UI.log(`Regeneration: ${healPct}% (+${healed} TP) / ${radNote}`, "text-green-400 font-bold");
 
         UI.update();
         if(typeof UI.renderCamp === 'function') UI.renderCamp();
@@ -946,8 +1028,11 @@ Object.assign(Game, {
         let valMult = (entry.props && entry.props.valMult ? entry.props.valMult : 1) + (entry.props && entry.props.modValBonus ? entry.props.modValBonus : 0);
         const caravanSellLvl = typeof this.getPerkLevel === 'function' ? this.getPerkLevel('caravan_favorite') : 0;
         const caravanSellMult = 1 + (caravanSellLvl * 0.10);
-        // Grundwert 25 % des Katalogpreises, CHA & Karawanen-Liebling heben ihn an.
-        let unitPrice = Math.floor((item.cost * 0.25) * valMult * this.charismaFaktor('verkaufen') * caravanSellMult);
+        const citySellMult = (typeof window !== 'undefined' && window.CityReputation && typeof window.CityReputation.getSellBonusFactor === 'function')
+            ? window.CityReputation.getSellBonusFactor(this.state, this.state.currentCityId)
+            : 1;
+        // Grundwert 25 % des Katalogpreises, CHA, Karawanen-Liebling & Stadt-Ausbau heben ihn an.
+        let unitPrice = Math.floor((item.cost * 0.25) * valMult * this.charismaFaktor('verkaufen') * caravanSellMult * citySellMult);
         if (unitPrice < 1) unitPrice = 1;
 
         let amount = 1;
@@ -1785,6 +1870,125 @@ window.CityReputation = {
 
     isFreeTravel: function(state, cityId) {
         return !!this.getRank(state, cityId).freeTravel;
+    },
+
+    FACTIONS: {
+        rusty_springs: {
+            id: 'caravan_guild',
+            name: 'Karawanen-Gilde',
+            motto: 'Handelswege offen halten',
+            colorHex: '#f59e0b',
+            color3d: 0xf59e0b,
+            upgrades: [
+                { level: 1, title: 'Wachposten & Flutlicht', minRep: 25, caps: 80, itemId: 'junk_metal', itemCount: 8, itemName: 'Schrott', repGain: 15, bonus: '+5% Verkaufserlös & Stadt-Beleuchtung' },
+                { level: 2, title: 'Karawanen-Markthalle', minRep: 60, caps: 180, itemId: 'screws', itemCount: 6, itemName: 'Schrauben', repGain: 20, bonus: '+12% Verkaufserlös & Marktpavillon in 3D' },
+                { level: 3, title: 'Gilden-Ehrenmonument', minRep: 100, caps: 350, itemId: 'circuit', itemCount: 4, itemName: 'Schaltkreise', repGain: 25, bonus: '+20% Verkaufserlös & goldenes Handels-Monument' }
+            ]
+        },
+        new_arroyo: {
+            id: 'oasis_circle',
+            name: 'Oasen-Zirkel',
+            motto: 'Grünes Leben im Ödland',
+            colorHex: '#34d399',
+            color3d: 0x34d399,
+            upgrades: [
+                { level: 1, title: 'Solarmasten & Filterwache', minRep: 25, caps: 80, itemId: 'junk_metal', itemCount: 8, itemName: 'Schrott', repGain: 15, bonus: '+5% Verkaufserlös & Bio-Laternen' },
+                { level: 2, title: 'Hydroponik-Gewächskuppel', minRep: 60, caps: 180, itemId: 'adhesive', itemCount: 5, itemName: 'Kleber', repGain: 20, bonus: '+12% Verkaufserlös & Glaskuppel in 3D' },
+                { level: 3, title: 'Lebensbaum-Obelisk', minRep: 100, caps: 350, itemId: 'circuit', itemCount: 4, itemName: 'Schaltkreise', repGain: 25, bonus: '+20% Verkaufserlös & Smaragd-Obelisk' }
+            ]
+        },
+        steel_citadel: {
+            id: 'steel_brotherhood',
+            name: 'Stählerne Bastion',
+            motto: 'Disziplin & Vorkriegstech',
+            colorHex: '#38bdf8',
+            color3d: 0x38bdf8,
+            upgrades: [
+                { level: 1, title: 'Flutlicht-Türme & Banner', minRep: 25, caps: 80, itemId: 'junk_metal', itemCount: 8, itemName: 'Schrott', repGain: 15, bonus: '+5% Verkaufserlös & Wachbanner' },
+                { level: 2, title: 'Rüstungs-Schmiedekran', minRep: 60, caps: 180, itemId: 'gears', itemCount: 6, itemName: 'Zahnräder', repGain: 20, bonus: '+12% Verkaufserlös & Schmiedekran in 3D' },
+                { level: 3, title: 'Titan-Ehrensäule', minRep: 100, caps: 350, itemId: 'circuit', itemCount: 4, itemName: 'Schaltkreise', repGain: 25, bonus: '+20% Verkaufserlös & leuchtendes Zitadellen-Monument' }
+            ]
+        }
+    },
+
+    getFactionProfile: function(cityId) {
+        const cid = this.FACTIONS[cityId] ? cityId : 'rusty_springs';
+        return this.FACTIONS[cid];
+    },
+
+    getUpgradeLevel: function(state, cityId) {
+        if (!state || !cityId || !state.cityUpgrades || typeof state.cityUpgrades !== 'object') return 0;
+        return Math.max(0, Math.min(3, Number(state.cityUpgrades[cityId]) || 0));
+    },
+
+    getUpgradeDef: function(cityId, targetLevel) {
+        const prof = this.getFactionProfile(cityId);
+        return prof.upgrades.find(u => u.level === Number(targetLevel)) || null;
+    },
+
+    getSellBonusFactor: function(state, cityId) {
+        const cid = cityId || (state && state.currentCityId) || 'rusty_springs';
+        const lvl = this.getUpgradeLevel(state, cid);
+        if (lvl >= 3) return 1.20;
+        if (lvl === 2) return 1.12;
+        if (lvl === 1) return 1.05;
+        return 1.0;
+    },
+
+    canUpgradeCity: function(state, cityId) {
+        if (!state || !cityId) return { ok: false, reason: 'Kein Spielstand' };
+        const cid = this.FACTIONS[cityId] ? cityId : 'rusty_springs';
+        const current = this.getUpgradeLevel(state, cid);
+        if (current >= 3) return { ok: false, reason: 'Maximalausbau (3/3) erreicht', targetLevel: 3, current };
+        const def = this.getUpgradeDef(cid, current + 1);
+        const rep = this.get(state, cid);
+        if (rep < def.minRep) {
+            return { ok: false, reason: `Benötigt Ruf ${def.minRep} (aktuell ${rep})`, targetLevel: current + 1, current, def };
+        }
+        if ((state.caps || 0) < def.caps) {
+            return { ok: false, reason: `Benötigt ${def.caps} KK`, targetLevel: current + 1, current, def };
+        }
+        const owned = Array.isArray(state.inventory)
+            ? state.inventory.reduce((s, i) => s + (i && i.id === def.itemId ? (i.count || 0) : 0), 0)
+            : 0;
+        if (owned < def.itemCount) {
+            return { ok: false, reason: `Benötigt ${def.itemCount}x ${def.itemName} (Besitz: ${owned})`, targetLevel: current + 1, current, def };
+        }
+        return { ok: true, targetLevel: current + 1, current, def };
+    },
+
+    upgradeCity: function(state, cityId) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return false;
+        const check = this.canUpgradeCity(state, cityId);
+        if (!check.ok || !check.def) {
+            if (typeof UI !== 'undefined' && UI.log && check.reason) UI.log(check.reason, 'text-red-400');
+            return false;
+        }
+        const cid = this.FACTIONS[cityId] ? cityId : 'rusty_springs';
+        const def = check.def;
+        state.caps = Math.max(0, (state.caps || 0) - def.caps);
+        let rem = def.itemCount;
+        for (let i = 0; i < state.inventory.length && rem > 0; i++) {
+            const it = state.inventory[i];
+            if (it && it.id === def.itemId) {
+                const take = Math.min(it.count, rem);
+                it.count -= take;
+                rem -= take;
+            }
+        }
+        state.inventory = state.inventory.filter(i => i && i.count > 0);
+        if (!state.cityUpgrades || typeof state.cityUpgrades !== 'object') state.cityUpgrades = {};
+        state.cityUpgrades[cid] = check.targetLevel;
+        this.add(state, cid, def.repGain, `Ausbau Stufe ${check.targetLevel}`);
+        const cname = this.NAMES[cid] || cid;
+        if (typeof UI !== 'undefined' && UI.log) {
+            UI.log(`🏙️ ${cname} ausgebaut (Stufe ${check.targetLevel}/3): ${def.title} — ${def.bonus}!`, 'text-[#39ff14] font-bold');
+        }
+        if (typeof Game !== 'undefined' && typeof Game.saveGame === 'function') Game.saveGame();
+        if (typeof Game !== 'undefined' && typeof Game.renderStaticMap === 'function' && window.TownHub?.isActive(state)) {
+            Game.renderStaticMap();
+        }
+        return true;
     },
 
     claimHonorGift: function(state, cityId) {

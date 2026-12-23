@@ -413,9 +413,12 @@ class DioramaStageMethods {
         const mgType = kind === 'minigame' ? String(opts.minigameType || 'hacking') : '';
         const mgDigits = kind === 'minigame' ? Number(opts.mgState?.digits || opts.mgState?.guess?.length || 0) : 0;
         const presetTag = opts.preset ? String(opts.preset) : '';
+        const cityUpgLvl = (!isGhost && (kind === 'town' || kind === 'city'))
+            ? Number(opts.cityUpgradeLvl ?? (typeof window !== 'undefined' && window.CityReputation ? window.CityReputation.getUpgradeLevel(effectiveState, cityId) : 0))
+            : 0;
         const sig = kind === 'minigame'
             ? `minigame|${mgType}|${mgDigits}`
-            : `${kind}|${cityId}|${subView}|${campLevel}|${cookMethod}|${cookingActive ? 1 : 0}|${biome}|${headId}|${armorId}|${armsId}|${legsId}|${feetId}|${backId}|${weaponId}|${compId}|${presetTag}`;
+            : `${kind}|${cityId}|${cityUpgLvl}|${subView}|${campLevel}|${cookMethod}|${cookingActive ? 1 : 0}|${biome}|${headId}|${armorId}|${armsId}|${legsId}|${feetId}|${backId}|${weaponId}|${compId}|${presetTag}`;
         if (sig !== s.sig) {
             s.sig = sig;
             s.kind = kind;
@@ -427,7 +430,7 @@ class DioramaStageMethods {
             } else if (kind === 'camp') {
                 s.anim = buildCampSceneContent(s.rootGroup, { biome, campLevel, subView, cookMethod, cookingActive }, gameState);
             } else {
-                s.anim = buildTownSceneContent(s.rootGroup, { cityId: isGhost ? 'ghost_city' : cityId, subView }, gameState);
+                s.anim = buildTownSceneContent(s.rootGroup, { cityId: isGhost ? 'ghost_city' : cityId, subView, cityUpgradeLvl: cityUpgLvl }, gameState);
             }
         } else if (kind === 'minigame' && s.anim && typeof s.anim.updateState === 'function') {
             s.anim.updateState(opts.mgState);

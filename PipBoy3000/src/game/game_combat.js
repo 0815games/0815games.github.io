@@ -644,6 +644,7 @@ window.Combat = {
         this.playerElevation = (typeof window !== 'undefined' && window.TerrainSystem)
             ? window.TerrainSystem.getTacticalElevation(Game.state)
             : { isHighGround: false, vatsRangedHitBonus: 0, vatsMeleeHitBonus: 0 };
+        this.campTurretBonus = Boolean(typeof window !== 'undefined' && window.CampModules && window.CampModules.isTurretActiveNearPlayer(Game.state));
         const prevView = Game.state.view || 'map';
         Game.state.view = 'combat';
         
@@ -655,6 +656,9 @@ window.Combat = {
         this.log(`Kampf gestartet gegen: ${this.enemy.name}`, 'text-yellow-400 blink-red');
         if (this.playerElevation && this.playerElevation.isHighGround) {
             this.log(`▲ ANHÖHE: +${this.playerElevation.vatsRangedHitBonus}% Fernkampf-V.A.T.S. (+${this.playerElevation.vatsMeleeHitBonus}% Nahkampf)`, 'text-yellow-300 text-xs');
+        }
+        if (this.campTurretBonus) {
+            this.log('🛡️ LAGER-WACHTURM: +15% V.A.T.S.-Treffer & automatische Eröffnungssalve!', 'text-[#39ff14] text-xs');
         }
         const mastery = window.BestiaryMastery ? window.BestiaryMastery.getBonus(this.enemy, Game.state) : null;
         if (mastery && mastery.tier) {
@@ -921,6 +925,9 @@ window.Combat = {
         if (elev && elev.isHighGround && typeof Game !== 'undefined' && Game.state && !(Game.state.dungeonLevel > 0)) {
             chance += wCls.isRanged ? (elev.vatsRangedHitBonus || 10) : (elev.vatsMeleeHitBonus || 5);
         }
+        if (this.campTurretBonus) {
+            chance += 15;
+        }
 
         return Math.max(10, Math.min(95, Math.floor(chance)));
     },
@@ -987,6 +994,12 @@ window.Combat = {
                 dmg += Math.floor(Game.getStat('STR') / 2);
                 const sluggerLvl = Game.getPerkLevel('slugger');
                 if(sluggerLvl > 0) dmg = Math.floor(dmg * (1 + (sluggerLvl * 0.1)));
+            }
+            if (this.campTurretBonus && !this.enemy._turretFired) {
+                this.enemy._turretFired = true;
+                const turretDmg = Math.max(4, Math.floor((Game.state.lvl || 1) * 2.5));
+                dmg += turretDmg;
+                this.log(`🔫 Lager-Wachturm unterstützt deinen Angriff (+${turretDmg} DMG)!`, 'text-[#39ff14] text-xs');
             } else {
                 const gunLvl = Game.getPerkLevel('gunslinger');
                 if(gunLvl > 0) dmg = Math.floor(dmg * (1 + (gunLvl * 0.1)));

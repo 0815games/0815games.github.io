@@ -32,6 +32,16 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.58',
+    datum: '2026-11-24',
+    title: 'Monat 2 Teil 2 — Stadt-Ausbau, Fraktionen & Camp 2.0',
+    punkte: [
+      'Camp 2.0 (Ausbau bis Level 15, `src/game/game_world_logic.js`, `src/ui/ui_view_camp.js`, `templates/camp.html`): Über `CampModules` wächst das Feldlager von Stufe 10 (*Luxus-Bunker*, 55 Truhenplätze) bis Stufe 15 (*Ödland-Zitadelle*, 80 Plätze) samt 4 schrittweisen Bastion-Modulen (`Feldtüftler-Werkbank` ab Lv 11 für +1 Koch-Portion, `RAD-Wäscher-Pylon` ab Lv 12 für -4/-8/-10 RAD beim Schlafen, `Automatik-Wachturm` ab Lv 13 für +15% V.A.T.S.-Treffer & Eröffnungssalve im Lagerumkreis sowie `Langstrecken-Funkbake` ab Lv 15).',
+      'Stadt-Ausbau & Fraktionen (`src/game/game_world_logic.js`, `src/ui/ui_view_town.js`): `CityReputation` ergänzt Fraktionen (*Karawanen-Gilde*, *Oasen-Zirkel*, *Stählerne Bastion*) mit 3 Ausbaustufen pro Hauptstadt (`upgradeCity`), die neben Ruf- & Handelsboni (+5% bis +20% Verkaufserlös in `Game.sellItem`) neue Stadtplatz-Strukturen freischalten.',
+      'Sichtbarer 3D-Ausbau für Camp & Städte (`src/game/world3d/scenes_diorama.js`, `src/game/world3d/overworld_stage.js`, `src/game/world3d/diorama_stage.js`): Sowohl die 3D-Dioramen als auch die begehbare 3D-Stadt (`buildTownWalkableProps`) und das 3D-Sektor-Lager (`campHere`) wachsen mit jeder Stufe um Barrikaden, RAD-Wäscher, Wachtürme, Funkbaken, Fraktionsbanner, Marktpavillons und ein rotierendes Ehren-Monument.'
+    ]
+  },
+  {
     version: '15.57',
     datum: '2026-11-24',
     title: 'Monat 2 Teil 1 — Interaktive 3D-Umgebung, Wetter-Gameplay 2.0 & Boss-Phasen',
@@ -504,7 +514,7 @@ window.GameData.RELEASED_PATCHES = [
     punkte: [
       'Kein Schwarzbild mehr nach Kampf-Reload (`src/game/game_core.js`, `src/ui/ui_render_core.js`, `src/game/game_combat.js`): Lädt ein Spielstand mit aktivem Kampf (`view === \'combat\'` und lebendem Gegner), stellt `Game.init()` den Kampf direkt im `#view-container` wieder her statt in `UI.isCombatLocked(\'map\')` hängen zu bleiben; defekte Kampfstände ohne Gegner oder bei gescheitertem Template-Load fallen sauber auf die Karte zurück.',
       'Leer-Container-Schutz in `UI.switchView` & Abbruch-Cleanup in `Combat.start`: Blockiert ein laufender Kampf den Wechsel zu einer anderen Ansicht bei leerem `#view-container`, wird automatisch die Kampf-Ansicht nachgeladen; schlägt der Kampf-Template-Aufruf fehl, wird der Kampf-Lock wieder zurückgesetzt.',
-      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.57`, `app.css?v=15.57`, `app.js?v=15.57` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
+      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.58`, `app.css?v=15.58`, `app.js?v=15.58` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
     ]
   },
   {
