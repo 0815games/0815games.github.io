@@ -271,8 +271,22 @@ export async function runWebGL3dSmokeCheck(browser, baseUrl, errors) {
 
     // Mobile-Portrait 3D-Responsive-Prüfung (390x844, DPR 2)
     await page.setViewportSize({width: 390, height: 844});
-    await page.evaluate(() => window.UI && window.UI.switchView('map'));
-    await page.waitForTimeout(220);
+    await page.evaluate(() => {
+      if (window.Combat) {
+        window.Combat.enemy = null;
+        window.Combat._isAttacking = false;
+      }
+      if (window.Game && window.Game.state) {
+        window.Game.state.enemy = null;
+        window.Game.state.inCombat = false;
+        window.Game.state.view = 'map';
+      }
+      if (window.UI && typeof window.UI.switchView === 'function') {
+        return window.UI.switchView('map');
+      }
+    });
+    await page.waitForSelector('#world3d-canvas', {timeout: 15000});
+    await page.waitForTimeout(250);
     const mobile3d = await page.evaluate(() => {
       const doc = document.documentElement;
       const c = document.getElementById('world3d-canvas');
