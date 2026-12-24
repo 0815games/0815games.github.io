@@ -323,3 +323,164 @@ test('Bug 5 & 6: Keine horizonGroup-Berge, sichere Bergpässe/Gipfel (^/Y), Sekt
         w.close();
     }
 });
+
+test('Bug 7 (Permadeath/Hardcore Null-Guard): Game.state === null nach deleteSave crasht move/changeSector/AutoWalk/Joystick nicht', async () => {
+    const { window: w } = await loadBundle(join(ROOT, 'app.js'));
+    try {
+        w.document.body.innerHTML = readFileSync(join(ROOT, 'shell/index.html'), 'utf8').match(/<body[^>]*>([\s\S]*?)<\/body>/i)?.[1] || '';
+        w.UI.els = {
+            gameOver: w.document.getElementById('game-over-screen'),
+            loginScreen: w.document.getElementById('login-screen'),
+            loginStatus: w.document.getElementById('login-status'),
+            inputPass: w.document.getElementById('input-pass'),
+            gameScreen: w.document.getElementById('game-screen')
+        };
+        w.Game.initCanvas = () => {};
+        w.Game.initCache = () => {};
+        w.Game.renderStaticMap = () => {};
+        w.World3D = { isEnabled: () => false, supportsWebGL: () => false, unmountScene: () => {} };
+
+        w.Game.state = {
+            saveSlot: 0,
+            hardcoreMode: true,
+            lvl: 4,
+            kills: 5,
+            hp: 0,
+            maxHp: 50,
+            rads: 0,
+            view: 'map',
+            dungeonLevel: 0,
+            sector: { x: 4, y: 4 },
+            player: { x: 25, y: 25 },
+            currentMap: Array.from({ length: 50 }, () => Array(50).fill('.')),
+            equip: {},
+            inventory: [],
+            explored: {}
+        };
+        w.UI._autoWalkTimer = w.setInterval(() => {}, 5000);
+        w.UI.touchState.active = true;
+        w.UI.touchState.moveDir = { x: 1, y: 0 };
+        w.UI.touchState.timer = w.setInterval(() => {}, 5000);
+        w.__pipMapPath = [{ x: 26, y: 25 }, { x: 27, y: 25 }];
+
+        // showGameOver im Hardcore-Modus löscht Save synchron (Game.state = null) & stoppt Timer
+        w.UI.showGameOver('Todeskrallen-Treffer');
+        assert.equal(w.Game.state, null);
+        assert.equal(w.UI._autoWalkTimer, null);
+        assert.equal(w.UI.touchState.active, false);
+        assert.equal(w.UI.touchState.timer, null);
+
+        // Nachlaufende Calls auf null state dürfen niemals TypeError werfen
+        assert.doesNotThrow(() => w.Game.move(1, 0));
+        assert.doesNotThrow(() => w.Game.changeSector(50, 25));
+        assert.doesNotThrow(() => w.Game.addRadiation(200));
+        assert.doesNotThrow(() => w.UI.processJoystickMovement());
+        assert.doesNotThrow(() => w.UI.update());
+    } finally {
+        if (w.UI?._autoWalkTimer) clearInterval(w.UI._autoWalkTimer);
+        if (w.UI?.touchState?.timer) clearInterval(w.UI.touchState.timer);
+        w.close();
+    }
+});
+
+test('Bug 8 (Sektorübergang & Bewegungstakt): Max 5 Felder pro Eingabe, Sektor-Preload ab 6 Feldern vor Rand, Radius-7-Reveal', async () => {
+    const { window: w } = await loadBundle(join(ROOT, 'app.js'));
+    try {
+        w.Game.initCanvas = () => {};
+        w.Game.initCache = () => {};
+        w.Game.renderStaticMap = () => {};
+        w.Game.saveGame = () => {};
+        w.Game.MAP_W = 50;
+        w.Game.MAP_H = 50;
+        w.Game.WORLD_W = 10;
+        w.Game.WORLD_H = 10;
+        w.Game.worldData = {};
+        const openMap = Array.from({ length: 50 }, () => Array(50).fill('.'));
+        w.Game.state = {
+            worldSeed: 9191,
+            view: 'map',
+            dungeonLevel: 0,
+            sector: { x: 4, y: 4 },
+            currentBiome: 'wasteland',
+            currentMap: openMap,
+            player: { x: 8, y: 8 },
+            hp: 100,
+            maxHp: 100,
+            ap: 100,
+            maxAp: 100,
+            stats: { STR: 5, PER: 5, END: 5, CHA: 5, INT: 5, AGI: 5, LCK: 5 },
+            perks: {},
+            equip: {},
+            inventory: [],
+            explored: { '4,4': {} },
+            hiddenItems: {},
+            visitedSectors: ['4,4'],
+            activeQuests: [],
+            completedQuests: [],
+            monsters: [],
+            npcs: [],
+            chests: []
+        };
+
+        // AutoWalk darf maximal 5 Felder weit planen (1 sofort + max 4 verbleibend)
+        const ok = w.UI._startSectorAutoWalk(25, 8);
+        assert.equal(ok, true);
+        assert.equal(w.Game.state.player.x, 9);
+        assert.ok((w.__pipMapPath?.length || 0) <= 4);
+        w.UI.cancelSectorAutoWalk();
+
+        // Joystick bricht nach 5 Schritten automatisch ab
+        w.UI.touchState.active = true;
+        w.UI.touchState.moveDir = { x: 1, y: 0 };
+        w.UI.touchState.stepsTaken = 0;
+        for (let i = 0; i < 8; i++) w.UI.processJoystickMovement();
+        assert.equal(w.Game.state.player.x, 14);
+        assert.equal(w.UI.touchState.active, false);
+
+        // Annäherung <= 6 Felder an West-/Nordrand lädt West-, Nord- & Nordwest-Nachbarn synchron vor
+        w.Game.state.player.x = 6;
+        w.Game.state.player.y = 5;
+        w.Game.move(-1, 0);
+        assert.ok(w.Game.worldData['3,4'], 'West-Nachbar vorgeladen');
+        assert.ok(w.Game.worldData['4,3'], 'Nord-Nachbar vorgeladen');
+        assert.ok(w.Game.worldData['3,3'], 'Diagonaler NW-Nachbar vorgeladen');
+
+        // Sektorwechsel deckt mindestens 7 Felder tief im neuen Sektor auf
+        w.Game.state.player.x = 49;
+        w.Game.state.player.y = 25;
+        w.Game.changeSector(50, 25);
+        assert.equal(w.Game.state.sector.x, 5);
+        const grid54 = w.ExploredCodec.decodeGrid(w.Game.state.explored['s:5,4'], 2500);
+        assert.notEqual(grid54[25 * 50 + 7], ' ');
+    } finally {
+        if (w.UI?._autoWalkTimer) clearInterval(w.UI._autoWalkTimer);
+        if (w.UI?.touchState?.timer) clearInterval(w.UI.touchState.timer);
+        w.close();
+    }
+});
+
+test('Bug 9 (Kartenoptik & Sektorrand-3D): Reichere Biom-Details, keine fremden Rand-Berge & kontinuierliche Kamera beim Sektorwechsel', () => {
+    const paletteSrc = readFileSync(join(ROOT, 'src/game/world3d/palette.js'), 'utf8');
+    assert.match(paletteSrc, /patchLight:/);
+    assert.match(paletteSrc, /patchDark:/);
+    assert.match(paletteSrc, /grassBlade:/);
+    assert.match(paletteSrc, /floraBud:/);
+    assert.match(paletteSrc, /fencePost:/);
+
+    const stageSrc = readFileSync(join(ROOT, 'src/game/world3d/overworld_stage.js'), 'utf8');
+    assert.match(stageSrc, /grassTuftPos/);
+    assert.match(stageSrc, /floraAccentPos/);
+    assert.match(stageSrc, /boulderPos/);
+    assert.match(stageSrc, /roadPostPos/);
+    assert.match(stageSrc, /fallenLogPos/);
+    assert.match(stageSrc, /Keine fremden Hintergrund-Berge/);
+    assert.equal(stageSrc.includes('this._sharedGeo.roadSlab'), false);
+    assert.match(stageSrc, /this\._sharedGeo\.roadFlat/);
+    assert.match(stageSrc, /depthW = .*14 : 4/);
+    assert.match(stageSrc, /this\.orbit\.targetX -= dsx \* mw/);
+
+    const renderSrc = readFileSync(join(ROOT, 'src/game/game_render.js'), 'utf8');
+    assert.match(renderSrc, /isAdjacentOverworldCross/);
+    assert.match(renderSrc, /animMs: 195/);
+});
+

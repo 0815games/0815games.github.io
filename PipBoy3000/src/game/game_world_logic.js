@@ -885,7 +885,7 @@ Object.assign(Game, {
             if (window.WastelandChronicle) window.WastelandChronicle.record(this.state, '☢️', this.state.deathCause);
             if(UI && UI.showGameOver) UI.showGameOver(this.state.deathCause);
         }
-        UI.update();
+        if (this.state && typeof UI !== 'undefined' && UI.update) UI.update();
     },
 
     heal: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
