@@ -1,5 +1,7 @@
 {
   "game": [
+    "_ensureKnownItemsSeeded",
+    "_getItemKnowKey",
     "_neueRadWolke",
     "addAmmoStock",
     "addItem",
@@ -151,17 +153,22 @@
     "updateQuestProgress",
     "updateWeight",
     "upgradeCamp",
+    "upgradeFlashlight",
     "upgradeStat",
     "useItem"
   ],
   "combat": [
+    "advanceDistance",
     "calculateHitChance",
+    "canEngageAtRange",
     "confirmSelection",
     "enemyTurn",
     "evadeTelegraph",
     "flee",
     "getSafeWeapon",
+    "getWeaponRange",
     "getWeaponStats",
+    "isEnemyRanged",
     "log",
     "moveSelection",
     "playerAttack",

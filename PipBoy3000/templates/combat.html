@@ -33,6 +33,14 @@
         <div class="vats-scanner-slot flex flex-col items-center justify-center shrink-0 min-h-0"></div>
 
         <div class="vats-right-col shrink-0 md:shrink md:flex-1 md:min-h-0 flex flex-col gap-2 min-w-0 w-full">
+            <div id="vats-compact-bar" class="w-full px-1 flex items-center justify-between gap-1.5 z-[10] shrink-0">
+                <div id="vats-compact-summary" class="min-w-0 flex-1 flex flex-wrap items-center gap-1 text-[11px] sm:text-xs font-mono text-green-300 truncate"></div>
+                <div class="flex items-center gap-1 shrink-0">
+                    <button type="button" id="btn-vats-advance" onclick="if(typeof Combat!=='undefined'&&Combat.advanceDistance) Combat.advanceDistance()" class="hidden px-2 py-0.5 text-[11px] sm:text-xs font-mono font-bold border border-cyan-400 bg-cyan-950/70 text-cyan-200 hover:bg-cyan-900 rounded-sm">🏃 VORRÜCKEN</button>
+                    <button type="button" id="btn-vats-info-toggle" onclick="if(typeof UI!=='undefined'&&UI.toggleVatsInfo) UI.toggleVatsInfo()" class="px-2 py-0.5 text-xs sm:text-sm font-mono font-bold border border-green-600 bg-black/85 text-green-300 hover:border-[#39ff14] hover:text-[#39ff14] rounded-sm" aria-expanded="false" title="Waffen-Mods, Terrain, Effekte &amp; Begleiter ein-/ausblenden">ⓘ</button>
+                </div>
+            </div>
+
             <div class="vats-info-slot flex flex-col gap-1.5 w-full shrink-0 empty:hidden"></div>
 
             <div id="vats-targets-container" class="shrink-0 md:shrink md:flex-1 md:min-h-[120px] md:max-h-[44dvh] md:overflow-y-auto custom-scroll flex flex-col items-stretch gap-1.5 z-10 w-full max-w-xl md:max-w-none mx-auto py-0.5 px-1">

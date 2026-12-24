@@ -646,6 +646,8 @@ Object.assign(UI, {
             window.World3D.unmountPreview();
         }
         this.stopJoystick();
+        if (name !== 'map' && typeof this.stop3dTouchControls === 'function') this.stop3dTouchControls();
+        if (typeof this.sync3dTouchControls === 'function') this.sync3dTouchControls();
         this.focusIndex = -1;
 
         if (typeof this.schliesseMenueUndUnterfenster === 'function') {

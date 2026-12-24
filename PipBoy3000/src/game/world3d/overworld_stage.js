@@ -572,6 +572,9 @@ class OverworldStageMethods {
         this.mounted = true;
 
         this._bindCanvasInput(renderer.domElement);
+        if (typeof UI !== 'undefined' && typeof UI.init3dTouchControls === 'function') {
+            UI.init3dTouchControls(stage);
+        }
         if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
             window.addEventListener('resize', this._boundResize);
         }
@@ -608,6 +611,9 @@ class OverworldStageMethods {
             window.removeEventListener('resize', this._boundResize);
         }
         this.mounted = false;
+        if (typeof UI !== 'undefined' && typeof UI.stop3dTouchControls === 'function') {
+            UI.stop3dTouchControls();
+        }
         this.pointer.active.clear();
         this.pointer.down = false;
         this.pointer.dragging = false;
@@ -870,6 +876,10 @@ class OverworldStageMethods {
 
         dom.addEventListener('pointerdown', (e) => {
             if (!this.isMounted() || e.button === 2) return;
+            if (e.pointerType === 'touch' && typeof UI !== 'undefined') {
+                UI._seenTouchInput = true;
+                if (typeof UI.sync3dTouchControls === 'function') UI.sync3dTouchControls();
+            }
             this._lastInteractionMs = Date.now();
             this.pointer.active.set(e.pointerId, { x: e.clientX, y: e.clientY });
             if (this.pointer.active.size >= 2) {
@@ -1001,7 +1011,11 @@ class OverworldStageMethods {
                     }
                     if (typeof UI !== 'undefined' && typeof UI._startSectorAutoWalk === 'function') {
                         this.targetPulseState = { x: tile.x, y: tile.y, until: Date.now() + 2000 };
-                        UI._startSectorAutoWalk(tile.x, tile.y, tile.isBorderExit ? { exitDx: tile.exitDx, exitDy: tile.exitDy } : undefined);
+                        const ctrlMode = typeof UI.get3dControlMode === 'function' ? UI.get3dControlMode() : 'stick_cam';
+                        const walkOpts = tile.isBorderExit
+                            ? { exitDx: tile.exitDx, exitDy: tile.exitDy, maxSteps: ctrlMode === 'tap_cam' ? 22 : 5 }
+                            : (ctrlMode === 'tap_cam' ? { maxSteps: 22 } : undefined);
+                        UI._startSectorAutoWalk(tile.x, tile.y, walkOpts);
                     }
                 }
             }
@@ -3085,7 +3099,7 @@ class OverworldStageMethods {
                         treeRim.push({ x: wx, y, z: wz, tx: lx, ty: ly, biome: sec.biome || st.currentBiome || 'wasteland' });
                     } else if (approachedSide && (ch === '.' || ch === '"' || ch === ';') && r < 0.30) {
                         grassRim.push({ x: wx + (r - 0.15) * 1.4, y, z: wz + (pseudoRand(ly, lx) - 0.5) * 0.45, tx: lx, ty: ly });
-                    } else if (approachedSide && edgeDist <= 9 && ['T', 'D', 'V', 'C', 'M', 'A', 'K', 'R'].includes(ch)) {
+                    } else if (approachedSide && edgeDist <= 9 && ['T', 'D', 'V', 'C', 'S', 'H', 'A', 'K', 'R', 'O', 'Z', 'G'].includes(ch)) {
                         poiRim.push({ ch, x: wx, y, z: wz });
                     }
                 }
@@ -5236,11 +5250,18 @@ class OverworldStageMethods {
                 ? window.WorldWeather.getTacticalEffects(st)
                 : null;
             const flashRangeMult = (wxEffects && Number.isFinite(wxEffects.flashlightRangeMult)) ? wxEffects.flashlightRangeMult : 1;
+            const flSpec = (typeof window !== 'undefined' && window.FlashlightSystem && typeof window.FlashlightSystem.getSpec === 'function')
+                ? window.FlashlightSystem.getSpec(st)
+                : { spotDistance: 14, spotAngle: Math.PI / 3.4, coneLengthScale: 1, coneWidthScale: 1 };
             if (typeof this.flashlight.distance === 'number') {
-                this.flashlight.distance = 14 * flashRangeMult;
+                this.flashlight.distance = flSpec.spotDistance * flashRangeMult;
             }
+            if (typeof this.flashlight.angle === 'number') {
+                this.flashlight.angle = flSpec.spotAngle;
+            }
+            const targetLen = (flSpec.spotDistance * 0.45) * flashRangeMult;
             this.flashlight.position.set(wx, playerLift + 0.9, wz);
-            this.flashTarget.position.set(wx + Math.sin(pRot) * (6 * flashRangeMult), playerLift, wz - Math.cos(pRot) * (6 * flashRangeMult));
+            this.flashTarget.position.set(wx + Math.sin(pRot) * targetLen, playerLift, wz - Math.cos(pRot) * targetLen);
             this.flashTarget.updateMatrixWorld();
             if (this.flashConeMesh) {
                 const flashOn = this.flashlight.intensity > 0.05;
@@ -5249,7 +5270,11 @@ class OverworldStageMethods {
                     this.flashConeMesh.position.set(wx, playerLift + 0.12, wz);
                     this.flashConeMesh.rotation.y = -pRot;
                     if (this.flashConeMesh.scale && typeof this.flashConeMesh.scale.set === 'function') {
-                        this.flashConeMesh.scale.set(flashRangeMult, 1, flashRangeMult);
+                        this.flashConeMesh.scale.set(
+                            flSpec.coneWidthScale * flashRangeMult,
+                            1,
+                            flSpec.coneLengthScale * flashRangeMult
+                        );
                     }
                 }
                 if (this.flashVolCone) {
@@ -5258,7 +5283,11 @@ class OverworldStageMethods {
                         this.flashVolCone.position.set(wx, playerLift + 0.85, wz);
                         this.flashVolCone.rotation.set(0.10, -pRot, 0);
                         if (this.flashVolCone.scale && typeof this.flashVolCone.scale.set === 'function') {
-                            this.flashVolCone.scale.set(flashRangeMult, flashRangeMult, flashRangeMult);
+                            this.flashVolCone.scale.set(
+                                flSpec.coneWidthScale * flashRangeMult,
+                                flSpec.coneWidthScale * flashRangeMult,
+                                flSpec.coneLengthScale * flashRangeMult
+                            );
                         }
                     }
                 }
@@ -5344,6 +5373,9 @@ class OverworldStageMethods {
         const pRot3d = st.player.rot || 0;
         const pDirX = Math.sin(pRot3d);
         const pDirZ = -Math.cos(pRot3d);
+        const flBeamSpec = (typeof window !== 'undefined' && window.FlashlightSystem && typeof window.FlashlightSystem.getSpec === 'function')
+            ? window.FlashlightSystem.getSpec(st)
+            : { beamDist: 11, beamCos: Math.cos(Math.PI / 3.2) };
         for (const mo of this.entityCache.monsters) {
             const tx = Number.isFinite(mo.targetX) ? mo.targetX : mo.x;
             const tz = Number.isFinite(mo.targetZ) ? mo.targetZ : mo.z;
@@ -5362,7 +5394,7 @@ class OverworldStageMethods {
             const dz = wz - mo.curZ;
             const distSq = dx * dx + dz * dz;
             const dist = Math.sqrt(distSq);
-            const inBeam = dist <= 11 && (((-dx) * pDirX + (-dz) * pDirZ) / Math.max(0.1, dist)) >= Math.cos(Math.PI / 3.2);
+            const inBeam = dist <= (flBeamSpec.beamDist || 11) && (((-dx) * pDirX + (-dz) * pDirZ) / Math.max(0.1, dist)) >= (flBeamSpec.beamCos || Math.cos(Math.PI / 3.2));
             const alert = Boolean(mo.alerted) || distSq < 20.25;
             const isMoving = Math.hypot(tx - mo.curX, tz - mo.curZ) > 0.03;
             const bobAmp = isMoving ? 0.08 : (alert ? 0.065 : 0.035);

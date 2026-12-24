@@ -1189,7 +1189,10 @@ window.Game = {
                         'craft_mod_bayonet', 'craft_mod_hair_trigger', 'craft_mod_ext_mag', 'craft_mod_suppressor', 'craft_mod_cryo_coil', 'craft_mod_beam_splitter', 'craft_mod_kinetic_core', 'craft_mod_ultracite_receiver',
                         'craft_armor_mod_titanium', 'craft_armor_mod_servo', 'craft_armor_mod_ceramic', 'craft_armor_mod_exo_pack', 'craft_armor_mod_ballistic', 'craft_armor_mod_rad_scrubber', 'craft_armor_mod_jet_thruster', 'craft_armor_mod_ultracite_plate'
                     ],
-                    hiddenItems: {}, shop: { nextRestock: 0, stock: {}, merchantCaps: 1000 }, minigameTrained: {}, startTime: Date.now()
+                    hiddenItems: {}, shop: { nextRestock: 0, stock: {}, merchantCaps: 1000 }, minigameTrained: {}, startTime: Date.now(),
+                    flashlightLevel: 1,
+                    knownItems: { fists: true, vault_suit: true, camp_kit: true, stimpack: true, ammo: true, pipe_pistol: true, switchblade: true, boots_worn: true, lockpick: true },
+                    unreadNewItems: { camp_kit: true, stimpack: true, ammo: true, pipe_pistol: true, switchblade: true, boots_worn: true, lockpick: true }
                 };
                 this.state.inventory.push({id: 'camp_kit', count: 1, isNew: true});
                 this.state.inventory.push({id: 'stimpack', count: 1, isNew: true});

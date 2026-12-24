@@ -758,12 +758,51 @@ const SectorCreatures = {
             const m = st.monsters[i];
             if (!m || !map[m.y] || map[m.y][m.x] !== 'M') continue;
 
+            if (m.homeX === undefined) m.homeX = m.x;
+            if (m.homeY === undefined) m.homeY = m.y;
             const dist = Math.abs(m.x - px) + Math.abs(m.y - py);
+            const homeDist = Math.abs(m.x - m.homeX) + Math.abs(m.y - m.homeY);
             const rawAggro = Math.max(2, (Number(m.aggroRange) || 4) - (isNight && dist > 3 ? 1 : 0));
             const aggroRange = Math.max(2, Math.round(rawAggro * sightMult));
-            const seesPlayer = dist <= aggroRange && this._hasLos(game, map, m.x, m.y, px, py);
-            m.alerted = seesPlayer;
+            const leashLimit = aggroRange + 6;
+            const hasLos = dist <= (m.alerted ? aggroRange + 3 : aggroRange) && this._hasLos(game, map, m.x, m.y, px, py);
 
+            let inSightCone = true;
+            if (!m.alerted && dist > 2) {
+                const mRot = Number(m.rot || 0);
+                const fdx = Math.sin(mRot);
+                const fdy = -Math.cos(mRot);
+                const toPx = px - m.x;
+                const toPy = py - m.y;
+                const len = Math.max(1, Math.hypot(toPx, toPy));
+                const dot = (toPx * fdx + toPy * fdy) / len;
+                inSightCone = dot >= -0.25;
+            }
+
+            const seesPlayer = hasLos && (m.alerted || inSightCone || dist <= 2);
+            if (seesPlayer) {
+                if (homeDist > leashLimit) {
+                    m.alerted = false;
+                    m.lostSightTicks = 0;
+                    m.lastSeenX = null;
+                    m.lastSeenY = null;
+                } else {
+                    m.alerted = true;
+                    m.lostSightTicks = 0;
+                    m.lastSeenX = px;
+                    m.lastSeenY = py;
+                }
+            } else if (m.alerted) {
+                m.lostSightTicks = (Number(m.lostSightTicks) || 0) + 1;
+                if (m.lostSightTicks >= 3 || homeDist > leashLimit) {
+                    m.alerted = false;
+                    m.lostSightTicks = 0;
+                    m.lastSeenX = null;
+                    m.lastSeenY = null;
+                }
+            }
+
+            const isPursuing = Boolean(m.alerted);
             if (seesPlayer) {
                 const adx = px - m.x, ady = py - m.y;
                 if (Math.abs(adx) >= Math.abs(ady)) m.rot = adx >= 0 ? Math.PI / 2 : -Math.PI / 2;
@@ -771,16 +810,17 @@ const SectorCreatures = {
             }
 
             if (mode === 'turn') {
-                const period = seesPlayer ? 1 : Math.max(1, Number(m.movePeriod) || 2);
+                const period = isPursuing ? 1 : Math.max(1, Number(m.movePeriod) || 2);
                 if (tickNum % period !== 0) continue;
-                if (!seesPlayer && dist > 18) continue;
-                if (!seesPlayer && Math.random() > 0.65) continue;
+                if (!isPursuing && dist > 18) continue;
+                if (!isPursuing && Math.random() > 0.65) continue;
             } else {
-                // Live patrol tick
+                // Live patrol tick (gedrosselt bei Verfolgung, damit Flucht möglich bleibt)
                 if (dist > 16) continue;
                 if (seesPlayer && dist <= 1) continue; // Square up visibly right in front of idle player
-                if (!seesPlayer && Math.random() > 0.42) continue;
-                if (seesPlayer && Number(m.movePeriod) > 1 && Math.random() > 0.68) continue;
+                if (!isPursuing && Math.random() > 0.42) continue;
+                if (isPursuing && Math.random() < 0.30) continue;
+                if (isPursuing && Number(m.movePeriod) > 1 && Math.random() > 0.68) continue;
             }
 
             // Adjacent alerted creature attacks on player's turn!
@@ -806,12 +846,14 @@ const SectorCreatures = {
             if (validDirs.length === 0) continue;
 
             let chosen = null;
-            if (seesPlayer) {
-                let bestD = dist;
+            const goalX = seesPlayer ? px : (isPursuing && Number.isInteger(m.lastSeenX) ? m.lastSeenX : (!isPursuing && homeDist > 5 ? m.homeX : null));
+            const goalY = seesPlayer ? py : (isPursuing && Number.isInteger(m.lastSeenY) ? m.lastSeenY : (!isPursuing && homeDist > 5 ? m.homeY : null));
+            if (goalX !== null && goalY !== null) {
+                const curGoalDist = Math.abs(m.x - goalX) + Math.abs(m.y - goalY);
                 const better = [];
                 for (const d of validDirs) {
-                    const nd = Math.abs((m.x + d.dx) - px) + Math.abs((m.y + d.dy) - py);
-                    if (nd < bestD) better.push({ d, nd });
+                    const nd = Math.abs((m.x + d.dx) - goalX) + Math.abs((m.y + d.dy) - goalY);
+                    if (nd < curGoalDist) better.push({ d, nd });
                 }
                 if (better.length > 0) {
                     better.sort((a, b) => a.nd - b.nd);
@@ -919,9 +961,22 @@ Object.assign(Game, {
         const elev = (typeof window !== 'undefined' && window.TerrainSystem)
             ? window.TerrainSystem.getTacticalElevation(this.state, px, py)
             : { losBonus: 0 };
+        let autoRadius = 3 + (elev.losBonus || 0);
+        if (radiusOverride === null && typeof window !== 'undefined' && window.FlashlightSystem) {
+            const inDun = (this.state.dungeonLevel || 0) > 0;
+            const darkness = (!inDun && window.WorldTime && typeof window.WorldTime.getDarkness === 'function')
+                ? window.WorldTime.getDarkness(this.state)
+                : 0;
+            const dayNightOn = !(window.PipSettings && window.PipSettings.get('dayNightLighting') === false);
+            if ((inDun || darkness > 0.35) && dayNightOn) {
+                const flSpec = window.FlashlightSystem.getSpec(this.state);
+                const flBonus = Math.max(0, Math.floor((flSpec.nightRevealRadius || 5) - 4));
+                autoRadius = Math.max(autoRadius, 3 + flBonus + (elev.losBonus || 0));
+            }
+        }
         const r = (typeof radiusOverride === 'number' && Number.isFinite(radiusOverride) && radiusOverride > 0)
             ? Math.min(24, Math.floor(radiusOverride))
-            : (3 + (elev.losBonus || 0)); 
+            : autoRadius; 
         const sx = this.state.sector ? this.state.sector.x : 0;
         const sy = this.state.sector ? this.state.sector.y : 0;
         const sk = `${sx},${sy}`; 
@@ -1210,6 +1265,36 @@ Object.assign(Game, {
             if (window.WastelandEvents && typeof window.WastelandEvents.triggerRandom === 'function') {
                 window.WastelandEvents.triggerRandom();
                 return;
+            }
+        }
+
+        if (!this.state.inCityHub && !this.state.inDialog && !this.state.isGameOver && this.state.view === 'map'
+            && Array.isArray(this.state.monsters) && this.state.monsters.length > 0
+            && typeof Combat !== 'undefined' && typeof Combat.canEngageAtRange === 'function'
+            && typeof UI !== 'undefined' && typeof UI.askStartRangedCombat === 'function'
+            && typeof document !== 'undefined' && document.body) {
+            const wpnRange = Combat.getWeaponRange ? Combat.getWeaponRange() : 1;
+            if (wpnRange > 1) {
+                let candidate = null;
+                let candidateEng = null;
+                for (const m of this.state.monsters) {
+                    if (!m) continue;
+                    const d = Math.round(Math.hypot(m.x - nx, m.y - ny));
+                    if (d > wpnRange + 2 || d <= 1) {
+                        m._rangedPromptSuppressed = false;
+                        continue;
+                    }
+                    if (m._rangedPromptSuppressed || candidate) continue;
+                    const eng = Combat.canEngageAtRange(this.state, m, m.x, m.y);
+                    if (eng && eng.ok && eng.dist >= 2) {
+                        candidate = m;
+                        candidateEng = eng;
+                    }
+                }
+                if (candidate && candidateEng) {
+                    candidate._rangedPromptSuppressed = true;
+                    UI.askStartRangedCombat(candidate, candidate.x, candidate.y, candidateEng);
+                }
             }
         }
         

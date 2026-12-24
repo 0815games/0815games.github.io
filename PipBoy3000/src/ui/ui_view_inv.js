@@ -157,7 +157,14 @@ Object.assign(UI, {
             if (onClick) cssClass += " cursor-pointer hover:border-[#39ff14] hover:bg-green-900/50 hover:shadow-[0_0_12px_rgba(57,255,20,0.45)]";
             else cssClass += " cursor-default opacity-80";
 
-            if (entry && entry.isNew && !isEquipped) {
+            const knowKey = (typeof Game !== 'undefined' && typeof Game._getItemKnowKey === 'function')
+                ? Game._getItemKnowKey(entry)
+                : (entry && entry.id);
+            const unreadMap = (typeof Game !== 'undefined' && Game.state && Game.state.unreadNewItems && typeof Game.state.unreadNewItems === 'object')
+                ? Game.state.unreadNewItems
+                : null;
+            const isNewItem = Boolean(entry && !isEquipped && (unreadMap ? Boolean(knowKey && unreadMap[knowKey]) : Boolean(entry.isNew)));
+            if (isNewItem) {
                 cssClass += " new-item-glow";
             }
 
@@ -166,6 +173,10 @@ Object.assign(UI, {
             const displayName = entry.props && entry.props.name ? entry.props.name : itemDef.name;
             const extraClass = entry.props && entry.props.color ? entry.props.color : "";
             const upgLvl = Number(entry.upgradeLevel || (entry.props && entry.props.upgradeLevel) || 0);
+
+            const newBadge = isNewItem
+                ? `<div class="new-item-badge">NEU</div>`
+                : '';
 
             const countBadge = (entry.count > 1 || itemDef.type === 'ammo')
                 ? `<div class="absolute top-0 right-0 bg-green-900 text-[#39ff14] text-[11px] px-1 font-mono border-l border-b border-green-700">${entry.count}</div>`
@@ -199,6 +210,7 @@ Object.assign(UI, {
 
             btn.innerHTML = `
                 ${upgradeBadge}
+                ${newBadge}
                 <div class="flex items-center justify-center">${itemBild(itemDef, entry)}</div>
                 <div class="text-[11px] leading-tight truncate max-w-full px-1 font-bold text-green-300 ${extraClass}">${displayName}</div>
                 ${countBadge}
@@ -213,14 +225,24 @@ Object.assign(UI, {
             }
 
             const markAsRead = () => {
+                let changed = false;
                 if (entry && entry.isNew) {
-                    entry.isNew = false;
+                    delete entry.isNew;
+                    changed = true;
+                }
+                if (knowKey && typeof Game !== 'undefined' && Game.state && Game.state.unreadNewItems && Game.state.unreadNewItems[knowKey]) {
+                    delete Game.state.unreadNewItems[knowKey];
+                    changed = true;
+                }
+                if (changed) {
                     btn.classList.remove('new-item-glow');
+                    const badge = btn.querySelector('.new-item-badge');
+                    if (badge) badge.remove();
+                    if (typeof UI.syncInventoryAlert === 'function') UI.syncInventoryAlert();
                 }
             };
 
             btn.onmouseenter = () => {
-                markAsRead();
                 if (inv3dOn) UI.previewInvItem3d(itemDef, entry);
             };
             btn.onclick = (e) => {
@@ -356,5 +378,6 @@ Object.assign(UI, {
         } else if (inv3dOn && firstInvPreview) {
             UI.previewInvItem3d(firstInvPreview.itemDef, firstInvPreview.entry);
         }
+        if (typeof this.syncInventoryAlert === 'function') this.syncInventoryAlert();
     }
 });
