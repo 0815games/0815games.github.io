@@ -423,6 +423,9 @@
 .z-\[8000\] {
     z-index: 8000
 }
+.z-\[8\] {
+    z-index: 8
+}
 .z-\[9000\] {
     z-index: 9000
 }
@@ -3286,6 +3289,11 @@
     --tw-shadow-colored: 0 0 10px var(--tw-shadow-color);
     box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)
 }
+.shadow-\[0_0_10px_rgba\(0\2c 0\2c 0\2c 0\.75\)\] {
+    --tw-shadow: 0 0 10px rgba(0,0,0,0.75);
+    --tw-shadow-colored: 0 0 10px var(--tw-shadow-color);
+    box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)
+}
 .shadow-\[0_0_10px_rgba\(250\2c 204\2c 21\2c 0\.3\)\] {
     --tw-shadow: 0 0 10px rgba(250,204,21,0.3);
     --tw-shadow-colored: 0 0 10px var(--tw-shadow-color);
@@ -4124,9 +4132,6 @@
     .sm\:my-1\.5 {
         margin-top: 0.375rem;
         margin-bottom: 0.375rem
-    }
-    .sm\:mt-1 {
-        margin-top: 0.25rem
     }
     .sm\:mt-2 {
         margin-top: 0.5rem

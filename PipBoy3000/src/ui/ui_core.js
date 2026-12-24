@@ -898,12 +898,22 @@ const UI = {
         this.selectedSlot = -1; 
         this.charSelectMode = false; 
         
-        if(Game.state) { if (!skipSave) Game.saveGame(true); Game.state = null; }
+        if(Game.state) { if (!skipSave && !Game.state.isGameOver) Game.saveGame(true); Game.state = null; }
         if(typeof Network !== 'undefined') { await Network.disconnect(); }
         
         if (this.els.gameScreen) {
             this.els.gameScreen.classList.add('hidden', 'opacity-0');
             this.els.gameScreen.style.display = 'none';
+        }
+        const goEl = (this.els && this.els.gameOver) || document.getElementById('game-over-screen');
+        if (goEl) {
+            goEl.classList.add('hidden');
+            goEl.style.display = 'none';
+            const goStage = goEl.querySelector('#gameover-3d-stage');
+            if (goStage) {
+                goStage.classList.add('hidden');
+                goStage.innerHTML = '';
+            }
         }
         if(this.els.charSelectScreen) this.els.charSelectScreen.style.display = 'none'; 
         if(this.els.newCharOverlay) this.els.newCharOverlay.classList.add('hidden');
@@ -911,11 +921,15 @@ const UI = {
         if(this.els.deleteOverlay) this.els.deleteOverlay.style.display = 'none';
         if(this.els.spawnScreen) this.els.spawnScreen.style.display = 'none';
 
-        this.els.loginScreen.style.display = 'flex';
-        this.els.loginScreen.classList.remove('hidden');
-        this.els.loginStatus.textContent = msg || "AUSGELOGGT";
-        this.els.loginStatus.className = "mt-4 text-yellow-400";
-        this.els.inputPass.value = "";
+        if (this.els.loginScreen) {
+            this.els.loginScreen.style.display = 'flex';
+            this.els.loginScreen.classList.remove('hidden');
+        }
+        if (this.els.loginStatus) {
+            this.els.loginStatus.textContent = msg || "AUSGELOGGT";
+            this.els.loginStatus.className = "mt-4 text-yellow-400";
+        }
+        if (this.els.inputPass) this.els.inputPass.value = "";
         
         this.schliesseMenueUndUnterfenster();
         if (typeof Tutorial !== 'undefined' && Tutorial.ausblenden) Tutorial.ausblenden();

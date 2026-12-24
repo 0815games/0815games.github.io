@@ -1619,6 +1619,7 @@ Object.assign(UI, {
         const goEl = (this.els && this.els.gameOver) || document.getElementById('game-over-screen');
         if(goEl) {
             goEl.classList.remove('hidden');
+            goEl.style.display = 'flex';
             const box = goEl.querySelector('.login-box');
             if (box && Game && Game.state) {
                 if (cause && !Game.state.deathCause) Game.state.deathCause = String(cause);
@@ -1654,9 +1655,25 @@ Object.assign(UI, {
                     goStage.className = 'hidden w-full h-36 mb-4 border border-red-700/80 bg-black/90 rounded overflow-hidden';
                     box.insertBefore(goStage, chronBox);
                 }
-                if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.isEnabled === 'function' && window.World3D.isEnabled() && typeof window.World3D.ensureReadyForScene === 'function') {
-                    goStage.classList.remove('hidden');
-                    window.World3D.ensureReadyForScene(goStage, { kind: 'char', subView: 'gameover' }, Game.state);
+                const has3dWebgl = Boolean(typeof window !== 'undefined' && window.World3D && typeof window.World3D.isEnabled === 'function' && window.World3D.isEnabled() && typeof window.World3D.supportsWebGL === 'function' && window.World3D.supportsWebGL() && typeof window.World3D.ensureReadyForScene === 'function');
+                if (has3dWebgl) {
+                    const snapshotState = {
+                        lvl: Game.state.lvl,
+                        equip: Game.state.equip ? JSON.parse(JSON.stringify(Game.state.equip)) : {},
+                        companion: Game.state.companion ? { ...Game.state.companion } : null
+                    };
+                    window.World3D.ensureReadyForScene(goStage, 'char', { subView: 'gameover', previewState: snapshotState });
+                } else {
+                    goStage.classList.add('hidden');
+                }
+                const btnRestart = box.querySelector('#btn-restart');
+                if (btnRestart) {
+                    btnRestart.onclick = (e) => {
+                        if (e && typeof e.preventDefault === 'function') e.preventDefault();
+                        if (typeof UI !== 'undefined' && typeof UI.logout === 'function') {
+                            UI.logout('PERMADEATH: CHARAKTER GELÖSCHT', true);
+                        }
+                    };
                 }
             }
         }

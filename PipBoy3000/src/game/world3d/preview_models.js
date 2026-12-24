@@ -37,9 +37,9 @@ function resolveRarityColor(itemDef, invItem) {
 export function buildCharPreviewContent(root, opts = {}, state = null) {
     disposeGroup(root);
     const st = state || {};
-    const eq = st.equip || {};
     const armor = getArmorColors(st);
-    const ringCol = armor.isPower ? 0x38bdf8 : 0x39ff14;
+    const isGameOver = String(opts?.subView || '') === 'gameover';
+    const ringCol = isGameOver ? 0xef4444 : (armor.isPower ? 0x38bdf8 : 0x39ff14);
 
     const turntable = new THREE.Group();
     root.add(turntable);
@@ -47,7 +47,7 @@ export function buildCharPreviewContent(root, opts = {}, state = null) {
     const pbr = getPbrSurfaceMaps();
     // Biometrie-Podest
     const baseMat = new THREE.MeshStandardMaterial({
-        color: 0x0b1f10,
+        color: isGameOver ? 0x260808 : 0x0b1f10,
         bumpMap: pbr.masonryBump,
         bumpScale: 0.028,
         roughness: 0.75,
@@ -81,8 +81,13 @@ export function buildCharPreviewContent(root, opts = {}, state = null) {
 
     // Hauptfigur aus buildPlayerGroup (bringt bereits Rüstung, Beinschienen, Stiefel, Rucksack, Gesicht/Helm & Waffe mit)
     const player = buildPlayerGroup(st);
-    player.scale.setScalar(1.38);
-    player.rotation.y = Math.PI;
+    player.scale.setScalar(isGameOver ? 1.15 : 1.38);
+    if (isGameOver) {
+        player.rotation.set(-Math.PI / 2 + 0.12, Math.PI, 0.28);
+        player.position.set(0, 0.26, 0.18);
+    } else {
+        player.rotation.y = Math.PI;
+    }
 
     turntable.add(player);
 

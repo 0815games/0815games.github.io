@@ -450,7 +450,7 @@ ${window.logBuffer.slice(-10).join('\n') || '(leer - Fehler trat vor dem ersten 
             </div>
         </div>
     </div>
-    <div id="game-over-screen" class="pip-crt-overlay z-50 bg-black/95 flex flex-col justify-center items-center hidden p-4">
+    <div id="game-over-screen" class="pip-crt-overlay z-[1200] bg-black/95 flex flex-col justify-center items-center hidden p-4" style="display: none;">
         <div class="login-box crt-effect-container border-red-500" style="box-shadow: 0 0 32px rgba(239, 68, 68, 0.4);">
             <div class="text-[10px] tracking-[0.24em] text-red-400/80 uppercase mb-2 w-full">BIOMETRIE: KEIN PULS // SIGNAL VERLOREN</div>
             <svg viewBox="0 0 240 44" class="flatline-ecg" aria-hidden="true">
@@ -459,7 +459,7 @@ ${window.logBuffer.slice(-10).join('\n') || '(leer - Fehler trat vor dem ersten 
             </svg>
             <h1 class="text-5xl text-red-500 font-bold border-b-2 border-red-600 pb-3 mb-4 blink-red tracking-widest uppercase w-full">CRITICAL FAILURE</h1>
             <div class="text-red-300 text-lg font-mono mb-8 uppercase tracking-wider">Systemfehler: Du bist gestorben. Dein Charakter wurde gelöscht.</div>
-            <button id="btn-restart" onclick="UI.logout('PERMADEATH: CHARAKTER GELÖSCHT')" class="action-button w-full border-red-500 text-red-400 py-3 text-xl font-bold">ZURÜCK ZUM LOGIN</button>
+            <button id="btn-restart" type="button" onclick="UI.logout('PERMADEATH: CHARAKTER GELÖSCHT', true)" class="action-button w-full border-red-500 text-red-400 py-3 text-xl font-bold">ZURÜCK ZUM LOGIN</button>
         </div>
     </div>
 

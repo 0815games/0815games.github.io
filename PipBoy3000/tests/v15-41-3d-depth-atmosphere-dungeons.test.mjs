@@ -78,13 +78,11 @@ test('v15.41 Mitwandernde Schattenkamera, Rim-Light, Horizont-Silhouetten & Vert
   sunLight.target = sunTarget;
   sunLight.shadow = { camera: { left: -28, right: 28, top: 28, bottom: -28, updateProjectionMatrix() {} } };
   const rimLight = new THREE.DirectionalLight(0x86efac, 0.34);
-  const horizonGroup = new THREE.Group();
-  horizonGroup.add(new THREE.Mesh(new THREE.ConeGeometry(4, 2, 5), new THREE.MeshStandardMaterial({ color: 0x262a24 })));
 
   engine.scene = new THREE.Scene();
   engine.sunLight = sunLight;
   engine.rimLight = rimLight;
-  engine.horizonGroup = horizonGroup;
+  engine.horizonGroup = null;
   engine.staticGroup = new THREE.Group();
 
   const map = Array.from({ length: 12 }, () => '............'.split('').join(''));
@@ -101,12 +99,11 @@ test('v15.41 Mitwandernde Schattenkamera, Rim-Light, Horizont-Silhouetten & Vert
   };
   engine._updateAtmosphere(fakeGame, 0.9, null);
   assert.ok(sunLight.target.position.x > 2 && sunLight.target.position.z > 2, 'Schattenkamera-Ziel wandert zum Spieler mit');
-  assert.equal(horizonGroup.visible, true, 'Horizont-Silhouetten sind in der Overworld sichtbar');
+  assert.equal(engine.horizonGroup, null, 'Künstliche Horizont-Berge sind entfernt (nahtlose Sektorränder statt Hintergrundkegel)');
   assert.equal(sunLight.shadow.camera.right, 28, 'Overworld nutzt weiten Schatten-Frustum');
 
   fakeGame.state.dungeonLevel = 2;
   fakeGame.state.dungeonType = 'cave';
   engine._updateAtmosphere(fakeGame, 0.5, null);
-  assert.equal(horizonGroup.visible, false, 'Horizont-Silhouetten sind im Dungeon ausgeblendet');
   assert.equal(sunLight.shadow.camera.right, 15, 'Dungeon nutzt engeren Schatten-Frustum für schärfere Schatten');
 });

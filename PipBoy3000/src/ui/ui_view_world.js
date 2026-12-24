@@ -1011,8 +1011,14 @@ Object.assign(UI, {
         ctx.lineWidth = 2;
         if (typeof ctx.strokeRect === 'function') ctx.strokeRect(ox, oy, worldW, worldH);
 
-        // 3b. Sektor-Gefahrenstufen nur für bereits erreichte/erkundete Sektoren einblenden
-        if (typeof WorldGen !== 'undefined' && typeof WorldGen.getSectorDanger === 'function' && s >= 0.9) {
+        // 3b. Sektor-Koordinaten & Gefahrenstufen für Orientierung auf der Weltkarte
+        if (s >= 0.75) {
+            const secW = (Game.MAP_W || 50) * s;
+            const secH = (Game.MAP_H || 50) * s;
+            const minSX = Math.max(0, Math.floor(-ox / secW));
+            const maxSX = Math.min((Game.WORLD_W || 10) - 1, Math.ceil((rect.width - ox) / secW));
+            const minSY = Math.max(0, Math.floor(-oy / secH));
+            const maxSY = Math.min((Game.WORLD_H || 10) - 1, Math.ceil((rect.height - oy) / secH));
             const reached = new Set();
             if (Game.state.sector && Number.isInteger(Game.state.sector.x) && Number.isInteger(Game.state.sector.y)) {
                 reached.add(`${Game.state.sector.x},${Game.state.sector.y}`);
@@ -1028,54 +1034,50 @@ Object.assign(UI, {
                     else if (ek.includes('_')) reached.add(ek.split('_')[0]);
                 }
             }
-            const secW = (Game.MAP_W || 45) * s;
-            const secH = (Game.MAP_H || 45) * s;
-            const minSX = Math.max(0, Math.floor(-ox / secW));
-            const maxSX = Math.min((Game.WORLD_W || 10) - 1, Math.ceil((rect.width - ox) / secW));
-            const minSY = Math.max(0, Math.floor(-oy / secH));
-            const maxSY = Math.min((Game.WORLD_H || 10) - 1, Math.ceil((rect.height - oy) / secH));
+
             ctx.save();
+            // Aktuellen Sektor sanft umrahmen zur schnellen Orientierung
+            if (Game.state.sector) {
+                const csx = ox + Game.state.sector.x * secW;
+                const csy = oy + Game.state.sector.y * secH;
+                ctx.strokeStyle = 'rgba(34, 211, 238, 0.78)';
+                ctx.lineWidth = 2;
+                if (typeof ctx.strokeRect === 'function') ctx.strokeRect(csx + 1, csy + 1, Math.max(4, secW - 2), Math.max(4, secH - 2));
+            }
+
             ctx.font = `bold ${s >= 2 ? 11 : 9}px VT323, monospace`;
             ctx.textAlign = 'left';
             ctx.textBaseline = 'top';
             for (let sy = minSY; sy <= maxSY; sy++) {
                 for (let sx = minSX; sx <= maxSX; sx++) {
-                    if (!reached.has(`${sx},${sy}`)) continue;
-                    const d = WorldGen.getSectorDanger(sx, sy);
                     const cellX = ox + sx * secW + 3;
                     const cellY = oy + sy * secH + 2;
-                    ctx.fillStyle = 'rgba(0, 0, 0, 0.65)';
-                    ctx.fillRect(cellX - 1, cellY - 1, s >= 2 ? 44 : 36, s >= 2 ? 12 : 10);
-                    ctx.fillStyle = d.color || '#39ff14';
-                    ctx.fillText(d.shortLabel, cellX, cellY);
+                    if (reached.has(`${sx},${sy}`) && typeof WorldGen !== 'undefined' && typeof WorldGen.getSectorDanger === 'function') {
+                        const d = WorldGen.getSectorDanger(sx, sy);
+                        ctx.fillStyle = 'rgba(0, 0, 0, 0.68)';
+                        ctx.fillRect(cellX - 1, cellY - 1, s >= 2 ? 40 : 32, s >= 2 ? 12 : 10);
+                        ctx.fillStyle = d.color || '#39ff14';
+                        ctx.fillText(d.shortLabel, cellX, cellY);
+                        if (s >= 1.05) {
+                            ctx.fillStyle = 'rgba(57, 255, 20, 0.42)';
+                            ctx.fillText(`${sx},${sy}`, cellX, oy + (sy + 1) * secH - (s >= 2 ? 12 : 10));
+                        }
+                    } else if (s >= 1.05) {
+                        ctx.fillStyle = 'rgba(57, 255, 20, 0.32)';
+                        ctx.fillText(`${sx},${sy}`, cellX, cellY);
+                    }
                 }
             }
             ctx.restore();
         }
 
-        // 4. Player
+        // 4. Player — unverwechselbarer Cyan-Weiß-Diamant + Fadenkreuz (eindeutig von POIs getrennt)
         const currSX = Game.state.sector.x; const currSY = Game.state.sector.y;
         const pGlobalX = (currSX * Game.MAP_W) + Game.state.player.x;
         const pGlobalY = (currSY * Game.MAP_H) + Game.state.player.y;
         
         const pDrawX = (pGlobalX * s) + ox + (s/2);
         const pDrawY = (pGlobalY * s) + oy + (s/2);
-        
-        const pulse = 10 + Math.sin(Date.now() / 200) * 3;
-        ctx.fillStyle = "rgba(0, 255, 0, 0.3)";
-        ctx.beginPath(); ctx.arc(pDrawX, pDrawY, Math.max(5, pulse * (s/3)), 0, Math.PI*2); ctx.fill();
-        ctx.fillStyle = "#39ff14"; ctx.beginPath(); ctx.arc(pDrawX, pDrawY, Math.max(2, 4 * (s/3)), 0, Math.PI*2); ctx.fill();
-
-        // 4b. Navigation: Ziellinie, gesetztes Ziel und der Marker, der noch
-        //     bestaetigt werden muss. Nach dem Spieler, damit beides ueber der
-        //     Karte liegt und der Marker ueber der Linie.
-        if (typeof Navigation !== 'undefined' && Navigation.zeichnen) {
-            Navigation.zeichnen(ctx, this.mapState, Game.MAP_W || 50);
-        }
-
-        // 5. FIX: DYNAMISCHE POIs (Hauptorte + entdeckte Dungeons) als Taktik-Plaketten zeichnen
-        const activePOIs = this.collectWorldPois().filter(p => p.type !== 'CAMP');
-        const activeNav = (typeof Navigation !== 'undefined' && typeof Navigation.stand === 'function') ? Navigation.stand() : null;
         const drawnLabelBoxes = [];
         const placeLabelBox = (cx, cy, w, h, altY = null) => {
             const overlaps = (bx, by) => drawnLabelBoxes.some(b =>
@@ -1096,6 +1098,67 @@ Object.assign(UI, {
             }
             return null;
         };
+
+        ctx.save();
+        const pScale = Math.max(0.85, Math.min(1.6, s / 2.2));
+        const pRingR = 11 * pScale + Math.sin(Date.now() / 190) * 2.5;
+        ctx.fillStyle = 'rgba(34, 211, 238, 0.22)';
+        ctx.beginPath(); ctx.arc(pDrawX, pDrawY, pRingR + 3, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#22d3ee';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.arc(pDrawX, pDrawY, pRingR, 0, Math.PI * 2); ctx.stroke();
+
+        // Fadenkreuz-Striche am Spieler-Standort
+        const cIn = pRingR - 2;
+        const cOut = pRingR + 5;
+        ctx.beginPath();
+        ctx.moveTo(pDrawX - cOut, pDrawY); ctx.lineTo(pDrawX - cIn, pDrawY);
+        ctx.moveTo(pDrawX + cIn, pDrawY); ctx.lineTo(pDrawX + cOut, pDrawY);
+        ctx.moveTo(pDrawX, pDrawY - cOut); ctx.lineTo(pDrawX, pDrawY - cIn);
+        ctx.moveTo(pDrawX, pDrawY + cIn); ctx.lineTo(pDrawX, pDrawY + cOut);
+        ctx.stroke();
+
+        // Weißer Kern-Diamant
+        const dRad = Math.max(5.5, 6.5 * pScale);
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#083344';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(pDrawX, pDrawY - dRad);
+        ctx.lineTo(pDrawX + dRad, pDrawY);
+        ctx.lineTo(pDrawX, pDrawY + dRad);
+        ctx.lineTo(pDrawX - dRad, pDrawY);
+        ctx.lineTo(pDrawX, pDrawY - dRad);
+        if (typeof ctx.closePath === 'function') ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Immer sichtbares "★ DU"-Schild oberhalb des Spielers
+        const duText = `★ DU [${currSX},${currSY}]`;
+        ctx.font = 'bold 11px VT323, monospace';
+        const duW = (typeof ctx.measureText === 'function' ? ctx.measureText(duText).width : duText.length * 6.2) + 10;
+        const duLy = placeLabelBox(pDrawX, pDrawY - pRingR - 11, duW, 13, pDrawY + pRingR + 11) ?? (pDrawY - pRingR - 11);
+        ctx.fillStyle = 'rgba(4, 24, 34, 0.95)';
+        ctx.fillRect(pDrawX - duW / 2, duLy - 6.5, duW, 13);
+        ctx.strokeStyle = '#22d3ee';
+        ctx.lineWidth = 1.4;
+        if (typeof ctx.strokeRect === 'function') ctx.strokeRect(pDrawX - duW / 2, duLy - 6.5, duW, 13);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#ecfeff';
+        ctx.fillText(duText, pDrawX, duLy + 0.5);
+        ctx.restore();
+
+        // 4b. Navigation: Ziellinie, gesetztes Ziel und der Marker, der noch
+        //     bestaetigt werden muss. Nach dem Spieler, damit beides ueber der
+        //     Karte liegt und der Marker ueber der Linie.
+        if (typeof Navigation !== 'undefined' && Navigation.zeichnen) {
+            Navigation.zeichnen(ctx, this.mapState, Game.MAP_W || 50);
+        }
+
+        // 5. FIX: DYNAMISCHE POIs (Hauptorte + entdeckte Dungeons) als Taktik-Plaketten zeichnen
+        const activePOIs = this.collectWorldPois().filter(p => p.type !== 'CAMP');
+        const activeNav = (typeof Navigation !== 'undefined' && typeof Navigation.stand === 'function') ? Navigation.stand() : null;
 
         // Aktives Navigationsziel zuerst zeichnen, damit sein Label Vorrang hat
         activePOIs.sort((a, b) => {
@@ -1234,11 +1297,12 @@ Object.assign(UI, {
                 ctx.fillStyle = col;
                 ctx.fillText(poi.icon || "?", px, py + 0.5);
 
-                if (s >= 2.0 || istAktivesZiel) {
+                const showPoiLabel = istAktivesZiel || isSettlement || poi.isSectorEvent || s >= 1.65;
+                if (showPoiLabel) {
                     const baseName = String(poi.name || '').toUpperCase();
                     const shortName = istAktivesZiel ? `🎯 ZIEL: ${baseName}` : baseName;
-                    ctx.font = `bold 11px VT323, monospace`;
-                    const tw = (typeof ctx.measureText === 'function' ? ctx.measureText(shortName).width : shortName.length * 6) + 10;
+                    ctx.font = `bold ${s >= 1.8 ? 11 : 10}px VT323, monospace`;
+                    const tw = (typeof ctx.measureText === 'function' ? ctx.measureText(shortName).width : shortName.length * 5.6) + 10;
                     const prefLy = py + badgeR + (istAktivesZiel ? 11 : 8);
                     const altLy = py - badgeR - 9;
                     const ly = istAktivesZiel ? (placeLabelBox(px, prefLy, tw, 12, altLy) ?? prefLy) : placeLabelBox(px, prefLy, tw, 12, altLy);
@@ -1284,7 +1348,7 @@ Object.assign(UI, {
                 ctx.shadowBlur = 5;
                 ctx.fillStyle = "#fde047";
                 ctx.fillText("⛺", cx, cy);
-                if (s >= 1.8 || campIstZiel) {
+                if (s >= 1.1 || campIstZiel) {
                     const campLabel = campIstZiel ? "🎯 ZIEL: LAGER" : "LAGER";
                     ctx.font = `bold ${Math.max(10, 11 * (s / 3))}px VT323, monospace`;
                     const cw = (typeof ctx.measureText === 'function' ? ctx.measureText(campLabel).width : campLabel.length * 6) + 8;
