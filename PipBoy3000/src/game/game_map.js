@@ -877,6 +877,37 @@ const SectorCreatures = {
 };
 if (typeof window !== 'undefined') window.SectorCreatures = SectorCreatures;
 
+// Modul-lokaler Helfer (haelt Object.keys(Game) fuer Coop-Surface-Guards unveraendert):
+// Laedt angrenzende Sektoren sofort synchron vor, sobald der Spieler sich in den
+// letzten 6 Feldern einer Sektorgrenze bewegt („letzten 5 Felder vorladen“).
+const _SECTOR_PRELOAD_MARGIN = 6;
+function _preloadApproachedSectors(game, px, py) {
+    const st = game && game.state;
+    if (!st || (st.dungeonLevel || 0) > 0 || st.inCityHub || !st.sector) return;
+    if (typeof game.ensureNeighborSector !== 'function') return;
+    const mw = game.MAP_W || 50;
+    const mh = game.MAP_H || 50;
+    const sx = Number(st.sector.x);
+    const sy = Number(st.sector.y);
+    if (!Number.isFinite(sx) || !Number.isFinite(sy)) return;
+    const x = Number.isFinite(px) ? px : Number(st.player?.x);
+    const y = Number.isFinite(py) ? py : Number(st.player?.y);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+
+    const nearW = x <= _SECTOR_PRELOAD_MARGIN;
+    const nearE = x >= (mw - 1 - _SECTOR_PRELOAD_MARGIN);
+    const nearN = y <= _SECTOR_PRELOAD_MARGIN;
+    const nearS = y >= (mh - 1 - _SECTOR_PRELOAD_MARGIN);
+    if (nearW) game.ensureNeighborSector(sx - 1, sy);
+    if (nearE) game.ensureNeighborSector(sx + 1, sy);
+    if (nearN) game.ensureNeighborSector(sx, sy - 1);
+    if (nearS) game.ensureNeighborSector(sx, sy + 1);
+    if (nearW && nearN) game.ensureNeighborSector(sx - 1, sy - 1);
+    if (nearE && nearN) game.ensureNeighborSector(sx + 1, sy - 1);
+    if (nearW && nearS) game.ensureNeighborSector(sx - 1, sy + 1);
+    if (nearE && nearS) game.ensureNeighborSector(sx + 1, sy + 1);
+}
+
 Object.assign(Game, {
     reveal: function(px, py, radiusOverride = null) { if (window.CoopWalkActionGuard?.isBlocked()) return;
         if(!this.state) return; 
@@ -1088,35 +1119,48 @@ Object.assign(Game, {
         if(dy===1) this.state.player.rot=Math.PI; if(dy===-1) this.state.player.rot=0;
 
         this.reveal(nx, ny);
+        _preloadApproachedSectors(this, nx, ny);
         if (typeof window !== 'undefined' && window.TerrainSystem && !(this.state.dungeonLevel > 0)) {
             window.TerrainSystem.triggerEventAt(this, nx, ny);
+            if (!this.state || this.state.isGameOver) return;
         }
         if (inDungeon && typeof window !== 'undefined' && window.DungeonMechanisms) {
             window.DungeonMechanisms.activateSwitch(this, nx, ny);
+            if (!this.state || this.state.isGameOver) return;
             window.DungeonMechanisms.stepTurrets(this);
+            if (!this.state || this.state.isGameOver) return;
         }
 
         // Wandernde RAD-Wolken: ziehen und pruefen, ob der Spieler drinsteht
         // (world_air.js). Bewusst hier und nicht im Renderer - sonst haenge
         // die Strahlung an der Bildrate statt an den Zuegen.
         if(typeof this.tickRadWolken === 'function') this.tickRadWolken();
+        if (!this.state || this.state.isGameOver) return;
         if (window.WorldWeather && typeof window.WorldWeather.tickStep === 'function') {
             window.WorldWeather.tickStep(this.state);
+            if (!this.state || this.state.isGameOver) return;
         }
         if (typeof this.tickLivingWorld === 'function') this.tickLivingWorld();
+        if (!this.state || this.state.isGameOver) return;
         if (window.WastelandRadio) {
             window.WastelandRadio.checkCachePickup(this.state);
+            if (!this.state || this.state.isGameOver) return;
             if (window.PipAudio && typeof window.PipAudio.isRadioOn === 'function' && window.PipAudio.isRadioOn()) {
                 window.WastelandRadio.broadcast(this.state, false);
             }
+            if (!this.state || this.state.isGameOver) return;
             window.WastelandRadio.triggerCompanionChatter(this.state, 'walk');
+            if (!this.state || this.state.isGameOver) return;
         }
         if (window.SectorEvents && !(this.state.dungeonLevel > 0)) {
             window.SectorEvents.tick(this.state);
+            if (!this.state || this.state.isGameOver) return;
             if (window.SectorEvents.checkEntry(this.state)) return;
+            if (!this.state || this.state.isGameOver) return;
         }
 
         if(typeof Network!=='undefined') Network.sendHeartbeat();
+        if (!this.state || this.state.isGameOver) return;
 
         if (!(this.state.dungeonLevel > 0) && this.state.camp && this.state.camp.sector &&
             Number(this.state.camp.sector.x) === Number(this.state.sector.x) &&
@@ -1173,6 +1217,7 @@ Object.assign(Game, {
     },
 
     changeSector: function(px, py) { if (window.CoopWalkActionGuard?.isBlocked()) return;
+        if (!this.state || this.state.isGameOver) return;
         let sx=this.state.sector.x, sy=this.state.sector.y; let newPx=px, newPy=py;
         if(py<0){sy--;newPy=this.MAP_H-1;newPx=this.state.player.x;} else if(py>=this.MAP_H){sy++;newPy=0;newPx=this.state.player.x;}
         if(px<0){sx--;newPx=this.MAP_W-1;newPy=this.state.player.y;} else if(px>=this.MAP_W){sx++;newPx=0;newPy=this.state.player.y;}
@@ -1196,10 +1241,11 @@ Object.assign(Game, {
             else if (['#', 't', 'U', 'o', '|', 'F', 'T', '^', 'Y'].includes(entryT)) this.state.currentMap[newPy][newPx] = '.';
         }
         SectorCreatures.clearEntryZone(this.state, newPx, newPy, 4);
-        this.reveal(newPx, newPy); 
+        this.reveal(newPx, newPy, 7); 
         this.saveGame();
         if (window.SectorEvents && !(this.state.dungeonLevel > 0)) {
             window.SectorEvents.checkEntry(this.state);
+            if (!this.state || this.state.isGameOver) return;
         }
         
         if(typeof this.updateQuestProgress === 'function') this.updateQuestProgress('visit', `${sx},${sy}`, 1);
@@ -1439,6 +1485,7 @@ Object.assign(Game, {
 
         if(this.renderStaticMap) this.renderStaticMap(); 
         this.reveal(this.state.player.x, this.state.player.y);
+        _preloadApproachedSectors(this, this.state.player.x, this.state.player.y);
         if (typeof this.preloadAdjacentSectors === 'function') {
             this.preloadAdjacentSectors(sx, sy);
         }

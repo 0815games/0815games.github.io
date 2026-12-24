@@ -873,6 +873,8 @@ const UI = {
 
     logout: async function(msg, skipSave = false) {
         if (this.quarantineGuestLogout()) return false;
+        if (typeof this.cancelSectorAutoWalk === 'function') this.cancelSectorAutoWalk();
+        if (typeof this.stopJoystick === 'function') this.stopJoystick();
         const guard=window.CoopSaveGuard, guardGeneration=guard && guard.generation();
         if (window.CoopSession && typeof window.CoopSession.isActive === 'function' && window.CoopSession.isActive() && !skipSave) {
             await Promise.race([window.CoopSession.leave().catch(() => {}), new Promise(resolve => setTimeout(resolve, 1500))]);

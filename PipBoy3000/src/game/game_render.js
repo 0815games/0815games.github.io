@@ -531,7 +531,7 @@ let _mapZoomCache = null;
 const _playerVisual = {
     mapRef: null, sx: null, sy: null, dl: null,
     fromX: 0, fromY: 0, targetX: 0, targetY: 0,
-    renderX: 0, renderY: 0, startMs: 0, animMs: 105
+    renderX: 0, renderY: 0, startMs: 0, animMs: 195
 };
 
 const _partnerVisual = {
@@ -596,10 +596,35 @@ function _syncPlayerVisual(game, nowMs) {
         _playerVisual.dl === dl;
 
     if (!sameContext) {
+        const prevSx = _playerVisual.sx;
+        const prevSy = _playerVisual.sy;
+        const prevDl = _playerVisual.dl;
         _playerVisual.mapRef = mapRef;
         _playerVisual.sx = sx;
         _playerVisual.sy = sy;
         _playerVisual.dl = dl;
+        const mw = (game && game.MAP_W) || 50;
+        const mh = (game && game.MAP_H) || 50;
+        const dsx = (sx !== null && prevSx !== null) ? (sx - prevSx) : 0;
+        const dsy = (sy !== null && prevSy !== null) ? (sy - prevSy) : 0;
+        const isAdjacentOverworldCross = _animationsEnabled() &&
+            dl === 0 && prevDl === 0 && !game.state.inCityHub &&
+            Math.abs(dsx) + Math.abs(dsy) === 1 &&
+            ((dsx === 1 && tx === 0) || (dsx === -1 && tx === mw - 1) ||
+             (dsy === 1 && ty === 0) || (dsy === -1 && ty === mh - 1));
+        if (isAdjacentOverworldCross) {
+            const startX = tx - dsx;
+            const startY = ty - dsy;
+            _playerVisual.fromX = startX;
+            _playerVisual.fromY = startY;
+            _playerVisual.targetX = tx;
+            _playerVisual.targetY = ty;
+            _playerVisual.renderX = startX;
+            _playerVisual.renderY = startY;
+            _playerVisual.startMs = nowMs;
+            if (typeof window !== 'undefined') window.__pipMapAnimUntil = nowMs + _playerVisual.animMs + 25;
+            return { x: startX, y: startY };
+        }
         _playerVisual.fromX = tx;
         _playerVisual.fromY = ty;
         _playerVisual.targetX = tx;

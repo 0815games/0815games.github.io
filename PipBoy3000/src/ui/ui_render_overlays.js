@@ -1616,6 +1616,8 @@ Object.assign(UI, {
 
     showGameOver: function(cause) {
         if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return;
+        if (typeof this.cancelSectorAutoWalk === 'function') this.cancelSectorAutoWalk();
+        if (typeof this.stopJoystick === 'function') this.stopJoystick();
         const goEl = (this.els && this.els.gameOver) || document.getElementById('game-over-screen');
         if(goEl) {
             goEl.classList.remove('hidden');

@@ -233,10 +233,11 @@ export function applyTerrainDetailShader(material, uniforms = TERRAIN_DETAIL_UNI
                     `#include <color_fragment>
                     float g1 = sin(vTerrainWorldPos.x * 2.7 + vTerrainWorldPos.z * 2.3) * cos(vTerrainWorldPos.x * 1.9 - vTerrainWorldPos.z * 3.1);
                     float g2 = sin(vTerrainWorldPos.x * 7.3 - vTerrainWorldPos.z * 6.7);
+                    float gMacro = sin(vTerrainWorldPos.x * 0.42 - vTerrainWorldPos.z * 0.37) * cos(vTerrainWorldPos.x * 0.28 + vTerrainWorldPos.z * 0.48);
                     float strata = sin(vTerrainWorldPos.y * 14.0 + g1 * 1.6) * 0.5 + 0.5;
                     float slopeMix = smoothstep(0.88, 0.55, abs(vTerrainWorldNorm.y));
-                    diffuseColor.rgb *= (0.93 + (g1 * 0.6 + g2 * 0.4) * 0.085);
-                    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * (0.78 + strata * 0.36), slopeMix * (1.0 - uIsDungeon));`
+                    diffuseColor.rgb *= (0.91 + (g1 * 0.45 + g2 * 0.35 + gMacro * 0.45) * 0.13);
+                    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * (0.76 + strata * 0.40), slopeMix * (1.0 - uIsDungeon));`
                 )
                 .replace(
                     '#include <roughnessmap_fragment>',

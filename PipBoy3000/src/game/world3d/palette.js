@@ -3,13 +3,13 @@ import * as THREE from 'three';
 import { getPbrSurfaceMaps, applyWaterWaveShader, applyFoliageWindShader } from './gfx_pipeline.js';
 
 export const BIOME_PALETTES = {
-    wasteland: { floor: 0x3b4832, floorAlt: 0x45533a, hill: 0x566444, rock: 0x5a574f, tree: 0x365b33, plinth: 0x3b2f26, skyDay: 0x203229, skyDusk: 0x2e231e, skyNight: 0x07100c },
-    desert:    { floor: 0x8f7448, floorAlt: 0x9c8052, hill: 0xaa8d58, rock: 0x7c6244, tree: 0x4c7c3d, plinth: 0x573f28, skyDay: 0x4a3b28, skyDusk: 0x47281e, skyNight: 0x0b0b12 },
-    forest:    { floor: 0x2f532c, floorAlt: 0x396234, hill: 0x4b743f, rock: 0x5a6359, tree: 0x2d7a39, plinth: 0x352b21, skyDay: 0x1b372c, skyDusk: 0x25282c, skyNight: 0x05100c },
-    jungle:    { floor: 0x224b2e, floorAlt: 0x2a5a38, hill: 0x3a6c44, rock: 0x4b574e, tree: 0x1f824b, plinth: 0x28211b, skyDay: 0x15352d, skyDusk: 0x1e252e, skyNight: 0x040d0c },
-    swamp:     { floor: 0x2c4234, floorAlt: 0x334d3c, hill: 0x435b46, rock: 0x4b534d, tree: 0x325e3c, plinth: 0x242823, skyDay: 0x1c2b26, skyDusk: 0x202227, skyNight: 0x050b0a },
-    mountain:  { floor: 0x48504a, floorAlt: 0x525a54, hill: 0x626b62, rock: 0x6f777a, tree: 0x2d683b, plinth: 0x363b3e, skyDay: 0x25323c, skyDusk: 0x2e2733, skyNight: 0x070b12 },
-    city:      { floor: 0x3c4140, floorAlt: 0x474c4b, hill: 0x565c58, rock: 0x5d6166, tree: 0x455838, plinth: 0x2d3033, skyDay: 0x242c2a, skyDusk: 0x2c2224, skyNight: 0x070a0b }
+    wasteland: { floor: 0x455336, floorAlt: 0x56623d, patchLight: 0x6f6847, patchDark: 0x333c29, hill: 0x68724b, rock: 0x6a645a, tree: 0x3d6b38, floraA: 0x6d8c3a, floraB: 0xa18842, accent: 0xeab308, plinth: 0x3b2f26, skyDay: 0x203229, skyDusk: 0x2e231e, skyNight: 0x07100c },
+    desert:    { floor: 0xa3824d, floorAlt: 0xb6935a, patchLight: 0xc9a86b, patchDark: 0x7b5d36, hill: 0xbf9d61, rock: 0x8a6b48, tree: 0x4f8640, floraA: 0x9b8e46, floraB: 0x5c8c42, accent: 0xf59e0b, plinth: 0x573f28, skyDay: 0x4a3b28, skyDusk: 0x47281e, skyNight: 0x0b0b12 },
+    forest:    { floor: 0x315c2d, floorAlt: 0x3f6e37, patchLight: 0x52803e, patchDark: 0x234222, hill: 0x527d43, rock: 0x626b60, tree: 0x2e853c, floraA: 0x459442, floraB: 0x73a942, accent: 0xfde047, plinth: 0x352b21, skyDay: 0x1b372c, skyDusk: 0x25282c, skyNight: 0x05100c },
+    jungle:    { floor: 0x235232, floorAlt: 0x2f663f, patchLight: 0x3d7d4a, patchDark: 0x183924, hill: 0x3f754a, rock: 0x4e5c52, tree: 0x1f8e50, floraA: 0x2da158, floraB: 0x65a30d, accent: 0x22d3ee, plinth: 0x28211b, skyDay: 0x15352d, skyDusk: 0x1e252e, skyNight: 0x040d0c },
+    swamp:     { floor: 0x2e4836, floorAlt: 0x3a5741, patchLight: 0x4b633c, patchDark: 0x1f3025, hill: 0x48624b, rock: 0x505952, tree: 0x366941, floraA: 0x4d7c38, floraB: 0x84cc16, accent: 0xa3e635, plinth: 0x242823, skyDay: 0x1c2b26, skyDusk: 0x202227, skyNight: 0x050b0a },
+    mountain:  { floor: 0x4c5650, floorAlt: 0x5a645d, patchLight: 0x707973, patchDark: 0x3a413d, hill: 0x6b756c, rock: 0x798286, tree: 0x2f703f, floraA: 0x51784f, floraB: 0x88967c, accent: 0xe0f2fe, plinth: 0x363b3e, skyDay: 0x25323c, skyDusk: 0x2e2733, skyNight: 0x070b12 },
+    city:      { floor: 0x404646, floorAlt: 0x4d5352, patchLight: 0x606460, patchDark: 0x2f3334, hill: 0x5c635f, rock: 0x666b70, tree: 0x4b613c, floraA: 0x5f7344, floraB: 0x78716c, accent: 0xf97316, plinth: 0x2d3033, skyDay: 0x242c2a, skyDusk: 0x2c2224, skyNight: 0x070a0b }
 };
 
 export function pseudoRand(x, y) {
@@ -383,6 +383,10 @@ export function createSharedAssets() {
             trunk: new THREE.CylinderGeometry(0.08, 0.11, 0.48, 5),
             deadTrunk: new THREE.CylinderGeometry(0.055, 0.095, 0.72, 5),
             reedBlade: new THREE.ConeGeometry(0.035, 0.34, 4),
+            grassBlade: new THREE.ConeGeometry(0.052, 0.28, 4),
+            floraBud: new THREE.OctahedronGeometry(0.072, 0),
+            groundSlab: new THREE.BoxGeometry(0.46, 0.045, 0.34),
+            fencePost: new THREE.BoxGeometry(0.065, 0.42, 0.065),
             cattailHead: new THREE.CylinderGeometry(0.032, 0.032, 0.12, 5),
             scrapWreck: new THREE.BoxGeometry(0.42, 0.19, 0.26),
             pineLow: new THREE.ConeGeometry(0.38, 0.72, 6),
