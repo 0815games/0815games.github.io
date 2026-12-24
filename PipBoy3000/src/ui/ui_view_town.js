@@ -371,6 +371,40 @@ Object.assign(UI, {
 
         // LOGIK ZUM BEFÜLLEN
         if (tab === 'create') {
+            if (typeof window !== 'undefined' && window.FlashlightSystem && Game && Game.state) {
+                const flSpec = window.FlashlightSystem.getSpec(Game.state);
+                const flNext = window.FlashlightSystem.getNextSpec(Game.state);
+                const flCheck = window.FlashlightSystem.canUpgrade(Game.state, Game);
+                const flCard = document.createElement('div');
+                flCard.id = 'workbench-flashlight-card';
+                flCard.className = 'border-2 border-yellow-500/75 bg-[#090d03] p-3 rounded flex flex-col sm:flex-row sm:items-center justify-between gap-2.5';
+                const reqBadges = flNext && flNext.req
+                    ? Object.entries(flNext.req).map(([rId, need]) => {
+                        const have = (Game.state.inventory || []).filter(it => it && it.id === rId).reduce((s, it) => s + (Number(it.count) || 0), 0);
+                        const label = (Game.items && Game.items[rId] && Game.items[rId].name) || rId;
+                        const ok = have >= need;
+                        return `<span class="px-1.5 py-0.5 text-[11px] font-mono border ${ok ? 'border-green-600 text-[#39ff14] bg-green-950/40' : 'border-red-700 text-red-300 bg-red-950/40'}">${label}: ${have}/${need}</span>`;
+                    }).join(' ')
+                    : '';
+                flCard.innerHTML = `
+                    <div class="min-w-0 flex-1 space-y-1">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="font-bold text-yellow-300 text-base tracking-wider">🔦 PIP-BOY LAMPE · STUFE ${flSpec.level}/4</span>
+                            <span class="text-[11px] font-mono px-1.5 py-0.5 border border-yellow-600/70 bg-black/70 text-yellow-200">${flSpec.name}</span>
+                            <span class="text-[11px] font-mono text-cyan-300">🌙 Nacht &amp; Dungeon: ${Math.round(flSpec.beamDist)} Felder</span>
+                        </div>
+                        <div class="text-xs text-green-300/90 font-mono">${flNext ? `Nächste Stufe (${flNext.level}/4 · <b>${flNext.name}</b>): ${Math.round(flNext.beamDist)} Felder Nacht-/Dungeon-Lichtkegel${flNext.minLvl > 1 ? ` · ab Lvl ${flNext.minLvl}` : ''}` : '✨ Maximalstufe erreicht — voller Nacht- & Dungeon-Lichtkegel!'}</div>
+                        ${reqBadges ? `<div class="flex flex-wrap gap-1 pt-0.5">${reqBadges}</div>` : ''}
+                    </div>
+                    <div class="shrink-0">
+                        ${flNext
+                            ? `<button type="button" id="btn-upgrade-flashlight" ${flCheck.ok ? '' : 'disabled'} onclick="Game.upgradeFlashlight()" class="action-button px-3 py-1.5 text-xs font-bold border-2 ${flCheck.ok ? 'border-yellow-400 text-yellow-200 bg-yellow-950/60 hover:bg-yellow-400 hover:text-black' : 'border-green-900 text-green-700 opacity-60 cursor-not-allowed'}">🔦 AUFRÜSTEN (${flSpec.level}→${flNext.level})</button>`
+                            : `<span class="px-2.5 py-1 text-xs font-mono font-bold border border-[#39ff14] text-[#39ff14] bg-green-950/50">✓ MAX</span>`}
+                    </div>
+                `;
+                listContent.appendChild(flCard);
+            }
+
             const recipes = Game.recipes || [];
             const known = Game.state.knownRecipes || [];
             const activeFilter = UI.craftFilter || 'all';

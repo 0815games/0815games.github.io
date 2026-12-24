@@ -442,6 +442,7 @@ test('das Tutorial startet nach der Permadeath-Warnung, nicht auf einer Uhr', ()
   const {w} = mitTutorial();
   w.eval("Game.state.tutorial = 'fertig';");
   assert.equal(w.eval('UI.tutorialNachWarnung()'), false);
+  w.close();
 });
 
 test('das Modul ist im Buendel registriert', () => {

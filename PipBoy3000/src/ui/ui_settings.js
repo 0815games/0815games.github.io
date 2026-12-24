@@ -25,6 +25,7 @@
         quality3d: 'medium',
         autoQuality3d: true,
         camera3dPreset: 'iso',
+        controls3dMode: 'stick_cam',
         preload3d: 'wifi'
     };
 
@@ -45,6 +46,9 @@
         }
         if (['iso', 'chase', 'top'].includes(raw.camera3dPreset)) {
             out.camera3dPreset = raw.camera3dPreset;
+        }
+        if (['stick_cam', 'autorun_cam', 'tap_cam'].includes(raw.controls3dMode)) {
+            out.controls3dMode = raw.controls3dMode;
         }
         if (['off', 'wifi', 'always'].includes(raw.preload3d)) {
             out.preload3d = raw.preload3d;
@@ -141,6 +145,9 @@
             }
             if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.setCameraPreset === 'function') {
                 window.World3D.setCameraPreset(current.camera3dPreset || 'iso', { fromSettings: true });
+            }
+            if (typeof UI !== 'undefined' && typeof UI.sync3dTouchControls === 'function') {
+                UI.sync3dTouchControls();
             }
         }
     };
@@ -815,6 +822,13 @@ Object.assign(UI, {
                                     <button type="button" data-setting-cam3d="chase" class="action-button pip-setting-btn ${s.camera3dPreset === 'chase' ? 'border-cyan-400 text-cyan-300 bg-cyan-950/50 font-bold' : 'border-cyan-800 text-cyan-500'}">VERFOLGER</button>
                                     <button type="button" data-setting-cam3d="top" class="action-button pip-setting-btn ${s.camera3dPreset === 'top' ? 'border-yellow-400 text-yellow-300 bg-yellow-950/50 font-bold' : 'border-yellow-800 text-yellow-500'}">TAKTIK</button>
                                 </div>
+                                <div class="text-green-600 font-mono text-[11px] pt-1.5 mt-1 border-t border-green-900/50">3D-Handysteuerung (Touch-Variante):</div>
+                                <div class="grid grid-cols-3 gap-1.5 sm:gap-2">
+                                    <button type="button" data-setting-ctrl3d="stick_cam" class="action-button pip-setting-btn ${(s.controls3dMode || 'stick_cam') === 'stick_cam' ? 'border-green-400 text-[#39ff14] bg-green-950/60 font-bold' : 'border-green-800 text-green-500'}">🕹️ STICK + KAMERA</button>
+                                    <button type="button" data-setting-ctrl3d="autorun_cam" class="action-button pip-setting-btn ${s.controls3dMode === 'autorun_cam' ? 'border-cyan-400 text-cyan-300 bg-cyan-950/50 font-bold' : 'border-cyan-800 text-cyan-500'}">🏃 LAUF + KAMERA</button>
+                                    <button type="button" data-setting-ctrl3d="tap_cam" class="action-button pip-setting-btn ${s.controls3dMode === 'tap_cam' ? 'border-yellow-400 text-yellow-300 bg-yellow-950/50 font-bold' : 'border-yellow-800 text-yellow-500'}">👆 TIPP + KAMERA</button>
+                                </div>
+                                <div class="text-[11px] font-mono text-green-400/85">${s.controls3dMode === 'autorun_cam' ? 'Lauf-Knopf halten / Auto-Lauf sperren; Kamera per Wischen drehen.' : (s.controls3dMode === 'tap_cam' ? 'Feld antippen zum Hinlaufen; Wischen dreht die 3D-Kamera.' : 'Touch-Standard: Linker Stick läuft stufenlos, rechts Kamera drehen.')}</div>
                                 <div class="text-green-600 font-mono text-[11px] pt-1.5 mt-1 border-t border-green-900/50">3D-Browser-Cache &amp; Vorladen (für schnelleren, ruckelfreien 3D-Start):</div>
                                 <div class="grid grid-cols-3 gap-1.5 sm:gap-2">
                                     <button type="button" data-setting-preload3d="off" class="action-button pip-setting-btn ${s.preload3d === 'off' ? 'border-yellow-400 text-yellow-300 bg-yellow-950/40 font-bold' : 'border-green-800 text-green-500'}">AUS</button>
@@ -971,6 +985,19 @@ Object.assign(UI, {
                     window.PipSettings.set('camera3dPreset', next);
                     if (window.World3D && typeof window.World3D.setCameraPreset === 'function') {
                         window.World3D.setCameraPreset(next, { fromSettings: true });
+                    }
+                    if (window.PipAudio) window.PipAudio.play('click');
+                    renderBody();
+                };
+            });
+
+            box.querySelectorAll('[data-setting-ctrl3d]').forEach(btn => {
+                btn.onclick = () => {
+                    const raw = btn.getAttribute('data-setting-ctrl3d');
+                    const next = ['stick_cam', 'autorun_cam', 'tap_cam'].includes(raw) ? raw : 'stick_cam';
+                    window.PipSettings.set('controls3dMode', next);
+                    if (typeof UI !== 'undefined' && typeof UI.sync3dTouchControls === 'function') {
+                        UI.sync3dTouchControls();
                     }
                     if (window.PipAudio) window.PipAudio.play('click');
                     renderBody();

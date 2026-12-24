@@ -290,6 +290,18 @@ const UI = {
         if(this.els.btnMenu) this.els.btnMenu.classList.remove('alert-glow-yellow');
     },
 
+    syncInventoryAlert: function() {
+        const hasUnread = Boolean(
+            typeof Game !== 'undefined' && Game.state && (
+                (Game.state.unreadNewItems && typeof Game.state.unreadNewItems === 'object')
+                    ? Object.keys(Game.state.unreadNewItems).length > 0
+                    : (Array.isArray(Game.state.inventory) && Game.state.inventory.some(it => it && it.isNew))
+            )
+        );
+        if (hasUnread) this.triggerInventoryAlert();
+        else this.resetInventoryAlert();
+    },
+
     // Prueft, ob der Spielschirm aktiv ist. Nur dann gibt es oben den Header
     // mit TP/KK/MUN, unter dem sich jedes Burger-Fenster oeffnen muss.
     imSpielSichtbar: function() {
@@ -533,7 +545,9 @@ const UI = {
             if (typeof this.openQuickBugReport === 'function') this.openQuickBugReport('manual');
             else this.openBugModal();
         });
-        if(this.els.btnInv) this.els.btnInv.addEventListener('click', () => this.resetInventoryAlert());
+        if(this.els.btnInv) this.els.btnInv.addEventListener('click', () => {
+            if (typeof this.syncInventoryAlert === 'function') this.syncInventoryAlert();
+        });
         if(this.els.headerCharInfo) this.els.headerCharInfo.addEventListener('click', () => {
             if (typeof this.isCombatActive === 'function' && this.isCombatActive()) {
                 if (typeof this.notifyCombatLocked === 'function') this.notifyCombatLocked();

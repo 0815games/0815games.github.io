@@ -2917,14 +2917,19 @@ Object.assign(Game, {
                         mctx.clip();
                     }
                     mctx.rotate(pRot);
-                    const coneCut = mctx.createRadialGradient(0, 0, 12 * zoom, 0, 0, 315 * zoom);
+                    const flSpec2d = (typeof window !== 'undefined' && window.FlashlightSystem && typeof window.FlashlightSystem.getSpec === 'function')
+                        ? window.FlashlightSystem.getSpec(this.state)
+                        : { twoDRangePx: 315, twoDSpread: Math.PI / 3 };
+                    const coneLenPx = (flSpec2d.twoDRangePx || 315) * zoom;
+                    const coneSpread = flSpec2d.twoDSpread || (Math.PI / 3);
+                    const coneCut = mctx.createRadialGradient(0, 0, 12 * zoom, 0, 0, coneLenPx);
                     coneCut.addColorStop(0, 'rgba(0,0,0,0.96)');
                     coneCut.addColorStop(0.62, 'rgba(0,0,0,0.82)');
                     coneCut.addColorStop(1, 'rgba(0,0,0,0)');
                     mctx.fillStyle = coneCut;
                     mctx.beginPath();
                     mctx.moveTo(0, 0);
-                    mctx.arc(0, 0, 315 * zoom, -Math.PI/2 - Math.PI/3, -Math.PI/2 + Math.PI/3);
+                    mctx.arc(0, 0, coneLenPx, -Math.PI/2 - coneSpread, -Math.PI/2 + coneSpread);
                     mctx.fill();
                     mctx.restore();
                     mctx.globalCompositeOperation = 'source-over';
@@ -2954,17 +2959,23 @@ Object.assign(Game, {
                 ctx.clip();
             }
             ctx.rotate(pRot); 
+            const flSpecBeam = (typeof window !== 'undefined' && window.FlashlightSystem && typeof window.FlashlightSystem.getSpec === 'function')
+                ? window.FlashlightSystem.getSpec(this.state)
+                : { twoDRangePx: 310, twoDSpread: Math.PI / 3 };
+            const wideR = Math.round((flSpecBeam.twoDRangePx || 310) * 0.72) * zoom;
+            const beamR = (flSpecBeam.twoDRangePx || 310) * zoom;
+            const beamSpread = flSpecBeam.twoDSpread || (Math.PI / 3);
             
-            const wideGrad = ctx.createRadialGradient(0, 0, 12 * zoom, 0, 0, 220 * zoom);
+            const wideGrad = ctx.createRadialGradient(0, 0, 12 * zoom, 0, 0, wideR);
             wideGrad.addColorStop(0, `rgba(210, 255, 200, ${darkness * (usedCutoutMask ? 0.14 : 0.25)})`);
             wideGrad.addColorStop(1, 'rgba(210, 255, 200, 0)');
             ctx.fillStyle = wideGrad;
             ctx.beginPath();
             ctx.moveTo(0, 0);
-            ctx.arc(0, 0, 220 * zoom, -Math.PI/2 - Math.PI/3, -Math.PI/2 + Math.PI/3);
+            ctx.arc(0, 0, wideR, -Math.PI/2 - beamSpread, -Math.PI/2 + beamSpread);
             ctx.fill();
 
-            const beamGrad = ctx.createRadialGradient(0, 0, 10 * zoom, 0, 0, 310 * zoom);
+            const beamGrad = ctx.createRadialGradient(0, 0, 10 * zoom, 0, 0, beamR);
             beamGrad.addColorStop(0, `rgba(255, 255, 200, ${darkness * (usedCutoutMask ? 0.26 : 0.62)})`);
             beamGrad.addColorStop(1, 'rgba(255, 255, 200, 0)');
             

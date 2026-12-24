@@ -591,7 +591,72 @@ window.Combat = {
     enemy: null,
     turn: 'player', 
     ended: false,
+    distance: 1,
     logData: [], 
+
+    RANGED_ENEMY_IDS: new Set(['raider', 'gunner', 'superMutant', 'protectron', 'sentryBot', 'bloatfly']),
+    FAST_MELEE_IDS: new Set(['wildDog', 'deathclaw', 'cazador', 'nightstalker', 'gecko']),
+
+    getWeaponRange: function(wpnArg) {
+        const wpn = wpnArg || this.getSafeWeapon();
+        if (!wpn) return 1;
+        const wCls = window.VatsSystem ? window.VatsSystem.getWeaponClass(wpn) : null;
+        const dbItem = (typeof Game !== 'undefined' && Game.items && wpn.id) ? Game.items[wpn.id] : null;
+        const ammoType = wpn.ammoType || (dbItem && dbItem.ammoType) || null;
+        const isRanged = wCls ? Boolean(wCls.isRanged) : Boolean(ammoType && wpn.id !== 'fists' && wpn.id !== 'rifle_butt');
+        if (!isRanged || wpn.id === 'fists' || wpn.id === 'rifle_butt') return 1;
+        const explicit = Number((dbItem && dbItem.range) || wpn.range);
+        if (Number.isFinite(explicit) && explicit >= 2) return Math.min(12, Math.floor(explicit));
+        const id = String(wpn.id || '').toLowerCase();
+        if (id.includes('sniper') || id.includes('gauss') || id.includes('fatman') || id.includes('missile') || id.includes('gatling') || id.includes('minigun')) {
+            return 9;
+        }
+        if (id.includes('rifle') || id.includes('carbine') || id.includes('plasma_caster') || id.includes('unique_reaktor')) {
+            return 7;
+        }
+        return 5;
+    },
+
+    isEnemyRanged: function(enemy) {
+        if (!enemy) return false;
+        if (enemy.isRanged === true) return true;
+        const eId = (window.VatsSystem && typeof window.VatsSystem.resolveEnemyId === 'function')
+            ? window.VatsSystem.resolveEnemyId(enemy)
+            : (enemy.id || '');
+        if (this.RANGED_ENEMY_IDS.has(eId)) return true;
+        if (enemy.isBoss && ['military', 'raider', 'tower'].includes(enemy.bossDungeonType)) return true;
+        return false;
+    },
+
+    canEngageAtRange: function(state, enemyOrPos, tx, ty) {
+        const st = state || (typeof Game !== 'undefined' ? Game.state : null);
+        if (!st || !st.player || st.inCityHub) return { ok: false, reason: 'no_state' };
+        const px = Number(st.player.x);
+        const py = Number(st.player.y);
+        const gx = Number.isInteger(tx) ? tx : Number(enemyOrPos && enemyOrPos.x);
+        const gy = Number.isInteger(ty) ? ty : Number(enemyOrPos && enemyOrPos.y);
+        if (!Number.isInteger(gx) || !Number.isInteger(gy)) return { ok: false, reason: 'no_target' };
+        const dist = Math.max(1, Math.round(Math.hypot(gx - px, gy - py)));
+        const wpn = this.getSafeWeapon();
+        const range = this.getWeaponRange(wpn);
+        if (range <= 1) return { ok: false, reason: 'melee', dist, range };
+        if (dist > range) return { ok: false, reason: 'out_of_range', dist, range };
+        const stats = this.getWeaponStats(wpn);
+        const wId = String((wpn && wpn.id) || '').toLowerCase();
+        let ammoLeft = Infinity;
+        if (stats && stats.ammoType && wId !== 'alien_blaster') {
+            const inv = Array.isArray(st.inventory) ? st.inventory : [];
+            ammoLeft = inv.filter(i => i && i.id === stats.ammoType).reduce((s, i) => s + (Number(i.count) || 0), 0);
+            if (ammoLeft < (stats.ammoCost || 1)) {
+                return { ok: false, reason: 'no_ammo', dist, range, ammoLeft };
+            }
+        }
+        const hasLos = (typeof Game !== 'undefined' && typeof Game.checkLineOfSight === 'function')
+            ? Game.checkLineOfSight(px, py, gx, gy)
+            : true;
+        if (!hasLos) return { ok: false, reason: 'no_los', dist, range, ammoLeft };
+        return { ok: true, dist, range, ammoLeft, weapon: wpn };
+    }, 
     selectedPart: 1, 
     
     bodyParts: window.VatsSystem.DEFAULT_PARTS.map(p => ({ ...p })),
@@ -606,13 +671,14 @@ window.Combat = {
         if (isNaN(Game.state.hp) || Game.state.hp === null) Game.state.hp = Game.state.maxHp || 20;
     },
 
-    start: function(enemyInput) { if (window.CoopWalkActionGuard?.isBlocked()) return;
+    start: function(enemyInput, opts = {}) { if (window.CoopWalkActionGuard?.isBlocked()) return;
         this.repairState(); // Repariert den Spieler VOR dem Kampf
         if (this._enemyTurnTimer) { clearTimeout(this._enemyTurnTimer); this._enemyTurnTimer = null; }
         this._enemyTurnStartedAt = 0;
         if (typeof UI !== 'undefined') {
             UI._isAttacking = false;
             UI._combatLogOpen = Boolean(typeof window !== 'undefined' && window.PipSettings && window.PipSettings.get('combatLog'));
+            UI._vatsInfoOpen = false;
         }
 
         let enemyData = enemyInput;
@@ -640,6 +706,8 @@ window.Combat = {
         Game.state.enemy._aoeEvaded = false;
 
         this.enemy = Game.state.enemy;
+        const reqDist = Number((opts && opts.startDistance) || (enemyData && enemyData.startDistance) || 1);
+        this.distance = Math.max(1, Math.min(12, Math.round(Number.isFinite(reqDist) ? reqDist : 1)));
         this.bodyParts = window.VatsSystem.getBodyParts(this.enemy);
         this.playerElevation = (typeof window !== 'undefined' && window.TerrainSystem)
             ? window.TerrainSystem.getTacticalElevation(Game.state)
@@ -654,6 +722,9 @@ window.Combat = {
         this.selectedPart = Math.min(1, Math.max(0, this.bodyParts.length - 1)); 
         
         this.log(`Kampf gestartet gegen: ${this.enemy.name}`, 'text-yellow-400 blink-red');
+        if (this.distance > 1) {
+            this.log(`🎯 FERNKAMPF-DISTANZ: ${this.distance} Felder (${this.isEnemyRanged(this.enemy) ? 'Feind bewaffnet' : 'Nahkämpfer rückt erst vor'})`, 'text-cyan-300 font-bold');
+        }
         if (this.playerElevation && this.playerElevation.isHighGround) {
             this.log(`▲ ANHÖHE: +${this.playerElevation.vatsRangedHitBonus}% Fernkampf-V.A.T.S. (+${this.playerElevation.vatsMeleeHitBonus}% Nahkampf)`, 'text-yellow-300 text-xs');
         }
@@ -928,12 +999,29 @@ window.Combat = {
         if (this.campTurretBonus) {
             chance += 15;
         }
+        const curDist = Math.max(1, Number(this.distance || 1));
+        if (wCls.isRanged && curDist > 1) {
+            chance += Math.max(-18, Math.min(6, (3 - curDist) * 3));
+        }
         if (typeof window !== 'undefined' && window.CoopSession && typeof window.CoopSession.getTeamSynergy === 'function') {
             const syn = window.CoopSession.getTeamSynergy();
             if (syn && syn.active && syn.hitBonusPct) chance += syn.hitBonusPct;
         }
 
         return Math.max(10, Math.min(95, Math.floor(chance)));
+    },
+
+    advanceDistance: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
+        if (this.ended || !this.enemy || this.enemy.hp <= 0 || this.turn !== 'player') return;
+        const cur = Math.max(1, Number(this.distance || 1));
+        if (cur <= 1) return;
+        this.distance = Math.max(1, cur - 2);
+        this.log(`🏃 Du rückst vor! Distanz: ${this.distance} ${this.distance === 1 ? 'Feld (Nahkampf)' : 'Felder'}`, 'text-cyan-300 font-bold');
+        this.turn = 'enemy';
+        this._enemyTurnStartedAt = Date.now();
+        this.render();
+        if (this._enemyTurnTimer) clearTimeout(this._enemyTurnTimer);
+        this._enemyTurnTimer = setTimeout(() => { this._enemyTurnTimer = null; this.enemyTurn(); }, 550);
     },
 
     playerAttack: function(partIdx) { if (window.CoopWalkActionGuard?.isBlocked()) return;
@@ -949,6 +1037,11 @@ window.Combat = {
         let wpn = this.getSafeWeapon();
         const stats = this.getWeaponStats(wpn);
         const wId = wpn.id.toLowerCase();
+        const wClsCheck = window.VatsSystem ? window.VatsSystem.getWeaponClass(wpn) : { isRanged: Boolean(stats.ammoType) };
+        if (Math.max(1, Number(this.distance || 1)) > 1 && (!wClsCheck.isRanged || wpn.id === 'fists' || wpn.id === 'rifle_butt')) {
+            this.advanceDistance();
+            return;
+        }
 
         if(stats.ammoType && wId !== 'alien_blaster') { 
              const verfuegbar = (Game.state.inventory || []).reduce((sum, item) => sum + (item.id === stats.ammoType ? (Number(item.count) || 0) : 0), 0);
@@ -1388,10 +1481,34 @@ window.Combat = {
                 this.selectedPart = Math.max(0, Math.min(this.selectedPart, this.bodyParts.length - 1));
             }
 
+            const curDist = Math.max(1, Number(this.distance || 1));
+            const enemyIsRanged = this.isEnemyRanged(this.enemy);
+            if (curDist > 1 && !enemyIsRanged) {
+                const eId = (window.VatsSystem && typeof window.VatsSystem.resolveEnemyId === 'function')
+                    ? window.VatsSystem.resolveEnemyId(this.enemy)
+                    : (this.enemy.id || '');
+                const crippledLegs = Array.isArray(debuffs.crippledParts) && (debuffs.crippledParts.includes('legs') || debuffs.crippledParts.includes('wings'));
+                const step = crippledLegs ? 1 : (this.FAST_MELEE_IDS.has(eId) ? 2 : 1);
+                this.distance = Math.max(1, curDist - step);
+                this.log(
+                    this.distance === 1
+                        ? `🐾 ${this.enemy.name} stürmt vor und erreicht Nahkampfreichweite (1 Feld)!`
+                        : `🐾 ${this.enemy.name} rückt ${step} ${step === 1 ? 'Feld' : 'Felder'} vor! Distanz: ${this.distance} Felder.`,
+                    'text-yellow-300 font-bold'
+                );
+                return;
+            }
+            if (curDist > 8 && enemyIsRanged) {
+                this.distance = Math.max(1, curDist - 2);
+                this.log(`🎯 ${this.enemy.name} verkürzt die Distanz auf ${this.distance} Felder!`, 'text-yellow-300');
+                return;
+            }
+
             const agi = Game.getStat('AGI');
+            const distPenalty = (curDist > 2 && enemyIsRanged) ? Math.min(24, (curDist - 2) * 4) : 0;
             const enemyHitChance = activeTelegraph && activeTelegraph.ignoreDodge
                 ? 100
-                : Math.max(15, 85 - (agi * 3) - (debuffs.hitPenalty || 0)); 
+                : Math.max(15, 85 - (agi * 3) - (debuffs.hitPenalty || 0) - distPenalty); 
             
             const roll = Math.random() * 100;
 

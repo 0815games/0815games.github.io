@@ -1106,6 +1106,82 @@ Object.assign(UI, {
         return path.length ? path : null;
     },
 
+    askStartRangedCombat: function(creature, tx, ty, engageInfo, onContinueWalk) {
+        if (typeof document === 'undefined' || !document.body) return false;
+        if (!Game || !Game.state || Game.state.inDialog || Game.state.isGameOver || Game.state.view !== 'map') return false;
+        if (document.getElementById('ranged-combat-prompt')) return false;
+
+        this.cancelSectorAutoWalk();
+        if (typeof this.stopJoystick === 'function') this.stopJoystick();
+        if (typeof this.stop3dTouchControls === 'function') this.stop3dTouchControls();
+
+        const targetName = (creature && creature.name) || 'Ödland-Kreatur';
+        const targetLvl = (creature && creature.level) ? `Lv.${creature.level}` : '';
+        const dist = (engageInfo && engageInfo.dist) || 2;
+        const range = (engageInfo && engageInfo.range) || 5;
+        const wpn = (engageInfo && engageInfo.weapon) || (typeof Combat !== 'undefined' && Combat.getSafeWeapon ? Combat.getSafeWeapon() : null);
+        const wName = (wpn && ((wpn.props && wpn.props.name) || wpn.name)) || 'Fernkampfwaffe';
+        const ammoStr = (engageInfo && Number.isFinite(engageInfo.ammoLeft)) ? ` · Munition: ${engageInfo.ammoLeft}` : '';
+
+        Game.state.inDialog = true;
+        const overlay = document.createElement('div');
+        overlay.id = 'ranged-combat-prompt';
+        overlay.className = 'fixed inset-0 z-[120] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4';
+        overlay.innerHTML = `
+            <div class="w-full max-w-md border-2 border-[#39ff14] bg-[#041204] p-4 rounded shadow-[0_0_28px_rgba(57,255,20,0.3)] space-y-3 font-mono">
+                <div class="flex items-center justify-between border-b border-green-800 pb-2">
+                    <div class="text-yellow-300 font-bold text-base tracking-wider">🎯 ZIEL IN FEUERREICHWEITE</div>
+                    <span class="text-xs px-2 py-0.5 border border-cyan-500 text-cyan-200 bg-cyan-950/60">📏 ${dist} / ${range} FELDER</span>
+                </div>
+                <div class="text-sm text-green-200 leading-relaxed">
+                    <div class="font-bold text-red-300 text-base mb-1">⚠️ ${targetName} ${targetLvl}</div>
+                    <div>Mit <span class="text-[#39ff14] font-bold">${wName}</span>${ammoStr} besteht freie Sichtlinie auf ${dist} ${dist === 1 ? 'Feld' : 'Felder'} Distanz. Kampf jetzt aus der Distanz starten?</div>
+                </div>
+                <div class="flex flex-col sm:flex-row gap-2 pt-1">
+                    <button type="button" id="btn-ranged-prompt-start" class="action-button flex-1 py-2 border-2 border-[#39ff14] bg-green-950/70 text-[#39ff14] hover:bg-[#39ff14] hover:text-black font-bold text-sm">🎯 KAMPF STARTEN</button>
+                    <button type="button" id="btn-ranged-prompt-cancel" class="action-button flex-1 py-2 border border-green-700 text-green-300 hover:border-yellow-400 text-sm">🚶 NÄHER / WEITER</button>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(overlay);
+
+        const close = () => {
+            if (overlay.parentElement) overlay.parentElement.removeChild(overlay);
+            if (Game && Game.state) Game.state.inDialog = false;
+        };
+
+        overlay.querySelector('#btn-ranged-prompt-start').onclick = () => {
+            close();
+            if (!Game || !Game.state) return;
+            const map = Game.state.currentMap;
+            let removedCreature = creature;
+            if (typeof SectorCreatures !== 'undefined' && typeof SectorCreatures.removeAt === 'function') {
+                const rem = SectorCreatures.removeAt(Game.state, tx, ty);
+                if (rem) removedCreature = rem;
+            }
+            if (map && map[ty] && map[ty][tx] === 'M') {
+                const restore = (removedCreature && removedCreature.underTile && removedCreature.underTile !== 'M') ? removedCreature.underTile : '.';
+                map[ty][tx] = restore;
+                if (restore !== '.' && typeof Game.renderStaticMap === 'function') Game.renderStaticMap();
+            }
+            const enemyPayload = removedCreature
+                ? { ...removedCreature, startDistance: dist }
+                : { id: 'raider', name: 'Ödland-Gegner', hp: 30, dmg: 6, xp: 15, startDistance: dist };
+            if (typeof Game.startCombat === 'function') {
+                Game.startCombat(enemyPayload);
+            } else if (typeof Combat !== 'undefined' && typeof Combat.start === 'function') {
+                Combat.start(enemyPayload, { startDistance: dist });
+            }
+        };
+
+        overlay.querySelector('#btn-ranged-prompt-cancel').onclick = () => {
+            if (creature) creature._rangedPromptSuppressed = true;
+            close();
+            if (typeof onContinueWalk === 'function') onContinueWalk();
+        };
+        return true;
+    },
+
     _startSectorAutoWalk: function(tx, ty, opts = {}) {
         if (window.CoopInputGuard && window.CoopInputGuard.isLocked()) return false;
         if (!Game || !Game.state || Game.state.view !== 'map' || Game.state.inDialog || Game.state.isGameOver) return false;
@@ -1202,6 +1278,22 @@ Object.assign(UI, {
             }
         }
 
+        if (!inCityHub && Game.state.currentMap && Game.state.currentMap[goalY] && Game.state.currentMap[goalY][goalX] === 'M' && !opts.forceWalk) {
+            if (typeof Combat !== 'undefined' && typeof Combat.canEngageAtRange === 'function') {
+                const creature = (typeof SectorCreatures !== 'undefined' && typeof SectorCreatures.getAt === 'function')
+                    ? SectorCreatures.getAt(Game.state, goalX, goalY)
+                    : (Array.isArray(Game.state.monsters) ? Game.state.monsters.find(m => m && m.x === goalX && m.y === goalY) : null);
+                const eng = Combat.canEngageAtRange(Game.state, creature || { x: goalX, y: goalY }, goalX, goalY);
+                if (eng && eng.ok && typeof this.askStartRangedCombat === 'function') {
+                    this.cancelSectorAutoWalk();
+                    this.askStartRangedCombat(creature, goalX, goalY, eng, () => {
+                        this._startSectorAutoWalk(goalX, goalY, { ...opts, forceWalk: true });
+                    });
+                    return true;
+                }
+            }
+        }
+
         if (px === goalX && py === goalY && (exitDx !== 0 || exitDy !== 0)) {
             this.cancelSectorAutoWalk();
             const coopWalking = window.CoopSession && typeof window.CoopSession.isWalking === 'function' && window.CoopSession.isWalking();
@@ -1210,7 +1302,9 @@ Object.assign(UI, {
             return true;
         }
 
-        const MAX_WALK_STEPS = 5;
+        const MAX_WALK_STEPS = (opts && Number.isFinite(Number(opts.maxSteps)) && Number(opts.maxSteps) > 0)
+            ? Math.min(30, Math.floor(Number(opts.maxSteps)))
+            : 5;
         const rawPath = this._findSectorPath(px, py, goalX, goalY);
         if (!rawPath || !rawPath.length) return false;
         const path = rawPath.slice(0, MAX_WALK_STEPS);
@@ -1522,6 +1616,211 @@ Object.assign(UI, {
         if(this.els.joyStick) {
             this.els.joyStick.style.display = 'none';
             this.els.joyStick.style.transform = 'translate(0px, 0px)';
+        }
+    },
+
+    get3dControlMode: function() {
+        const mode = (typeof window !== 'undefined' && window.PipSettings && typeof window.PipSettings.get === 'function')
+            ? window.PipSettings.get('controls3dMode')
+            : 'stick_cam';
+        return ['stick_cam', 'autorun_cam', 'tap_cam'].includes(mode) ? mode : 'stick_cam';
+    },
+
+    isTouchDevice: function() {
+        if (this._seenTouchInput) return true;
+        if (typeof window === 'undefined') return false;
+        if ('ontouchstart' in window) return true;
+        if (typeof navigator !== 'undefined' && Number(navigator.maxTouchPoints || 0) > 0) return true;
+        if (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches) return true;
+        return false;
+    },
+
+    stop3dTouchControls: function() {
+        const st = this._touch3dState;
+        if (!st) return;
+        if (st.timer) {
+            clearInterval(st.timer);
+            st.timer = null;
+        }
+        st.stickActive = false;
+        st.stickId = null;
+        st.dir = { x: 0, y: 0 };
+        st.runHeld = false;
+        st.autoRun = false;
+        if (typeof document !== 'undefined') {
+            const knob = document.getElementById('touch-3d-stick-knob');
+            if (knob) knob.style.transform = 'translate(0px, 0px)';
+            const runBtn = document.getElementById('btn-3d-run');
+            if (runBtn) runBtn.classList.remove('active');
+            const autoBtn = document.getElementById('btn-3d-autorun');
+            if (autoBtn) {
+                autoBtn.classList.remove('active');
+                autoBtn.textContent = '🔒 AUTO-LAUF';
+            }
+        }
+    },
+
+    _step3dContinuous: function(dx, dy) {
+        if (window.CoopInputGuard && window.CoopInputGuard.isLocked()) return false;
+        if (!Game || !Game.state || Game.state.isGameOver || Game.state.view !== 'map' || Game.state.inDialog || !Game.state.player) {
+            this.stop3dTouchControls();
+            return false;
+        }
+        if (typeof this.istBlockierendesOverlayOffen === 'function' && this.istBlockierendesOverlayOffen()) {
+            this.stop3dTouchControls();
+            return false;
+        }
+        if (!dx && !dy) return false;
+        this.cancelSectorAutoWalk();
+        const step = this.resolveMapMoveDirection(dx, dy);
+        if (window.CoopSession && typeof window.CoopSession.isWalking === 'function' && window.CoopSession.isWalking()) {
+            window.CoopSession.move(step.dx, step.dy);
+        } else {
+            Game.move(step.dx, step.dy);
+        }
+        return true;
+    },
+
+    init3dTouchControls: function(stageEl) {
+        if (typeof document === 'undefined' || !stageEl) return;
+        let root = document.getElementById('touch-3d-controls');
+        if (!root || root.parentElement !== stageEl) {
+            if (root && root.parentElement) root.parentElement.removeChild(root);
+            root = document.createElement('div');
+            root.id = 'touch-3d-controls';
+            root.className = 'hidden no-joystick';
+            root.innerHTML = `
+                <div id="touch-3d-stick-pad" class="hidden" aria-label="Bewegungs-Stick">
+                    <div id="touch-3d-stick-knob"></div>
+                </div>
+                <div id="touch-3d-run-panel" class="hidden">
+                    <button type="button" id="btn-3d-run" class="touch-3d-action-btn">🏃 LAUFEN</button>
+                    <button type="button" id="btn-3d-autorun" class="touch-3d-action-btn">🔒 AUTO-LAUF</button>
+                </div>
+            `;
+            stageEl.appendChild(root);
+
+            if (!this._touch3dState) {
+                this._touch3dState = { stickActive: false, stickId: null, dir: { x: 0, y: 0 }, runHeld: false, autoRun: false, timer: null };
+            }
+            const st = this._touch3dState;
+            const ensureLoop = () => {
+                if (st.timer) return;
+                st.timer = setInterval(() => {
+                    if (st.stickActive && (st.dir.x !== 0 || st.dir.y !== 0)) {
+                        this._step3dContinuous(st.dir.x, st.dir.y);
+                    } else if (st.runHeld || st.autoRun) {
+                        this._step3dContinuous(0, -1);
+                    } else {
+                        clearInterval(st.timer);
+                        st.timer = null;
+                    }
+                }, 205);
+            };
+
+            const pad = root.querySelector('#touch-3d-stick-pad');
+            const knob = root.querySelector('#touch-3d-stick-knob');
+            const updateStickFromEvent = (clientX, clientY) => {
+                const rect = pad.getBoundingClientRect();
+                const cx = rect.left + rect.width / 2;
+                const cy = rect.top + rect.height / 2;
+                const dx = clientX - cx;
+                const dy = clientY - cy;
+                const dist = Math.hypot(dx, dy);
+                const maxR = 34;
+                const ratio = dist > maxR && dist > 0 ? (maxR / dist) : 1;
+                if (knob) knob.style.transform = `translate(${dx * ratio}px, ${dy * ratio}px)`;
+                if (dist < 14) {
+                    st.dir = { x: 0, y: 0 };
+                } else if (Math.abs(dx) > Math.abs(dy)) {
+                    st.dir = { x: dx > 0 ? 1 : -1, y: 0 };
+                } else {
+                    st.dir = { x: 0, y: dy > 0 ? 1 : -1 };
+                }
+            };
+
+            if (pad) {
+                pad.addEventListener('pointerdown', (e) => {
+                    e.stopPropagation();
+                    e.preventDefault();
+                    this._seenTouchInput = true;
+                    st.stickActive = true;
+                    st.stickId = e.pointerId;
+                    try { pad.setPointerCapture(e.pointerId); } catch (_) {}
+                    updateStickFromEvent(e.clientX, e.clientY);
+                    if (st.dir.x !== 0 || st.dir.y !== 0) this._step3dContinuous(st.dir.x, st.dir.y);
+                    ensureLoop();
+                });
+                pad.addEventListener('pointermove', (e) => {
+                    if (!st.stickActive || e.pointerId !== st.stickId) return;
+                    e.stopPropagation();
+                    e.preventDefault();
+                    updateStickFromEvent(e.clientX, e.clientY);
+                });
+                const endStick = (e) => {
+                    if (!st.stickActive || (e && e.pointerId !== st.stickId)) return;
+                    st.stickActive = false;
+                    st.stickId = null;
+                    st.dir = { x: 0, y: 0 };
+                    if (knob) knob.style.transform = 'translate(0px, 0px)';
+                };
+                pad.addEventListener('pointerup', endStick);
+                pad.addEventListener('pointercancel', endStick);
+            }
+
+            const runBtn = root.querySelector('#btn-3d-run');
+            const autoBtn = root.querySelector('#btn-3d-autorun');
+            if (runBtn) {
+                const startHold = (e) => {
+                    e.stopPropagation();
+                    e.preventDefault();
+                    this._seenTouchInput = true;
+                    st.runHeld = true;
+                    runBtn.classList.add('active');
+                    this._step3dContinuous(0, -1);
+                    ensureLoop();
+                };
+                const endHold = (e) => {
+                    if (e) e.stopPropagation();
+                    st.runHeld = false;
+                    runBtn.classList.remove('active');
+                };
+                runBtn.addEventListener('pointerdown', startHold);
+                runBtn.addEventListener('pointerup', endHold);
+                runBtn.addEventListener('pointercancel', endHold);
+                runBtn.addEventListener('pointerleave', endHold);
+            }
+            if (autoBtn) {
+                autoBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    this._seenTouchInput = true;
+                    st.autoRun = !st.autoRun;
+                    autoBtn.classList.toggle('active', st.autoRun);
+                    autoBtn.textContent = st.autoRun ? '⏹ AUTO-STOP' : '🔒 AUTO-LAUF';
+                    if (st.autoRun) {
+                        this._step3dContinuous(0, -1);
+                        ensureLoop();
+                    }
+                });
+            }
+        }
+        this.sync3dTouchControls();
+    },
+
+    sync3dTouchControls: function() {
+        if (typeof document === 'undefined') return;
+        const root = document.getElementById('touch-3d-controls');
+        if (!root) return;
+        const mode = this.get3dControlMode();
+        const isMap = Boolean(typeof Game !== 'undefined' && Game.state && Game.state.view === 'map' && !Game.state.inDialog && !Game.state.isGameOver);
+        const showOverlay = isMap && this.isTouchDevice() && mode !== 'tap_cam';
+        root.classList.toggle('hidden', !showOverlay);
+        const stickPad = document.getElementById('touch-3d-stick-pad');
+        const runPanel = document.getElementById('touch-3d-run-panel');
+        if (stickPad) stickPad.classList.toggle('hidden', mode !== 'stick_cam');
+        if (runPanel) runPanel.classList.toggle('hidden', mode !== 'autorun_cam');
+        if (mode !== 'stick_cam' && mode !== 'autorun_cam') {
+            this.stop3dTouchControls();
         }
     },
 

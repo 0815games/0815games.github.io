@@ -1,5 +1,135 @@
 // [2026-01-19 12:30:00] game_inv_logic.js - Legendary Loot & Full Item Support
 
+// Taschenlampen-System: Stufe 1 (Start) bis 4, exklusiv an der Werkbank herstellbar/aufrüstbar.
+// Wirkt ausschließlich bei Nacht (Dunkelheit) und in Dungeons (3D-SpotLight, 2D-Lichtkegel & Nachtsicht-Radius).
+window.FlashlightSystem = {
+    LEVELS: [
+        {
+            level: 1,
+            name: 'Pip-Boy Lampe (Standard)',
+            desc: 'Schwache Grundleuchte nach Verlassen der Vault. Reicht bei Nacht und in Dungeons nur wenige Schritte weit.',
+            spotDistance: 9.5,
+            spotAngle: Math.PI / 4.4,
+            coneLengthScale: 0.68,
+            coneWidthScale: 0.78,
+            beamDist: 7.5,
+            beamCos: Math.cos(Math.PI / 4.2),
+            twoDRangePx: 225,
+            twoDSpread: Math.PI / 4.1,
+            nightRevealRadius: 5,
+            minLvl: 1,
+            req: null
+        },
+        {
+            level: 2,
+            name: 'Fokus-Strahler',
+            desc: 'Reflektorlinse verstärkt Reichweite und Ausleuchtung bei Nacht und in Dungeons.',
+            spotDistance: 14.0,
+            spotAngle: Math.PI / 3.6,
+            coneLengthScale: 0.94,
+            coneWidthScale: 0.96,
+            beamDist: 10.5,
+            beamCos: Math.cos(Math.PI / 3.5),
+            twoDRangePx: 300,
+            twoDSpread: Math.PI / 3.3,
+            nightRevealRadius: 7,
+            minLvl: 1,
+            req: { junk_metal: 3, plastic: 2, screws: 1 }
+        },
+        {
+            level: 3,
+            name: 'Halogen-Werfer',
+            desc: 'Breiter Hochleistungs-Lichtkegel enttarnt Gegner im Dunkeln deutlich früher.',
+            spotDistance: 18.5,
+            spotAngle: Math.PI / 3.0,
+            coneLengthScale: 1.24,
+            coneWidthScale: 1.18,
+            beamDist: 14.0,
+            beamCos: Math.cos(Math.PI / 2.9),
+            twoDRangePx: 380,
+            twoDSpread: Math.PI / 2.8,
+            nightRevealRadius: 10,
+            minLvl: 3,
+            req: { copper: 2, circuit: 2, adhesive: 2 }
+        },
+        {
+            level: 4,
+            name: 'Fusions-Flutlicht',
+            desc: 'Maximales Nacht- & Dungeon-Flutlicht mit enormer Reichweite und weitem Streuwinkel.',
+            spotDistance: 24.0,
+            spotAngle: Math.PI / 2.55,
+            coneLengthScale: 1.56,
+            coneWidthScale: 1.40,
+            beamDist: 18.0,
+            beamCos: Math.cos(Math.PI / 2.5),
+            twoDRangePx: 465,
+            twoDSpread: Math.PI / 2.4,
+            nightRevealRadius: 13,
+            minLvl: 6,
+            req: { nuclear_mat: 2, circuit: 2, aluminum: 2 }
+        }
+    ],
+    getLevel: function(state) {
+        const s = state || (typeof Game !== 'undefined' ? Game.state : null);
+        const raw = s ? Number(s.flashlightLevel || 1) : 1;
+        return Math.max(1, Math.min(4, Math.floor(Number.isFinite(raw) ? raw : 1)));
+    },
+    getSpec: function(state) {
+        const lvl = this.getLevel(state);
+        return this.LEVELS[lvl - 1] || this.LEVELS[0];
+    },
+    getNextSpec: function(state) {
+        const lvl = this.getLevel(state);
+        return lvl < this.LEVELS.length ? this.LEVELS[lvl] : null;
+    },
+    canUpgrade: function(state, gameObj) {
+        const s = state || (typeof Game !== 'undefined' ? Game.state : null);
+        const g = gameObj || (typeof Game !== 'undefined' ? Game : null);
+        const next = this.getNextSpec(s);
+        if (!s || !next || !next.req) return { ok: false, reason: 'max', next: null, missing: [] };
+        const playerLvl = Number(s.lvl || 1);
+        const inv = Array.isArray(s.inventory) ? s.inventory : [];
+        const missing = [];
+        for (const [itemId, need] of Object.entries(next.req)) {
+            const have = inv.filter(it => it && it.id === itemId).reduce((acc, it) => acc + (Number(it.count) || 0), 0);
+            if (have < need) {
+                const label = (g && g.items && g.items[itemId] && g.items[itemId].name) || itemId;
+                missing.push({ id: itemId, name: label, have, need });
+            }
+        }
+        if (playerLvl < (next.minLvl || 1)) {
+            return { ok: false, reason: 'level', next, missing, minLvl: next.minLvl || 1 };
+        }
+        return { ok: missing.length === 0, reason: missing.length === 0 ? 'ready' : 'materials', next, missing };
+    },
+    upgrade: function(state, gameObj) {
+        const s = state || (typeof Game !== 'undefined' ? Game.state : null);
+        const g = gameObj || (typeof Game !== 'undefined' ? Game : null);
+        const check = this.canUpgrade(s, g);
+        if (!check.ok || !check.next) {
+            if (typeof UI !== 'undefined' && UI.log) {
+                if (check.reason === 'max') UI.log('🔦 Taschenlampe ist bereits auf Maximalstufe 4/4.', 'text-yellow-300');
+                else if (check.reason === 'level') UI.log(`🔦 Benötigt Charakterstufe ${check.minLvl}!`, 'text-red-400');
+                else if (check.missing && check.missing.length) {
+                    UI.log(`🔦 Material fehlt: ${check.missing.map(m => `${m.name} (${m.have}/${m.need})`).join(', ')}`, 'text-red-400');
+                }
+            }
+            return false;
+        }
+        for (const [itemId, need] of Object.entries(check.next.req)) {
+            if (g && typeof g.removeFromInventory === 'function') {
+                g.removeFromInventory(itemId, need);
+            }
+        }
+        s.flashlightLevel = check.next.level;
+        if (typeof UI !== 'undefined' && UI.log) {
+            UI.log(`🔦 Taschenlampe auf Stufe ${check.next.level}/4 aufgerüstet: ${check.next.name}!`, 'text-[#39ff14] font-bold');
+        }
+        if (g && typeof g.saveGame === 'function') g.saveGame();
+        return true;
+    }
+};
+
 window.WeaponMods = {
     MAX_MODS: 4,
     SLOT_LABELS: {
@@ -908,9 +1038,55 @@ Object.assign(Game, {
         return base;
     },
 
+    upgradeFlashlight: function() {
+        if (window.CoopWalkActionGuard?.isBlocked()) return;
+        if (!this.state || !window.FlashlightSystem) return false;
+        const ok = window.FlashlightSystem.upgrade(this.state, this);
+        if (ok && typeof UI !== 'undefined' && typeof UI.renderCrafting === 'function' && this.state.view === 'crafting') {
+            UI.renderCrafting('create');
+        }
+        return ok;
+    },
+
+    _getItemKnowKey: function(itemOrId, propsArg) {
+        if (!itemOrId) return '';
+        const id = typeof itemOrId === 'string' ? itemOrId : itemOrId.id;
+        if (!id) return '';
+        const props = (typeof itemOrId === 'object' && itemOrId.props) ? itemOrId.props : propsArg;
+        if (props && (props.isLegendary || props.isUnique)) {
+            const label = (typeof itemOrId === 'object' && itemOrId.name) ? itemOrId.name : (props.name || '');
+            return `${id}:${label}`;
+        }
+        return id;
+    },
+
+    _ensureKnownItemsSeeded: function() {
+        if (window.CoopWalkActionGuard?.isBlocked()) return;
+        if (!this.state) return;
+        if (!this.state.unreadNewItems || typeof this.state.unreadNewItems !== 'object') {
+            this.state.unreadNewItems = {};
+        }
+        if (this.state.knownItems && typeof this.state.knownItems === 'object') return;
+        const known = {};
+        for (const it of (this.state.inventory || [])) {
+            if (it && it.id) known[this._getItemKnowKey(it)] = true;
+        }
+        if (this.state.equip && typeof this.state.equip === 'object') {
+            for (const eq of Object.values(this.state.equip)) {
+                if (eq && eq.id) known[this._getItemKnowKey(eq)] = true;
+            }
+        }
+        const stashList = (this.state.camp && Array.isArray(this.state.camp.stash)) ? this.state.camp.stash : (Array.isArray(this.state.stash) ? this.state.stash : []);
+        for (const stItem of stashList) {
+            if (stItem && stItem.id) known[this._getItemKnowKey(stItem)] = true;
+        }
+        this.state.knownItems = known;
+    },
+
     // [MODIFIED] addToInventory supports custom full item objects (for Legendaries)
     addToInventory: function(idOrItem, count=1, customData=null) { if (window.CoopWalkActionGuard?.isBlocked()) return;
         if(!this.state.inventory) this.state.inventory = []; 
+        this._ensureKnownItemsSeeded();
         let itemId, props = null, fullItemObj = null;
 
         // Fall 1: idOrItem ist ein Objekt (alter Code) oder das neue Legendary Object
@@ -937,6 +1113,21 @@ Object.assign(Game, {
             if (hasCamp) return false; 
         }
 
+        const isUniqueOrLegendary = Boolean(fullItemObj && fullItemObj.props && (fullItemObj.props.isLegendary || fullItemObj.props.isUnique));
+        const knowKey = isUniqueOrLegendary
+            ? `${itemId}:${fullItemObj.name || (props && props.name) || ''}`
+            : itemId;
+        const alreadyKnown = Boolean(this.state.knownItems && this.state.knownItems[knowKey]);
+        const alreadyOwned = !isUniqueOrLegendary && (
+            this.state.inventory.some(i => i && i.id === itemId)
+            || (this.state.equip && Object.values(this.state.equip).some(e => e && e.id === itemId))
+        );
+        const brandNewForPlayer = !alreadyKnown && !alreadyOwned;
+        if (brandNewForPlayer && this.state.knownItems) {
+            this.state.knownItems[knowKey] = true;
+            if (this.state.unreadNewItems) this.state.unreadNewItems[knowKey] = true;
+        }
+
         const limit = this.getStackLimit(itemId);
         let remaining = count;
         let added = false;
@@ -951,6 +1142,7 @@ Object.assign(Game, {
                     const space = limit - item.count;
                     const take = Math.min(space, remaining);
                     item.count += take;
+                    if (brandNewForPlayer) isActuallyNew = true;
                     remaining -= take;
                     added = true;
                     if (remaining <= 0) break;
@@ -978,7 +1170,7 @@ Object.assign(Game, {
                     // Sicherstellen, dass ID gesetzt ist
                     newItem.id = itemId;
                 } else {
-                    // Standard Item
+                    // Standard Item (behaelt isNew: true fuer Stapelkompatibilitaet; UI prueft unreadNewItems)
                     newItem = { id: itemId, count: take, isNew: true };
                     if (props) newItem.props = props;
                 }
@@ -986,7 +1178,7 @@ Object.assign(Game, {
                 this.state.inventory.push(newItem);
                 remaining -= take;
                 added = true;
-                isActuallyNew = true; 
+                if (brandNewForPlayer) isActuallyNew = true; 
             }
         }
 
@@ -1237,6 +1429,8 @@ Object.assign(Game, {
             if (takeInv > 0) this.removeFromInventory(reqId, takeInv);
         }
         if (directEquipOut) {
+            if (typeof this._ensureKnownItemsSeeded === 'function') this._ensureKnownItemsSeeded();
+            if (this.state.knownItems) this.state.knownItems[outputId] = true;
             this.state.equip[equippedUpgradeSlot] = { ...outDef, id: outputId, count: 1 };
             if (typeof this.recalcStats === 'function') this.recalcStats();
             if (typeof this.syncAmmo === 'function') this.syncAmmo();

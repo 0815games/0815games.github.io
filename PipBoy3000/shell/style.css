@@ -1206,6 +1206,29 @@ body[data-pip-theme="cyan"] .action-button:focus-visible {
 .header-btn:hover { background-color: var(--pip-green); color: black; }
 
 .alert-glow-yellow, .lvl-ready-glow { animation: pulse-yellow-intense 1.5s infinite !important; border: 2px solid #ffd700 !important; font-weight: bold !important; }
+.new-item-glow {
+    animation: pulse-yellow-intense 1.4s infinite !important;
+    border: 2px solid #fde047 !important;
+    background: linear-gradient(180deg, rgba(250, 204, 21, 0.16), rgba(3, 20, 4, 0.92)) !important;
+    box-shadow: 0 0 14px rgba(250, 204, 21, 0.65), inset 0 0 8px rgba(250, 204, 21, 0.25) !important;
+}
+.new-item-badge {
+    position: absolute;
+    bottom: 2px;
+    right: 2px;
+    z-index: 6;
+    background: #facc15;
+    color: #051105;
+    font-family: monospace;
+    font-size: 9px;
+    line-height: 1;
+    font-weight: 900;
+    letter-spacing: 0.06em;
+    padding: 2px 4px;
+    border-radius: 2px;
+    box-shadow: 0 0 6px rgba(250, 204, 21, 0.9);
+    pointer-events: none;
+}
 .social-alert-glow, #game-header #btn-menu-toggle.social-alert-glow, #main-nav #btn-friends.social-alert-glow {
     animation: pulse-yellow-intense 1.4s infinite !important;
     border: 2px solid #ffd700 !important;
@@ -4031,6 +4054,82 @@ body.reduced-fx .pip-cook-ember {
     .pip-dock-badge {
         font-size: 0.95rem;
     }
+}
+
+/* Schlankes V.A.T.S.-Layout: Detailleisten hinter ⓘ-Toggle */
+[data-vats-root="1"].vats-info-collapsed .vats-info-slot > :not(#vats-boss-telegraph) {
+    display: none !important;
+}
+[data-vats-root="1"].vats-info-collapsed #combat-companion-stance {
+    display: none !important;
+}
+
+/* 3D Touch-Steuerungs-Overlay (Stick + Kamera / Lauf-Knopf / Tap) */
+#touch-3d-controls {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 26;
+}
+#touch-3d-controls.hidden {
+    display: none !important;
+}
+#touch-3d-stick-pad {
+    position: absolute;
+    left: 14px;
+    bottom: 16px;
+    width: 112px;
+    height: 112px;
+    border-radius: 9999px;
+    border: 2px solid rgba(57, 255, 20, 0.52);
+    background: radial-gradient(circle, rgba(57, 255, 20, 0.14) 0%, rgba(2, 14, 4, 0.62) 72%);
+    box-shadow: 0 0 18px rgba(0, 0, 0, 0.72), inset 0 0 12px rgba(57, 255, 20, 0.16);
+    pointer-events: auto;
+    touch-action: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+#touch-3d-stick-knob {
+    width: 46px;
+    height: 46px;
+    border-radius: 9999px;
+    border: 2px solid #39ff14;
+    background: radial-gradient(circle, rgba(57, 255, 20, 0.55) 0%, rgba(4, 30, 8, 0.92) 85%);
+    box-shadow: 0 0 12px rgba(57, 255, 20, 0.55);
+    pointer-events: none;
+    transition: transform 0.04s linear;
+}
+#touch-3d-run-panel {
+    position: absolute;
+    left: 14px;
+    bottom: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    pointer-events: auto;
+    touch-action: none;
+}
+.touch-3d-action-btn {
+    min-width: 112px;
+    padding: 10px 14px;
+    border: 2px solid rgba(57, 255, 20, 0.75);
+    border-radius: 6px;
+    background: rgba(2, 16, 4, 0.86);
+    color: #86efac;
+    font-family: monospace;
+    font-weight: 800;
+    font-size: 13px;
+    letter-spacing: 0.05em;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.68);
+    user-select: none;
+    -webkit-user-select: none;
+}
+.touch-3d-action-btn.active {
+    border-color: #facc15;
+    color: #fef08a;
+    background: rgba(66, 32, 6, 0.88);
+    box-shadow: 0 0 14px rgba(250, 204, 21, 0.55);
 }
 
 

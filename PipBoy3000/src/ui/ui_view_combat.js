@@ -485,6 +485,29 @@ Object.assign(UI, {
         this.renderVatsTargets(root, enemy);
         this.updateVatsStatusBars(enemy);
         this.syncCombatLogVisibility();
+        this.syncVatsInfoDrawer();
+    },
+
+    syncVatsInfoDrawer: function() {
+        if (typeof document === 'undefined' || !document) return;
+        const root = document.querySelector('[data-vats-root="1"]');
+        const btn = document.getElementById('btn-vats-info-toggle');
+        const isOpen = Boolean(this._vatsInfoOpen);
+        if (root) {
+            root.classList.toggle('vats-info-collapsed', !isOpen);
+        }
+        if (btn) {
+            btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+            btn.textContent = isOpen ? 'ⓘ WENIGER' : 'ⓘ';
+            btn.classList.toggle('border-[#39ff14]', isOpen);
+            btn.classList.toggle('text-[#39ff14]', isOpen);
+            btn.classList.toggle('bg-green-950/75', isOpen);
+        }
+    },
+
+    toggleVatsInfo: function(force) {
+        this._vatsInfoOpen = (typeof force === 'boolean') ? force : !Boolean(this._vatsInfoOpen);
+        this.syncVatsInfoDrawer();
     },
 
     syncCombatLogVisibility: function() {
@@ -518,6 +541,32 @@ Object.assign(UI, {
         if (typeof document === 'undefined' || !document) return;
         if (typeof Game === 'undefined' || !Game.state || Game.state.isGameOver) return;
         const modsBar = document.getElementById('vats-weapon-mods-bar');
+        if (typeof this.syncVatsInfoDrawer === 'function') this.syncVatsInfoDrawer();
+        const compactSummary = document.getElementById('vats-compact-summary');
+        const advBtn = document.getElementById('btn-vats-advance');
+        const curDist = (typeof Combat !== 'undefined') ? Math.max(1, Number(Combat.distance || 1)) : 1;
+        if (advBtn) {
+            const turnLocked = typeof Combat !== 'undefined' && (Combat.ended || Combat.turn !== 'player');
+            advBtn.classList.toggle('hidden', curDist <= 1);
+            advBtn.disabled = Boolean(turnLocked);
+        }
+        if (compactSummary && typeof Combat !== 'undefined' && Combat.getSafeWeapon) {
+            const wpn = Combat.getSafeWeapon() || { id: 'fists', name: 'Fäuste', baseDmg: 2 };
+            const wName = (wpn.props && wpn.props.name) || wpn.name || wpn.id;
+            const wStats = typeof Combat.getWeaponStats === 'function' ? Combat.getWeaponStats(wpn) : null;
+            let ammoTxt = '';
+            if (wStats && wStats.ammoType && String(wpn.id || '').toLowerCase() !== 'alien_blaster') {
+                const inv = Array.isArray(Game?.state?.inventory) ? Game.state.inventory : [];
+                const ammoLeft = inv.filter(i => i && i.id === wStats.ammoType).reduce((s, i) => s + (Number(i.count) || 0), 0);
+                ammoTxt = `<span class="px-1.5 py-0.5 border ${ammoLeft <= (wStats.ammoCost || 1) * 2 ? 'border-red-500 text-red-200' : 'border-green-700 text-green-200'} bg-black/80 rounded-sm">🔸 ${ammoLeft}</span>`;
+            } else if (String(wpn.id || '').toLowerCase() === 'alien_blaster') {
+                ammoTxt = `<span class="px-1.5 py-0.5 border border-cyan-500/80 text-cyan-200 bg-black/80 rounded-sm">∞</span>`;
+            }
+            const distTag = curDist > 1
+                ? `<span class="px-1.5 py-0.5 border border-cyan-400/80 text-cyan-200 bg-cyan-950/60 font-bold rounded-sm">📏 ${curDist} FELDER</span>`
+                : `<span class="px-1.5 py-0.5 border border-green-700 text-green-300 bg-black/80 rounded-sm">⚔️ NAH (1)</span>`;
+            compactSummary.innerHTML = `<span class="font-bold text-[#39ff14] truncate max-w-[130px] sm:max-w-[200px]">${wName}</span>${ammoTxt}${distTag}`;
+        }
         if (modsBar && typeof Combat !== 'undefined' && Combat.getSafeWeapon) {
             const wpn = Combat.getSafeWeapon() || { id: 'fists', name: 'Fäuste', baseDmg: 2 };
             const wName = (wpn.props && wpn.props.name) || wpn.name || wpn.id;
@@ -871,9 +920,14 @@ Object.assign(UI, {
             </div>
             ${formulaBits ? `<div class="text-[11px] sm:text-xs font-mono text-green-300/90 mt-0.5 truncate">${formulaBits}</div>` : ''}
             <div class="text-xs sm:text-sm font-mono text-green-300 mt-0.5 min-h-[1.25rem] truncate">${part.tag ? part.tag : '\u00a0'}</div>
-            <button type="button" ${turnLocked ? 'disabled' : ''} onclick="UI.triggerVatsAttack(${selIdx}, ${chance})" class="vats-fire-btn mt-1.5 sm:mt-2 w-full py-1.5 px-3 border-2 ${turnLocked ? 'border-green-900 text-green-700 opacity-55 cursor-not-allowed' : 'border-[#39ff14] bg-green-950/65 text-[#39ff14] hover:bg-[#39ff14] hover:text-black'} font-bold text-base sm:text-lg tracking-wider uppercase transition-colors rounded-sm whitespace-nowrap truncate">
-                🎯 FEUERN: ${this._shortPartLabel(part)} (${chance}% · ${dmgEstTxt})
-            </button>
+            ${(() => {
+                const curDist = Math.max(1, Number(Combat.distance || 1));
+                const wCls = window.VatsSystem ? window.VatsSystem.getWeaponClass(wpn) : { isRanged: true };
+                if (curDist > 1 && (!wCls.isRanged || wpn.id === 'fists' || wpn.id === 'rifle_butt')) {
+                    return `<button type="button" ${turnLocked ? 'disabled' : ''} onclick="Combat.advanceDistance()" class="vats-fire-btn mt-1.5 sm:mt-2 w-full py-1.5 px-3 border-2 ${turnLocked ? 'border-green-900 text-green-700 opacity-55 cursor-not-allowed' : 'border-cyan-400 bg-cyan-950/70 text-cyan-200 hover:bg-cyan-400 hover:text-black'} font-bold text-base sm:text-lg tracking-wider uppercase transition-colors rounded-sm whitespace-nowrap truncate">🏃 VORRÜCKEN (${curDist} → ${Math.max(1, curDist - 2)} FELDER)</button>`;
+                }
+                return `<button type="button" ${turnLocked ? 'disabled' : ''} onclick="UI.triggerVatsAttack(${selIdx}, ${chance})" class="vats-fire-btn mt-1.5 sm:mt-2 w-full py-1.5 px-3 border-2 ${turnLocked ? 'border-green-900 text-green-700 opacity-55 cursor-not-allowed' : 'border-[#39ff14] bg-green-950/65 text-[#39ff14] hover:bg-[#39ff14] hover:text-black'} font-bold text-base sm:text-lg tracking-wider uppercase transition-colors rounded-sm whitespace-nowrap truncate">🎯 FEUERN: ${this._shortPartLabel(part)} (${chance}% · ${dmgEstTxt})</button>`;
+            })()}
         `;
     },
 
