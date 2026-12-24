@@ -1,71 +1,163 @@
 {
   "bugs": [
     {
-      "id": "4401a3df-19d0-8103-aa6f-f9c99c96db9a",
+      "id": "4401a3df-19d0-8163-a1f3-decee4de359f",
       "databaseId": "42f1a3df-19d0-81a9-9ea4-c06db58c8916",
-      "title": "[v15.61 · map] Übergang von Sektor zu Sektor immer noch schlecht. Also ich will keinen so harten Übergang haben. Können wir nicht den…",
+      "title": "[v15.61 · map] Das dann ein Tier ist? WTF hahaha",
       "status": "Offen",
-      "url": "https://app.notion.com/p/v15-61-map-bergang-von-Sektor-zu-Sektor-immer-noch-schlecht-Also-ich-will-keinen-so-harten-ber-4401a3df19d08103aa6ff9c99c96db9a",
-      "createdTime": "2026-12-24T09:18:00.000Z",
-      "lastEditedTime": "2026-12-24T09:18:00.000Z",
+      "url": "https://app.notion.com/p/v15-61-map-Das-dann-ein-Tier-ist-WTF-hahaha-4401a3df19d08163a1f3decee4de359f",
+      "createdTime": "2026-12-24T12:29:00.000Z",
+      "lastEditedTime": "2026-12-24T12:29:00.000Z",
       "files": [
         {
-          "path": "screenshots/4401a3df-19d0-8103-aa6f-f9c99c96db9a/01-bug-2026-12-24t09-18-00.png",
+          "path": "screenshots/4401a3df-19d0-8163-a1f3-decee4de359f/01-bug-2026-12-24t12-29-51.png",
           "source": "property",
-          "sha256": "c595062fee19a783",
-          "bytes": 205531
+          "sha256": "22dc4c83b46028b0",
+          "bytes": 352629
         },
         {
-          "path": "screenshots/4401a3df-19d0-8103-aa6f-f9c99c96db9a/02-block-4401a3df-19d0-8192-81af-f2bb31dca089.png",
+          "path": "screenshots/4401a3df-19d0-8163-a1f3-decee4de359f/02-block-4401a3df-19d0-81cb-a269-e27c04173e73.png",
           "source": "block",
-          "sha256": "c595062fee19a783",
-          "bytes": 205531
+          "sha256": "22dc4c83b46028b0",
+          "bytes": 352629
         }
       ]
     },
     {
-      "id": "4401a3df-19d0-8189-ae14-f2730468434e",
+      "id": "4401a3df-19d0-81f5-af02-d60fc3ae0ed6",
       "databaseId": "42f1a3df-19d0-81a9-9ea4-c06db58c8916",
-      "title": "[v15.61 · map] Was für ne langweilige karte optisch…",
+      "title": "[v15.61 · map] Man wird von Gegnern verfolgt, was da die Logik?",
       "status": "Offen",
-      "url": "https://app.notion.com/p/v15-61-map-Was-f-r-ne-langweilige-karte-optisch-4401a3df19d08189ae14f2730468434e",
-      "createdTime": "2026-12-24T09:19:00.000Z",
-      "lastEditedTime": "2026-12-24T09:19:00.000Z",
+      "url": "https://app.notion.com/p/v15-61-map-Man-wird-von-Gegnern-verfolgt-was-da-die-Logik-4401a3df19d081f5af02d60fc3ae0ed6",
+      "createdTime": "2026-12-24T12:29:00.000Z",
+      "lastEditedTime": "2026-12-24T12:29:00.000Z",
       "files": [
         {
-          "path": "screenshots/4401a3df-19d0-8189-ae14-f2730468434e/01-bug-2026-12-24t09-18-59.png",
+          "path": "screenshots/4401a3df-19d0-81f5-af02-d60fc3ae0ed6/01-bug-2026-12-24t12-29-11.png",
           "source": "property",
-          "sha256": "4db28ecac5f76406",
-          "bytes": 316753
+          "sha256": "b1214c1a821630ec",
+          "bytes": 300186
         },
         {
-          "path": "screenshots/4401a3df-19d0-8189-ae14-f2730468434e/02-block-4401a3df-19d0-81c8-9f22-ca892eb1a6df.png",
+          "path": "screenshots/4401a3df-19d0-81f5-af02-d60fc3ae0ed6/02-block-4401a3df-19d0-81db-b290-d64fd5532ebe.png",
           "source": "block",
-          "sha256": "4db28ecac5f76406",
-          "bytes": 316753
+          "sha256": "b1214c1a821630ec",
+          "bytes": 300186
         }
       ]
     },
     {
-      "id": "4401a3df-19d0-81d9-a552-fc9a1a58b165",
+      "id": "4401a3df-19d0-81fd-a8f1-c165d3dbfb2a",
       "databaseId": "42f1a3df-19d0-81a9-9ea4-c06db58c8916",
-      "title": "[v15.61 · crash] Fehler nach sterben im hardcore Modus",
+      "title": "[v15.61 · map] Ein Haus?!",
       "status": "Offen",
-      "url": "https://app.notion.com/p/v15-61-crash-Fehler-nach-sterben-im-hardcore-Modus-4401a3df19d081d9a552fc9a1a58b165",
-      "createdTime": "2026-12-24T09:20:00.000Z",
-      "lastEditedTime": "2026-12-24T09:20:00.000Z",
+      "url": "https://app.notion.com/p/v15-61-map-Ein-Haus-4401a3df19d081fda8f1c165d3dbfb2a",
+      "createdTime": "2026-12-24T12:29:00.000Z",
+      "lastEditedTime": "2026-12-24T12:29:00.000Z",
       "files": [
         {
-          "path": "screenshots/4401a3df-19d0-81d9-a552-fc9a1a58b165/01-bug-2026-12-24t09-20-20.png",
+          "path": "screenshots/4401a3df-19d0-81fd-a8f1-c165d3dbfb2a/01-bug-2026-12-24t12-29-38.png",
           "source": "property",
-          "sha256": "3442b3e363145386",
-          "bytes": 183526
+          "sha256": "63ae80c40b667e71",
+          "bytes": 309864
         },
         {
-          "path": "screenshots/4401a3df-19d0-81d9-a552-fc9a1a58b165/02-block-4401a3df-19d0-81c2-8c62-d21fff739bde.png",
+          "path": "screenshots/4401a3df-19d0-81fd-a8f1-c165d3dbfb2a/02-block-4401a3df-19d0-81f4-a680-fb5c99de6105.png",
           "source": "block",
-          "sha256": "3442b3e363145386",
-          "bytes": 183526
+          "sha256": "63ae80c40b667e71",
+          "bytes": 309864
+        }
+      ]
+    },
+    {
+      "id": "4401a3df-19d0-81bc-a07a-f480453366ea",
+      "databaseId": "42f1a3df-19d0-81a9-9ea4-c06db58c8916",
+      "title": "[v15.61 · map] Einzig und allein klickt to Move in der 3-D Welt ist komplett Banane. Lass uns da noch irgendwie entweder ein Bereich…",
+      "status": "Offen",
+      "url": "https://app.notion.com/p/v15-61-map-Einzig-und-allein-klickt-to-Move-in-der-3-D-Welt-ist-komplett-Banane-Lass-uns-da-noch-4401a3df19d081bca07af480453366ea",
+      "createdTime": "2026-12-24T12:30:00.000Z",
+      "lastEditedTime": "2026-12-24T12:30:00.000Z",
+      "files": [
+        {
+          "path": "screenshots/4401a3df-19d0-81bc-a07a-f480453366ea/01-bug-2026-12-24t12-30-42.png",
+          "source": "property",
+          "sha256": "da1f6e17f1ca7092",
+          "bytes": 434109
+        },
+        {
+          "path": "screenshots/4401a3df-19d0-81bc-a07a-f480453366ea/02-block-4401a3df-19d0-8159-bd46-ec0a3b51c3c4.png",
+          "source": "block",
+          "sha256": "da1f6e17f1ca7092",
+          "bytes": 434109
+        }
+      ]
+    },
+    {
+      "id": "4401a3df-19d0-810a-a386-f95ca8682a42",
+      "databaseId": "42f1a3df-19d0-81a9-9ea4-c06db58c8916",
+      "title": "[v15.61 · combat] Der ganze Kampf Bilt wirkt völlig überzogen von Informationen. Das ist viel zu viel. Man sollte sich entscheiden…",
+      "status": "Offen",
+      "url": "https://app.notion.com/p/v15-61-combat-Der-ganze-Kampf-Bilt-wirkt-v-llig-berzogen-von-Informationen-Das-ist-viel-zu-viel-4401a3df19d0810aa386f95ca8682a42",
+      "createdTime": "2026-12-24T12:37:00.000Z",
+      "lastEditedTime": "2026-12-24T12:37:00.000Z",
+      "files": [
+        {
+          "path": "screenshots/4401a3df-19d0-810a-a386-f95ca8682a42/01-bug-2026-12-24t12-37-41.png",
+          "source": "property",
+          "sha256": "3215de7f56e78070",
+          "bytes": 321727
+        },
+        {
+          "path": "screenshots/4401a3df-19d0-810a-a386-f95ca8682a42/02-block-4401a3df-19d0-81bb-9b6b-cbb65a9cf31b.png",
+          "source": "block",
+          "sha256": "3215de7f56e78070",
+          "bytes": 321727
+        }
+      ]
+    },
+    {
+      "id": "4401a3df-19d0-81fb-ad10-f9da42b0b3fd",
+      "databaseId": "42f1a3df-19d0-81a9-9ea4-c06db58c8916",
+      "title": "[v15.61 · inventory] Inventar hat aufgeleuchtet. Ich sehe aber nicht was neu ist. Es leuchtet keines der items dementsprechend, sondern nur…",
+      "status": "Offen",
+      "url": "https://app.notion.com/p/v15-61-inventory-Inventar-hat-aufgeleuchtet-Ich-sehe-aber-nicht-was-neu-ist-Es-leuchtet-keines--4401a3df19d081fbad10f9da42b0b3fd",
+      "createdTime": "2026-12-24T12:38:00.000Z",
+      "lastEditedTime": "2026-12-24T12:38:00.000Z",
+      "files": [
+        {
+          "path": "screenshots/4401a3df-19d0-81fb-ad10-f9da42b0b3fd/01-bug-2026-12-24t12-38-28.png",
+          "source": "property",
+          "sha256": "791047f012da0fef",
+          "bytes": 173812
+        },
+        {
+          "path": "screenshots/4401a3df-19d0-81fb-ad10-f9da42b0b3fd/02-block-4401a3df-19d0-81ba-82d6-faaf726475e5.png",
+          "source": "block",
+          "sha256": "791047f012da0fef",
+          "bytes": 173812
+        }
+      ]
+    },
+    {
+      "id": "4401a3df-19d0-81ba-96d5-db09e41db970",
+      "databaseId": "42f1a3df-19d0-81a9-9ea4-c06db58c8916",
+      "title": "[v15.61 · map] Neue Idee für Spielmechanik und zwar soll der Lichtkegel sich über die Zeit vergrößern. Wenn man aus der Wort kommt…",
+      "status": "Offen",
+      "url": "https://app.notion.com/p/v15-61-map-Neue-Idee-f-r-Spielmechanik-und-zwar-soll-der-Lichtkegel-sich-ber-die-Zeit-vergr-ern-4401a3df19d081ba96d5db09e41db970",
+      "createdTime": "2026-12-24T12:39:00.000Z",
+      "lastEditedTime": "2026-12-24T12:39:00.000Z",
+      "files": [
+        {
+          "path": "screenshots/4401a3df-19d0-81ba-96d5-db09e41db970/01-bug-2026-12-24t12-39-39.png",
+          "source": "property",
+          "sha256": "7da8e972582a2668",
+          "bytes": 352705
+        },
+        {
+          "path": "screenshots/4401a3df-19d0-81ba-96d5-db09e41db970/02-block-4401a3df-19d0-818a-9232-eb3e9875b39e.png",
+          "source": "block",
+          "sha256": "7da8e972582a2668",
+          "bytes": 352705
         }
       ]
     }
