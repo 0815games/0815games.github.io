@@ -1,3 +1,73 @@
 {
-  "bugs": []
+  "bugs": [
+    {
+      "id": "4401a3df-19d0-8103-aa6f-f9c99c96db9a",
+      "databaseId": "42f1a3df-19d0-81a9-9ea4-c06db58c8916",
+      "title": "[v15.61 · map] Übergang von Sektor zu Sektor immer noch schlecht. Also ich will keinen so harten Übergang haben. Können wir nicht den…",
+      "status": "Offen",
+      "url": "https://app.notion.com/p/v15-61-map-bergang-von-Sektor-zu-Sektor-immer-noch-schlecht-Also-ich-will-keinen-so-harten-ber-4401a3df19d08103aa6ff9c99c96db9a",
+      "createdTime": "2026-12-24T09:18:00.000Z",
+      "lastEditedTime": "2026-12-24T09:18:00.000Z",
+      "files": [
+        {
+          "path": "screenshots/4401a3df-19d0-8103-aa6f-f9c99c96db9a/01-bug-2026-12-24t09-18-00.png",
+          "source": "property",
+          "sha256": "c595062fee19a783",
+          "bytes": 205531
+        },
+        {
+          "path": "screenshots/4401a3df-19d0-8103-aa6f-f9c99c96db9a/02-block-4401a3df-19d0-8192-81af-f2bb31dca089.png",
+          "source": "block",
+          "sha256": "c595062fee19a783",
+          "bytes": 205531
+        }
+      ]
+    },
+    {
+      "id": "4401a3df-19d0-8189-ae14-f2730468434e",
+      "databaseId": "42f1a3df-19d0-81a9-9ea4-c06db58c8916",
+      "title": "[v15.61 · map] Was für ne langweilige karte optisch…",
+      "status": "Offen",
+      "url": "https://app.notion.com/p/v15-61-map-Was-f-r-ne-langweilige-karte-optisch-4401a3df19d08189ae14f2730468434e",
+      "createdTime": "2026-12-24T09:19:00.000Z",
+      "lastEditedTime": "2026-12-24T09:19:00.000Z",
+      "files": [
+        {
+          "path": "screenshots/4401a3df-19d0-8189-ae14-f2730468434e/01-bug-2026-12-24t09-18-59.png",
+          "source": "property",
+          "sha256": "4db28ecac5f76406",
+          "bytes": 316753
+        },
+        {
+          "path": "screenshots/4401a3df-19d0-8189-ae14-f2730468434e/02-block-4401a3df-19d0-81c8-9f22-ca892eb1a6df.png",
+          "source": "block",
+          "sha256": "4db28ecac5f76406",
+          "bytes": 316753
+        }
+      ]
+    },
+    {
+      "id": "4401a3df-19d0-81d9-a552-fc9a1a58b165",
+      "databaseId": "42f1a3df-19d0-81a9-9ea4-c06db58c8916",
+      "title": "[v15.61 · crash] Fehler nach sterben im hardcore Modus",
+      "status": "Offen",
+      "url": "https://app.notion.com/p/v15-61-crash-Fehler-nach-sterben-im-hardcore-Modus-4401a3df19d081d9a552fc9a1a58b165",
+      "createdTime": "2026-12-24T09:20:00.000Z",
+      "lastEditedTime": "2026-12-24T09:20:00.000Z",
+      "files": [
+        {
+          "path": "screenshots/4401a3df-19d0-81d9-a552-fc9a1a58b165/01-bug-2026-12-24t09-20-20.png",
+          "source": "property",
+          "sha256": "3442b3e363145386",
+          "bytes": 183526
+        },
+        {
+          "path": "screenshots/4401a3df-19d0-81d9-a552-fc9a1a58b165/02-block-4401a3df-19d0-81c2-8c62-d21fff739bde.png",
+          "source": "block",
+          "sha256": "3442b3e363145386",
+          "bytes": 183526
+        }
+      ]
+    }
+  ]
 }
