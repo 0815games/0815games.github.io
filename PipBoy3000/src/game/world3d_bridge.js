@@ -1049,6 +1049,9 @@
         unmountVats: function() {
             if (typeof window !== 'undefined' && window.World3DEngine && typeof window.World3DEngine.unmountVats === 'function') {
                 window.World3DEngine.unmountVats();
+            } else if (typeof document !== 'undefined') {
+                const img = document.getElementById('enemy-img');
+                if (img) img.classList.remove('opacity-0');
             }
         },
 

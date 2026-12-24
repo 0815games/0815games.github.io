@@ -467,10 +467,17 @@ Object.assign(UI, {
         window.addEventListener('keyup', (e) => {
             if (['w', 'W', 'a', 'A', 's', 'S', 'd', 'D', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
                 this._keyWalkStreak = 0;
+                const normKey = String(e.key || '').toLowerCase();
+                if (this._heldMoveKey && this._heldMoveKey === normKey) {
+                    this.stopKeyHoldWalk();
+                }
             }
              if (Game.state?.view === 'lockpicking') {
                 if ([' ', 'ArrowUp', 'w', 'Enter'].includes(e.key)) MiniGames.lockpicking.releaseLock();
             }
+        });
+        window.addEventListener('blur', () => {
+            this.stopKeyHoldWalk();
         });
     },
 
@@ -665,19 +672,31 @@ Object.assign(UI, {
             else if (['a', 'A', 'ArrowLeft'].includes(e.key)) moveDir = [-1, 0];
             else if (['d', 'D', 'ArrowRight'].includes(e.key)) moveDir = [1, 0];
 
-            if (moveDir) {
-                const nowMs = Date.now();
-                if (e.repeat) {
-                    if ((this._keyWalkStreak || 0) >= 5) return;
-                    if ((nowMs - (this._lastKeyWalkAt || 0)) < 240) return;
-                    this._keyWalkStreak = (this._keyWalkStreak || 0) + 1;
-                } else {
-                    this._keyWalkStreak = 1;
+            if (moveDir && !e.metaKey && !e.ctrlKey && !e.altKey) {
+                const normKey = String(e.key || '').toLowerCase();
+                if (e.repeat && this._keyHoldTimer && this._heldMoveKey === normKey) {
+                    return;
                 }
+                const nowMs = Date.now();
+                if (e.repeat && (nowMs - (this._lastKeyWalkAt || 0)) < 175) return;
                 this._lastKeyWalkAt = nowMs;
                 this.cancelSectorAutoWalk();
+                const prevSec = Game.state.sector ? `${Game.state.sector.x},${Game.state.sector.y}` : '';
+                const prevDl = Game.state.dungeonLevel || 0;
                 const step = this.resolveMapMoveDirection(moveDir[0], moveDir[1]);
                 moveFn(step.dx, step.dy);
+                const stillSameMap = Boolean(
+                    Game && Game.state && Game.state.view === 'map' && !Game.state.inDialog && !Game.state.isGameOver &&
+                    (Game.state.sector ? `${Game.state.sector.x},${Game.state.sector.y}` : '') === prevSec &&
+                    (Game.state.dungeonLevel || 0) === prevDl
+                );
+                if (!stillSameMap) {
+                    this.stopKeyHoldWalk();
+                    return;
+                }
+                if (!e.repeat || this._heldMoveKey !== normKey || !this._keyHoldTimer) {
+                    this.startKeyHoldWalk(normKey, moveDir);
+                }
                 return;
             } else if ((e.key === 'e' || e.key === 'E' || e.key === 'Enter') && !Game.state.inDialog && window.TownHub && window.TownHub.isActive(Game.state)) {
                 if (window.TownHub.interactNearby(Game)) {
@@ -768,11 +787,61 @@ Object.assign(UI, {
         btn.textContent = `${z.toFixed(1)}×`;
     },
 
+    stopKeyHoldWalk: function() {
+        if (this._keyHoldTimer) {
+            clearInterval(this._keyHoldTimer);
+            this._keyHoldTimer = null;
+        }
+        this._heldMoveKey = null;
+        this._heldMoveDir = null;
+        this._keyWalkStreak = 0;
+    },
+
+    startKeyHoldWalk: function(normKey, moveDir) {
+        this.stopKeyHoldWalk();
+        if (!normKey || !Array.isArray(moveDir)) return;
+        this._heldMoveKey = normKey;
+        this._heldMoveDir = [moveDir[0], moveDir[1]];
+        const tick = () => {
+            if (!this._heldMoveKey || !this._heldMoveDir) { this.stopKeyHoldWalk(); return; }
+            if (window.CoopInputGuard && window.CoopInputGuard.isLocked()) { this.stopKeyHoldWalk(); return; }
+            if (typeof Game === 'undefined' || !Game || !Game.state || Game.state.view !== 'map' || Game.state.inDialog || Game.state.isGameOver || !Game.state.player) {
+                this.stopKeyHoldWalk();
+                return;
+            }
+            if (typeof this.istBlockierendesOverlayOffen === 'function' && this.istBlockierendesOverlayOffen()) {
+                this.stopKeyHoldWalk();
+                return;
+            }
+            if (typeof document !== 'undefined' && document.hidden) {
+                this.stopKeyHoldWalk();
+                return;
+            }
+            const prevSec = Game.state.sector ? `${Game.state.sector.x},${Game.state.sector.y}` : '';
+            const prevDl = Game.state.dungeonLevel || 0;
+            const coopWalking = window.CoopSession && typeof window.CoopSession.isWalking === 'function' && window.CoopSession.isWalking();
+            const step = this.resolveMapMoveDirection(this._heldMoveDir[0], this._heldMoveDir[1]);
+            this._lastKeyWalkAt = Date.now();
+            if (coopWalking) window.CoopSession.move(step.dx, step.dy);
+            else Game.move(step.dx, step.dy);
+            if (!Game || !Game.state || Game.state.view !== 'map' || Game.state.inDialog || Game.state.isGameOver ||
+                (Game.state.sector ? `${Game.state.sector.x},${Game.state.sector.y}` : '') !== prevSec ||
+                (Game.state.dungeonLevel || 0) !== prevDl) {
+                this.stopKeyHoldWalk();
+            }
+        };
+        this._keyHoldTimer = setInterval(tick, 195);
+        if (this._keyHoldTimer && typeof this._keyHoldTimer.unref === 'function') {
+            this._keyHoldTimer.unref();
+        }
+    },
+
     cancelSectorAutoWalk: function() {
         if (this._autoWalkTimer) {
             clearInterval(this._autoWalkTimer);
             this._autoWalkTimer = null;
         }
+        this.stopKeyHoldWalk();
         if (typeof window !== 'undefined') {
             window.__pipMapPath = null;
         }
@@ -1193,7 +1262,7 @@ Object.assign(UI, {
 
         stepOnce();
         if (typeof window !== 'undefined' && Array.isArray(window.__pipMapPath) && window.__pipMapPath.length > 0) {
-            this._autoWalkTimer = setInterval(stepOnce, 250);
+            this._autoWalkTimer = setInterval(stepOnce, 195);
         }
         return true;
     },

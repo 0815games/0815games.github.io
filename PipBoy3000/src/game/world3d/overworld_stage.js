@@ -357,24 +357,17 @@ class OverworldStageMethods {
         scene.add(flashVolCone);
         this.flashVolCone = flashVolCone;
 
-        // Atmosphärische God-Ray-Lichtschächte (Wald-/Dschungel-Sonnenstrahlen bzw. Dungeon-Reaktor-Schächte)
+        // Atmosphärische God-Ray-Lichtschächte (nur als Gruppen-Hook ohne störende wandernde Spieler-Kegel)
         const lightShaftGroup = new THREE.Group();
         const shaftMat = new THREE.MeshBasicMaterial({
             color: 0xfef08a,
             transparent: true,
-            opacity: 0.055,
+            opacity: 0.0,
             blending: THREE.AdditiveBlending,
             side: THREE.DoubleSide,
             depthWrite: false
         });
         lightShaftGroup.userData.shaftMat = shaftMat;
-        const shaftOffsets = [[-5.2, -3.5], [4.8, -4.2], [-2.4, 4.6], [5.8, 3.4], [0.5, -6.5]];
-        for (const [sx, sz] of shaftOffsets) {
-            const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 1.05, 11.5, 10, 1, true), shaftMat);
-            shaft.position.set(sx, 5.2, sz);
-            shaft.rotation.set(0.18, 0, -0.26);
-            lightShaftGroup.add(shaft);
-        }
         lightShaftGroup.visible = false;
         scene.add(lightShaftGroup);
         this.lightShaftGroup = lightShaftGroup;
@@ -383,9 +376,13 @@ class OverworldStageMethods {
         scene.add(campLight);
 
         const staticGroup = new THREE.Group();
+        const fogGroup = new THREE.Group();
+        const neighborGroup = new THREE.Group();
         const dynamicGroup = new THREE.Group();
         const fxGroup = new THREE.Group();
         scene.add(staticGroup);
+        scene.add(fogGroup);
+        scene.add(neighborGroup);
         scene.add(dynamicGroup);
         scene.add(fxGroup);
 
@@ -545,6 +542,8 @@ class OverworldStageMethods {
         this.flashTarget = flashTarget;
         this.campLight = campLight;
         this.staticGroup = staticGroup;
+        this.fogGroup = fogGroup;
+        this.neighborGroup = neighborGroup;
         this.dynamicGroup = dynamicGroup;
         this.fxGroup = fxGroup;
         this.hoverRing = hoverRing;
@@ -563,6 +562,8 @@ class OverworldStageMethods {
         this.radarCanvas = radarCvs;
         this.radarCtx = radarCvs.getContext('2d');
         this.lastStaticSig = '';
+        this.lastNeighborSig = '';
+        this._fogRevealState = null;
         this.lastDynamicSig = '';
         this.lastPlayerPos = { x: null, y: null };
         this._lastSectorCtx = null;
@@ -632,6 +633,8 @@ class OverworldStageMethods {
         this.scene = null;
         this.camera = null;
         this.staticGroup = null;
+        this.fogGroup = null;
+        this.neighborGroup = null;
         this.floorMesh = null;
         this.hillMesh = null;
         this.rockLowMesh = null;
@@ -669,6 +672,7 @@ class OverworldStageMethods {
         this.localLightPool = [];
         this.entityCache.waterGlints = null;
         this.entityCache.streetLamps = [];
+        this.entityCache.streetLampCones = null;
         this.entityCache.weatherPts = null;
         this.entityCache.weatherKind = '';
         this.entityCache.ambientBugs = [];
@@ -678,6 +682,8 @@ class OverworldStageMethods {
         this.radarCanvas = null;
         this.radarCtx = null;
         this.lastStaticSig = '';
+        this.lastNeighborSig = '';
+        this._fogRevealState = null;
         this.lastDynamicSig = '';
         this._lastSectorCtx = null;
         if (!destroyAll && typeof document !== 'undefined') {
@@ -1020,14 +1026,11 @@ class OverworldStageMethods {
         if (this.perfMonitor) this.perfMonitor.disposedObjects += disposed;
     }
 
-    // Bug-Fix 2: Echter Map-Hash + Erkundungs-Tail in Signatur gegen veraltetes Terrain
+    // Bug-Fix 2: Echter Map-Hash in Signatur (Erkundungs-Nebel & Nachbarrand laufen getrennt ohne Rebuild)
     _computeStaticSignature(game) {
         const st = game.state;
         const sec = st.sector ? `${st.sector.x},${st.sector.y}` : '0,0';
         const inCityHub = st.inCityHub ? String(st.inCityHub) : '';
-        const expKey = inCityHub ? `city:${inCityHub}` : ((st.dungeonLevel > 0) ? `d:${st.dungeonLevel}` : `s:${sec}`);
-        const expStr = (st.explored && st.explored[expKey]) ? String(st.explored[expKey]) : '';
-        const expSig = `${expStr.length}:${expStr.slice(-16)}`;
         const evs = (!inCityHub && typeof window !== 'undefined' && window.TerrainSystem && !(st.dungeonLevel > 0))
             ? window.TerrainSystem.getSectorEvents(st).map(e => `${e.type}:${e.x},${e.y}:${e.triggered ? 1 : 0}`).join('|')
             : '';
@@ -1049,21 +1052,31 @@ class OverworldStageMethods {
         const cityUpgSig = inCityHub && typeof window !== 'undefined' && window.CityReputation
             ? `|cupg:${window.CityReputation.getUpgradeLevel(st, inCityHub)}`
             : '';
+        const mapHash = hashMapStrings(st.currentMap);
+        return `${inCityHub}${cityUpgSig}|${sec}|${st.dungeonLevel || 0}|${st.dungeonType || ''}|${st.currentBiome || ''}|${mapHash}|${evs}|${doorSig}|${mechSig}|${worldEvSig}`;
+    }
+
+    _computeNeighborSignature(game) {
+        const st = game && game.state;
+        if (!st || !st.sector || st.inCityHub || (st.dungeonLevel || 0) > 0) return '';
+        const sec = `${st.sector.x},${st.sector.y}`;
         const mw = game.MAP_W || 50;
         const mh = game.MAP_H || 50;
-        const nearEdgeSig = (!inCityHub && !(st.dungeonLevel > 0) && st.player)
+        const nearEdgeSig = st.player
             ? `${st.player.x <= 6 ? 'W' : ''}${st.player.x >= mw - 7 ? 'E' : ''}${st.player.y <= 6 ? 'N' : ''}${st.player.y >= mh - 7 ? 'S' : ''}`
             : '';
         const mapHash = hashMapStrings(st.currentMap);
-        return `${inCityHub}${cityUpgSig}|${sec}|${nearEdgeSig}|${st.dungeonLevel || 0}|${st.dungeonType || ''}|${st.currentBiome || ''}|${expSig}|${mapHash}|${evs}|${doorSig}|${mechSig}|${worldEvSig}`;
+        return `${sec}|${nearEdgeSig}|${st.currentBiome || ''}|${mapHash}`;
     }
 
     _buildStaticTerrain(game) {
         this._clearGroup(this.staticGroup);
+        if (this.fogGroup) this._clearGroup(this.fogGroup);
         this.entityCache.towerLights = [];
         this.entityCache.animatedWaterBase = [];
         this.entityCache.waterGlints = null;
         this.entityCache.streetLamps = [];
+        this.entityCache.streetLampCones = null;
         this.entityCache.ambientBugs = [];
         this.entityCache.cityRings = [];
         this.entityCache.cityRadars = [];
@@ -1076,6 +1089,7 @@ class OverworldStageMethods {
         this.rockLowMesh = null;
         this.rockHighMesh = null;
         this.waterMesh = null;
+        this._fogRevealState = null;
 
         const st = game.state;
         const map = st.currentMap;
@@ -1088,13 +1102,9 @@ class OverworldStageMethods {
         const inCityHub = Boolean(st.inCityHub);
 
         const isOverworldSeamless = !isDungeon && !inCityHub && Boolean(st.sector);
-        const pxCur = Number(st.player?.x);
-        const pyCur = Number(st.player?.y);
-        const hasNearEdge = isOverworldSeamless && Number.isFinite(pxCur) && Number.isFinite(pyCur) &&
-            (pxCur <= 6 || pxCur >= mw - 7 || pyCur <= 6 || pyCur >= mh - 7);
-        // Schwebender Diorama-Sockel (in der Oberwelt breiter & tiefer unter dem vorgeladenen Nachbarrand)
+        // Schwebender Diorama-Sockel (in der Oberwelt dauerhaft breit für nahtlose Nachbarränder ohne Edge-Rebuild)
         const plinthTop = new THREE.Mesh(
-            new THREE.BoxGeometry(isOverworldSeamless ? (mw + (hasNearEdge ? 29.2 : 9.2)) : (mw + 1.2), 0.9, isOverworldSeamless ? (mh + (hasNearEdge ? 29.2 : 9.2)) : (mh + 1.2)),
+            new THREE.BoxGeometry(isOverworldSeamless ? (mw + 29.2) : (mw + 1.2), 0.9, isOverworldSeamless ? (mh + 29.2) : (mh + 1.2)),
             new THREE.MeshStandardMaterial({ color: dungeonTheme ? dungeonTheme.plinthTop : pal.plinth, roughness: 0.92, flatShading: true })
         );
         plinthTop.position.set(0, isOverworldSeamless ? -1.55 : -0.95, 0);
@@ -1187,21 +1197,34 @@ class OverworldStageMethods {
             : null;
         if (tsRef && typeof tsRef.buildHeightGrid === 'function') tsRef.buildHeightGrid(st);
 
+        const knownMask = new Uint8Array(mw * mh);
+        const edgeMask = new Uint8Array(mw * mh);
+        for (let y = 0; y < mh; y++) {
+            const row = map[y];
+            if (!row) continue;
+            for (let x = 0; x < mw; x++) {
+                if (isTileKnown(st, x, y, mw, mh, expGrid)) knownMask[y * mw + x] = 1;
+            }
+        }
+        for (let y = 0; y < mh; y++) {
+            for (let x = 0; x < mw; x++) {
+                const idx = y * mw + x;
+                if (!knownMask[idx]) {
+                    const edge = (x > 0 && knownMask[idx - 1])
+                        || (x + 1 < mw && knownMask[idx + 1])
+                        || (y > 0 && knownMask[idx - mw])
+                        || (y + 1 < mh && knownMask[idx + mw]);
+                    if (edge) edgeMask[idx] = 1;
+                }
+            }
+        }
+
         for (let y = 0; y < mh; y++) {
             const row = map[y];
             if (!row) continue;
             for (let x = 0; x < mw; x++) {
                 const wx = x - mw / 2 + 0.5;
                 const wz = y - mh / 2 + 0.5;
-                const known = isTileKnown(st, x, y, mw, mh, expGrid);
-                if (!known) {
-                    const edge = isTileKnown(st, x - 1, y, mw, mh, expGrid)
-                        || isTileKnown(st, x + 1, y, mw, mh, expGrid)
-                        || isTileKnown(st, x, y - 1, mw, mh, expGrid)
-                        || isTileKnown(st, x, y + 1, mw, mh, expGrid);
-                    fogPos.push({ x: wx, z: wz, edge });
-                    continue;
-                }
                 const ch = row[x];
                 const hInfo = tsRef
                     ? tsRef.getTileHeightSummary(st, x, y)
@@ -1212,17 +1235,17 @@ class OverworldStageMethods {
                 terrainCells.push({ x, y, wx, wz, ch, hInfo, nearWater, nearRoad });
 
                 if (ch === '~' || ch === 'b' || ch === 'p') {
-                    waterPos.push({ x: wx, z: wz, isDeep: ch === '~', y: Math.max(-0.08, tileY + 0.16) });
+                    waterPos.push({ x: wx, z: wz, tx: x, ty: y, isDeep: ch === '~', y: Math.max(-0.08, tileY + 0.16) });
                     if (ch === 'b') {
                         poiList.push({ ch: 'b', x: wx, z: wz, y: Math.max(0, tileY + 0.08), tx: x, ty: y });
                     }
                     if (pseudoRand(x * 11, y * 13) > 0.90 && bugSpots.length < 22) {
-                        bugSpots.push({ x: wx, y: 0.25, z: wz, flyer: true });
+                        bugSpots.push({ x: wx, y: 0.25, z: wz, tx: x, ty: y, flyer: true });
                     }
                     continue;
                 }
                 if (ch === '+') {
-                    waterPos.push({ x: wx, z: wz, isDeep: true, y: Math.max(-0.10, tileY - 0.08) });
+                    waterPos.push({ x: wx, z: wz, tx: x, ty: y, isDeep: true, y: Math.max(-0.10, tileY - 0.08) });
                     const ewBridge = (map[y]?.[x - 1] === '+' || map[y]?.[x + 1] === '+' || map[y]?.[x - 1] === '=' || map[y]?.[x + 1] === '=');
                     bridgePos.push({ x: wx, z: wz, y: Math.max(0.02, tileY + 0.04), tx: x, ty: y, ew: ewBridge });
                     continue;
@@ -1264,7 +1287,7 @@ class OverworldStageMethods {
                     } else if (rD < 0.12 && biome !== 'city' && !isDungeon) {
                         bushPos.push({ x: wx + (pseudoRand(x, y) - 0.5) * 0.48, z: wz + (rD - 0.05) * 4, y: tileY + 0.11, tx: x, ty: y });
                     } else if (((nearWater && rD > 0.74 && rD < 0.80) || (rD > 0.48 && rD < 0.505)) && bugSpots.length < 22) {
-                        bugSpots.push({ x: wx, y: tileY + 0.10, z: wz, flyer: nearWater || biome === 'swamp' || biome === 'jungle' });
+                        bugSpots.push({ x: wx, y: tileY + 0.10, z: wz, tx: x, ty: y, flyer: nearWater || biome === 'swamp' || biome === 'jungle' });
                     }
 
                     if (!isDungeon && !inCityHub) {
@@ -1346,18 +1369,37 @@ class OverworldStageMethods {
 
         const dummy = new THREE.Object3D();
         const colorHelper = new THREE.Color();
+        const zeroMat = new THREE.Matrix4().makeScale(0, 0, 0);
+        const fogInstancedMeshes = [];
 
         const buildInstances = (items, geo, mat, setupFn, castShadow = false, receiveShadow = true) => {
             if (!items.length) return null;
             const mesh = new THREE.InstancedMesh(geo, mat, items.length);
             mesh.castShadow = castShadow;
             mesh.receiveShadow = receiveShadow;
+            const matrices = new Float32Array(items.length * 16);
+            const tileBuckets = new Map();
             for (let i = 0; i < items.length; i++) {
-                setupFn(items[i], dummy, colorHelper, i);
+                const it = items[i];
+                setupFn(it, dummy, colorHelper, i);
                 dummy.updateMatrix();
-                mesh.setMatrixAt(i, dummy.matrix);
+                const el = dummy.matrix.elements;
+                if (el) matrices.set(el, i * 16);
+                const tx = Number.isFinite(it.tx) ? it.tx : Math.max(0, Math.min(mw - 1, Math.round(it.x + mw / 2 - 0.5)));
+                const ty = Number.isFinite(it.ty) ? it.ty : Math.max(0, Math.min(mh - 1, Math.round(it.z + mh / 2 - 0.5)));
+                const tIdx = ty * mw + tx;
+                let bucket = tileBuckets.get(tIdx);
+                if (!bucket) {
+                    bucket = [];
+                    tileBuckets.set(tIdx, bucket);
+                }
+                bucket.push(i);
+                mesh.setMatrixAt(i, knownMask[tIdx] ? dummy.matrix : zeroMat);
             }
+            mesh.userData.fogMatrices = matrices;
+            mesh.userData.fogTileBuckets = tileBuckets;
             mesh.instanceMatrix.needsUpdate = true;
+            fogInstancedMeshes.push(mesh);
             this.staticGroup.add(mesh);
             return mesh;
         };
@@ -1474,8 +1516,17 @@ class OverworldStageMethods {
                 }
             };
 
+            const tileFloorSlots = new Map();
             for (const c of terrainCells) {
                 const { wx, wz, hInfo, x, y, hex } = c;
+                const cellPtr = ptr;
+                tileFloorSlots.set(y * mw + x, {
+                    ptr: cellPtr,
+                    h00: hInfo.h00,
+                    h01: hInfo.h01,
+                    h11: hInfo.h11,
+                    h10: hInfo.h10
+                });
                 if (dungeonTheme) {
                     colorHelper.setHex(hex);
                     const xL = wx - 0.5, xR = wx + 0.5;
@@ -1505,36 +1556,94 @@ class OverworldStageMethods {
             terrainGeo.setAttribute('color', new THREE.BufferAttribute(colArr, 3));
             terrainGeo.setAttribute('uv', new THREE.BufferAttribute(uvArr, 2));
             if (typeof terrainGeo.computeVertexNormals === 'function') terrainGeo.computeVertexNormals();
-            const pbrMaps = getPbrSurfaceMaps();
-            const floorMat = new THREE.MeshStandardMaterial({
-                color: 0xffffff,
-                vertexColors: true,
-                bumpMap: isDungeon ? pbrMaps.masonryBump : pbrMaps.soilBump,
-                bumpScale: isDungeon ? 0.035 : 0.045,
-                roughness: isDungeon ? 0.84 : 0.94,
-                flatShading: true
-            });
-            applyTerrainDetailShader(floorMat);
+            for (const [tIdx, slot] of tileFloorSlots) {
+                if (!knownMask[tIdx]) {
+                    const p = slot.ptr;
+                    posArr[p + 1] = -0.55;
+                    posArr[p + 4] = -0.55;
+                    posArr[p + 7] = -0.55;
+                    posArr[p + 10] = -0.55;
+                    posArr[p + 13] = -0.55;
+                    posArr[p + 16] = -0.55;
+                }
+            }
+            const floorMatKey = isDungeon ? 'floorMatDungeon' : 'floorMatOverworld';
+            let floorMat = this._sharedMat ? this._sharedMat[floorMatKey] : null;
+            if (!floorMat) {
+                const pbrMaps = getPbrSurfaceMaps();
+                floorMat = new THREE.MeshStandardMaterial({
+                    color: 0xffffff,
+                    vertexColors: true,
+                    bumpMap: isDungeon ? pbrMaps.masonryBump : pbrMaps.soilBump,
+                    bumpScale: isDungeon ? 0.035 : 0.045,
+                    roughness: isDungeon ? 0.84 : 0.94,
+                    flatShading: true
+                });
+                applyTerrainDetailShader(floorMat);
+                if (this._sharedMat) this._sharedMat[floorMatKey] = floorMat;
+            }
             if (this._sharedMat?.road) applyTerrainDetailShader(this._sharedMat.road);
             const floorMesh = new THREE.Mesh(terrainGeo, floorMat);
             floorMesh.receiveShadow = true;
             floorMesh.castShadow = false;
+            floorMesh.userData.tileFloorSlots = tileFloorSlots;
             this.floorMesh = floorMesh;
             this.hillMesh = floorMesh;
             this.staticGroup.add(floorMesh);
         }
 
-        // 3. Abgestufter Erkundungs-Nebel (weiche Randkante statt harter Blöcke)
-        buildInstances(fogPos, this._sharedGeo.box1, this._sharedMat.fogTile, (it, d) => {
-            d.position.set(it.x, it.edge ? -0.39 : -0.32, it.z);
-            d.scale.set(1, it.edge ? 0.16 : 0.36, 1);
-            d.rotation.set(0, 0, 0);
-        }, false, false);
+        // 3. Abgestufter Erkundungs-Nebel (separates InstancedMesh mit Inkrementell-Update ohne Terrain-Rebuild)
+        const fogTotal = mw * mh;
+        const fogMesh = new THREE.InstancedMesh(this._sharedGeo.box1, this._sharedMat.fogTile, fogTotal);
+        fogMesh.castShadow = false;
+        fogMesh.receiveShadow = false;
+        const fogArr = fogMesh.instanceMatrix && fogMesh.instanceMatrix.array;
+        if (fogArr && fogArr.length >= fogTotal * 16) {
+            for (let y = 0; y < mh; y++) {
+                const wz = y - mh / 2 + 0.5;
+                for (let x = 0; x < mw; x++) {
+                    const idx = y * mw + x;
+                    const off = idx * 16;
+                    if (knownMask[idx]) {
+                        fogArr[off] = 0; fogArr[off + 5] = 0; fogArr[off + 10] = 0; fogArr[off + 15] = 1;
+                    } else {
+                        const isEdge = edgeMask[idx] === 1;
+                        fogArr[off] = 1;
+                        fogArr[off + 5] = isEdge ? 0.16 : 0.36;
+                        fogArr[off + 10] = 1;
+                        fogArr[off + 12] = x - mw / 2 + 0.5;
+                        fogArr[off + 13] = isEdge ? -0.39 : -0.32;
+                        fogArr[off + 14] = wz;
+                        fogArr[off + 15] = 1;
+                    }
+                }
+            }
+        } else {
+            for (let y = 0; y < mh; y++) {
+                for (let x = 0; x < mw; x++) {
+                    const idx = y * mw + x;
+                    if (knownMask[idx]) {
+                        fogMesh.setMatrixAt(idx, zeroMat);
+                    } else {
+                        const isEdge = edgeMask[idx] === 1;
+                        dummy.position.set(x - mw / 2 + 0.5, isEdge ? -0.39 : -0.32, y - mh / 2 + 0.5);
+                        dummy.scale.set(1, isEdge ? 0.16 : 0.36, 1);
+                        dummy.rotation.set(0, 0, 0);
+                        dummy.updateMatrix();
+                        fogMesh.setMatrixAt(idx, dummy.matrix);
+                    }
+                }
+            }
+        }
+        fogMesh.instanceMatrix.needsUpdate = true;
+        (this.fogGroup || this.staticGroup).add(fogMesh);
 
         // 4. Höhenfolgende Straßen, Straßenlaternen, Ödland-Schrott, Brücken, Deko-Steine & Büsche
+        let roadMeshRef = null;
         if (roadPos.length) {
             const roadPosArr = new Float32Array(roadPos.length * 18);
             const roadUvArr = new Float32Array(roadPos.length * 12);
+            const tileRoadSlots = new Map();
             let rPtr = 0;
             let rUvPtr = 0;
             const rLift = 0.045;
@@ -1548,6 +1657,14 @@ class OverworldStageMethods {
             };
             for (const rp of roadPos) {
                 const h = rp.hInfo || { h00: 0, h10: 0, h01: 0, h11: 0 };
+                const cellPtr = rPtr;
+                tileRoadSlots.set(rp.ty * mw + rp.tx, {
+                    ptr: cellPtr,
+                    h00: h.h00 + rLift,
+                    h01: h.h01 + rLift,
+                    h11: h.h11 + rLift,
+                    h10: h.h10 + rLift
+                });
                 const xL = rp.x - 0.45, xR = rp.x + 0.45;
                 const zT = rp.z - 0.45, zB = rp.z + 0.45;
                 pushRoadTri(xL, h.h00 + rLift, zT, xL, h.h01 + rLift, zB, xR, h.h11 + rLift, zB);
@@ -1557,8 +1674,21 @@ class OverworldStageMethods {
             roadGeo.setAttribute('position', new THREE.BufferAttribute(roadPosArr, 3));
             roadGeo.setAttribute('uv', new THREE.BufferAttribute(roadUvArr, 2));
             if (typeof roadGeo.computeVertexNormals === 'function') roadGeo.computeVertexNormals();
+            for (const [tIdx, slot] of tileRoadSlots) {
+                if (!knownMask[tIdx]) {
+                    const p = slot.ptr;
+                    roadPosArr[p + 1] = -0.55;
+                    roadPosArr[p + 4] = -0.55;
+                    roadPosArr[p + 7] = -0.55;
+                    roadPosArr[p + 10] = -0.55;
+                    roadPosArr[p + 13] = -0.55;
+                    roadPosArr[p + 16] = -0.55;
+                }
+            }
             const roadMesh = new THREE.Mesh(roadGeo, this._sharedMat.road);
             roadMesh.receiveShadow = true;
+            roadMesh.userData.tileRoadSlots = tileRoadSlots;
+            roadMeshRef = roadMesh;
             this.staticGroup.add(roadMesh);
 
             if (!isDungeon && !inCityHub) {
@@ -1621,6 +1751,40 @@ class OverworldStageMethods {
                     d.scale.set(1, 1, 1);
                     d.rotation.set(0, 0, 0);
                 }, false, false);
+                const coneGeo = new THREE.ConeGeometry(0.68, 1.15, 14, 1, true);
+                const coneMat = new THREE.MeshBasicMaterial({
+                    color: 0xfef08a,
+                    transparent: true,
+                    opacity: 0,
+                    blending: THREE.AdditiveBlending,
+                    side: THREE.DoubleSide,
+                    depthWrite: false
+                });
+                const coneMesh = buildInstances(roadLampItems, coneGeo, coneMat, (rp, d) => {
+                    const rpY = rp.hInfo ? rp.hInfo.center : 0;
+                    d.position.set(rp.x + 0.14, rpY + 0.50, rp.z + 0.36);
+                    d.scale.set(1, 1, 1);
+                    d.rotation.set(0, 0, 0);
+                }, false, false);
+                if (coneMesh) coneMesh.visible = false;
+                const poolGeo = new THREE.CircleGeometry(1.05, 16);
+                poolGeo.rotateX(-Math.PI / 2);
+                const poolMat = new THREE.MeshBasicMaterial({
+                    color: 0xfde047,
+                    transparent: true,
+                    opacity: 0,
+                    blending: THREE.AdditiveBlending,
+                    side: THREE.DoubleSide,
+                    depthWrite: false
+                });
+                const poolMesh = buildInstances(roadLampItems, poolGeo, poolMat, (rp, d) => {
+                    const rpY = rp.hInfo ? rp.hInfo.center : 0;
+                    d.position.set(rp.x + 0.14, rpY + 0.08, rp.z + 0.36);
+                    d.scale.set(1, 1, 1);
+                    d.rotation.set(0, 0, 0);
+                }, false, false);
+                if (poolMesh) poolMesh.visible = false;
+                this.entityCache.streetLampCones = { coneMesh, coneMat, poolMesh, poolMat, lampMat };
                 for (const rp of roadLampItems) {
                     const rpY = rp.hInfo ? rp.hInfo.center : 0;
                     this.entityCache.streetLamps.push({ x: rp.x + 0.14, y: rpY + 1.02, z: rp.z + 0.36 });
@@ -1799,18 +1963,25 @@ class OverworldStageMethods {
         }
 
         // 5. Wasser (flachere Platte auf tieferem Flussbett für erkennbare Uferkante)
+        let glintMetaRef = null;
         if (waterPos.length) {
             const wm = new THREE.InstancedMesh(this._sharedGeo.waterTile, this._sharedMat.water, waterPos.length);
             wm.receiveShadow = true;
             for (let i = 0; i < waterPos.length; i++) {
                 const it = waterPos[i];
                 const wy = Number.isFinite(it.y) ? it.y : (it.isDeep ? -0.10 : -0.08);
-                dummy.position.set(it.x, wy, it.z);
-                dummy.scale.set(1, 0.45, 1);
-                dummy.rotation.set(0, 0, 0);
-                dummy.updateMatrix();
-                wm.setMatrixAt(i, dummy.matrix);
-                this.entityCache.animatedWaterBase.push({ i, x: it.x, z: it.z, baseY: wy });
+                const tIdx = it.ty * mw + it.tx;
+                const isKnownTile = Boolean(knownMask[tIdx]);
+                if (isKnownTile) {
+                    dummy.position.set(it.x, wy, it.z);
+                    dummy.scale.set(1, 0.45, 1);
+                    dummy.rotation.set(0, 0, 0);
+                    dummy.updateMatrix();
+                    wm.setMatrixAt(i, dummy.matrix);
+                } else {
+                    wm.setMatrixAt(i, zeroMat);
+                }
+                this.entityCache.animatedWaterBase.push({ i, x: it.x, z: it.z, baseY: wy, tileIdx: tIdx, hidden: !isKnownTile });
             }
             wm.instanceMatrix.needsUpdate = true;
             this.waterMesh = wm;
@@ -1820,16 +1991,21 @@ class OverworldStageMethods {
             const glintCount = Math.min(160, waterPos.length);
             if (glintCount > 0 && typeof THREE.Points === 'function') {
                 const glintPos = new Float32Array(glintCount * 3);
+                const glintMeta = [];
                 const step = Math.max(1, Math.floor(waterPos.length / glintCount));
                 let gi = 0;
                 for (let idx = 0; idx < waterPos.length && gi < glintCount; idx += step) {
                     const it = waterPos[idx];
                     const wy = Number.isFinite(it.y) ? it.y : (it.isDeep ? -0.10 : -0.08);
+                    const tIdx = it.ty * mw + it.tx;
+                    const baseGy = wy + 0.14;
                     glintPos[gi * 3] = it.x + (pseudoRand(idx, 41) - 0.5) * 0.55;
-                    glintPos[gi * 3 + 1] = wy + 0.14;
+                    glintPos[gi * 3 + 1] = knownMask[tIdx] ? baseGy : -50;
                     glintPos[gi * 3 + 2] = it.z + (pseudoRand(idx, 43) - 0.5) * 0.55;
+                    glintMeta.push({ gi, tileIdx: tIdx, baseY: baseGy });
                     gi++;
                 }
+                glintMetaRef = glintMeta;
                 const glintGeo = new THREE.BufferGeometry();
                 if (typeof glintGeo.setAttribute === 'function') {
                     glintGeo.setAttribute('position', new THREE.BufferAttribute(glintPos, 3));
@@ -2108,6 +2284,7 @@ class OverworldStageMethods {
         }
 
         // 9. POIs & Truhen
+        const fogDynamicStartIdx = this.staticGroup.children.length;
         for (const p of poiList) {
             const g = (isDungeon && ['v', 'E', 'X', 'B'].includes(p.ch))
                 ? buildDungeonPoiProp(p.ch, st.dungeonType)
@@ -2153,20 +2330,20 @@ class OverworldStageMethods {
 
         // 10b. Begehbare 3D-Stadt-Gebäude, Eingangs-Marker & Wahrzeichen (Phase 1A+)
         if (inCityHub) {
-            buildTownWalkableProps(this.staticGroup, this.entityCache, st, mw, mh, (tx, ty) => isTileKnown(st, tx, ty, mw, mh, expGrid));
+            buildTownWalkableProps(this.staticGroup, this.entityCache, st, mw, mh, () => true);
         }
 
         // 10c. Thematische 3D-Dungeon-Interieur-Details (Phase 1C) + Schalter/Kabel/Tore/Geschütztürme (Monat 2)
         if (isDungeon) {
-            buildDungeonInteriorDetails(this.staticGroup, this.entityCache, st, mw, mh, (tx, ty) => isTileKnown(st, tx, ty, mw, mh, expGrid));
-            buildDungeonMechanisms(this.staticGroup, this.entityCache, st, mw, mh, (tx, ty) => isTileKnown(st, tx, ty, mw, mh, expGrid));
+            buildDungeonInteriorDetails(this.staticGroup, this.entityCache, st, mw, mh, () => true);
+            buildDungeonMechanisms(this.staticGroup, this.entityCache, st, mw, mh, () => true);
         }
 
         // 10. Sektor-Terrain-Ereignisse (anklickbare 3D-Umgebungsobjekte)
         if (!isDungeon && !inCityHub && typeof window !== 'undefined' && window.TerrainSystem) {
             const evs = window.TerrainSystem.getSectorEvents(st);
             for (const ev of evs) {
-                if (!ev || !isTileKnown(st, ev.x, ev.y, mw, mh, expGrid)) continue;
+                if (!ev) continue;
                 const wx = ev.x - mw / 2 + 0.5;
                 const wz = ev.y - mh / 2 + 0.5;
                 const baseH = this._sampleTerrainHeight(ev.x + 0.5, ev.y + 0.5, game);
@@ -2540,13 +2717,239 @@ class OverworldStageMethods {
             }
         }
 
-        // 12. Vorgeladener & gerenderter 4-Tile-Nachbarsektor-Rand für nahtlose Übergänge in der Oberwelt
-        if (isOverworldSeamless) {
+        // Alle dynamisch hinzugefügten POIs/Props/Events/Bugs nach Kachel indizieren & bei Unbekannt ausblenden
+        const fogDynamicGroups = [];
+        for (let ci = fogDynamicStartIdx; ci < this.staticGroup.children.length; ci++) {
+            const child = this.staticGroup.children[ci];
+            if (!child || child.isInstancedMesh || child === this.floorMesh || child === roadMeshRef || child === this.entityCache.waterGlints) continue;
+            const tx = Math.max(0, Math.min(mw - 1, Math.round((child.position?.x || 0) + mw / 2 - 0.5)));
+            const ty = Math.max(0, Math.min(mh - 1, Math.round((child.position?.z || 0) + mh / 2 - 0.5)));
+            const tIdx = ty * mw + tx;
+            child.userData = child.userData || {};
+            child.userData.fogTile = tIdx;
+            child.visible = Boolean(knownMask[tIdx]);
+            fogDynamicGroups.push(child);
+        }
+
+        this._fogRevealState = {
+            mw,
+            mh,
+            expKey,
+            knownMask,
+            edgeMask,
+            fogMesh,
+            fogInstancedMeshes,
+            fogDynamicGroups,
+            roadMesh: roadMeshRef,
+            glintMeta: glintMetaRef
+        };
+
+        // 12. Vorgeladener & gerenderter 4-Tile-Nachbarsektor-Rand (in eigener Gruppe, falls gemountet)
+        if (isOverworldSeamless && !this.neighborGroup) {
             this._buildNeighborBorderStrip(game);
         }
     }
 
+    _syncFogAndReveal(game) {
+        const rev = this._fogRevealState;
+        const st = game && game.state;
+        if (!rev || !st) return;
+        const { mw, mh, knownMask, edgeMask, fogMesh, fogInstancedMeshes, fogDynamicGroups, roadMesh, glintMeta } = rev;
+        const isDungeon = (st.dungeonLevel || 0) > 0;
+        const inCityHub = Boolean(st.inCityHub);
+        const expKey = inCityHub ? `city:${st.inCityHub}` : (isDungeon ? `d:${st.dungeonLevel}` : (st.sector ? `s:${st.sector.x},${st.sector.y}` : ''));
+        if (expKey !== rev.expKey) return;
+
+        const expGrid = (typeof window !== 'undefined' && window.ExploredCodec && st.explored && st.explored[expKey])
+            ? window.ExploredCodec.decodeGrid(st.explored[expKey], mw * mh)
+            : null;
+
+        const changedKnown = [];
+        for (let y = 0; y < mh; y++) {
+            for (let x = 0; x < mw; x++) {
+                const idx = y * mw + x;
+                const nowKnown = isTileKnown(st, x, y, mw, mh, expGrid) ? 1 : 0;
+                if (nowKnown !== knownMask[idx]) {
+                    knownMask[idx] = nowKnown;
+                    changedKnown.push(idx);
+                }
+            }
+        }
+        if (!changedKnown.length) return;
+
+        const dummy = new THREE.Object3D();
+        const zeroMat = new THREE.Matrix4().makeScale(0, 0, 0);
+        const tempMat = new THREE.Matrix4();
+
+        // Betroffene Nachbar-Nebelfelder für weiche Kanten neu prüfen
+        const fogCheckSet = new Set(changedKnown);
+        for (const idx of changedKnown) {
+            const x = idx % mw;
+            const y = (idx / mw) | 0;
+            if (x > 0) fogCheckSet.add(idx - 1);
+            if (x + 1 < mw) fogCheckSet.add(idx + 1);
+            if (y > 0) fogCheckSet.add(idx - mw);
+            if (y + 1 < mh) fogCheckSet.add(idx + mw);
+        }
+
+        let fogDirty = false;
+        if (fogMesh) {
+            for (const idx of fogCheckSet) {
+                if (knownMask[idx]) {
+                    if (edgeMask[idx] !== 0) edgeMask[idx] = 0;
+                    fogMesh.setMatrixAt(idx, zeroMat);
+                    fogDirty = true;
+                } else {
+                    const x = idx % mw;
+                    const y = (idx / mw) | 0;
+                    const isEdge = ((x > 0 && knownMask[idx - 1])
+                        || (x + 1 < mw && knownMask[idx + 1])
+                        || (y > 0 && knownMask[idx - mw])
+                        || (y + 1 < mh && knownMask[idx + mw])) ? 1 : 0;
+                    if (edgeMask[idx] !== isEdge || changedKnown.includes(idx)) {
+                        edgeMask[idx] = isEdge;
+                        dummy.position.set(x - mw / 2 + 0.5, isEdge ? -0.39 : -0.32, y - mh / 2 + 0.5);
+                        dummy.scale.set(1, isEdge ? 0.16 : 0.36, 1);
+                        dummy.rotation.set(0, 0, 0);
+                        dummy.updateMatrix();
+                        fogMesh.setMatrixAt(idx, dummy.matrix);
+                        fogDirty = true;
+                    }
+                }
+            }
+            if (fogDirty) fogMesh.instanceMatrix.needsUpdate = true;
+        }
+
+        const changedSet = new Set(changedKnown);
+
+        // 1) Terrain-Vertices anheben/absenken
+        const floorSlots = this.floorMesh && this.floorMesh.userData && this.floorMesh.userData.tileFloorSlots;
+        const floorPosAttr = this.floorMesh && this.floorMesh.geometry && this.floorMesh.geometry.attributes && this.floorMesh.geometry.attributes.position;
+        if (floorSlots && floorPosAttr && floorPosAttr.array) {
+            const arr = floorPosAttr.array;
+            let floorDirty = false;
+            for (const idx of changedKnown) {
+                const slot = floorSlots.get(idx);
+                if (!slot) continue;
+                const p = slot.ptr;
+                if (knownMask[idx]) {
+                    arr[p + 1] = slot.h00;
+                    arr[p + 4] = slot.h01;
+                    arr[p + 7] = slot.h11;
+                    arr[p + 10] = slot.h00;
+                    arr[p + 13] = slot.h11;
+                    arr[p + 16] = slot.h10;
+                } else {
+                    arr[p + 1] = -0.55;
+                    arr[p + 4] = -0.55;
+                    arr[p + 7] = -0.55;
+                    arr[p + 10] = -0.55;
+                    arr[p + 13] = -0.55;
+                    arr[p + 16] = -0.55;
+                }
+                floorDirty = true;
+            }
+            if (floorDirty) floorPosAttr.needsUpdate = true;
+        }
+
+        // 2) Straßen-Vertices anheben/absenken
+        const roadSlots = roadMesh && roadMesh.userData && roadMesh.userData.tileRoadSlots;
+        const roadPosAttr = roadMesh && roadMesh.geometry && roadMesh.geometry.attributes && roadMesh.geometry.attributes.position;
+        if (roadSlots && roadPosAttr && roadPosAttr.array) {
+            const arr = roadPosAttr.array;
+            let roadDirty = false;
+            for (const idx of changedKnown) {
+                const slot = roadSlots.get(idx);
+                if (!slot) continue;
+                const p = slot.ptr;
+                if (knownMask[idx]) {
+                    arr[p + 1] = slot.h00;
+                    arr[p + 4] = slot.h01;
+                    arr[p + 7] = slot.h11;
+                    arr[p + 10] = slot.h00;
+                    arr[p + 13] = slot.h11;
+                    arr[p + 16] = slot.h10;
+                } else {
+                    arr[p + 1] = -0.55;
+                    arr[p + 4] = -0.55;
+                    arr[p + 7] = -0.55;
+                    arr[p + 10] = -0.55;
+                    arr[p + 13] = -0.55;
+                    arr[p + 16] = -0.55;
+                }
+                roadDirty = true;
+            }
+            if (roadDirty) roadPosAttr.needsUpdate = true;
+        }
+
+        // 3) Wasser & Glitzerpunkte
+        if (this.waterMesh && this.entityCache.animatedWaterBase.length) {
+            let waterDirty = false;
+            for (const w of this.entityCache.animatedWaterBase) {
+                if (!changedSet.has(w.tileIdx)) continue;
+                const vis = Boolean(knownMask[w.tileIdx]);
+                w.hidden = !vis;
+                if (!vis) {
+                    this.waterMesh.setMatrixAt(w.i, zeroMat);
+                } else {
+                    dummy.position.set(w.x, w.baseY, w.z);
+                    dummy.scale.set(1, 0.45, 1);
+                    dummy.rotation.set(0, 0, 0);
+                    dummy.updateMatrix();
+                    this.waterMesh.setMatrixAt(w.i, dummy.matrix);
+                }
+                waterDirty = true;
+            }
+            if (waterDirty) this.waterMesh.instanceMatrix.needsUpdate = true;
+        }
+        if (glintMeta && this.entityCache.waterGlints && this.entityCache.waterGlints.geometry?.attributes?.position) {
+            const gAttr = this.entityCache.waterGlints.geometry.attributes.position;
+            const gArr = gAttr.array;
+            let glintDirty = false;
+            for (const gm of glintMeta) {
+                if (!changedSet.has(gm.tileIdx)) continue;
+                gArr[gm.gi * 3 + 1] = knownMask[gm.tileIdx] ? gm.baseY : -50;
+                glintDirty = true;
+            }
+            if (glintDirty) gAttr.needsUpdate = true;
+        }
+
+        // 4) InstancedMeshes (Bäume, Laternen, Felsen, Gräser, Sträucher, Brücken ...)
+        for (const mesh of fogInstancedMeshes) {
+            const buckets = mesh.userData && mesh.userData.fogTileBuckets;
+            const mats = mesh.userData && mesh.userData.fogMatrices;
+            if (!buckets || !mats) continue;
+            let dirty = false;
+            for (const idx of changedKnown) {
+                const instList = buckets.get(idx);
+                if (!instList) continue;
+                const vis = Boolean(knownMask[idx]);
+                for (let j = 0; j < instList.length; j++) {
+                    const instIdx = instList[j];
+                    if (vis) {
+                        tempMat.fromArray(mats, instIdx * 16);
+                        mesh.setMatrixAt(instIdx, tempMat);
+                    } else {
+                        mesh.setMatrixAt(instIdx, zeroMat);
+                    }
+                }
+                dirty = true;
+            }
+            if (dirty) mesh.instanceMatrix.needsUpdate = true;
+        }
+
+        // 5) POIs, Wegweiser, Events, Käfer
+        for (const grp of fogDynamicGroups) {
+            const tIdx = grp.userData && grp.userData.fogTile;
+            if (tIdx !== undefined && changedSet.has(tIdx)) {
+                grp.visible = Boolean(knownMask[tIdx]);
+            }
+        }
+    }
+
     _buildNeighborBorderStrip(game) {
+        const targetGroup = this.neighborGroup || this.staticGroup;
+        if (this.neighborGroup) this._clearGroup(this.neighborGroup);
         const st = game && game.state;
         if (!st || !st.sector) return;
         const mw = game.MAP_W || 50;
@@ -2703,7 +3106,7 @@ class OverworldStageMethods {
             });
             const borderMesh = new THREE.Mesh(borderGeo, borderMat);
             borderMesh.receiveShadow = true;
-            this.staticGroup.add(borderMesh);
+            targetGroup.add(borderMesh);
         }
 
         if (waterRim.length && typeof THREE.InstancedMesh === 'function') {
@@ -2718,7 +3121,7 @@ class OverworldStageMethods {
                 wm.setMatrixAt(i, dummy.matrix);
             }
             wm.instanceMatrix.needsUpdate = true;
-            this.staticGroup.add(wm);
+            targetGroup.add(wm);
         }
 
         if (bridgeRim.length && typeof THREE.InstancedMesh === 'function') {
@@ -2733,7 +3136,7 @@ class OverworldStageMethods {
                 bm.setMatrixAt(i, dummy.matrix);
             }
             bm.instanceMatrix.needsUpdate = true;
-            this.staticGroup.add(bm);
+            targetGroup.add(bm);
         }
 
         if (roadRim.length && typeof THREE.InstancedMesh === 'function') {
@@ -2749,7 +3152,7 @@ class OverworldStageMethods {
                 rm.setMatrixAt(i, dummy.matrix);
             }
             rm.instanceMatrix.needsUpdate = true;
-            this.staticGroup.add(rm);
+            targetGroup.add(rm);
         }
 
         if (treeRim.length && typeof THREE.InstancedMesh === 'function') {
@@ -2775,7 +3178,7 @@ class OverworldStageMethods {
             }
             tm.instanceMatrix.needsUpdate = true;
             cm.instanceMatrix.needsUpdate = true;
-            this.staticGroup.add(tm, cm);
+            targetGroup.add(tm, cm);
         }
 
         if (grassRim.length && typeof THREE.InstancedMesh === 'function' && this._sharedGeo.grassBlade) {
@@ -2793,13 +3196,13 @@ class OverworldStageMethods {
                 gm.setMatrixAt(i, dummy.matrix);
             }
             gm.instanceMatrix.needsUpdate = true;
-            this.staticGroup.add(gm);
+            targetGroup.add(gm);
         }
 
         for (const p of poiRim) {
             const g = this._createPoiProp(p.ch, st);
             g.position.set(p.x, p.y ?? 0, p.z);
-            this.staticGroup.add(g);
+            targetGroup.add(g);
         }
     }
 
@@ -4430,7 +4833,7 @@ class OverworldStageMethods {
         if (this.lightShaftGroup) {
             const particlesOn = !(typeof window !== 'undefined' && window.PipSettings && !window.PipSettings.get('particles'));
             const bStr = String(st?.currentBiome || '');
-            const showShafts = particlesOn && (isDungeon || (darkness < 0.35 && (bStr === 'forest' || bStr === 'jungle' || bStr === 'swamp' || bStr === 'wasteland')));
+            const showShafts = particlesOn && (isDungeon || (darkness < 0.35 && (bStr === 'forest' || bStr === 'jungle' || bStr === 'swamp')));
             this.lightShaftGroup.visible = showShafts;
             const sMat = this.lightShaftGroup.userData?.shaftMat;
             if (showShafts && sMat) {
@@ -4439,6 +4842,15 @@ class OverworldStageMethods {
                 }
                 sMat.opacity = isDungeon ? 0.065 : Math.max(0.02, (0.38 - darkness) * 0.14);
             }
+        }
+        if (this.entityCache.streetLampCones) {
+            const slc = this.entityCache.streetLampCones;
+            const lampActive = !isDungeon && darkness > 0.12;
+            if (slc.coneMesh) slc.coneMesh.visible = lampActive;
+            if (slc.poolMesh) slc.poolMesh.visible = lampActive;
+            if (slc.coneMat) slc.coneMat.opacity = lampActive ? Math.min(0.22, (darkness - 0.12) * 0.34) : 0;
+            if (slc.poolMat) slc.poolMat.opacity = lampActive ? Math.min(0.38, (darkness - 0.12) * 0.56) : 0;
+            if (slc.lampMat) slc.lampMat.emissiveIntensity = lampActive ? (0.85 + darkness * 1.15) : 0.4;
         }
         if (this.sunLight) {
             this.sunLight.intensity = dTheme ? dTheme.sunInt : (1.35 - darkness * 1.15);
@@ -4604,6 +5016,17 @@ class OverworldStageMethods {
             this.lastStaticSig = sig;
             this._buildStaticTerrain(game);
             staticChanged = true;
+        } else {
+            this._syncFogAndReveal(game);
+        }
+
+        if (this.neighborGroup) {
+            const nSig = this._computeNeighborSignature(game);
+            if (nSig !== this.lastNeighborSig) {
+                this.lastNeighborSig = nSig;
+                if (nSig) this._buildNeighborBorderStrip(game);
+                else this._clearGroup(this.neighborGroup);
+            }
         }
 
         this._syncDynamicEntities(game);
@@ -4848,6 +5271,7 @@ class OverworldStageMethods {
         if (this.waterMesh && this.entityCache.animatedWaterBase.length) {
             const d = new THREE.Object3D();
             for (const w of this.entityCache.animatedWaterBase) {
+                if (w.hidden) continue;
                 const wave = Math.sin(timeMs * 0.0028 + w.x * 0.7 + w.z * 0.5) * 0.025;
                 d.position.set(w.x, w.baseY + wave, w.z);
                 d.scale.set(1, 0.45, 1);
@@ -5185,7 +5609,7 @@ class OverworldStageMethods {
                 if (!isDungeon && Array.isArray(this.entityCache.streetLamps)) {
                     for (const sl of this.entityCache.streetLamps) {
                         const d2 = (sl.x - wx) * (sl.x - wx) + (sl.z - wz) * (sl.z - wz);
-                        if (d2 < 196) cands.push({ x: sl.x, y: sl.y, z: sl.z, d2, col: 0xfef08a, baseInt: 2.1 });
+                        if (d2 < 225) cands.push({ x: sl.x, y: sl.y, z: sl.z, d2, col: 0xfef08a, baseInt: 2.8, dist: 10.5 });
                     }
                 }
                 if (isDungeon && Array.isArray(this.entityCache.dungeonFlames)) {
@@ -5193,7 +5617,7 @@ class OverworldStageMethods {
                         const fx = df.mesh?.position?.x ?? 0;
                         const fz = df.mesh?.position?.z ?? 0;
                         const d2 = (fx - wx) * (fx - wx) + (fz - wz) * (fz - wz);
-                        if (d2 < 196) cands.push({ x: fx, y: (df.baseY ?? 0.5) + 0.3, z: fz, d2, col: 0xf97316, baseInt: 2.3 });
+                        if (d2 < 196) cands.push({ x: fx, y: (df.baseY ?? 0.5) + 0.3, z: fz, d2, col: 0xf97316, baseInt: 2.3, dist: 7.2 });
                     }
                 }
                 if (cands.length > 1) cands.sort((a, b) => a.d2 - b.d2);
@@ -5203,6 +5627,7 @@ class OverworldStageMethods {
                     if (c) {
                         if (pl.color && typeof pl.color.setHex === 'function') pl.color.setHex(c.col);
                         if (pl.position && typeof pl.position.set === 'function') pl.position.set(c.x, c.y, c.z);
+                        if (typeof pl.distance === 'number' && c.dist) pl.distance = c.dist;
                         pl.intensity = animOn ? computeCampFlickerIntensity(timeMs, c.baseInt, k * 2.1) : c.baseInt;
                     } else {
                         pl.intensity = 0;
