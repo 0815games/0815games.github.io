@@ -157,13 +157,13 @@ Alle 17 Perks werden im Code gelesen.
 
 | Wert | gelesen an | Anzahl | Boni aus Rüstung |
 |---|---|---:|---:|
-| STR | `src/game/game_combat.js:998`<br>`src/ui/ui_desktop_dock.js:290`<br>`src/ui/ui_render_views.js:400`<br>`src/ui/ui_view_combat.js:737`<br>`src/ui/ui_view_town.js:1805` | 5 | 19 |
+| STR | `src/game/game_combat.js:998`<br>`src/ui/ui_desktop_dock.js:290`<br>`src/ui/ui_render_views.js:400`<br>`src/ui/ui_view_combat.js:738`<br>`src/ui/ui_view_town.js:1805` | 5 | 19 |
 | PER | `src/data/data_minigames.js:222`<br>`src/data/data_minigames.js:423`<br>`src/data/data_minigames.js:883`<br>`src/game/game_combat.js:890`<br>`src/game/game_combat.js:1227`<br>`src/ui/ui_view_combat.js:274` | 6 | 16 |
-| END | `src/game/game_core.js:284`<br>`src/game/game_world_logic.js:838`<br>`src/ui/ui_render_views.js:403` | 3 | 76 |
+| END | `src/game/game_core.js:285`<br>`src/game/game_world_logic.js:838`<br>`src/ui/ui_render_views.js:403` | 3 | 76 |
 | CHA | `src/game/game_world_logic.js:929`<br>`src/game/world_air.js:473`<br>`src/ui/ui_render_views.js:404` | 3 | 3 |
-| INT | `src/data/data_minigames.js:106`<br>`src/data/data_minigames.js:528`<br>`src/data/data_minigames.js:703`<br>`src/game/game_core.js:475`<br>`src/game/game_inv_logic.js:1282`<br>`src/ui/ui_render_views.js:401` | 6 | 8 |
+| INT | `src/data/data_minigames.js:106`<br>`src/data/data_minigames.js:528`<br>`src/data/data_minigames.js:703`<br>`src/game/game_core.js:476`<br>`src/game/game_inv_logic.js:1282`<br>`src/ui/ui_render_views.js:401` | 6 | 8 |
 | AGI | `src/data/data_minigames.js:422`<br>`src/game/game_combat.js:1391`<br>`src/game/game_combat.js:1731`<br>`src/ui/ui_render_views.js:402`<br>`src/ui/ui_view_town.js:1806` | 5 | 2 |
-| LUC | `src/data/data_minigames.js:349`<br>`src/data/data_minigames.js:884`<br>`src/game/game_combat.js:1692`<br>`src/game/game_core.js:290`<br>`src/ui/ui_render_minigames.js:370` | 5 | 2 |
+| LUC | `src/data/data_minigames.js:349`<br>`src/data/data_minigames.js:884`<br>`src/game/game_combat.js:1692`<br>`src/game/game_core.js:291`<br>`src/ui/ui_render_minigames.js:370` | 5 | 2 |
 
 ## 5. Verbrauchsgüter
 

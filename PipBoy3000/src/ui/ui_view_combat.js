@@ -386,6 +386,7 @@ Object.assign(UI, {
                 else appendScanner(el);
             };
             if (monsterImgPath) {
+                const vats3dOn = typeof window !== 'undefined' && window.World3D && typeof window.World3D.isVats3dEnabled === 'function' && window.World3D.isVats3dEnabled();
                 const frame = document.createElement('div');
                 frame.className = `vats-monster-frame relative mx-auto mb-1 w-full max-w-[min(86vw,340px)] sm:max-w-[360px] md:max-w-[420px] aspect-square bg-[#020c02]/70 border border-green-600/60 rounded overflow-hidden z-[10] flex items-center justify-center shrink-0 shadow-[0_0_24px_rgba(57,255,20,0.14)]`;
                 frame.innerHTML = `
@@ -400,11 +401,11 @@ Object.assign(UI, {
                     <div class="absolute bottom-1.5 left-1.5 w-3.5 h-3.5 border-b-2 border-l-2 ${enemy.isLegendary ? 'border-yellow-400' : 'border-[#39ff14]'} pointer-events-none z-20 opacity-85"></div>
                     <div class="absolute bottom-1.5 right-1.5 w-3.5 h-3.5 border-b-2 border-r-2 ${enemy.isLegendary ? 'border-yellow-400' : 'border-[#39ff14]'} pointer-events-none z-20 opacity-85"></div>
                     <div class="vats-scope-scan z-20" aria-hidden="true"></div>
-                    <img id="enemy-img" src="${monsterImgPath}" alt="${enemy.name}" class="w-full h-full object-contain transition-transform duration-150 artwork-soft relative z-10 p-2" onerror="const f=this.closest('.vats-monster-frame');if(f){f.remove();if(typeof UI!=='undefined'&&UI.renderVatsTargets)UI.renderVatsTargets(null);}">
+                    <img id="enemy-img" src="${monsterImgPath}" alt="${enemy.name}" class="${vats3dOn ? 'opacity-0 ' : ''}w-full h-full object-contain transition-transform duration-150 artwork-soft relative z-10 p-2" onerror="const f=this.closest('.vats-monster-frame');if(f){f.remove();if(typeof UI!=='undefined'&&UI.renderVatsTargets)UI.renderVatsTargets(null);}">
                     <div id="vats-status-overlay" class="absolute inset-0 z-20 pointer-events-none"></div>
                     <div id="vats-reticle-overlay" class="absolute inset-0 z-30 pointer-events-none"></div>
                     <div id="vats-vfx-layer" class="absolute inset-0 z-40 pointer-events-none overflow-hidden"></div>
-                    <button type="button" id="btn-vats-duel-cam" class="${(typeof window !== 'undefined' && window.World3D && typeof window.World3D.isVats3dEnabled === 'function' && window.World3D.isVats3dEnabled()) ? '' : 'hidden '}absolute bottom-2 right-2 z-[45] px-2 py-0.5 text-[10px] font-mono font-bold bg-black/85 border border-cyan-400/80 text-cyan-200 rounded hover:border-yellow-400 hover:text-yellow-300 shadow-[0_0_8px_rgba(34,211,238,0.3)]" title="Kamera zwischen 3D-Duell und V.A.T.S.-Fokus umschalten">🎥 DUELL</button>
+                    <button type="button" id="btn-vats-duel-cam" class="${vats3dOn ? '' : 'hidden '}absolute bottom-2 right-2 z-[45] px-2 py-0.5 text-[10px] font-mono font-bold bg-black/85 border border-cyan-400/80 text-cyan-200 rounded hover:border-yellow-400 hover:text-yellow-300 shadow-[0_0_8px_rgba(34,211,238,0.3)]" title="Kamera zwischen 3D-Duell und V.A.T.S.-Fokus umschalten">🎥 DUELL</button>
                 `;
                 appendScanner(frame);
                 const camBtn = frame.querySelector('#btn-vats-duel-cam');

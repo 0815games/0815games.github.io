@@ -511,6 +511,7 @@ class VatsStageMethods {
         this.syncVatsPlayer();
         if (enemy) this.syncVatsEnemy(enemy);
         this.setVatsCameraMode(this.vats.cameraMode || 'duel');
+        this.renderVatsFrame();
         this._startVatsLoop();
         return true;
     }

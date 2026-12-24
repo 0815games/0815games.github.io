@@ -591,6 +591,32 @@ Object.assign(UI, {
         }
     },
 
+    preloadTemplate: function(name, verOverride) {
+        if (!name || typeof fetch !== 'function') return Promise.resolve(false);
+        const verDisplay = typeof document !== 'undefined' ? document.getElementById('version-display') : null;
+        const rawVer = verDisplay ? verDisplay.textContent.trim() : '';
+        const metaVer = (typeof document !== 'undefined' && document.querySelector)
+            ? (document.querySelector('meta[name="pipboy-build"]')?.getAttribute('content') || '')
+            : '';
+        const ver = verOverride || ((rawVer && rawVer !== '...' && rawVer !== 'UNBEKANNT') ? rawVer : (metaVer || 'local'));
+        const cacheKey = `${name}:${ver}`;
+        if (_templateCache.has(cacheKey)) return Promise.resolve(true);
+        if (_templateInflight.has(cacheKey)) return _templateInflight.get(cacheKey).then(() => true).catch(() => false);
+        const path = `templates/${name}.html?v=${encodeURIComponent(ver)}`;
+        const pending = fetch(path).then(async (res) => {
+            if (!res || !res.ok) throw new Error(`View '${name}' not found`);
+            const txt = await res.text();
+            if (typeof txt === 'string' && txt.length > 0) {
+                _templateCache.set(cacheKey, txt);
+            }
+            return txt;
+        }).finally(() => {
+            _templateInflight.delete(cacheKey);
+        });
+        _templateInflight.set(cacheKey, pending);
+        return pending.then(() => true).catch(() => false);
+    },
+
     switchView: async function(name) {
         if (typeof document === 'undefined' || !document) return false;
         if (!this.els || !this.els.view) return false;
@@ -668,23 +694,29 @@ Object.assign(UI, {
             }
             if (typeof this.refreshSocialNoticeNow === 'function') this.refreshSocialNoticeNow();
             if (typeof this.flushPendingLevelUp === 'function') this.flushPendingLevelUp();
+            if (typeof this.preloadTemplate === 'function' && typeof window !== 'undefined' && window.World3D && typeof window.World3D.isEnabled === 'function' && window.World3D.isEnabled()) {
+                this.preloadTemplate('combat', ver);
+            }
             return;
         }
-        if (typeof window !== 'undefined' && window.World3D) {
-            if (typeof window.World3D.unmount === 'function') window.World3D.unmount();
-            if (name !== 'worldmap' && typeof window.World3D.unmountWorldMap === 'function') window.World3D.unmountWorldMap();
-            if (name !== 'combat' && typeof window.World3D.unmountVats === 'function') window.World3D.unmountVats();
-            const sceneViews = new Set(['camp', 'city', 'shop', 'clinic', 'crafting', 'ghost_city', 'town_square', 'caravan_travel', 'citadel_arena', 'companions', 'bounties']);
-            if (!sceneViews.has(name) && typeof window.World3D.unmountScene === 'function') window.World3D.unmountScene();
-        }
+        const unmountInactive3D = () => {
+            if (typeof window !== 'undefined' && window.World3D) {
+                if (typeof window.World3D.unmount === 'function') window.World3D.unmount();
+                if (name !== 'worldmap' && typeof window.World3D.unmountWorldMap === 'function') window.World3D.unmountWorldMap();
+                if (name !== 'combat' && typeof window.World3D.unmountVats === 'function') window.World3D.unmountVats();
+                const sceneViews = new Set(['camp', 'city', 'shop', 'clinic', 'crafting', 'ghost_city', 'town_square', 'caravan_travel', 'citadel_arena', 'companions', 'bounties']);
+                if (!sceneViews.has(name) && typeof window.World3D.unmountScene === 'function') window.World3D.unmountScene();
+            }
+        };
 
-        if(name === 'hacking') { this.renderHacking(); Game.state.view = name; this.updateButtonStates(name); this.update(true); return; }
-        if(name === 'lockpicking') { this.renderLockpicking(true); Game.state.view = name; this.updateButtonStates(name); this.update(true); return; }
-        if(name === 'defusal') { this.renderDefusal(); Game.state.view = name; this.updateButtonStates(name); this.update(true); return; }
-        if(name === 'memory') { this.renderMemory(); Game.state.view = name; this.updateButtonStates(name); this.update(true); return; }
-        if(name === 'wiring') { this.renderWiring(); Game.state.view = name; this.updateButtonStates(name); this.update(true); return; }
-        if(name === 'safecracker') { this.renderSafecracker(); Game.state.view = name; this.updateButtonStates(name); this.update(true); return; }
+        if(name === 'hacking') { unmountInactive3D(); this.renderHacking(); Game.state.view = name; this.updateButtonStates(name); this.update(true); return; }
+        if(name === 'lockpicking') { unmountInactive3D(); this.renderLockpicking(true); Game.state.view = name; this.updateButtonStates(name); this.update(true); return; }
+        if(name === 'defusal') { unmountInactive3D(); this.renderDefusal(); Game.state.view = name; this.updateButtonStates(name); this.update(true); return; }
+        if(name === 'memory') { unmountInactive3D(); this.renderMemory(); Game.state.view = name; this.updateButtonStates(name); this.update(true); return; }
+        if(name === 'wiring') { unmountInactive3D(); this.renderWiring(); Game.state.view = name; this.updateButtonStates(name); this.update(true); return; }
+        if(name === 'safecracker') { unmountInactive3D(); this.renderSafecracker(); Game.state.view = name; this.updateButtonStates(name); this.update(true); return; }
         if(name === 'ghost_city') {
+            unmountInactive3D();
             if (typeof this.renderGhostCity === 'function') this.renderGhostCity();
             Game.state.view = 'ghost_city';
             this.toggleControls(false);
@@ -723,6 +755,7 @@ Object.assign(UI, {
             if (wikiChunkPromise) await wikiChunkPromise;
             if (!walkCurrent()) return false;
             this.els.view.innerHTML = html;
+            unmountInactive3D();
             Game.state.view = name;
             
             this.restoreOverlay();

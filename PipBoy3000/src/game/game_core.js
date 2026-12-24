@@ -127,7 +127,7 @@ window.Game = {
                 const hasTween = typeof window !== 'undefined' && (
                     (window.__pipMapAnimUntil && Date.now() < window.__pipMapAnimUntil) ||
                     (Array.isArray(window.__pipMapPath) && window.__pipMapPath.length > 0) ||
-                    Boolean(window.UI && window.UI._autoWalkTimer)
+                    Boolean(window.UI && (window.UI._autoWalkTimer || window.UI._keyHoldTimer))
                 );
                 if (typeof window !== 'undefined' && window.SectorCreatures && typeof window.SectorCreatures.tickLive === 'function') {
                     window.SectorCreatures.tickLive(this);
@@ -160,8 +160,8 @@ window.Game = {
                         minInterval = (!particlesEnabled && !animationsEnabled) ? 350 : 160;
                     }
                 }
-                if (this._lastDrawDurationMs > 22) {
-                    minInterval = Math.max(minInterval, Math.min(450, Math.round(this._lastDrawDurationMs * 1.35)));
+                if (this._lastDrawDurationMs > (is3dActive && hasDynamic ? 65 : 22)) {
+                    minInterval = Math.max(minInterval, Math.min(is3dActive && hasDynamic ? 95 : 450, Math.round(this._lastDrawDurationMs * 1.25)));
                 }
                 if (!this._lastDrawAt || now - this._lastDrawAt >= minInterval) {
                     const drawStart = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
@@ -172,7 +172,8 @@ window.Game = {
                     this._lastDrawDurationMs = Math.max(0, drawEnd - drawStart);
                 }
             }
-            if (this._lastDrawDurationMs > 50 && typeof setTimeout === 'function') {
+            const yieldThreshold = (typeof window !== 'undefined' && window.World3D && window.World3D.isActive()) ? 95 : 50;
+            if (this._lastDrawDurationMs > yieldThreshold && typeof setTimeout === 'function') {
                 const yieldMs = Math.min(180, Math.max(24, Math.round(this._lastDrawDurationMs * 0.6)));
                 this.loopId = null;
                 this._drawYieldTimer = setTimeout(() => {
