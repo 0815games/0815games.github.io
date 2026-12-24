@@ -151,6 +151,9 @@ export function resolveSceneCameraPreset(kind, opts = {}) {
         return { look: [0, 0.48, 0], offset: [0.0, 1.38, 3.05] };
     }
     if (kind === 'char') {
+        if (String(opts?.subView || '') === 'gameover') {
+            return { look: [0, 0.28, 0.05], offset: [0.18, 1.45, 2.75] };
+        }
         return { look: [0, 0.68, 0], offset: [0.14, 1.25, 3.35] };
     }
     if (kind === 'camp') {

@@ -278,21 +278,6 @@ class OverworldStageMethods {
         rimLight.position.set(20, 14, 22);
         scene.add(rimLight);
 
-        // Entfernte Ödland-Horizont-Silhouetten außerhalb der 50x50-Sektorplatte für räumliche Tiefe
-        const horizonGroup = new THREE.Group();
-        const horMat = new THREE.MeshStandardMaterial({ color: 0x262a24, roughness: 0.98, flatShading: true });
-        for (let hi = 0; hi < 16; hi++) {
-            const ang = (hi / 16) * Math.PI * 2 + 0.12;
-            const dist = 34 + (hi % 3) * 3.5;
-            const hPeak = 2.6 + (hi % 4) * 1.1;
-            const wPeak = 5.2 + (hi % 3) * 1.8;
-            const ridge = new THREE.Mesh(new THREE.ConeGeometry(wPeak, hPeak, 5), horMat);
-            ridge.position.set(Math.cos(ang) * dist, -0.8 + hPeak * 0.38, Math.sin(ang) * dist);
-            ridge.rotation.y = ang * 0.7;
-            horizonGroup.add(ridge);
-        }
-        scene.add(horizonGroup);
-
         // Schwebende 3D-Low-Poly-Himmelswolken am Sektorhimmel
         const cloudGroup = new THREE.Group();
         const cloudMat = new THREE.MeshStandardMaterial({
@@ -549,7 +534,7 @@ class OverworldStageMethods {
         this.ambientLight = ambientLight;
         this.sunLight = sunLight;
         this.rimLight = rimLight;
-        this.horizonGroup = horizonGroup;
+        this.horizonGroup = null;
         this.cloudGroup = cloudGroup;
         this.playerFillLight = playerFillLight;
         this.mistPts = mistPts;
@@ -1095,12 +1080,13 @@ class OverworldStageMethods {
         const dungeonTheme = isDungeon ? getDungeonTheme(st.dungeonType, st.dungeonLevel) : null;
         const inCityHub = Boolean(st.inCityHub);
 
-        // Schwebender Diorama-Sockel (Dungeon = thematischer Bunker-/Fels-/Markt-Kern)
+        const isOverworldSeamless = !isDungeon && !inCityHub && Boolean(st.sector);
+        // Schwebender Diorama-Sockel (in der Oberwelt breiter & tiefer unter dem vorgeladenen 4-Tile-Nachbarrand)
         const plinthTop = new THREE.Mesh(
-            new THREE.BoxGeometry(mw + 1.2, 0.9, mh + 1.2),
+            new THREE.BoxGeometry(isOverworldSeamless ? (mw + 9.2) : (mw + 1.2), 0.9, isOverworldSeamless ? (mh + 9.2) : (mh + 1.2)),
             new THREE.MeshStandardMaterial({ color: dungeonTheme ? dungeonTheme.plinthTop : pal.plinth, roughness: 0.92, flatShading: true })
         );
-        plinthTop.position.set(0, -0.95, 0);
+        plinthTop.position.set(0, isOverworldSeamless ? -1.45 : -0.95, 0);
         plinthTop.receiveShadow = true;
         this.staticGroup.add(plinthTop);
 
@@ -1109,11 +1095,11 @@ class OverworldStageMethods {
             new THREE.MeshStandardMaterial({ color: dungeonTheme ? dungeonTheme.plinthCore : 0x241d17, roughness: 0.98, flatShading: true })
         );
         plinthCore.rotation.y = Math.PI / 8;
-        plinthCore.position.set(0, -3.5, 0);
+        plinthCore.position.set(0, isOverworldSeamless ? -3.95 : -3.5, 0);
         this.staticGroup.add(plinthCore);
 
-        // Keine schwebenden Deko-Inseln am Himmel — geerdete Diorama-Ecksäulen direkt auf der Sockelkante
-        if (!isDungeon) {
+        // Nur im Stadthub dezente Ecksäulen; in der nahtlosen Oberwelt fließen die Sektorränder frei ineinander
+        if (!isDungeon && inCityHub) {
             const borderCairnMat = new THREE.MeshStandardMaterial({ color: pal.plinth, roughness: 0.94, flatShading: true });
             const beaconCairnMat = new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x0891b2, emissiveIntensity: 0.7, flatShading: true });
             const corners = [
@@ -1748,43 +1734,40 @@ class OverworldStageMethods {
             }
         }
 
-        // 7. Zerklüftete Bergpässe (^) & Gipfel (Y) mit Schulterfelsen & Schneekragen
+        // 7. Begehbare Bergpässe (^) & Gipfel-Plateaus (Y): begehbare Felsplatte unter den Füßen,
+        //    Schulterfelsen & Schneeränder nur seitlich an den Ecken, damit der Charakter NIE im Berg steckt
         const rockMat = new THREE.MeshStandardMaterial({ color: pal.rock, roughness: 0.9, flatShading: true });
-        this.rockLowMesh = buildInstances(rockLowPos, this._sharedGeo.rockPass, rockMat, (it, d) => {
-            d.position.set(it.x, Math.max(0.52, it.y * 0.56 + 0.12), it.z);
-            d.scale.set(1, 0.92, 1);
+        this.rockLowMesh = buildInstances(rockLowPos, this._sharedGeo.pebble, rockMat, (it, d) => {
+            d.position.set(it.x, it.y - 0.04, it.z);
+            d.scale.set(2.35, 0.34, 2.35);
             d.rotation.set(0, pseudoRand(it.ty, it.tx) * Math.PI, 0);
         }, true, true);
         if (rockLowPos.length) {
             buildInstances(rockLowPos, this._sharedGeo.rockSpur, rockMat, (it, d) => {
                 const ang = pseudoRand(it.tx, it.ty) * Math.PI * 2;
-                d.position.set(it.x + Math.cos(ang) * 0.26, Math.max(0.45, it.y * 0.55 + 0.14), it.z + Math.sin(ang) * 0.26);
-                d.scale.set(0.85, 0.85, 0.85);
+                d.position.set(it.x + Math.cos(ang) * 0.38, it.y + 0.08, it.z + Math.sin(ang) * 0.38);
+                d.scale.set(0.55, 0.52, 0.55);
                 d.rotation.set(0.15, ang, -0.18);
             }, true, true);
         }
 
-        this.rockHighMesh = buildInstances(rockHighPos, this._sharedGeo.rockPeak, rockMat, (it, d) => {
-            d.position.set(it.x, Math.max(0.77, it.y * 0.55 + 0.15), it.z);
-            d.scale.set(1, 0.94, 1);
+        this.rockHighMesh = buildInstances(rockHighPos, this._sharedGeo.pebble, rockMat, (it, d) => {
+            d.position.set(it.x, it.y - 0.03, it.z);
+            d.scale.set(2.45, 0.40, 2.45);
             d.rotation.set(0, pseudoRand(it.ty, it.tx) * Math.PI, 0);
         }, true, true);
 
         if (rockHighPos.length) {
             buildInstances(rockHighPos, this._sharedGeo.rockSpur, rockMat, (it, d) => {
                 const ang = pseudoRand(it.ty, it.tx) * Math.PI * 2;
-                d.position.set(it.x + Math.cos(ang) * 0.30, Math.max(0.72, it.y * 0.56 + 0.24), it.z + Math.sin(ang) * 0.30);
-                d.scale.set(1.05, 1.18, 1.05);
+                d.position.set(it.x + Math.cos(ang) * 0.40, it.y + 0.14, it.z + Math.sin(ang) * 0.40);
+                d.scale.set(0.65, 0.68, 0.65);
                 d.rotation.set(0.12, ang, -0.15);
             }, true, true);
-            buildInstances(rockHighPos, this._sharedGeo.pineHigh, this._sharedMat.snowCap, (it, d) => {
-                d.position.set(it.x - 0.16, Math.max(1.62, it.y + 0.14), it.z - 0.14);
-                d.scale.set(0.55, 0.48, 0.55);
-                d.rotation.set(0, pseudoRand(it.ty, it.tx) * Math.PI, 0);
-            }, false, true);
-            buildInstances(rockHighPos, this._sharedGeo.pineLow, this._sharedMat.snowCap, (it, d) => {
-                d.position.set(it.x + 0.08, Math.max(1.42, it.y - 0.02), it.z + 0.06);
-                d.scale.set(0.72, 0.36, 0.72);
+            buildInstances(rockHighPos, this._sharedGeo.pebble, this._sharedMat.snowCap, (it, d) => {
+                const ang = pseudoRand(it.ty, it.tx) * Math.PI * 2 + 2.1;
+                d.position.set(it.x + Math.cos(ang) * 0.36, it.y + 0.08, it.z + Math.sin(ang) * 0.36);
+                d.scale.set(1.05, 0.28, 1.05);
                 d.rotation.set(0, pseudoRand(it.tx, it.ty) * Math.PI, 0);
             }, false, true);
         }
@@ -2379,6 +2362,177 @@ class OverworldStageMethods {
                     phase: i * 1.7
                 });
             }
+        }
+
+        // 12. Vorgeladener & gerenderter 4-Tile-Nachbarsektor-Rand für nahtlose Übergänge in der Oberwelt
+        if (isOverworldSeamless) {
+            this._buildNeighborBorderStrip(game);
+        }
+    }
+
+    _buildNeighborBorderStrip(game) {
+        const st = game && game.state;
+        if (!st || !st.sector) return;
+        const mw = game.MAP_W || 50;
+        const mh = game.MAP_H || 50;
+        const ww = game.WORLD_W || 10;
+        const wh = game.WORLD_H || 10;
+        const csx = Number(st.sector.x);
+        const csy = Number(st.sector.y);
+        const depth = 4;
+
+        const sectorCache = new Map();
+        const getNeighborSector = (nsx, nsy) => {
+            if (nsx < 0 || nsx >= ww || nsy < 0 || nsy >= wh) return null;
+            const k = `${nsx},${nsy}`;
+            if (sectorCache.has(k)) return sectorCache.get(k);
+            let sec = null;
+            if (game.worldData && game.worldData[k]) {
+                sec = game.worldData[k];
+            } else if (typeof game.ensureNeighborSector === 'function') {
+                sec = game.ensureNeighborSector(nsx, nsy);
+            }
+            sectorCache.set(k, sec);
+            return sec;
+        };
+
+        const tileHeight = (ch) => {
+            if (ch === '~' || ch === 'b' || ch === 'p') return -0.14;
+            if (ch === 'h') return 0.42;
+            if (ch === '^') return 0.92;
+            if (ch === 'Y') return 1.38;
+            return 0.0;
+        };
+
+        const verts = [];
+        const cols = [];
+        const waterRim = [];
+        const roadRim = [];
+        const treeRim = [];
+        const cTmp = new THREE.Color();
+
+        for (let ty = -depth; ty < mh + depth; ty++) {
+            for (let tx = -depth; tx < mw + depth; tx++) {
+                if (tx >= 0 && tx < mw && ty >= 0 && ty < mh) continue;
+                const dsx = tx < 0 ? -1 : (tx >= mw ? 1 : 0);
+                const dsy = ty < 0 ? -1 : (ty >= mh ? 1 : 0);
+                const nsx = csx + dsx;
+                const nsy = csy + dsy;
+                const sec = getNeighborSector(nsx, nsy);
+                if (!sec || !Array.isArray(sec.layout)) continue;
+
+                const lx = ((tx % mw) + mw) % mw;
+                const ly = ((ty % mh) + mh) % mh;
+                const ch = (sec.layout[ly] && sec.layout[ly][lx]) ? sec.layout[ly][lx] : '.';
+                const pal = getBiomePalette(sec.biome || st.currentBiome || 'wasteland');
+                const wx = tx - mw / 2 + 0.5;
+                const wz = ty - mh / 2 + 0.5;
+                const y = tileHeight(ch);
+                const edgeDist = Math.max(
+                    tx < 0 ? -tx : (tx >= mw ? tx - mw + 1 : 0),
+                    ty < 0 ? -ty : (ty >= mh ? ty - mh + 1 : 0)
+                );
+                const fade = Math.max(0.28, 0.88 - (edgeDist - 1) * 0.19);
+
+                let hex = pal.floor;
+                if (ch === '~' || ch === 'b' || ch === 'p') hex = blendHexColors(pal.plinth, 0x0b222a, 0.55);
+                else if (ch === 'Y' || ch === '^') hex = blendHexColors(pal.rock, pal.hill, 0.25);
+                else if (ch === 'h') hex = pal.hill;
+                else if (ch === '=') hex = 0x52525b;
+                cTmp.setHex(blendHexColors(0x06100a, hex, fade));
+
+                const x0 = wx - 0.5, x1 = wx + 0.5;
+                const z0 = wz - 0.5, z1 = wz + 0.5;
+                verts.push(
+                    x0, y, z0, x0, y, z1, x1, y, z0,
+                    x1, y, z0, x0, y, z1, x1, y, z1
+                );
+                for (let k = 0; k < 6; k++) cols.push(cTmp.r, cTmp.g, cTmp.b);
+
+                if (edgeDist <= 3) {
+                    if (ch === '~' || ch === 'b' || ch === 'p' || ch === '+') {
+                        waterRim.push({ x: wx, y: Math.max(-0.10, y + 0.04), z: wz });
+                    } else if (ch === '=') {
+                        roadRim.push({ x: wx, y: y + 0.02, z: wz });
+                    } else if (ch === 't') {
+                        treeRim.push({ x: wx, y, z: wz, tx: lx, ty: ly });
+                    }
+                }
+            }
+        }
+
+        if (verts.length > 0) {
+            const borderGeo = new THREE.BufferGeometry();
+            if (typeof borderGeo.setAttribute === 'function') {
+                borderGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(verts), 3));
+                borderGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(cols), 3));
+            }
+            borderGeo.computeVertexNormals();
+            const borderMat = new THREE.MeshStandardMaterial({
+                vertexColors: true,
+                roughness: 0.94,
+                flatShading: true
+            });
+            const borderMesh = new THREE.Mesh(borderGeo, borderMat);
+            borderMesh.receiveShadow = true;
+            this.staticGroup.add(borderMesh);
+        }
+
+        if (waterRim.length && typeof THREE.InstancedMesh === 'function') {
+            const wm = new THREE.InstancedMesh(this._sharedGeo.waterTile, this._sharedMat.water, waterRim.length);
+            const dummy = new THREE.Object3D();
+            for (let i = 0; i < waterRim.length; i++) {
+                const it = waterRim[i];
+                dummy.position.set(it.x, it.y, it.z);
+                dummy.scale.set(1, 0.4, 1);
+                dummy.rotation.set(0, 0, 0);
+                dummy.updateMatrix();
+                wm.setMatrixAt(i, dummy.matrix);
+            }
+            wm.instanceMatrix.needsUpdate = true;
+            this.staticGroup.add(wm);
+        }
+
+        if (roadRim.length && typeof THREE.InstancedMesh === 'function') {
+            const roadRimMat = new THREE.MeshStandardMaterial({ color: 0x3f3f46, roughness: 0.92, flatShading: true });
+            const rm = new THREE.InstancedMesh(this._sharedGeo.roadSlab, roadRimMat, roadRim.length);
+            const dummy = new THREE.Object3D();
+            for (let i = 0; i < roadRim.length; i++) {
+                const it = roadRim[i];
+                dummy.position.set(it.x, it.y, it.z);
+                dummy.scale.set(1, 1, 1);
+                dummy.rotation.set(0, 0, 0);
+                dummy.updateMatrix();
+                rm.setMatrixAt(i, dummy.matrix);
+            }
+            rm.instanceMatrix.needsUpdate = true;
+            this.staticGroup.add(rm);
+        }
+
+        if (treeRim.length && typeof THREE.InstancedMesh === 'function') {
+            const trunkRimMat = new THREE.MeshStandardMaterial({ color: 0x3b2618, roughness: 0.94, flatShading: true });
+            const pal = getBiomePalette(st.currentBiome || 'wasteland');
+            const crownRimMat = new THREE.MeshStandardMaterial({ color: blendHexColors(0x06100a, pal.tree, 0.72), roughness: 0.92, flatShading: true });
+            const tm = new THREE.InstancedMesh(this._sharedGeo.trunk, trunkRimMat, treeRim.length);
+            const cm = new THREE.InstancedMesh(this._sharedGeo.pineLow, crownRimMat, treeRim.length);
+            const dummy = new THREE.Object3D();
+            for (let i = 0; i < treeRim.length; i++) {
+                const it = treeRim[i];
+                const s = 0.8 + pseudoRand(it.tx, it.ty) * 0.35;
+                dummy.position.set(it.x, it.y + 0.45, it.z);
+                dummy.scale.set(s, s, s);
+                dummy.rotation.set(0, 0, 0);
+                dummy.updateMatrix();
+                tm.setMatrixAt(i, dummy.matrix);
+
+                dummy.position.set(it.x, it.y + 1.05, it.z);
+                dummy.scale.set(s, s, s);
+                dummy.updateMatrix();
+                cm.setMatrixAt(i, dummy.matrix);
+            }
+            tm.instanceMatrix.needsUpdate = true;
+            cm.instanceMatrix.needsUpdate = true;
+            this.staticGroup.add(tm, cm);
         }
     }
 
@@ -3951,13 +4105,6 @@ class OverworldStageMethods {
                 this.rimLight.color.setHex(rimCol);
             }
             this.rimLight.intensity = (isDungeon ? 0.52 : (0.28 + darkness * 0.28)) + lightning.intensity * 1.45;
-        }
-        if (this.horizonGroup) {
-            this.horizonGroup.visible = !isDungeon;
-            if (!isDungeon && this.horizonGroup.children[0]?.material?.color?.setHex) {
-                const horHex = blendHexColors(pal.rock || 0x3f3f46, sky.getHex(), 0.58);
-                this.horizonGroup.children[0].material.color.setHex(horHex);
-            }
         }
         if (this.cloudGroup) {
             this.cloudGroup.visible = !isDungeon;

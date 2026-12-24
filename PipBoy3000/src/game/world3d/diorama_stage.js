@@ -403,7 +403,8 @@ class DioramaStageMethods {
         const compId = effectiveState?.companion?.id || '';
 
         const isGhost = kind === 'ghost_city' || cityId === 'ghost_city';
-        const bgCol = isGhost ? 0x0b0414 : ((kind === 'char' || kind === 'minigame') ? 0x031105 : 0x06100a);
+        const isGameOverScene = kind === 'char' && subView === 'gameover';
+        const bgCol = isGameOverScene ? 0x160404 : (isGhost ? 0x0b0414 : ((kind === 'char' || kind === 'minigame') ? 0x031105 : 0x06100a));
         if (s.scene.background && typeof s.scene.background.setHex === 'function') s.scene.background.setHex(bgCol);
         if (s.scene.fog && s.scene.fog.color && typeof s.scene.fog.color.setHex === 'function') {
             s.scene.fog.color.setHex(bgCol);

@@ -1637,7 +1637,7 @@ test('22. Minispiele & Integration (v14.0.71): Wiring, Safecracker, Haarklammer-
   assert.match(lastHist.hint, /Walze 1: ▲ höher/, 'PER >= 6 liefert Richtungshinweis');
   MiniGames.safecracker.guess = [4, 7, 2, 9];
   MiniGames.safecracker.submit();
-  await new Promise(r => setTimeout(r, 1100));
+  for (let i = 0; i < 40 && !safeWon; i++) await new Promise(r => setTimeout(r, 50));
   assert.equal(safeWon, true, 'Exakter Code knackt den Tresor');
 
   // 3. MiniGames.lockpicking: Haarklammer im Inventar rettet vor sofortigem Bruch

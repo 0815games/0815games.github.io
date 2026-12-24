@@ -729,15 +729,15 @@ Object.assign(UI, {
         const part = parts[idx];
         const enemy = enemyArg || (typeof Game !== 'undefined' && Game.state && Game.state.enemy) || Combat.enemy;
         const wpn = (typeof Combat.getSafeWeapon === 'function' ? Combat.getSafeWeapon() : null) || { id: 'fists', name: 'Fäuste', baseDmg: 2 };
-        const wStats = (typeof Combat.getWeaponStats === 'function' ? Combat.getWeaponStats(wpn) : null) || { dmg: 2 };
+        const wStats = (typeof Combat.getWeaponStats === 'function' ? Combat.getWeaponStats(wpn) : null) || { dmg: 2, ammoCost: 0 };
         const wCls = window.VatsSystem ? window.VatsSystem.getWeaponClass(wpn) : { isRanged: true };
         let base = Number(wStats.dmg) || 2;
         if (typeof Game !== 'undefined' && Game.state) {
-            if (!wCls.isRanged) {
+            if (!wCls.isRanged || wpn.id === 'rifle_butt') {
                 const str = typeof Game.getStat === 'function' ? (Game.getStat('STR') || 5) : 5;
                 base += Math.floor(str / 2);
-                const fistLvl = typeof Game.getPerkLevel === 'function' ? Game.getPerkLevel('iron_fist') : 0;
-                if (fistLvl > 0) base = Math.floor(base * (1 + fistLvl * 0.15));
+                const sluggerLvl = typeof Game.getPerkLevel === 'function' ? Game.getPerkLevel('slugger') : 0;
+                if (sluggerLvl > 0) base = Math.floor(base * (1 + sluggerLvl * 0.10));
             } else {
                 const gunLvl = typeof Game.getPerkLevel === 'function' ? Game.getPerkLevel('gunslinger') : 0;
                 if (gunLvl > 0) base = Math.floor(base * (1 + gunLvl * 0.10));
@@ -745,8 +745,9 @@ Object.assign(UI, {
         }
         const pMod = window.VatsSystem
             ? window.VatsSystem.getPartModifiers(wpn, part, enemy)
-            : { critBonus: 0, effectiveArmor: 0, dmgMultExtra: 1, vsRobotMult: 1 };
-        let mult = (part.dmgMod || 1) * (1 - (pMod.effectiveArmor || 0)) * (pMod.dmgMultExtra || 1) * (pMod.vsRobotMult || 1);
+            : { critBonus: 0, effectiveArmor: 0, dmgMultExtra: 1, vsRobotMult: 1, armorPierce: 0, followUpChance: 0, bleedOnHit: false };
+        const zoneMult = Number(part.dmgMod || 1);
+        let mult = zoneMult * (1 - (pMod.effectiveArmor || 0)) * (pMod.dmgMultExtra || 1) * (pMod.vsRobotMult || 1);
         if (part.key === 'head' && typeof Game !== 'undefined' && typeof Game.getPerkLevel === 'function') {
             const sniperLvl = Game.getPerkLevel('sniper');
             if (sniperLvl > 0) mult *= (1 + sniperLvl * 0.10);
@@ -754,9 +755,16 @@ Object.assign(UI, {
         const mastery = (typeof Game !== 'undefined' && Game.state && window.BestiaryMastery && enemy)
             ? window.BestiaryMastery.getBonus(enemy, Game.state) : null;
         if (mastery && mastery.dmgMult > 1) mult *= mastery.dmgMult;
+        const isNightCombat = (typeof Game !== 'undefined' && Game.state && window.WorldWeather && typeof window.WorldWeather.isNight === 'function' && window.WorldWeather.isNight(Game.state))
+            || Boolean(enemy && enemy.isNocturnal);
+        const nightStalkerLvl = (typeof Game !== 'undefined' && typeof Game.getPerkLevel === 'function') ? Game.getPerkLevel('night_stalker') : 0;
+        if (nightStalkerLvl > 0 && isNightCombat) mult *= (1 + nightStalkerLvl * 0.10);
         const estMin = Math.max(1, Math.floor(base * mult * 0.90));
         const estMax = Math.max(estMin, Math.floor(base * mult * 1.10));
+        const critMin = Math.max(2, Math.floor(base * mult * 2 * 0.90));
+        const critMax = Math.max(critMin, Math.floor(base * mult * 2 * 1.10));
         const stealthCrit = (enemy && enemy._vatsDebuffs && enemy._vatsDebuffs.stealthCrit) ? 25 : 0;
+        const nightCrit = (nightStalkerLvl > 0 && isNightCombat) ? (nightStalkerLvl * 4) : 0;
         const critChance = Math.min(95, Math.max(0, Math.round(
             ((Game?.state?.critChance) || 5)
             + ((wpn.props && wpn.props.critBonus) || 0)
@@ -764,8 +772,26 @@ Object.assign(UI, {
             + (pMod.critBonus || 0)
             + (mastery ? mastery.critBonus : 0)
             + stealthCrit
+            + nightCrit
         )));
-        return { min: estMin, max: estMax, critChance };
+        return {
+            baseDmg: base,
+            zoneMult: Math.round(zoneMult * 100) / 100,
+            effMult: Math.round(mult * 100) / 100,
+            min: estMin,
+            max: estMax,
+            avg: Math.round((estMin + estMax) / 2),
+            critMin,
+            critMax,
+            critChance,
+            ammoCost: Number(wStats.ammoCost) || 0,
+            armorPct: Math.round((part.armor || 0) * 100),
+            effArmorPct: Math.round((pMod.effectiveArmor || 0) * 100),
+            armorPierce: Number(pMod.armorPierce) || 0,
+            followUpChance: Math.round((pMod.followUpChance || 0) * 100),
+            bleedOnHit: Boolean(pMod.bleedOnHit),
+            vsRobotMult: Number(pMod.vsRobotMult || 1)
+        };
     },
 
     updateVatsTargetInspector: function(enemyArg) {
@@ -790,18 +816,32 @@ Object.assign(UI, {
 
         const textColor = chance > 65 ? 'text-[#39ff14]' : (chance > 35 ? 'text-yellow-300' : 'text-red-400');
         const barColor = chance > 65 ? 'bg-[#39ff14]' : (chance > 35 ? 'bg-yellow-400' : 'bg-red-500');
-        const armorPct = Math.round((part.armor || 0) * 100);
-        const effArmorPct = Math.round((pMod.effectiveArmor || 0) * 100);
+        const armorPct = preview ? preview.armorPct : Math.round((part.armor || 0) * 100);
+        const effArmorPct = preview ? preview.effArmorPct : Math.round((pMod.effectiveArmor || 0) * 100);
         let armorNote = '';
         if (armorPct > 0) {
             armorNote = (pMod.armorPierce > 0 && effArmorPct < armorPct)
-                ? `<span class="text-cyan-300 font-bold">PANZER ${armorPct}%→${effArmorPct}% (AP)</span>`
-                : `<span class="text-amber-300 font-bold">PANZER ${armorPct}%</span>`;
+                ? `<span class="text-cyan-300 font-bold">🛡️ PANZER ${armorPct}%→${effArmorPct}% (AP)</span>`
+                : `<span class="text-amber-300 font-bold">🛡️ PANZER -${effArmorPct}%</span>`;
         }
         const dmgEstTxt = preview
             ? (preview.min === preview.max ? `~${preview.min} DMG` : `~${preview.min}–${preview.max} DMG`)
             : `${pMod.effectiveDmgMult}× DMG`;
-        const critEstTxt = preview ? `${preview.critChance}% KRIT` : '';
+        const critDmgTxt = preview
+            ? (preview.critMin === preview.critMax ? `~${preview.critMin}` : `~${preview.critMin}–${preview.critMax}`)
+            : '';
+        const critEstTxt = preview ? `${preview.critChance}% KRIT (2×${critDmgTxt ? ` = ${critDmgTxt}` : ''})` : '';
+        const multTxt = preview ? `${preview.effMult}×` : `${pMod.effectiveDmgMult}×`;
+        const multTone = (preview ? preview.effMult : pMod.effectiveDmgMult) >= 1.4
+            ? 'text-yellow-300'
+            : ((preview ? preview.effMult : pMod.effectiveDmgMult) < 0.9 ? 'text-amber-300' : 'text-[#39ff14]');
+        const formulaBits = preview
+            ? `Basis ${preview.baseDmg} × Zone ${preview.zoneMult}×${preview.vsRobotMult > 1 ? ` × Robo ${preview.vsRobotMult}×` : ''}${preview.ammoCost > 1 ? ` · ${preview.ammoCost}× Mun/Schuss` : ''}`
+            : '';
+        const bonusBadges = [
+            preview && preview.followUpChance > 0 ? `<span class="text-cyan-300 whitespace-nowrap">⚡ ${preview.followUpChance}% Doppeltreffer</span>` : '',
+            preview && preview.bleedOnHit ? '<span class="text-red-300 whitespace-nowrap">🩸 Blutung</span>' : ''
+        ].filter(Boolean).join('');
 
         inspector.innerHTML = `
             <div class="flex items-center justify-between gap-2 border-b border-green-700/80 pb-1 sm:pb-1.5">
@@ -821,15 +861,17 @@ Object.assign(UI, {
                 <div class="h-full ${barColor} transition-all duration-200" style="width: ${chance}%"></div>
             </div>
             <div class="flex flex-wrap items-center gap-x-2.5 sm:gap-x-3 gap-y-0.5 text-xs sm:text-base font-mono text-green-200 min-h-[1.6rem]">
-                <span class="text-yellow-300 font-bold whitespace-nowrap">${pMod.effectiveDmgMult}× (${dmgEstTxt})</span>
-                ${critEstTxt ? `<span class="text-cyan-300 font-bold whitespace-nowrap">${critEstTxt}</span>` : ''}
+                <span class="${multTone} font-bold whitespace-nowrap">💥 ${multTxt} (${dmgEstTxt})</span>
+                ${critEstTxt ? `<span class="text-cyan-300 font-bold whitespace-nowrap">✦ ${critEstTxt}</span>` : ''}
                 ${armorNote}
+                ${bonusBadges}
                 ${isCounterPart ? '<span class="border border-cyan-400 bg-cyan-950/80 text-cyan-200 px-1.5 py-0.5 text-xs sm:text-sm font-bold animate-pulse whitespace-nowrap">🛡️ KONTER! +15% DMG</span>' : ''}
                 ${isCrippled ? '<span class="border border-yellow-400 bg-yellow-950/60 text-yellow-200 px-1.5 py-0.5 text-xs sm:text-sm font-bold whitespace-nowrap">GETROFFEN</span>' : ''}
             </div>
-            <div class="text-xs sm:text-sm font-mono text-green-300 mt-0.5 sm:mt-1 min-h-[1.25rem] truncate">${part.tag ? part.tag : '\u00a0'}</div>
+            ${formulaBits ? `<div class="text-[11px] sm:text-xs font-mono text-green-300/90 mt-0.5 truncate">${formulaBits}</div>` : ''}
+            <div class="text-xs sm:text-sm font-mono text-green-300 mt-0.5 min-h-[1.25rem] truncate">${part.tag ? part.tag : '\u00a0'}</div>
             <button type="button" ${turnLocked ? 'disabled' : ''} onclick="UI.triggerVatsAttack(${selIdx}, ${chance})" class="vats-fire-btn mt-1.5 sm:mt-2 w-full py-1.5 px-3 border-2 ${turnLocked ? 'border-green-900 text-green-700 opacity-55 cursor-not-allowed' : 'border-[#39ff14] bg-green-950/65 text-[#39ff14] hover:bg-[#39ff14] hover:text-black'} font-bold text-base sm:text-lg tracking-wider uppercase transition-colors rounded-sm whitespace-nowrap truncate">
-                🎯 FEUERN: ${this._shortPartLabel(part)} (${chance}%)
+                🎯 FEUERN: ${this._shortPartLabel(part)} (${chance}% · ${dmgEstTxt})
             </button>
         `;
     },
@@ -875,11 +917,15 @@ Object.assign(UI, {
                 const pos = layout[index] || { ax: 50, ay: 50, bx: 50, by: 50 };
                 const chance = (typeof Combat.calculateHitChance === 'function') ? Combat.calculateHitChance(index) : 0;
                 const pMod = window.VatsSystem ? window.VatsSystem.getPartModifiers(wpn, part, enemy) : { effectiveDmgMult: part.dmgMod || 1, effectiveArmor: part.armor || 0, armorPierce: 0 };
+                const preview = this._estimateVatsPartPreview(index, enemy);
+                const effMult = preview ? preview.effMult : Number(pMod.effectiveDmgMult || 1);
+                const estAvg = preview ? preview.avg : '';
                 const isCrippled = Boolean(enemy && enemy._vatsDebuffs && Array.isArray(enemy._vatsDebuffs.crippledParts) && enemy._vatsDebuffs.crippledParts.includes(part.key));
                 const isCounterPart = Boolean(enemy && enemy._bossTelegraph && window.BossTelegraph && window.BossTelegraph.isPartCounter(enemy._bossTelegraph, part.key));
                 const isSelected = index === selectedIdx;
 
                 const chanceColor = chance > 65 ? 'text-[#39ff14]' : (chance > 35 ? 'text-yellow-300' : 'text-red-400');
+                const multColor = effMult >= 1.4 ? 'text-yellow-300' : (effMult < 0.9 ? 'text-amber-300' : 'text-green-300');
                 const baseBorder = isCounterPart
                     ? 'border-cyan-400'
                     : (chance > 65 ? 'border-[#39ff14]/85' : (chance > 35 ? 'border-yellow-500/85' : 'border-red-500/85'));
@@ -906,8 +952,8 @@ Object.assign(UI, {
                     btn.style.transform = 'translate(-50%, -50%)';
                     btn.setAttribute('data-vats-align', 'center');
                 }
-                btn.title = `${part.name} · ${chance}% · ${pMod.effectiveDmgMult}× DMG`;
-                btn.setAttribute('aria-label', `${part.name}: ${chance}% Trefferchance`);
+                btn.title = `${part.name} · ${chance}% · ${effMult}× (${preview ? `~${preview.min}–${preview.max} DMG` : 'DMG'})`;
+                btn.setAttribute('aria-label', `${part.name}: ${chance}% Trefferchance, ${effMult}x Schaden`);
                 btn.onclick = (e) => {
                     e.preventDefault();
                     UI.triggerVatsAttack(index, chance);
@@ -918,19 +964,23 @@ Object.assign(UI, {
 
                 const badgeTag = isCounterPart
                     ? '<span aria-hidden="true">🛡️</span>'
-                    : (pMod.effectiveDmgMult >= 1.7 ? '<span class="text-yellow-300" aria-hidden="true">⚡</span>' : '');
+                    : (effMult >= 1.7 ? '<span class="text-yellow-300" aria-hidden="true">⚡</span>' : '');
                 const crippleTag = isCrippled ? '<span class="text-amber-300" aria-hidden="true">✕</span>' : '';
 
-                btn.innerHTML = `<span class="vats-node-label">${badgeTag}${crippleTag}${this._shortPartLabel(part)}</span> <span class="vats-node-pct ${chanceColor}">${chance}%</span>`;
+                btn.innerHTML = `<span class="vats-node-label">${badgeTag}${crippleTag}${this._shortPartLabel(part)}</span> <span class="vats-node-pct ${chanceColor}">${chance}%</span> <span class="${multColor} text-[10px] sm:text-xs">${effMult}×${estAvg !== '' ? ` · ~${estAvg}` : ''}</span>`;
                 reticleLayer.appendChild(btn);
             });
 
             // Kompakte Quick-Select-Leiste + Ziel-Telemetrie-Inspektor in #vats-targets-container
             const chipsHtml = Combat.bodyParts.map((part, idx) => {
                 const chance = (typeof Combat.calculateHitChance === 'function') ? Combat.calculateHitChance(idx) : 0;
+                const preview = this._estimateVatsPartPreview(idx, enemy);
+                const effMult = preview ? preview.effMult : Number(part.dmgMod || 1);
+                const estTxt = preview ? `~${preview.avg}` : `${effMult}×`;
                 const on = idx === selectedIdx;
                 const isCounterPart = Boolean(enemy && enemy._bossTelegraph && window.BossTelegraph && window.BossTelegraph.isPartCounter(enemy._bossTelegraph, part.key));
-                return `<button type="button" data-vats-chip="${idx}" ${turnLocked ? 'disabled' : ''} onclick="UI.focusVatsPart(${idx})" class="vats-part-chip px-2 py-0.5 text-xs sm:text-sm font-mono font-bold border rounded-sm transition-colors ${on ? 'vats-chip-selected border-yellow-400 bg-yellow-950/50 text-yellow-200' : (isCounterPart ? 'border-cyan-400 bg-cyan-950/60 text-cyan-200 animate-pulse' : 'border-green-800 bg-black/80 text-green-300 hover:border-[#39ff14]')}">${isCounterPart ? '🛡️ KONTER! ' : ''}${this._shortPartLabel(part)} ${chance}%</button>`;
+                const multTagColor = effMult >= 1.4 ? 'text-yellow-300' : (effMult < 0.9 ? 'text-amber-300' : 'text-green-300');
+                return `<button type="button" data-vats-chip="${idx}" ${turnLocked ? 'disabled' : ''} onclick="UI.focusVatsPart(${idx})" class="vats-part-chip px-2 py-0.5 text-xs sm:text-sm font-mono font-bold border rounded-sm transition-colors ${on ? 'vats-chip-selected border-yellow-400 bg-yellow-950/50 text-yellow-200' : (isCounterPart ? 'border-cyan-400 bg-cyan-950/60 text-cyan-200 animate-pulse' : 'border-green-800 bg-black/80 text-green-300 hover:border-[#39ff14]')}">${isCounterPart ? '🛡️ KONTER! ' : ''}${this._shortPartLabel(part)} ${chance}% <span class="${multTagColor}">${effMult}× (${estTxt})</span></button>`;
             }).join('');
 
             container.innerHTML = `
@@ -947,6 +997,11 @@ Object.assign(UI, {
         Combat.bodyParts.forEach((part, index) => {
             const chance = (typeof Combat.calculateHitChance === 'function') ? Combat.calculateHitChance(index) : 0;
             const pMod = window.VatsSystem ? window.VatsSystem.getPartModifiers(wpn, part, enemy) : { effectiveDmgMult: part.dmgMod || 1, effectiveArmor: part.armor || 0, armorPierce: 0 };
+            const preview = this._estimateVatsPartPreview(index, enemy);
+            const effMult = preview ? preview.effMult : Number(pMod.effectiveDmgMult || 1);
+            const dmgEstTxt = preview
+                ? (preview.min === preview.max ? `~${preview.min} DMG` : `~${preview.min}–${preview.max} DMG`)
+                : `${effMult}× DMG`;
             const isCrippled = Boolean(enemy && enemy._vatsDebuffs && Array.isArray(enemy._vatsDebuffs.crippledParts) && enemy._vatsDebuffs.crippledParts.includes(part.key));
             const isCounterPart = Boolean(enemy && enemy._bossTelegraph && window.BossTelegraph && window.BossTelegraph.isPartCounter(enemy._bossTelegraph, part.key));
 
@@ -954,13 +1009,13 @@ Object.assign(UI, {
             let barColor = chance > 65 ? 'bg-[#39ff14]' : (chance > 35 ? 'bg-yellow-400' : 'bg-red-500');
             let borderColor = chance > 65 ? 'border-[#39ff14]' : (chance > 35 ? 'border-yellow-500' : 'border-red-500');
 
-            const armorPct = Math.round((part.armor || 0) * 100);
-            const effArmorPct = Math.round((pMod.effectiveArmor || 0) * 100);
+            const armorPct = preview ? preview.armorPct : Math.round((part.armor || 0) * 100);
+            const effArmorPct = preview ? preview.effArmorPct : Math.round((pMod.effectiveArmor || 0) * 100);
             let armorNote = '';
             if (armorPct > 0) {
                 armorNote = (pMod.armorPierce > 0 && effArmorPct < armorPct)
                     ? `<span class="text-cyan-300">PANZER ${armorPct}%→${effArmorPct}% (AP)</span>`
-                    : `<span class="text-orange-400">PANZER ${armorPct}%</span>`;
+                    : `<span class="text-orange-400">PANZER -${effArmorPct}%</span>`;
             }
 
             const btn = document.createElement('button');
@@ -998,7 +1053,8 @@ Object.assign(UI, {
                             ${isCrippled ? '<span class="text-xs border border-yellow-500 text-yellow-300 px-1.5 shrink-0">GETROFFEN</span>' : ''}
                         </div>
                         <div class="vats-part-meta flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs sm:text-sm font-mono text-green-200">
-                            <span class="text-yellow-300 font-bold">${pMod.effectiveDmgMult}× DMG</span>
+                            <span class="text-yellow-300 font-bold">💥 ${effMult}× (${dmgEstTxt})</span>
+                            ${preview ? `<span class="text-cyan-300 font-bold">${preview.critChance}% KRIT (2×)</span>` : ''}
                             ${armorNote}
                             ${part.tag ? `<span class="opacity-90 truncate">${part.tag}</span>` : ''}
                         </div>

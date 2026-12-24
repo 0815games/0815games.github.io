@@ -139,6 +139,11 @@ class WorldMapHoloMethods {
         tooltipEl.className = 'hidden absolute top-11 left-1/2 -translate-x-1/2 z-10 px-2.5 py-0.5 bg-black/85 border border-yellow-400/75 rounded text-[11px] font-mono text-yellow-200 pointer-events-none whitespace-nowrap';
         container.appendChild(tooltipEl);
 
+        const labelsEl = document.createElement('div');
+        labelsEl.id = 'worldmap-holo-labels';
+        labelsEl.className = 'absolute inset-0 z-[8] pointer-events-none overflow-hidden';
+        container.appendChild(labelsEl);
+
         const hint = document.createElement('div');
         hint.className = 'hidden sm:flex items-center gap-2 absolute bottom-2 right-3 z-10 px-2.5 py-0.5 bg-black/80 border border-cyan-700/70 rounded text-[11px] font-mono text-cyan-300 pointer-events-none';
         hint.textContent = '3D-HOLOGRAMM · Ziehen: Drehen · Scrollen: Zoom · Klick: Ziel';
@@ -245,6 +250,9 @@ class WorldMapHoloMethods {
         this.holo.holoDust = holoDust;
         this.holo.bloomComposer = holoBloom;
         this.holo.tooltipEl = tooltipEl;
+        this.holo.labelsEl = labelsEl;
+        this.holo.labelMarkers = [];
+        this.holo.lastLabelProjectMs = 0;
         this.holo.lastSig = '';
         this.holo.mounted = true;
 
@@ -292,10 +300,14 @@ class WorldMapHoloMethods {
         this.holo.terrainGroup = null;
         this.holo.markerGroup = null;
         this.holo.tooltipEl = null;
+        this.holo.labelsEl = null;
         this.holo.terrainMesh = null;
         this.holo.playerBeacon = null;
+        this.holo.playerRing = null;
         this.holo.caravanPin = null;
         this.holo.poiMeshes = [];
+        this.holo.labelMarkers = [];
+        this.holo.lastLabelProjectMs = 0;
         this.holo.radCloudMeshes = [];
         this.holo.weatherBands = [];
         this.holo.scanPlane = null;
@@ -493,9 +505,11 @@ class WorldMapHoloMethods {
         this._clearGroup(h.terrainGroup);
         this._clearGroup(h.markerGroup);
         h.poiMeshes = [];
+        h.labelMarkers = [];
         h.radCloudMeshes = [];
         h.weatherBands = [];
         h.playerBeacon = null;
+        h.playerRing = null;
         h.caravanPin = null;
         h.northBeacon = null;
 
@@ -536,14 +550,14 @@ class WorldMapHoloMethods {
             const secKey = `s:${sx},${sy}`;
             const known = Boolean(st.explored && st.explored[secKey]);
             if (isRiver) {
-                col.setHex(known ? 0x0ea5e9 : 0x0c4a6e);
+                col.setHex(known ? 0x38bdf8 : 0x0284c7);
             } else if (!known) {
-                const gVal = 0.16 + e * 0.55;
-                col.setRGB(0.03, gVal, 0.08 + e * 0.12);
+                const gVal = 0.14 + e * 0.62;
+                col.setRGB(0.04 + e * 0.08, gVal, 0.09 + e * 0.14);
             } else if (e > 0.72) {
                 col.setHex(0xe2e8f0);
             } else if (e > 0.58) {
-                col.setHex(0x84cc16);
+                col.setHex(0xa3e635);
             } else {
                 const biome = (wg && typeof wg.getSectorBiome === 'function') ? wg.getSectorBiome(sx, sy) : 'wasteland';
                 const pal = getBiomePalette(biome);
@@ -587,10 +601,10 @@ class WorldMapHoloMethods {
         baseRing.position.y = -0.75;
         h.terrainGroup.add(baseRing);
 
-        const grid = new THREE.GridHelper(size, ww, 0x39ff14, 0x14532d);
-        grid.position.y = 0.04;
+        const grid = new THREE.GridHelper(size, ww, 0x39ff14, 0x166534);
+        grid.position.y = 0.06;
         grid.material.transparent = true;
-        grid.material.opacity = 0.25;
+        grid.material.opacity = 0.36;
         h.terrainGroup.add(grid);
 
         // 4 Himmelsrichtungs-Kompass-Marker am Hologramm-Sockel (Nordspitze hervorgehoben)
@@ -621,24 +635,55 @@ class WorldMapHoloMethods {
             return new THREE.Vector3(((sx + subX) - ww / 2) * 3.0, y, ((sy + subY) - wh / 2) * 3.0);
         };
 
+        const nav = (typeof Navigation !== 'undefined' && typeof Navigation.stand === 'function') ? Navigation.stand() : null;
+
+        // Spieler-Bake: Unverwechselbare hoch aufragende Cyan-Weiß-Nadel + Boden-Fadenkreuz
         if (st.sector && st.player) {
             const pPos = toHoloPos(st.sector.x, st.sector.y, st.player.x / mw, st.player.y / mh);
             const pGroup = new THREE.Group();
             const beam = new THREE.Mesh(
-                new THREE.CylinderGeometry(0.08, 0.08, 3.2, 6),
-                new THREE.MeshBasicMaterial({ color: 0x39ff14, transparent: true, opacity: 0.55 })
+                new THREE.CylinderGeometry(0.09, 0.16, 4.1, 8),
+                new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.72 })
             );
-            beam.position.y = 1.6;
+            beam.position.y = 2.05;
             pGroup.add(beam);
-            const head = new THREE.Mesh(
-                new THREE.OctahedronGeometry(0.42, 0),
-                new THREE.MeshStandardMaterial({ color: 0x39ff14, emissive: 0x39ff14, emissiveIntensity: 1.6 })
+
+            const head = new THREE.Group();
+            head.position.y = 4.25;
+            const coreDiamond = new THREE.Mesh(
+                new THREE.ConeGeometry(0.45, 0.95, 4),
+                new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x22d3ee, emissiveIntensity: 1.85, flatShading: true })
             );
-            head.position.y = 3.2;
+            coreDiamond.rotation.x = Math.PI;
+            const crownRing = new THREE.Mesh(
+                new THREE.TorusGeometry(0.55, 0.06, 6, 16),
+                new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x67e8f9, emissiveIntensity: 1.7 })
+            );
+            crownRing.rotation.x = Math.PI / 2;
+            head.add(coreDiamond, crownRing);
             pGroup.add(head);
+
+            const pGroundRing = new THREE.Mesh(
+                new THREE.RingGeometry(0.85, 1.15, 24),
+                new THREE.MeshBasicMaterial({ color: 0x22d3ee, side: THREE.DoubleSide, transparent: true, opacity: 0.9 })
+            );
+            pGroundRing.rotation.x = -Math.PI / 2;
+            pGroundRing.position.y = 0.14;
+            pGroup.add(pGroundRing);
+
             pGroup.position.copy(pPos);
             h.markerGroup.add(pGroup);
             h.playerBeacon = head;
+            h.playerRing = pGroundRing;
+            h.labelMarkers.push({
+                worldPos: new THREE.Vector3(pPos.x, pPos.y + 4.7, pPos.z),
+                text: `★ DU [${st.sector.x},${st.sector.y}]`,
+                kind: 'player',
+                color: '#ecfeff',
+                border: '#22d3ee',
+                bg: 'rgba(4, 28, 38, 0.96)',
+                priority: 100
+            });
         }
 
         if (ui && typeof ui.collectWorldPois === 'function') {
@@ -646,24 +691,48 @@ class WorldMapHoloMethods {
             for (const poi of pois) {
                 if (poi.isSectorHint) continue;
                 const pos = toHoloPos(poi.x, poi.y, 0.5, 0.5);
-                let pinCol = poi.type === 'VAULT' ? 0x38bdf8 : (poi.type === 'CAMP' ? 0xfb923c : 0xfacc15);
+                const isNavTarget = Boolean(nav && Number(nav.x) === Number(poi.x) && Number(nav.y) === Number(poi.y));
+                let pinCol = poi.type === 'VAULT' ? 0x38bdf8
+                    : (poi.type === 'CAMP' ? 0xfb923c
+                    : (['C', 'O', 'Z'].includes(poi.type) ? 0xfacc15
+                    : (poi.type === 'G' ? 0xc084fc : 0xf87171)));
                 if (poi.isSectorEvent && typeof poi.farbe === 'string' && /^#[0-9a-fA-F]{6}$/.test(poi.farbe)) {
                     pinCol = parseInt(poi.farbe.slice(1), 16);
                 }
-                const stemH = poi.isSectorEvent ? 1.55 : 1.0;
-                const pin = new THREE.Mesh(
-                    new THREE.OctahedronGeometry(poi.isSectorEvent ? 0.42 : 0.35, 0),
-                    new THREE.MeshStandardMaterial({ color: pinCol, emissive: pinCol, emissiveIntensity: poi.isSectorEvent ? 1.65 : 1.3 })
-                );
+                const stemH = poi.isSectorEvent ? 1.55 : 0.95;
+                const pinMat = new THREE.MeshStandardMaterial({ color: pinCol, emissive: pinCol, emissiveIntensity: poi.isSectorEvent ? 1.6 : 1.25, flatShading: true });
+
+                let pin;
+                if (poi.type === 'VAULT') {
+                    pin = new THREE.Group();
+                    const gear = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.1, 6, 12), pinMat);
+                    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 0.22, 8), pinMat);
+                    cap.rotation.x = Math.PI / 2;
+                    pin.add(gear, cap);
+                } else if (['C', 'O', 'Z'].includes(poi.type)) {
+                    pin = new THREE.Group();
+                    const keep = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.62, 0.42), pinMat);
+                    const wingL = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.38, 0.22), pinMat);
+                    wingL.position.set(-0.26, -0.1, 0.08);
+                    const wingR = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.46, 0.22), pinMat);
+                    wingR.position.set(0.26, -0.06, -0.08);
+                    pin.add(keep, wingL, wingR);
+                } else if (poi.type === 'CAMP') {
+                    pin = new THREE.Mesh(new THREE.ConeGeometry(0.38, 0.56, 4), pinMat);
+                } else {
+                    pin = new THREE.Mesh(new THREE.OctahedronGeometry(poi.isSectorEvent ? 0.40 : 0.32, 0), pinMat);
+                }
                 pin.userData.wmKind = poi.isSectorEvent ? 'sectorEvent' : (poi.type || 'poi');
-                pin.position.set(pos.x, pos.y + stemH + 0.1, pos.z);
+                pin.position.set(pos.x, pos.y + stemH + 0.15, pos.z);
                 h.markerGroup.add(pin);
+
                 const stem = new THREE.Mesh(
                     new THREE.CylinderGeometry(0.04, 0.04, stemH, 5),
                     new THREE.MeshBasicMaterial({ color: pinCol, transparent: true, opacity: 0.72 })
                 );
                 stem.position.set(pos.x, pos.y + stemH * 0.5, pos.z);
                 h.markerGroup.add(stem);
+
                 const halo = new THREE.Mesh(
                     new THREE.RingGeometry(poi.isSectorEvent ? 0.58 : 0.42, poi.isSectorEvent ? 0.78 : 0.56, 16),
                     new THREE.MeshBasicMaterial({ color: pinCol, side: THREE.DoubleSide, transparent: true, opacity: poi.isSectorEvent ? 0.65 : 0.45 })
@@ -671,7 +740,19 @@ class WorldMapHoloMethods {
                 halo.rotation.x = -Math.PI / 2;
                 halo.position.set(pos.x, pos.y + 0.08, pos.z);
                 h.markerGroup.add(halo);
-                h.poiMeshes.push({ mesh: pin, halo, baseY: pos.y + stemH + 0.1 });
+                h.poiMeshes.push({ mesh: pin, halo, baseY: pos.y + stemH + 0.15 });
+
+                const isSettlement = ['V', 'C', 'O', 'Z'].includes(poi.type);
+                const iconStr = poi.icon || (poi.type === 'CAMP' ? '⛺' : '◆');
+                h.labelMarkers.push({
+                    worldPos: new THREE.Vector3(pos.x, pos.y + stemH + 0.65, pos.z),
+                    text: `${isNavTarget ? '🎯 ' : `${iconStr} `}${String(poi.name || poi.type || 'ORT')}`,
+                    kind: poi.type || 'poi',
+                    color: isNavTarget ? '#39ff14' : (poi.farbe || '#fde047'),
+                    border: isNavTarget ? '#39ff14' : (poi.farbe || '#facc15'),
+                    bg: isNavTarget ? 'rgba(4, 24, 6, 0.94)' : 'rgba(2, 10, 4, 0.88)',
+                    priority: isNavTarget ? 95 : (poi.isSectorEvent ? 85 : (isSettlement ? 75 : (poi.type === 'CAMP' ? 65 : 45)))
+                });
             }
         }
 
@@ -702,7 +783,6 @@ class WorldMapHoloMethods {
             }
         }
 
-        const nav = (typeof Navigation !== 'undefined' && typeof Navigation.stand === 'function') ? Navigation.stand() : null;
         if (nav && st.sector) {
             const a = toHoloPos(st.sector.x, st.sector.y, st.player.x / mw, st.player.y / mh);
             const b = toHoloPos(nav.x, nav.y, 0.5, 0.5);
@@ -852,6 +932,43 @@ class WorldMapHoloMethods {
         }
     }
 
+    _updateHoloLabels(timeMs) {
+        const h = this.holo;
+        if (!h.labelsEl || !h.camera || !h.container || !Array.isArray(h.labelMarkers)) return;
+        if (h.lastLabelProjectMs && (timeMs - h.lastLabelProjectMs) < 48) return;
+        h.lastLabelProjectMs = timeMs;
+        const w = h.container.clientWidth || 0;
+        const ht = h.container.clientHeight || 0;
+        if (w < 40 || ht < 40) return;
+
+        const sorted = [...h.labelMarkers].sort((a, b) => (b.priority || 0) - (a.priority || 0));
+        const placed = [];
+        const fragHtml = [];
+        const tmpV = new THREE.Vector3();
+
+        for (const item of sorted) {
+            if (!item || !item.worldPos) continue;
+            tmpV.copy(item.worldPos).project(h.camera);
+            if (tmpV.z > 1 || tmpV.z < -1) continue;
+            const sx = (tmpV.x * 0.5 + 0.5) * w;
+            const sy = (-tmpV.y * 0.5 + 0.5) * ht;
+            if (sx < 18 || sx > w - 18 || sy < 44 || sy > ht - 54) continue;
+
+            const textStr = String(item.text || '');
+            const bw = Math.min(148, Math.max(46, textStr.length * 6.4 + 14));
+            const bh = 18;
+            const bx = sx - bw / 2;
+            const by = sy - bh / 2;
+            if (item.kind !== 'player' && placed.some(r => bx < r.x + r.w + 4 && bx + bw + 4 > r.x && by < r.y + r.h + 4 && by + bh + 4 > r.y)) {
+                continue;
+            }
+            placed.push({ x: bx, y: by, w: bw, h: bh });
+            const safeTxt = textStr.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            fragHtml.push(`<div style="position:absolute;left:${Math.round(sx)}px;top:${Math.round(sy)}px;transform:translate(-50%,-50%);background:${item.bg};border:1px solid ${item.border};color:${item.color};padding:1px 6px;font-size:11px;line-height:14px;font-family:VT323,monospace;font-weight:700;white-space:nowrap;border-radius:2px;box-shadow:0 1px 6px rgba(0,0,0,0.85);">${safeTxt}</div>`);
+        }
+        h.labelsEl.innerHTML = fragHtml.join('');
+    }
+
     renderWorldMapFrame() {
         const h = this.holo;
         if (!this.isWorldMapMounted() || !h.renderer || !h.scene || !h.camera) return false;
@@ -859,7 +976,11 @@ class WorldMapHoloMethods {
         HOLO_TERRAIN_UNIFORMS.uHoloTime.value = timeMs * 0.001;
         if (h.playerBeacon) {
             h.playerBeacon.rotation.y = timeMs * 0.0025;
-            h.playerBeacon.position.y = 3.2 + Math.sin(timeMs * 0.004) * 0.18;
+            h.playerBeacon.position.y = 4.25 + Math.sin(timeMs * 0.004) * 0.22;
+        }
+        if (h.playerRing) {
+            const rs = 1.0 + Math.sin(timeMs * 0.005) * 0.22;
+            h.playerRing.scale.set(rs, rs, 1);
         }
         if (h.caravanPin) {
             h.caravanPin.rotation.y = -timeMs * 0.003;
@@ -906,6 +1027,7 @@ class WorldMapHoloMethods {
         } else {
             h.renderer.render(h.scene, h.camera);
         }
+        this._updateHoloLabels(timeMs);
         return true;
     }
 

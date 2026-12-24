@@ -1189,7 +1189,12 @@ Object.assign(Game, {
         this.state.player.x = newPx; 
         this.state.player.y = newPy;
         
-        this.ensureWalkableSpawn(); 
+        this.ensureWalkableSpawn();
+        if (Array.isArray(this.state.currentMap) && this.state.currentMap[newPy]) {
+            const entryT = this.state.currentMap[newPy][newPx];
+            if (entryT === '~') this.state.currentMap[newPy][newPx] = '+';
+            else if (['#', 't', 'U', 'o', '|', 'F', 'T', '^', 'Y'].includes(entryT)) this.state.currentMap[newPy][newPx] = '.';
+        }
         SectorCreatures.clearEntryZone(this.state, newPx, newPy, 4);
         this.reveal(newPx, newPy); 
         this.saveGame();
@@ -1434,6 +1439,61 @@ Object.assign(Game, {
 
         if(this.renderStaticMap) this.renderStaticMap(); 
         this.reveal(this.state.player.x, this.state.player.y);
+        if (typeof this.preloadAdjacentSectors === 'function') {
+            this.preloadAdjacentSectors(sx, sy);
+        }
+    },
+
+    ensureNeighborSector: function(sx_in, sy_in) {
+        const sx = parseInt(sx_in, 10);
+        const sy = parseInt(sy_in, 10);
+        const ww = this.WORLD_W || 10;
+        const wh = this.WORLD_H || 10;
+        if (!Number.isInteger(sx) || !Number.isInteger(sy) || sx < 0 || sx >= ww || sy < 0 || sy >= wh) return null;
+        if (!this.worldData) this.worldData = {};
+        const key = `${sx},${sy}`;
+        if (!this.worldData[key]) {
+            if (this.state && this.state.worldSeed && typeof WorldGen !== 'undefined') {
+                WorldGen.setSeed(this.state.worldSeed);
+            }
+            const mw = this.MAP_W || 50;
+            const mh = this.MAP_H || 50;
+            const biome = (typeof WorldGen !== 'undefined' && typeof WorldGen.getSectorBiome === 'function')
+                ? WorldGen.getSectorBiome(sx, sy)
+                : 'wasteland';
+            const layout = (typeof WorldGen !== 'undefined' && typeof WorldGen.createSector === 'function')
+                ? WorldGen.createSector(mw, mh, sx, sy)
+                : Array(mh).fill().map(() => Array(mw).fill('.'));
+            this.worldData[key] = { layout, biome };
+        }
+        return this.worldData[key];
+    },
+
+    preloadAdjacentSectors: function(sx_in, sy_in) {
+        if (!this.state || (this.state.dungeonLevel || 0) > 0 || this.state.inCityHub) return;
+        const sx = parseInt(sx_in, 10);
+        const sy = parseInt(sy_in, 10);
+        if (!Number.isInteger(sx) || !Number.isInteger(sy)) return;
+        const ww = this.WORLD_W || 10;
+        const wh = this.WORLD_H || 10;
+        const queue = [];
+        for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]]) {
+            const nx = sx + dx;
+            const ny = sy + dy;
+            if (nx < 0 || nx >= ww || ny < 0 || ny >= wh) continue;
+            if (!this.worldData || !this.worldData[`${nx},${ny}`]) {
+                queue.push([nx, ny]);
+            }
+        }
+        if (!queue.length) return;
+        const step = () => {
+            if (!this.state || (this.state.dungeonLevel || 0) > 0 || this.state.inCityHub) return;
+            const next = queue.shift();
+            if (!next) return;
+            this.ensureNeighborSector(next[0], next[1]);
+            if (queue.length) setTimeout(step, 18);
+        };
+        if (typeof setTimeout === 'function') setTimeout(step, 32);
     },
     
     tryEnterDungeon: function(t){ if (window.CoopWalkActionGuard?.isBlocked()) return;const k=`${this.state.sector.x},${this.state.sector.y}_${t}`;const c=this.state.cooldowns?this.state.cooldowns[k]:0;if(c&&Date.now()<c){if(typeof UI!=='undefined')UI.showDungeonLocked(Math.ceil((c-Date.now())/60000));return;}if(typeof UI!=='undefined')UI.showDungeonWarning((tier=1)=>this.enterDungeon(t,1,tier), t);},
