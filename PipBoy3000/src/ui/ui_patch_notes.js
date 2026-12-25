@@ -32,6 +32,16 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.67',
+    datum: '2026-11-24',
+    title: 'Monat 3 Abschluss · Belebte Städte, Karawanen-Kurs & Wetter-/Wind-Audio',
+    punkte: [
+      'Belebte Städte & Patrouillen (`src/game/game_town_hub.js`, `game_map.js`, `game_render.js`, `world3d/overworld_stage.js`): Wachen, Händler und Bürger patrouillieren nun sichtbar in 2D und 3D durch Rusty Springs, Oase Neu-Arroyo und die Stahl-Zitadelle.',
+      'Karawanen-Kurs & Weltkarten-Anzeige (`src/game/game_world_gen.js`, `src/ui/ui_view_world.js`): `WorldGen.getCaravanRouteStatus` zeigt das nächste Karawanen-Etappenziel samt Restzeit direkt auf der Weltkarte.',
+      'Wetter-, Wind- & Stadt-Audioebenen (`src/ui/ui_settings.js`): `PipAudio.tickAmbience` ergänzt WebAudio-Synth-Schichten für `wind_gust` bei Staubwind (`dust`), `wind_breeze`, nächtliches Zirpen (`night_crickets`) und Stadt-Gemurmel (`town_chatter`).'
+    ]
+  },
+  {
     version: '15.66',
     datum: '2026-11-24',
     title: 'Monat 3 · Lebendige Welt & Atmosphäre 2.0 (Tag-/Nacht-Ökologie)',
@@ -44,67 +54,55 @@ window.GameData.RELEASED_PATCHES = [
   {
     version: '15.65',
     datum: '2026-11-24',
-    title: 'Monat 2 · Granaten-Wurfbogen & Flächenschaden, Projektil-Flugbahnen & Gegner-Taktik',
+    title: 'Monat 2 · Granaten-Wurfbogen, Projektil-Flugbahnen & Gegner-Taktik',
     punkte: [
-      'Granaten-Wurfbogen, Flächenschaden & gezielte Projektil-Flugbahnen (`src/game/game_combat.js`, `src/ui/ui_view_combat.js`, `shell/style.css`): `VatsSystem.getGrenadePreview()` berechnet Granaten- & AoE-Splash-Schaden (inkl. `40 %` Flächenschaden auf bis zu 2 benachbarte Sektor-Kreaturen in `useCombatItem`); V.A.T.S.-Waffenbeams zielen nun direkt auf die getroffene Ziel-Koordinate und Granaten zeichnen einen gestrichelten Parabel-Wurfbogen (`vats-vfx-arc`).',
-      'Dynamische Gegner-Taktik: Rückzug bei kritischen TP & Flankieren (`src/game/game_combat.js`, `src/ui/ui_view_combat.js`): Nicht-Boss-Gegner unter `<= 28 % TP` ziehen sich einmalig um `+2` Felder zurück und gehen kurz in Deckung (`-12 %` V.A.T.S.-Treffer, solange ihre Beine/Flügel nicht verkrüppelt sind); agile Gegner können starke Terrain-Deckung des Spielers flankieren.'
+      'Granaten-Wurfbogen & AoE-Splash: `VatsSystem.getGrenadePreview()` skaliert Wurfweite & Splash (`40 %` gegen bis zu 2 nahe Kreaturen); Beams zielen direkt per `--vats-ang`, Granaten zeichnen `.vats-vfx-arc`.',
+      'Dynamische Gegner-Taktik: Nicht-Boss-Gegner unter `<= 28 % TP` weichen einmalig `+2` Felder zurück in Deckung (`-12 %` Treffer, blockiert bei Bein-Verkrüppelung); agile Gegner flankieren.'
     ]
   },
   {
     version: '15.64',
     datum: '2026-11-24',
-    title: 'Monat 1 Abschluss & Monat 2 Start · Schieberegler, weiches Abbremsen, Waffen-Reichweite & Deckung',
+    title: 'Monat 1/2 · 3D-Schieberegler, weiches Abbremsen, Reichweiten & Deckung',
     punkte: [
-      '3D-Schieberegler & weicheres Abbremsen (`src/ui/ui_settings.js`, `ui_input.js`, `game_render.js`, `world3d/overworld_stage.js`): Stick-Totzone jetzt stufenlos von `6–24 px` per Schieberegler `#settings-3d-deadzone-range` (plus Schnellwahl-Buttons `ENG`/`NORMAL`/`WEIT`) und Kamera-Empfindlichkeit in `10 %`-Schritten; beim Anhalten dämpfen Spielfigur, Begleiter und 3D-Kamera per Ease-Out-Quart bzw. Geschwindigkeits-Auslauf weich ab.',
-      'V.A.T.S.-Waffenreichweite & Terrain-Deckung (`src/game/game_terrain.js`, `game_combat.js`, `ui/ui_view_combat.js`): Schrotflinten dominieren auf `1–2` Feldern (`+25 %` DMG/`+14 %` Treffer) und verlieren auf weite Distanz, Scharfschützen-/Präzisionsgewehre glänzen ab `3+` Feldern, und benachbarte Felsen (`^`), Ruinen (`#`), Barrikaden (`w`/`C`) oder Bäume (`t`) geben sichtbare Terrain-Deckung (`-12 %` bis `-20 %` Feindtreffer).'
+      '3D-Schieberegler & Abbremsen: Stick-Totzone (`6–24 px`), `10 %`-Empfindlichkeitsregler und Ease-Out-Quart-Auslauf in 2D/3D.',
+      'V.A.T.S.-Reichweiten & Deckung: Schrot stark nah (`1–2`), Präzision fern (`3+`); Terrain-Deckung (`-12 %` bis `-20 %` Feindtreffer).'
     ]
   },
   {
     version: '15.63',
     datum: '2026-11-24',
-    title: 'Monat 1 · 3D-Mesh-/Textur-Pooling, 50+ FPS-Feinschliff & PWA-Update-Flow',
+    title: 'Monat 1 · 3D-Mesh-/Textur-Pooling, 50+ FPS & PWA-Update-Flow',
     punkte: [
-      '3D-Mesh-/Textur-Pooling & 50+ FPS-Optimierung (`src/game/world3d/perf_manager.js`, `gfx_pipeline.js`, `palette.js`, `overworld_stage.js`, `world3d_engine.js`): Neuer `FxMeshPool` recycelt Schrittstaub-, Funken-, Sporen- und Regenspritzer-Meshes statt pro Frame neue Geometrien/Materialien anzulegen; Kontaktschatten (`createContactShadowMesh`) nutzen einen gemeinsamen Textur-/Material-Cache, wandernde RAD-Wolken aktualisieren in eigener `radCloudGroup` ohne `dynamicGroup`-Neuaufbau und `_updateAtmosphere` spart Per-Frame-Color-Allokationen ein (inkl. Pool-Telemetrie in `getPerfStats()`).',
-      'Sauberer PWA-Update-Flow & 2D/3D-Wechsel (`shell/sw.js`, `src/ui/ui_update.js`, `src/game/world3d_bridge.js`): Der Service Worker umgeht `build.json` konsequent per Netzwerk und lädt `manifest.webmanifest` Network-First; bei erkannten Updates stößt `ui_update.js` `reg.update()` bzw. `SKIP_WAITING` an, und `World3D.switchModeWithSaveAndReload()` entlädt WebGL-Kontexte vor 2D-Wechsel bzw. wärmt `world3d.js` beim 3D-Wechsel vor.'
+      '`FxMeshPool` & `radCloudGroup`: Recycelt Schrittstaub-, Funken-, Sporen- & Regen-Meshes und spart Per-Frame-Allokationen ein.',
+      'PWA-Update-Flow & 2D/3D-Wechsel: Network-First für `build.json`/`manifest.webmanifest`, `SKIP_WAITING` und sauberes WebGL-Context-Unmounting.'
     ]
   },
   {
     version: '15.62',
     datum: '2026-11-24',
-    title: 'Monat 1 · 3D-/Touch-Ergonomie, Gegner-Sichtbarkeit & Hausruinen-Tooltips',
+    title: 'Monat 1 · 3D-/Touch-Ergonomie, Gegner-Sichtbarkeit & Ruinen-Tooltips',
     punkte: [
-      '3D-Touch-Ergonomie & Kamera-Feinjustierung (`src/ui/ui_settings.js`, `src/ui/ui_input.js`, `src/game/world3d/overworld_stage.js`, `shell/style.css`): Einstellbare 3D-Kamera-Empfindlichkeit (`50 %–200 %`), Y-Achsen-Umkehr (`invertCameraY3d`), drei wählbare Stick-Totzonen (`ENG 8px` / `NORMAL 14px` / `WEIT 22px`), haptisches Richtungs-Feedback, `safe-area-inset`-Schutz für iPhone/Android sowie der schnelle Touch-Umschalter `#world3d-ctrl-btn` direkt auf der 3D-Bühne.',
-      'Gegner-Verfolgung & Hausruinen-Klarheit (`src/game/game_map.js`, `src/ui/ui_input.js`): Klare Status-Meldungen im Log, wenn Gegner dich entdecken bzw. nach Sichtverlust/Revier-Leash die Verfolgung abbrechen, plus eindeutige Karten-Tooltips für Hausruinen (`#`), alte Straßen (`=`) und verfolgende Gegner (`M`).'
+      '3D-Touch-Ergonomie: Einstellbare Empfindlichkeit (`50–200 %`), Y-Umkehr, 3 Totzonen, Safe-Area-Schutz & `#world3d-ctrl-btn`.',
+      'Gegner-Verfolgung & Tooltips: Klare Log-Meldungen bei Entdeckung/Spurverlust sowie Tooltips für Hausruinen (`#`) und Straßen (`=`).'
     ]
   },
   {
     version: '15.61',
     datum: '2026-11-24',
-    title: 'Fraktions-Endgame-Quests, 3D-Dungeon-Anomalien, Plasma-Relais & Coop 2.0 Boss-Phasen',
+    title: 'Fraktions-Endgame-Quests, 3D-Dungeon-Anomalien, Plasma-Relais & Coop 2.0',
     punkte: [
-      'Fraktions-Endgame-Quests & Ehrentitel: 6 neue Fraktions-Quests für Karawanen-Gilde (`q_faction_guild_1`/`2`), Oasen-Zirkel (`q_faction_oasis_1`/`2`) und Stählerne Bastion (`q_faction_steel_1`/`2`) mit Ausbau-Prüfung, Rufbonus und Ehrentiteln im Rathaus.',
-      'Dynamische 3D-Dungeons & Plasma-Relais: Overworld-Event `plasma_relay` in Gefahrensektoren (bis zu 4× `ammo_cell` bei Sturm & +20 % EMP), Dungeon-Anomalien (`cryo_leak`, `rad_surge`, `overcharge_grid`) inkl. Schalter-Stabilisierung & `#hud-anomaly-badge`.',
-      'Coop 2.0 Boss-Phasen, Trupp-Kombo & Trupp-Missionen: 3 Boss-Phasen, AoE-Telegraphs, konterbare `⚡ SCHWACHSTELLE`, `💨 AUSWEICHEN`, `DECKUNG`-Trupp-Kombo und taktische Trupp-Befehle.',
-      '3D Browser-Cache & Shader-Warmup: `world3d.js` im eigenen 3D-Browser-Cache (`pipboy3000-3d-*`), Vorlade-Optionen und `renderer.compile()`-Warmup.'
+      '6 Fraktions-Quests (`guild`, `oasis`, `steel`) mit Ehrentiteln, `plasma_relay`, Dungeon-Anomalien & `#hud-anomaly-badge`.',
+      'Coop 2.0 Boss-Phasen (`⚡ SCHWACHSTELLE`, `💨 AUSWEICHEN`), Trupp-Kombo und 3D-Browser-Cache (`pipboy3000-3d-*`) mit Shader-Warmup.'
     ]
   },
   {
     version: '15.60',
     datum: '2026-11-24',
-    title: 'Monat 3 Teil 2 — app.js Code-Splitting, Wiki-Lazy-Chunk & Arcade-Portal-/PWA-Polish',
+    title: 'Monat 3 · app.js Code-Splitting, Wiki-Lazy-Chunk & PWA-Polish',
     punkte: [
-      'Code-Splitting & schlankeres `app.js`-Initial-Bundle: Das Ödland-Handbuch lädt als eigener Lazy-Chunk `wiki.js`, und ältere Patch-Notizen liegen im nachladbaren `patch_notes_archive.js` (> 200 kB Entlastung).',
-      'Arcade-Portal & PWA-Polish: Zurück-Reset per `pageshow`, Live-Offline-Status, Hintergrund-Prefetch sowie Manifest-Shortcuts, `wiki.js`-Offline-Caching & `SKIP_WAITING`.'
-    ]
-  },
-  {
-    version: '15.59',
-    datum: '2026-11-24',
-    title: 'Monat 3 Teil 1 — Coop-Session-Entflechtung, Coop 2.0 Taktik-Pings & Mobile-3D-CI',
-    punkte: [
-      'Entflechtung von `coop_session.js`: Aufteilung in `coop_hud.js`, `coop_input.js` und `coop_tactical.js` (-740 Zeilen bei gleicher API).',
-      'Coop 2.0 Taktik-Pings & Trupp-Synergie: Farbcodierte 3D-Marker (`HIERHIN`, `GEFAHR`, `BEUTE`, `SCHALTER`) sowie `🤝 SYNERGIE` (+10 % V.A.T.S.-Trefferchance).',
-      'Mobile-3D-E2E-Check (`tools/viewport-check.mjs`): SwiftShader-CI prüft zusätzlich Mobile-Portrait (`390x844`, DPR 2) auf Null-Überlauf.'
+      'Ödland-Handbuch als Lazy-Chunk `wiki.js` und älteres Änderungsprotokoll in `patch_notes_archive.js` ausgelagert (> 200 kB Entlastung).',
+      'Arcade-Portal & PWA: `pageshow`-Reset, Live-Offline-Status, Prefetch, Manifest-Shortcuts & `SKIP_WAITING`.'
     ]
   },
   {
@@ -112,11 +110,10 @@ window.GameData.RELEASED_PATCHES = [
     datum: '2026-11-24',
     title: 'Großes Content-, Inventar-, Upgrade- & Modding-Update (4-stelliges Versionsschema)',
     punkte: [
-      'Inventar-Gruppierung, Filter-Tabs & Sortierung (`templates/inventory.html`, `src/ui/ui_view_inv.js`, `src/ui/ui_desktop_dock.js`): Das Inventar unterteilt Gegenstände jetzt in 10 übersichtliche Sektionen (Waffen, Rüstungsteile nach Slot, Munition, Waffen-Mods, Rüstungs-Mods, Werkstoffe, Heilmittel, Nahrung & Wasser, Bücher/Pläne, Sonstiges) mit 9 Filter-Tabs und 4 Sortiermodi (Kategorie, Name A–Z, Wert, Gewicht) – inklusive Filterleiste im Desktop-Dock.',
-      'Massiver Content-Ausbau (`src/data/data_items.js`, `src/data/data_recipes.js`, `src/data/data_monsters.js`, `src/data/data_item_icons.js`, `img/items/`): 14 neue Waffen (u. a. Vorschlaghammer, Shishkebab, Power-Fist, Thermolanze, Kampfflinte, Maschinenpistole, Scharfschützengewehr, Gaußgewehr, Plasmaschneider, Minigun, Raketenwerfer), 12 neue Rüstungsteile inkl. vollständiger Sets (`ranger`, 4-teilige `synth`- und 5-teilige `t51_power`-Rüstung), `backpack_expedition` (+6 Plätze), 6 neue Upgrade-Materialien (Aluminium, Kupferdraht, Keramikplatte, Ballistik-Faser, Gold-Schaltkreis, Ultrazit-Kristall), 21 neue Rezepte sowie 42 neue Item-Icons (189 Icons gesamt).',
-      'Ausrüstungs-Upgrades `+1..+5` & erweitertes Modding (`src/game/game_inv_logic.js`, `src/game/game_combat.js`, `src/game/game_core.js`, `src/ui/ui_view_town.js`, `src/ui/ui_render_overlays.js`): Neues `EquipmentUpgrade`-System für Waffen, Rüstungen und Rucksäcke direkt an der Werkbank; `WeaponMods.MAX_MODS = 4` (inkl. 5 neuer Waffen-Mods wie Kryo-Zelle, Ultrazit-Empfänger & 4er-Synergiebonus) sowie `ArmorMods.MAX_MODS = 3` (inkl. 4 neuer Rüstungs-Mods).',
-      '4-stelliges Versionsschema (`tools/patch.mjs`, `src/ui/ui_update.js`): Umstellung auf kompaktes Schema `15.00` (nächste Patches `15.01`, `15.02`, …) über alle Build-, Update- und Test-Prüfungen hinweg.',
-    ],
+      'Inventar-Gruppierung in 10 Sektionen, 9 Filter-Tabs & 4 Sortiermodi (inkl. Desktop-Dock).',
+      'Massiver Content-Ausbau: 14 neue Waffen, 12 Rüstungsteile (`ranger`, `synth`, `t51_power`), 6 Upgrade-Materialien, 21 Rezepte & 42 neue Icons.',
+      '`EquipmentUpgrade` `+1..+5`, `WeaponMods.MAX_MODS = 4`, `ArmorMods.MAX_MODS = 3` und 4-stelliges Versionsschema (`15.00`).'
+    ]
   }
 
 ];
@@ -232,7 +229,7 @@ window.UI.showPatchNotes = function(reiter) {
             rumpf += `
                 <div class="mt-2 mb-3 text-center">
                     <button id="btn-load-patch-archive" type="button" onclick="UI.loadOlderPatchNotes()" class="w-full py-2 px-3 border border-green-700 bg-[#001400] text-[#39ff14] hover:bg-green-950/60 font-mono text-sm tracking-widest uppercase">
-                        📜 ÄLTERE PATCH-NOTIZEN LADEN (v11–v15.58)
+                        📜 ÄLTERE PATCH-NOTIZEN LADEN (v11–v15.59)
                     </button>
                 </div>
             `;

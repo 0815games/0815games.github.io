@@ -944,6 +944,14 @@ Object.assign(UI, {
                         ctx.textBaseline = 'middle';
                         ctx.fillStyle = '#fde047';
                         ctx.fillText('🐫', cx, cy + 0.5);
+                        if (typeof WorldGen.getCaravanRouteStatus === 'function') {
+                            const cst = WorldGen.getCaravanRouteStatus(Game.state.worldMinutes || 0);
+                            if (cst && cst.label) {
+                                ctx.font = '10px VT323, monospace';
+                                ctx.fillStyle = 'rgba(253, 224, 71, 0.85)';
+                                ctx.fillText(cst.label, cx, cy + cPulse + 9);
+                            }
+                        }
                         ctx.restore();
                     }
                 }

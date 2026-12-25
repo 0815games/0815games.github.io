@@ -252,9 +252,10 @@
             map[19][19] = 't'; map[19][31] = 't'; map[30][19] = 't'; map[30][31] = 't';
 
             npcs.push(
-                { x: 23, y: 38, name: 'Torwache Kora', lines: ['„Halte den Finger vom Abzug, Ödländer – hier drinnen regiert Moiras Marktgesetz.“', '„Läufst du westlich am Brunnen vorbei, findest du direkt Moiras Waffenladen.“'] },
-                { x: 22, y: 26, name: 'Schrotthändler Ben', lines: ['„Der große Wasserturm in der Mitte hält Rusty Springs seit 40 Jahren am Leben.“', '„Kopfgelder hängen nordöstlich am Schwarzen Brett!“'] },
-                { x: 31, y: 21, name: 'Karawanen-Späherin', lines: ['„Südwestlich steht die Karawane nach Neu-Arroyo und zur Stahl-Zitadelle abfahrbereit.“'] }
+                { x: 23, y: 38, homeX: 23, homeY: 38, role: 'guard', patrol: true, rot: 0, name: 'Torwache Kora', lines: ['„Halte den Finger vom Abzug, Ödländer – hier drinnen regiert Moiras Marktgesetz.“', '„Läufst du westlich am Brunnen vorbei, findest du direkt Moiras Waffenladen.“'] },
+                { x: 22, y: 26, homeX: 22, homeY: 26, role: 'trader', patrol: true, rot: 0, name: 'Schrotthändler Ben', lines: ['„Der große Wasserturm in der Mitte hält Rusty Springs seit 40 Jahren am Leben.“', '„Kopfgelder hängen nordöstlich am Schwarzen Brett!“'] },
+                { x: 31, y: 21, homeX: 31, homeY: 21, role: 'trader', patrol: true, rot: 0, name: 'Karawanen-Späherin', lines: ['„Südwestlich steht die Karawane nach Neu-Arroyo und zur Stahl-Zitadelle abfahrbereit.“'] },
+                { x: 18, y: 16, homeX: 18, homeY: 16, role: 'guard', patrol: true, rot: 0, name: 'Miliz-Patrouille Briggs', lines: ['„Nachts halten wir die Tore dicht. Unsere Laternen weisen Karawanen den Weg.“'] }
             );
         } else if (cid === 'new_arroyo') {
             // Großer Oasen-Teich im Zentrum + begehbare Holzstege '+'
@@ -333,8 +334,9 @@
             props.push({ kind: 'lamp', x: 22, y: 37 }, { kind: 'lamp', x: 28, y: 37 });
 
             npcs.push(
-                { x: 23, y: 37, name: 'Gärtnerin Mila', lines: ['„In der Mitte über die Holzstege wartet die heilige Oasen-Quelle.“', '„Nördlich steht unsere große Hydroponik-Kuppel – pack gern bei der Ernte an!“'] },
-                { x: 27, y: 21, name: 'Ältester Hakon', lines: ['„Null RAD in der Luft. Atme tief durch, Wanderer.“'] }
+                { x: 23, y: 37, homeX: 23, homeY: 37, role: 'citizen', patrol: true, rot: 0, name: 'Gärtnerin Mila', lines: ['„In der Mitte über die Holzstege wartet die heilige Oasen-Quelle.“', '„Nördlich steht unsere große Hydroponik-Kuppel – pack gern bei der Ernte an!“'] },
+                { x: 27, y: 21, homeX: 27, homeY: 21, role: 'citizen', patrol: true, rot: 0, name: 'Ältester Hakon', lines: ['„Null RAD in der Luft. Atme tief durch, Wanderer.“'] },
+                { x: 16, y: 29, homeX: 16, homeY: 29, role: 'guard', patrol: true, rot: 0, name: 'Oasen-Wächterin Sira', lines: ['„Unsere Stege sind Tag und Nacht bewacht – Karawanen bringen frische Samen aus Rusty Springs.“'] }
             );
         } else if (cid === 'steel_citadel') {
             // Symmetrische Festungsstraßen + zentraler Stählerner Ring (Arena)!
@@ -405,8 +407,9 @@
             props.push({ kind: 'lamp', x: 20, y: 20 }, { kind: 'lamp', x: 30, y: 20 });
 
             npcs.push(
-                { x: 23, y: 38, name: 'Paladin Varn', lines: ['„Stahl-Zitadelle gesichert. Die Arena in der Mitte prüft deine Reflexe.“', '„Energie-Waffen und schwere Mods liefert unsere Waffenkammer im Westen.“'] },
-                { x: 28, y: 26, name: 'Ausbilderin Rhea', lines: ['„Tritt in den Stählernen Ring, Rekrut! Drei Runden, Ruhm und 65 Kronkorken.“'] }
+                { x: 23, y: 38, homeX: 23, homeY: 38, role: 'guard', patrol: true, rot: 0, name: 'Paladin Varn', lines: ['„Stahl-Zitadelle gesichert. Die Arena in der Mitte prüft deine Reflexe.“', '„Energie-Waffen und schwere Mods liefert unsere Waffenkammer im Westen.“'] },
+                { x: 28, y: 26, homeX: 28, homeY: 26, role: 'guard', patrol: true, rot: 0, name: 'Ausbilderin Rhea', lines: ['„Tritt in den Stählernen Ring, Rekrut! Drei Runden, Ruhm und 65 Kronkorken.“'] },
+                { x: 16, y: 18, homeX: 16, homeY: 18, role: 'guard', patrol: true, rot: 0, name: 'Ritter-Patrouille Thorne', lines: ['„Gepanzerter Konvoi aus Rusty Springs ist planmäßig eingetroffen.“'] }
             );
         } else {
             // GEISTERSTADT (Begehbare verstrahlte Ruinen-Sperrzone)
@@ -794,6 +797,55 @@
                 UI.log(`💬 ${npc.name}: ${line}`, 'text-cyan-300');
             }
             return true;
+        },
+
+        stepPatrols(game) {
+            const st = game && game.state;
+            if (!st || !this.isActive(st) || !Array.isArray(st.townNpcs) || !Array.isArray(st.currentMap) || !st.player) return false;
+            const map = st.currentMap;
+            const mh = map.length;
+            const mw = map[0] ? map[0].length : 50;
+            const px = Number(st.player.x);
+            const py = Number(st.player.y);
+            const walkable = new Set(['=', '.', '"', '+']);
+            const dirs = [
+                { dx: 0, dy: -1, rot: 0 },
+                { dx: 1, dy: 0, rot: Math.PI / 2 },
+                { dx: 0, dy: 1, rot: Math.PI },
+                { dx: -1, dy: 0, rot: -Math.PI / 2 }
+            ];
+            let moved = false;
+            const occupied = new Set([`${px},${py}`]);
+            for (const n of st.townNpcs) {
+                if (n) occupied.add(`${n.x},${n.y}`);
+            }
+            for (let i = 0; i < st.townNpcs.length; i++) {
+                const npc = st.townNpcs[i];
+                if (!npc || !npc.patrol) continue;
+                const distToPlayer = Math.abs(npc.x - px) + Math.abs(npc.y - py);
+                if (distToPlayer <= 1) continue;
+                const hx = Number.isInteger(npc.homeX) ? npc.homeX : npc.x;
+                const hy = Number.isInteger(npc.homeY) ? npc.homeY : npc.y;
+                const candidates = dirs.filter(d => {
+                    const nx = npc.x + d.dx;
+                    const ny = npc.y + d.dy;
+                    if (nx < 10 || nx >= mw - 10 || ny < 10 || ny >= mh - 10) return false;
+                    if (occupied.has(`${nx},${ny}`)) return false;
+                    if (Math.abs(nx - hx) + Math.abs(ny - hy) > 6) return false;
+                    if (st.townStations && st.townStations[`${nx},${ny}`]) return false;
+                    return map[ny] && walkable.has(map[ny][nx]);
+                });
+                if (!candidates.length) continue;
+                const tickSeed = Math.abs(((st._livingTick || 0) * 13 + i * 7 + npc.x * 3 + npc.y * 5)) % candidates.length;
+                const pick = candidates[tickSeed];
+                occupied.delete(`${npc.x},${npc.y}`);
+                npc.x += pick.dx;
+                npc.y += pick.dy;
+                npc.rot = pick.rot;
+                occupied.add(`${npc.x},${npc.y}`);
+                moved = true;
+            }
+            return moved;
         }
     };
 

@@ -1978,6 +1978,13 @@ Object.assign(Game, {
         }
         this.state._livingTick = (this.state._livingTick || 0) + 1;
 
+        if (typeof window !== 'undefined' && window.TownHub && window.TownHub.isActive(this.state)) {
+            if (this.state._livingTick % 2 === 0 && typeof window.TownHub.stepPatrols === 'function') {
+                window.TownHub.stepPatrols(this);
+            }
+            return;
+        }
+
         // Lebende Sektor- & Dungeon-Kreaturen bewegen sich selbstständig
         SectorCreatures.stepCreatures(this, 'turn');
         if (inDungeon) return;

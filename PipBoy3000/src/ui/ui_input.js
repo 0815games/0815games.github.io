@@ -922,7 +922,8 @@ Object.assign(UI, {
                 }
                 const npc = Array.isArray(Game.state.townNpcs) && Game.state.townNpcs.find(n => n && n.x === tx && n.y === ty);
                 if (npc) {
-                    return { label: `💬 ${npc.name} (Ansprechen)`, interactive: true };
+                    const tag = npc.role === 'guard' ? '🛡️ ' : (npc.role === 'trader' ? '🎒 ' : '💬 ');
+                    return { label: `${tag}${npc.name} (Ansprechen)`, interactive: true };
                 }
             }
         }

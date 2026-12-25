@@ -2734,6 +2734,22 @@ Object.assign(Game, {
             });
         }
 
+        if (Array.isArray(this.state.townNpcs) && this.state.townNpcs.length > 0 && window.TownHub && window.TownHub.isActive(this.state)) {
+            for (const npc of this.state.townNpcs) {
+                if (!npc || npc.x < startX || npc.x >= endX || npc.y < startY || npc.y >= endY) continue;
+                yDrawables.push({
+                    sortY: npc.y + 0.49,
+                    fn: () => {
+                        this.drawWanderer(ctx, npc.x, npc.y, time);
+                        if (npc.role === 'guard') {
+                            ctx.fillStyle = '#38bdf8';
+                            ctx.fillRect(npc.x * this.TILE + this.TILE / 2 - 2, npc.y * this.TILE + 2, 4, 4);
+                        }
+                    }
+                });
+            }
+        }
+
         const campImSektor = this.state.camp && this.state.camp.sector &&
             this.state.camp.sector.x === this.state.sector.x &&
             this.state.camp.sector.y === this.state.sector.y;
@@ -3131,6 +3147,18 @@ Object.assign(Game, {
             const navPx = ((visualPos.x * this.TILE + this.TILE / 2) - Math.floor(this.camera.x)) * zoom;
             const navPy = ((visualPos.y * this.TILE + this.TILE / 2) - Math.floor(this.camera.y)) * zoom;
             Navigation.zeichneSpielerPfeil(ctx, navPx, navPy);
+        }
+
+        if (typeof window !== 'undefined' && window.PipAudio && typeof window.PipAudio.tickAmbience === 'function') {
+            const wStat = (window.WorldWeather && typeof window.WorldWeather.getStatus === 'function') ? window.WorldWeather.getStatus(this.state) : null;
+            window.PipAudio.tickAmbience({
+                radIntensity: Math.min(1, (Number(this.state.rads) || 0) / 100),
+                weatherKind: wStat ? wStat.kind : 'clear',
+                isNight: Boolean(wStat && wStat.isNight),
+                inCityHub: Boolean(window.TownHub && window.TownHub.isActive(this.state)),
+                isDungeon: (this.state.dungeonLevel || 0) > 0,
+                nowMs: time
+            });
         }
 
         // Koop-Partner auch nachts als Peilpunkt auf der gemeinsamen Karte sichtbar halten

@@ -424,6 +424,17 @@
                 case 'wind_gust':
                     this._noise(0.65, 'bandpass', 620, 0.026, 0, 290, 1.1);
                     break;
+                case 'wind_breeze':
+                    this._noise(0.85, 'bandpass', 420, 0.015, 0, 220, 0.9);
+                    break;
+                case 'night_crickets':
+                    this._tone(3400, 0.032, 'sine', 0.012, 0, 3650);
+                    this._tone(3450, 0.032, 'sine', 0.011, 0.065, 3600);
+                    break;
+                case 'town_chatter':
+                    this._noise(0.32, 'bandpass', 760, 0.016, 0, 520, 1.6);
+                    this._tone(210, 0.06, 'triangle', 0.012, 0.08, 250);
+                    break;
                 case 'error':
                     this._tone(190, 0.18, 'square', 0.08, 0, 130);
                     break;
@@ -475,12 +486,18 @@
             let envPlayed = null;
             const weatherKind = String(opts.weatherKind || 'clear').toLowerCase();
             const isDungeon = Boolean(opts.isDungeon);
-            const envInterval = isDungeon ? 5200 : (weatherKind === 'rain' || weatherKind === 'radstorm' ? 3800 : 6200);
+            const inCityHub = Boolean(opts.inCityHub);
+            const isNight = Boolean(opts.isNight);
+            const envInterval = isDungeon ? 5200 : (inCityHub ? 7400 : (weatherKind === 'rain' || weatherKind === 'radstorm' ? 3800 : (weatherKind === 'clear' ? 7000 : 5800)));
             if (nowMs - this._lastAmbienceEnvMs >= envInterval) {
                 if (isDungeon) {
                     this._lastAmbienceEnvMs = nowMs;
                     this.play('cave_drip');
                     envPlayed = 'cave_drip';
+                } else if (inCityHub) {
+                    this._lastAmbienceEnvMs = nowMs;
+                    this.play('town_chatter');
+                    envPlayed = 'town_chatter';
                 } else if (weatherKind === 'radstorm') {
                     this._lastAmbienceEnvMs = nowMs;
                     this.play('weather_radstorm');
@@ -489,10 +506,18 @@
                     this._lastAmbienceEnvMs = nowMs;
                     this.play('weather_rain');
                     envPlayed = 'weather_rain';
-                } else if (weatherKind === 'sandstorm' || weatherKind === 'fog' || weatherKind === 'ash') {
+                } else if (weatherKind === 'dust' || weatherKind === 'sandstorm' || weatherKind === 'fog' || weatherKind === 'ash') {
                     this._lastAmbienceEnvMs = nowMs;
                     this.play('wind_gust');
                     envPlayed = 'wind_gust';
+                } else if (isNight) {
+                    this._lastAmbienceEnvMs = nowMs;
+                    this.play('night_crickets');
+                    envPlayed = 'night_crickets';
+                } else {
+                    this._lastAmbienceEnvMs = nowMs;
+                    this.play('wind_breeze');
+                    envPlayed = 'wind_breeze';
                 }
             }
             return { geiger: geigerPlayed, env: envPlayed };

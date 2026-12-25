@@ -534,6 +534,19 @@ const WorldGen = window.WorldGen = {
         return route[slot % route.length];
     },
 
+    getCaravanRouteStatus: function(worldMinutes = 0) {
+        const route = this.getCaravanRoute();
+        if (!route.length) return null;
+        const mins = Math.max(0, Math.floor(Number(worldMinutes) || 0));
+        const slot = Math.floor(mins / 180);
+        const idx = slot % route.length;
+        const current = route[idx];
+        const next = route[(idx + 1) % route.length];
+        const etaMinutes = Math.max(1, 180 - (mins % 180));
+        const label = next ? `Kurs [${next.x},${next.y}] (${etaMinutes}m)` : `[${current.x},${current.y}]`;
+        return { current, next, slot, etaMinutes, label };
+    },
+
     getSectorDanger: function(sx, sy) {
         const vx = this.locations && this.locations.vault ? Number(this.locations.vault.x) : 4;
         const vy = this.locations && this.locations.vault ? Number(this.locations.vault.y) : 4;

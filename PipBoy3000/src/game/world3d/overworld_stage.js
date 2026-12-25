@@ -4132,8 +4132,10 @@ class OverworldStageMethods {
             : null;
         const partnerKey = coopPartner && Number.isInteger(coopPartner.x) ? `${coopPartner.x},${coopPartner.y}` : '';
         const pingKey = `${coopPartnerPing ? `${coopPartnerPing.x},${coopPartnerPing.y},${coopPartnerPing.kind || ''}` : ''}|${coopMyPing ? `${coopMyPing.x},${coopMyPing.y},${coopMyPing.kind || ''}` : ''}`;
+        const townNpcs = (inCityHub && Array.isArray(st.townNpcs)) ? st.townNpcs : [];
+        const npcSig = townNpcs.map(n => `${n.x},${n.y}`).join(';');
         this._syncRadClouds(game, clouds);
-        const nonMonsterSig = `${armorId}|${headId}|${weaponId}|${compId}|${partnerKey}|${pingKey}|${campHere ? `${st.camp.x},${st.camp.y},${st.camp.level || 1}` : ''}|W:${wanderers.map(w => `${w.x},${w.y}`).join(';')}`;
+        const nonMonsterSig = `${armorId}|${headId}|${weaponId}|${compId}|${partnerKey}|${pingKey}|${campHere ? `${st.camp.x},${st.camp.y},${st.camp.level || 1}` : ''}|W:${wanderers.map(w => `${w.x},${w.y}`).join(';')}|TN:${npcSig}`;
         const mIdsSig = monsters.map(m => (m.info && m.info.uid) ? m.info.uid : `${m.x},${m.y}`).join(';');
         const dynSig = `${nonMonsterSig}|M:${monsters.map(m => `${m.x},${m.y},${m.info?.alerted ? 1 : 0}`).join(';')}`;
 
@@ -4320,6 +4322,31 @@ class OverworldStageMethods {
                 z: wzW,
                 baseY: hLift,
                 phase: w.x * 1.7 + w.y * 0.9
+            });
+        }
+
+        for (const tn of townNpcs) {
+            const tg = this._buildWandererGroup();
+            if (tn.role === 'guard') {
+                const crest = new THREE.Mesh(
+                    new THREE.OctahedronGeometry(0.11, 0),
+                    new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+                );
+                crest.position.y = 1.38;
+                tg.add(crest);
+            }
+            const hLift = this._sampleTerrainHeight(tn.x + 0.5, tn.y + 0.5, game);
+            const txW = tn.x - mw / 2 + 0.5;
+            const tzW = tn.y - mh / 2 + 0.5;
+            tg.position.set(txW, hLift, tzW);
+            tg.rotation.y = Number(tn.rot) || 0;
+            this.dynamicGroup.add(tg);
+            this.entityCache.wanderers.push({
+                group: tg,
+                x: txW,
+                z: tzW,
+                baseY: hLift,
+                phase: tn.x * 1.3 + tn.y * 1.1
             });
         }
 
@@ -5277,6 +5304,8 @@ class OverworldStageMethods {
             window.PipAudio.tickAmbience({
                 radIntensity: Math.min(1, Math.max(radBase, stormBoost, cloudBoost)),
                 weatherKind: weatherStatus ? weatherStatus.kind : 'clear',
+                isNight: Boolean(weatherStatus && weatherStatus.isNight),
+                inCityHub: Boolean(st.inCityHub),
                 isDungeon,
                 biome: st.currentBiome,
                 nowMs: timeMs

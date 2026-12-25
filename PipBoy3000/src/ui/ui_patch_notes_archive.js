@@ -1,6 +1,16 @@
-// Historisches Patch-Archiv (v11–v15.58) – wird bei Bedarf nachgeladen.
+// Historisches Patch-Archiv (v11–v15.59) – wird bei Bedarf nachgeladen.
 window.GameData = window.GameData || {};
 window.GameData.PATCH_ARCHIVE = [
+  {
+    version: '15.59',
+    datum: '2026-11-24',
+    title: 'Monat 3 Teil 1 — Coop-Session-Entflechtung, Coop 2.0 Taktik-Pings & Mobile-3D-CI',
+    punkte: [
+      'Entflechtung von `coop_session.js`: Aufteilung in `coop_hud.js`, `coop_input.js` und `coop_tactical.js` (-740 Zeilen bei gleicher API).',
+      'Coop 2.0 Taktik-Pings & Trupp-Synergie: Farbcodierte 3D-Marker (`HIERHIN`, `GEFAHR`, `BEUTE`, `SCHALTER`) sowie `🤝 SYNERGIE` (+10 % V.A.T.S.-Trefferchance).',
+      'Mobile-3D-E2E-Check (`tools/viewport-check.mjs`): SwiftShader-CI prüft zusätzlich Mobile-Portrait (`390x844`, DPR 2) auf Null-Überlauf.'
+    ]
+  },
   {
     version: '15.58',
     datum: '2026-11-24',
