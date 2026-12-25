@@ -6,7 +6,7 @@ const record=x=>x!==null && typeof x==='object' && !Array.isArray(x);
 const key=x=>typeof x==='string' && /^[A-Za-z0-9_-]{1,128}$/.test(x) && !['__proto__','constructor','prototype'].includes(x);
 const id=x=>typeof x==='string' && /^[a-f0-9]{32}$/.test(x);
 const coord=(x,max)=>Number.isInteger(x)&&x>=0&&x<max;
-const biomes=['wasteland','forest','swamp','desert','mountain','city','jungle'];
+const biomes=['wasteland','forest','swamp','desert','mountain','city','jungle','glassed_crater','flooded_valley'];
 const copy=x=>JSON.parse(JSON.stringify(x));
 const validPayload=x=>record(x) && Object.keys(x).sort().join(',')==='biome,map,sectorX,sectorY,seed,sequence,teamId,x,y' &&
     id(x.teamId) && Number.isSafeInteger(x.sequence) && x.sequence>0 && Number.isSafeInteger(x.seed) && x.seed>0 &&

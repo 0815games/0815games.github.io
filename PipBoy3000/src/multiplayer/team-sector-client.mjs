@@ -15,7 +15,7 @@ export function createTeamSectorClient(network,getState,other,serverNow,getWorld
     const validate=(p,now,until)=>{
         const integer=(v,max)=>Number.isInteger(v) && v>=0 && v<max;
         if (!p || typeof p!=='object' || Array.isArray(p) || Object.keys(p).sort().join(',')!=='biome,map,sectorX,sectorY,seed,until,updatedAt,x,y' ||
-            !['wasteland','forest','swamp','desert','mountain','city','jungle'].includes(p.biome) || typeof p.map!=='string' || p.map.length!==2500 || !Number.isSafeInteger(p.seed) || p.seed<=0 ||
+            !['wasteland','forest','swamp','desert','mountain','city','jungle','glassed_crater','flooded_valley'].includes(p.biome) || typeof p.map!=='string' || p.map.length!==2500 || !Number.isSafeInteger(p.seed) || p.seed<=0 ||
             !integer(p.x,50) || !integer(p.y,50) || !integer(p.sectorX,10) || !integer(p.sectorY,10) ||
             !Number.isSafeInteger(p.until) || p.until!==until || !Number.isSafeInteger(p.updatedAt) ||
             !Number.isFinite(now) || p.until<=now || p.updatedAt<=now-30000 || p.updatedAt>now+30000)

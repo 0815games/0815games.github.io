@@ -2,6 +2,14 @@
 window.GameData = window.GameData || {};
 window.GameData.PATCH_ARCHIVE = [
   {
+    version: '15.63',
+    datum: '2026-11-24',
+    title: 'Monat 1 · 3D-Pooling, 50+ FPS & PWA-Update-Flow',
+    punkte: [
+      '`FxMeshPool` & `radCloudGroup` für 3D-Partikel sowie Network-First PWA-Updates (`SKIP_WAITING`).'
+    ]
+  },
+  {
     version: '15.62',
     datum: '2026-11-24',
     title: 'Monat 1 · 3D-/Touch-Ergonomie & Ruinen-Tooltips',

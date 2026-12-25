@@ -6,7 +6,7 @@ const coord=(x,max)=>Number.isInteger(x)&&x>=0&&x<max;
 const same=(a,b)=>['sequence','teamId','biome','map','seed','x','y','sectorX','sectorY'].every(k=>a[k]===b[k]);
 const valid=p=>object(p)&&id(p.teamId)&&Number.isSafeInteger(p.sequence)&&p.sequence>0&&Number.isSafeInteger(p.seed)&&p.seed>0&&
  coord(p.x,50)&&coord(p.y,50)&&coord(p.sectorX,10)&&coord(p.sectorY,10)&&
- ['wasteland','forest','swamp','desert','mountain','city','jungle'].includes(p.biome)&&typeof p.map==='string'&&/^[\x20-\x7e]{2500}$/.test(p.map);
+ ['wasteland','forest','swamp','desert','mountain','city','jungle','glassed_crater','flooded_valley'].includes(p.biome)&&typeof p.map==='string'&&/^[\x20-\x7e]{2500}$/.test(p.map);
 export function createAuthoritySectorClient({teamId,until,getState,getWorldData,isCurrent,nextSequence,publishSector,readSector,clock=Date.now}) {
  if (!id(teamId)||!Number.isSafeInteger(until)||[getState,getWorldData,isCurrent,nextSequence,publishSector,readSector,clock].some(f=>typeof f!=='function'))
   throw new Error('Sektoradapter unvollständig.');

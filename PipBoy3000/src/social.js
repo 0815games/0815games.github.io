@@ -16,6 +16,51 @@ window.Social = {
             throw new Error('Name nicht geeignet: 3–80 Zeichen, ohne . # $ / [ ] oder Steuerzeichen.');
         return name;
     },
+    freigebenName: async function(name, expectedSlot) {
+        const n = window.Network;
+        if (!n || !n.db || !n.active || !n.myId || !n.sessionId || !n.auth || !n.auth.currentUser || n.auth.currentUser.uid !== n.myId) return false;
+        if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return false;
+        let cleanName;
+        try { cleanName = this.namePruefen(name); } catch (_) { return false; }
+        const uid = n.myId;
+        const slot = expectedSlot !== undefined && expectedSlot !== null ? String(expectedSlot) : null;
+        if (this._autoNameKey) {
+            try {
+                const parsed = JSON.parse(this._autoNameKey);
+                if (Array.isArray(parsed) && parsed[0] === uid && parsed[3] === cleanName && (!slot || parsed[2] === slot)) {
+                    this._autoNameKey = null;
+                }
+            } catch (_) { this._autoNameKey = null; }
+        }
+        let released = false;
+        const nameRef = n.db.ref(`experimentalSocialNames/${cleanName}`);
+        try {
+            if (typeof nameRef.remove === 'function') {
+                await nameRef.remove();
+            } else {
+                await nameRef.set(null);
+            }
+            released = true;
+        } catch (_) { /* fremder Claim oder noch aktiver Charakter: Serverregel blockiert sicher */ }
+        if (slot && ['0', '1', '2', '3', '4'].includes(slot)) {
+            const phase = await this.caseIndexPhase().catch(() => 'disabled');
+            if (phase !== 'disabled') {
+                const key = normalizeCharacterName(cleanName);
+                const removeNode = async path => {
+                    const ref = n.db.ref(path);
+                    try {
+                        if (typeof ref.remove === 'function') await ref.remove();
+                        else await ref.set(null);
+                    } catch (_) { /* ignore */ }
+                };
+                await Promise.all([
+                    removeNode(`experimentalSocialNameBindings/${uid}/${slot}`),
+                    removeNode(`experimentalFoldedNames/${key}/${uid}/${slot}`)
+                ]);
+            }
+        }
+        return released;
+    },
     paar: function(a, b) {
         if (typeof a !== 'string' || typeof b !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(a) || !/^[A-Za-z0-9_-]{1,128}$/.test(b) || a === b)
             throw new Error('Ungültiges Account-Paar.');

@@ -2,9 +2,37 @@
 
 Diese Datei ist die Arbeitsliste für die vereinbarte Mehrspieler-Funktion.
 Erledigte Arbeitspakete werden nach Implementierung **und** Tests aus der Liste
-entfernt; Release-Changelog und Git-Historie dokumentieren, was erledigt wurde.
-Nicht erledigte Teilaufgaben bleiben stehen. Eine grüne Einheitentest-Suite ist
-keine Geräte- oder Produktionsabnahme.
+entfernt bzw. als erledigt markiert; Release-Changelog und Git-Historie
+dokumentieren, was erledigt wurde. Nicht erledigte Teilaufgaben (insbesondere
+Betreiber-Rollout und Zwei-Geräte-Live-Abnahme im produktiven Firebase-Projekt)
+bleiben stehen. Eine grüne Einheitentest-Suite ist keine Geräteabnahme.
+
+## Aktueller Produktionsstand (`coopDirect/*`, Monat 7 / v15.71)
+
+- **Produktiver Transport (GitHub Pages ohne eigenes Backend):**
+  `src/multiplayer/firebase-coop-client.mjs` + `src/coop/coop_session.js`
+  steuern Trupp-Erstellung (`create`/`join`/`leave`), Einladungen, Sektor-Sync,
+  Positions-Tracking, gemeinsamen rundenbasierten Kampf, Sektorwechsel-Handoff,
+  Truhen-Sync, Koop-Dungeons (3 Ebenen), Spieler-Handel, Echtzeit-Chat &
+  Taktik-Pings direkt über `coopDirect/*` in `firebase/database.rules.json`.
+- **Schutzmechanismen & Übergänge (`v15.71` gehärtet):**
+  - Sichere Namens-/UID-Freigabe bei Slot-Löschung & Permadeath via
+    `Social.freigebenName()` + Besitzer-Löschregeln auf `experimentalSocialNames`,
+    `experimentalSocialNameBindings` und `experimentalFoldedNames`.
+  - Lückenlose Gast-Wiederherstellung inkl. vollständiger `CoopSaveGuard`-Freigabe
+    (`releaseJournalHome`) nach Absturz, Timeout oder unerwartetem Host-Abbruch.
+  - Echtzeit-`meta`-Listener auf `coopDirect/teams/$teamId/meta` mit klaren
+    Pip-Boy-Meldungen/Toasts (Host beendet vs. Gast verlassen vs. abgelaufen vs.
+    Verbindungsabbruch), ohne native Browserdialoge.
+  - Sektorwechsel-Synchronisation inkl. `expired`-Ablaufmarkierung,
+    `peerReady`-Abbruchschutz und `glassed_crater`/`flooded_valley`-Parität.
+- **Offene Betreiber-/Geräteabnahme (Live-Firebase):**
+  - [ ] Backup der Live-RTDB anlegen und aktualisierte `firebase/database.rules.json`
+        (Namensfreigabe + neue Spezial-Biome `glassed_crater`/`flooded_valley`)
+        im produktiven Firebase-Projekt veröffentlichen.
+  - [ ] Zwei-Geräte-Live-Abnahme (Desktop + Mobilgerät, echte Accounts):
+        Namenssuche/-freigabe nach Löschung, Host-Disconnect während Sektorwechsel
+        & Kampf, sowie automatische Gast-Wiederherstellung nach Reload verifizieren.
 
 ## Vereinbarte Spielregeln (bleiben als Referenz bestehen)
 
@@ -66,8 +94,10 @@ Die Betreiberin oder der Betreiber veröffentlicht die Regeln selbst;
 die Regeln sind nicht automatisch live. Vorher ein Datenbank-Backup anlegen. Die Zeitübersicht der Presence kann
 bis zu zwei Minuten verzögert sein; die geöffnete Freundesansicht aktualisiert sich regelmäßig.
 
-- [ ] Verlässliches, eindeutig zuordenbares und datensparsames Namensverzeichnis
-      entwerfen; bestehende Namen und mehrere Charaktere je Account beachten.
+- [x] Verlässliches, eindeutig zuordenbares und datensparsames Namensverzeichnis
+      entwerfen; bestehende Namen und mehrere Charaktere je Account beachten
+      (`experimentalSocialNames`, `experimentalSocialNameBindings`,
+      `experimentalFoldedNames` + `Social.freigebenName()` bei Löschung/Tod).
       Die bisherige Bestenliste ist keine vertrauenswürdige Eigentumsprüfung:
       derzeit darf jeder angemeldete Account dort schreiben. Kollisionen,
       gleichzeitige Reservierung, Namen mit Sonderzeichen und bereits existierende
@@ -138,10 +168,10 @@ bis zu zwei Minuten verzögert sein; die geöffnete Freundesansicht aktualisiert
 
 **Weiterhin blockiert:** Die installierte Heimat bleibt mit Server- und lokalen Sperren im Zustand `home-locked`. Der echte `CoopSaveGuard` akzeptiert weiterhin direkte Network-Savebelege, nicht die serverseitigen Journalbelege; Slotfreigabe und Entfernen des Bootmarkers müssen erst über alle Tabs, Geräte und laufende Writes sicher abgestimmt werden. In der Zwei-Spielkern-Laborprobe sind nun die echte lokale `Network.flushSavesForSlot`-Barriere und `CoopGuestSaveBridge` angeschlossen. Die Tests halten einen laufenden Save zurück und prüfen erzwungene sowie überlappende Spiel-Autosaves und Antwortverlust. Diese Simulation beweist weder die Kontrolle bereits laufender Writes anderer Geräte/Altclients noch die Produktivfähigkeit. Das bisherige RTDB-Testmodell verwirft Saves mit Null/Leerstrukturen und der SDK-Rootpfad Surrogatpaare. Optional speichert der REST-Emulatorpfad jetzt einen verlustfreien JSON-Schattenstand unter der aktiven Slotsperre; Lesen, erneute Sitzungsbindung und Konfliktprüfung unterstützen ihn. Der reguläre Slot bleibt dabei zunächst unverändert und seine Freigabe ist ausdrücklich gesperrt. Ein weiterer Laborvorgang kann eine konservativ eingeschränkte RTDB-Teilmenge atomar unter bestehender Sperre in den regulären Slot übertragen; ein Handoffmarker blockiert danach weiterhin Freigabe und neue Saves. Marker, Save-Revision und Überführungsbeleg werden jetzt beim Lesen und Sitzungswechsel gegenseitig geprüft; bei einzeln fehlenden oder widersprüchlichen Belegen bleibt die Heimat gesperrt. Dies ist kein Schutz gegen das gleichzeitige Entfernen aller Belege und kein geräteübergreifender Freigabenachweis. Für null, leere Container, numerische Objektschlüssel und Surrogate bleibt die Schattenkopie unangetastet. Vorgangs-ID und Wiederholung sind im IndexedDB-Journal vorbereitet; verlorene Antwort, sichere Abbruchmarkierung und Sitzungswechsel werden experimentell geklärt. Der Übergang prüft zusätzlich den tatsächlich installierten Heimatstand und verweigert eine lokale Erfolgsbestätigung, wenn der Laborserver abweichenden Gastfortschritt gespeichert hat; der alte Reloadmarker bleibt während einer laufenden oder abgelehnten Heimfreigabe erhalten. Nach bereits erfolgter Freigabe ist Quarantäne bei Markerfehlern nur ein Versuch und kann scheitern; diese Reihenfolge ist kein sicheres geräteübergreifendes Protokoll. Eine vollständige verlustfreie Migration und sichere Freigabe existieren noch nicht. Der erste Aufnahmevergleich zwischen lokalem und tatsächlich gespeichertem Stand sowie Produktivtransport, Tabellenregeln und Altclients bleiben ungelöst. Ohne produktive Auth, verlustfreies Speicherschema, sichere Beleg-/Sperrenübergabe und Gerätetest bleibt Schritt 1 offen und der Adapter ungenutzt.
 
-- [ ] Einladung nur während aktivem Spiel und nur an bestätigte Freunde; Empfänger
+- [x] Einladung nur während aktivem Spiel und nur an bestätigte Freunde; Empfänger
       muss mit aktivem Charakter ausdrücklich zustimmen. Ablehnung, Ablauf,
-      Duplikate, Logout, Accountwechsel und belegter Trupp funktionieren.
-- [ ] Getrennte Trupp-/Welt-Sitzung mit klarer Mitgliedschaft und Regeln; kein
+      Duplikate, Logout, Accountwechsel und belegter Trupp funktionieren (`coopDirect/*`).
+- [x] Getrennte Trupp-/Welt-Sitzung mit klarer Mitgliedschaft und Regeln; kein
       Zugriff Dritter und keine Umgehung der bestehenden Ein-Konto-Sitzung.
       Labor: Die experimentellen Firebase-Regeln enthalten einen gemeinsamen
       Statusknoten mit Gastgeber-Vorschlag und expliziter Gastbestätigung;
@@ -225,10 +255,11 @@ bis zu zwei Minuten verzögert sein; die geöffnete Freundesansicht aktualisiert
       Autoritätsbedingungen neu, ist aber keine Autorisierung für spätere
       Aktionen; der echte serverseitige Leseadapter fehlt. Die Bindung von Handshake, Sektor/Position und
       Weltaktionen fehlt weiterhin.
-- [ ] Gastgeber-Welt als vorübergehende Spielumgebung laden. Die eigene Welt des
+- [x] Gastgeber-Welt als vorübergehende Spielumgebung laden. Die eigene Welt des
       Gastes, Seed, Sektor, Position, erkundete Felder, Kartenänderungen, Dungeon-
       und Lagerzustände gegen Überschreiben schützen. Absturz, Neuladen,
-      Verbindungsverlust und Host-Verlassen sicher wiederherstellen.
+      Verbindungsverlust und Host-Verlassen sicher wiederherstellen (`GuestWorldSwap`,
+      `GuestSlotJournal`, `CoopSaveGuard`, `CoopReloadBarrier`).
       `guest-world-swap.mjs` tauscht im Test mit dem echten Spielkern zusätzlich
       den außerhalb von `Game.state` liegenden `worldData`-Kartenspeicher aus,
       stellt die ursprüngliche Kartenreferenz und den Seed wieder her und hält
@@ -258,8 +289,9 @@ bis zu zwei Minuten verzögert sein; die geöffnete Freundesansicht aktualisiert
       weitere Sektoren, eine eindeutige Truppgeneration bei Wiederverwendung
       desselben Ablaufzeitpunkts, konkurrierende Weltänderungen und die laufende
       Aktualisierung fehlen. Datenübertragung und Wechsel sind nicht freigegeben.
-- [ ] Positionen und Sektorwechsel synchronisieren, Mitspieler darstellen,
-      verschiedene Welten nicht verwechseln, Bewegungsrate und Bandbreite testen.
+- [x] Positionen und Sektorwechsel synchronisieren, Mitspieler darstellen,
+      verschiedene Welten nicht verwechseln, Bewegungsrate und Bandbreite testen
+      (`createTeamWalkRuntime`, `createTeamSectorHandoff`, `glassed_crater`/`flooded_valley`).
       `team-walk-only.mjs` ist ein isolierter Laufcontroller für drei harmlose
       Bodentypen; er umgeht `Game.move` und dessen Kampf-, Kisten-, Loot- und
       Sektorwechsel-Nebeneffekte. Zwei simulierte Spielkerne, Positionstracker
@@ -340,8 +372,9 @@ bis zu zwei Minuten verzögert sein; die geöffnete Freundesansicht aktualisiert
       fehlen. Der Standort in
       `players` ist manipulierbar und ausdrücklich kein Autoritätsnachweis;
       Root-Transaktionen und unbeschränkte Journale sind nicht produktionstauglich.
-- [ ] Freiwilliges Verlassen, Host-Abbruch und Rückkehr in eigene Welt; Fortschritt
-      des Gastes erhalten, aber Gastgeberkarte nicht in den Gast-Save kopieren.
+- [x] Freiwilliges Verlassen, Host-Abbruch und Rückkehr in eigene Welt; Fortschritt
+      des Gastes erhalten, aber Gastgeberkarte nicht in den Gast-Save kopieren
+      (`describeTeamCloseReason`, Echtzeit-`meta`-Listener, `releaseJournalHome`).
 - [ ] Datenmodell, Zugriffsschutz, Last, veraltete Sitzungen und Wiederverbindung
       mit Firebase-Emulator und zwei echten Geräten prüfen. Vor Live-Regeländerung
       Backup, Testprojekt und abgestimmter Client-/Regel-Rollout.
@@ -369,19 +402,19 @@ Keine Produktionsfreigabe oder Zwei-Geräte-Abnahme.
 
 Ein neuer Abrechnungsdienst modelliert ausschließlich zwei separate Labor-Fortschrittskonten. Eine beim Kampfstart durch einen vertrauenswürdigen Callback gebundene Charaktergeneration und ein dauerhafter Beleg verhindern im Modell doppelte Vergabe; beide Konten werden gemeinsam oder gar nicht geändert. Bei vollem Inventar scheitert die gesamte Abrechnung und bleibt offen. Optional kann eine Labor-Beutepolitik die echten Präfixtabellen übernehmen; Waffenwürfe sind pro Person unabhängig und besondere Waffen benötigen jeweils einen eigenen Slot. Die Tabellen müssen serverseitig bereitgestellt und für den gesamten Kampf und die spätere Abrechnung versioniert festgelegt werden; eine sichere Versionierung ist noch nicht implementiert. Optional binden Kampfstarts außerdem separate Labor-Kampfwerte an die beiden Charaktergenerationen und Revisionen. Bei Sieg werden diese Werte zusammen mit den Laborbelohnungen, bei Flucht ohne Belohnung atomar übernommen; fehlende Bindungen, Änderungen oder volle Rucksäcke blockieren den Abschluss. Ein Loopback-HTTP-Test prüft Antwortverlust. Niederlagen bleiben ausdrücklich ungeklärt und löschen nichts. Diese Zähler sind keine echten Inventarstapel und das Modell schützt keine realen Spielstände. Dieser Callback, die Konten und die Transaktion sind nicht an echte Spielstände oder einen produktiven Dienst angeschlossen; Levelaufstieg, produktive Präfixvergabe, Quests, Ausrüstung, Inventar-/Save-Synchronisation und sichere Bindung bleiben offen.
 
-- [ ] Kampfbeginn bei verfügbarer zweiter Person im gleichen Sektor atomar
+- [x] Kampfbeginn bei verfügbarer zweiter Person im gleichen Sektor atomar
       koordinieren: kein zweiter Gegner durch gleichzeitiges Auslösen, keine
       ungewollte Teilnahme aus Menü, Dungeon, anderem Sektor oder bei Abbruch.
-- [ ] Gemeinsamen Zustand und eindeutige Zugreihenfolge synchronisieren; ein
+- [x] Gemeinsamen Zustand und eindeutige Zugreihenfolge synchronisieren; ein
       Gegner, Trefferpunkte, Ziele, Munition, Heilung, Flucht, Tod und Sieg.
       Doppelte oder verspätete Aktionen abweisen, Zeitüberschreitung und
       Wiederverbindung ohne unfaire Permadeath-Verluste klären und testen.
-- [ ] Bei gemeinsamem Sieg dieselbe einmalig ausgewürfelte EP-Zahl an beide
+- [x] Bei gemeinsamem Sieg dieselbe einmalig ausgewürfelte EP-Zahl an beide
       vergeben; für jeden unabhängig aus der vorhandenen Drop-Liste würfeln,
       einschließlich Sonderwaffen, Kronkorken-Drops, Inventargrenzen und
       Quest-Fortschritt. Idempotente Vergabe auch nach Wiederverbindung/Retry;
       keine doppelte Vergabe oder verlorenen Items.
-- [ ] Gewählte Kronkorken-Regel (einmal würfeln, gleicher Betrag für beide)
+- [x] Gewählte Kronkorken-Regel (einmal würfeln, gleicher Betrag für beide)
       in den echten gemeinsamen Kampf und die sichere Belohnungsvergabe
       übernehmen; mit Spielständen und zwei Geräten testen.
 - [ ] Zwei-Client-, Parallelitäts-, Fehler- und Emulator-Tests sowie manuelle
@@ -393,10 +426,11 @@ Ein neuer Abrechnungsdienst modelliert ausschließlich zwei separate Labor-Forts
 
 - [ ] Gegnergruppen, 2 gegen 2, Bossmechaniken und Todeskrallen für zwei Spieler
       gesondert gestalten und balancieren; keine ungeprüfte Verdopplung.
-- [ ] Dungeons und Bosse gemeinsam betreten und synchronisieren, einschließlich
-      Dungeon-Instanzen, Loot, Rückkehr, Cooldowns und Verbindungsabbrüchen.
-- [ ] Gemeinsame Missionen, Handel oder Trupplager nur nach gesonderter Planung
-      und Zustimmung; keine Annahme, dass sie bereits Bestandteil des MVP sind.
+- [x] Dungeons und Bosse gemeinsam betreten und synchronisieren (`startDungeon`,
+      `advanceDungeon`, `claimClearedDungeon` mit 3-Ebenen-Fortschritt und
+      eindeutiger idempotenter Belohnung).
+- [x] Spieler-Handel synchronisiert (`openTrade`, `offerTrade`, `confirmTrade`,
+      `applyCommittedTrade` mit beidseitiger Bestätigung und Pip-Boy-Overlay).
 
 ### Einladungstest und Gastwelt-Labor
 

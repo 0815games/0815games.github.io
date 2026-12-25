@@ -20,8 +20,8 @@ import {fingerprintSlotSnapshotWeb} from '../multiplayer/slot-snapshot-fingerpri
 import {captureHome} from '../multiplayer/guest-save.mjs';
 
 import {HEX_ID, BOOT_FENCE_KEY, randomHex, sameJson, createServerClockOffset, buildLootPolicy, createCoopInputController} from './coop_input.js';
-import {renderCoopHud} from './coop_hud.js';
-import {resolvePingPreset, resolveSquadOrder, getTeamSynergyBonus, formatPingLog, getCoopSquadChallenge, advanceSquadChallenge} from './coop_tactical.js';
+import {renderCoopHud, renderCoopTradeOverlay as renderTradeOverlayUi} from './coop_hud.js';
+import {resolvePingPreset, resolveSquadOrder, getTeamSynergyBonus, formatPingLog, getCoopSquadChallenge, advanceSquadChallenge, describeTeamCloseReason} from './coop_tactical.js';
 
 (() => {
     const clock = createServerClockOffset();
@@ -496,6 +496,35 @@ import {resolvePingPreset, resolveSquadOrder, getTeamSynergyBonus, formatPingLog
                 if (debounceTravel) clearTimeout(debounceTravel);
                 debounceTravel = setTimeout(() => { debounceTravel = null; guestTravelSyncFn?.(); }, 50);
             };
+            const attachMeta = (path, onMeta) => {
+                try {
+                    const ref = db.ref(path);
+                    if (!ref || typeof ref.on !== 'function') return;
+                    const fn = ref.on('value', snap => {
+                        const val = snap && typeof snap.val === 'function' ? snap.val() : null;
+                        if (val) onMeta(val);
+                    });
+                    unsubs.push(() => {
+                        try { if (typeof ref.off === 'function') ref.off('value', fn); } catch { /* ignore */ }
+                    });
+                } catch { /* ignore */ }
+            };
+            attachMeta(`coopDirect/teams/${teamId}/meta`, meta => {
+                if (!['active', 'combat'].includes(state.phase) || state.teamId !== teamId || busy) return;
+                const nowMs = clock.now();
+                if (meta.state === 'left' || meta.state === 'ended' || (Number.isFinite(meta.until) && meta.until <= nowMs)) {
+                    const msg = describeTeamCloseReason(meta, {
+                        role: state.role,
+                        partnerName: state.partnerName,
+                        nowMs,
+                    });
+                    setTimeout(() => {
+                        if (['active', 'combat'].includes(state.phase) && state.teamId === teamId && !busy) {
+                            api.leave({reason: msg, toast: true}).catch(() => {});
+                        }
+                    }, 0);
+                }
+            });
             attach(`coopDirect/teams/${teamId}/chat`, triggerChat);
             attach(`coopDirect/teams/${teamId}/profiles`, () => { triggerChat(); triggerProfile(); });
             attach(`coopDirect/teams/${teamId}/pings`, triggerProfile);
@@ -844,14 +873,23 @@ import {resolvePingPreset, resolveSquadOrder, getTeamSynergyBonus, formatPingLog
                 const prep = await handoff.prepare();
                 // Warten bis der Partner ebenfalls `ready` gemeldet hat, bevor `install()` den
                 // gegenseitigen Ready-Nachweis in RTDB prüft.
+                let peerReadyOk = false;
                 for (let i = 0; i < 32; i++) {
                     if (!isCurrent() || state.phase !== 'active') break;
                     const peerReady = await readyClient.readOther().catch(() => null);
                     if (peerReady && peerReady.id === prep.id && peerReady.mapDigest === prep.mapDigest &&
                         ['ready', 'installed'].includes(peerReady.status)) {
+                        peerReadyOk = true;
                         break;
                     }
+                    const latestProposal = await travelClient.read().catch(() => null);
+                    if (!latestProposal || latestProposal.id !== prep.id || latestProposal.status !== 'accepted') {
+                        throw new Error('Sektorwechsel wurde vor Abschluss abgebrochen.');
+                    }
                     await new Promise(r => setTimeout(r, 250));
+                }
+                if (!peerReadyOk) {
+                    throw new Error('Sektorwechsel abgebrochen: Partner hat Vorbereitung nicht rechtzeitig bestätigt.');
                 }
                 await handoff.install();
                 for (let i = 0; i < 16; i++) {
@@ -862,10 +900,13 @@ import {resolvePingPreset, resolveSquadOrder, getTeamSynergyBonus, formatPingLog
                 if (walkRuntime?.getPhase?.() === 'active' && typeof walkRuntime.rebindWalker === 'function') {
                     walkRuntime.rebindWalker();
                 }
+                if (activeRuntime?.getTracker?.()) {
+                    state.partnerPos = activeRuntime.getTracker().getVisible() || null;
+                }
                 if (typeof game.renderStaticMap === 'function') game.renderStaticMap();
                 if (typeof game.draw === 'function') game.draw();
                 if (typeof window.UI?.update === 'function') window.UI.update();
-                window.UI?.log?.(`Koop-Team wechselte in Sektor [${game.state.sector.x},${game.state.sector.y}].`, 'text-blue-400');
+                window.UI?.log?.(`🧭 Koop-Team gemeinsam in Sektor [${game.state.sector.x},${game.state.sector.y}] angekommen.`, 'text-blue-400');
             } catch (err) {
                 const msg = err?.message || 'Sektorwechsel abgebrochen.';
                 state.lastError = msg;
@@ -944,6 +985,14 @@ import {resolvePingPreset, resolveSquadOrder, getTeamSynergyBonus, formatPingLog
                         break;
                     }
                     if (!latest || latest.id !== proposal.id || ['cancelled', 'expired'].includes(latest.status)) {
+                        if (latest?.status === 'expired') {
+                            window.UI?.log?.('⏱️ Sektorwechsel-Anfrage abgelaufen – ihr bleibt hier.', 'text-yellow-400');
+                        }
+                        break;
+                    }
+                    if (clock.now() >= proposal.deadline) {
+                        await travelClient.respond(proposal, 'expired').catch(() => {});
+                        window.UI?.log?.('⏱️ Sektorwechsel-Anfrage abgelaufen – ihr bleibt hier.', 'text-yellow-400');
                         break;
                     }
                     await new Promise(r => setTimeout(r, 450));
@@ -1317,9 +1366,16 @@ import {resolvePingPreset, resolveSquadOrder, getTeamSynergyBonus, formatPingLog
             checkingCombat = true;
             try {
                 if (activeRuntime?.worldRuntime?.getPhase?.() === 'failed') {
-                    const reason = activeRuntime.worldRuntime.getFailure?.()?.message || 'Koop-Verbindung beendet.';
+                    const failMsg = activeRuntime.worldRuntime.getFailure?.()?.message || 'Koop-Verbindung beendet.';
+                    const closedMeta = typeof http.readMeta === 'function' ? await http.readMeta(teamId).catch(() => null) : null;
+                    const reason = describeTeamCloseReason(closedMeta, {
+                        role: state.role,
+                        partnerName: state.partnerName,
+                        nowMs: clock.now(),
+                        fallback: failMsg,
+                    });
                     checkingCombat = false;
-                    await api.leave({reason});
+                    await api.leave({reason, toast: true});
                     return;
                 }
                 if (activeRuntime?.getTracker?.()) {
@@ -1381,8 +1437,15 @@ import {resolvePingPreset, resolveSquadOrder, getTeamSynergyBonus, formatPingLog
                 } else {
                     const err = battleRes.reason;
                     if (/Trupp nicht aktiv|nicht gefunden/i.test(err?.message || '') && !/Kein Kampf gefunden/i.test(err?.message || '')) {
+                        const closedMeta = typeof http.readMeta === 'function' ? await http.readMeta(teamId).catch(() => null) : null;
+                        const reason = describeTeamCloseReason(closedMeta, {
+                            role: state.role,
+                            partnerName: state.partnerName,
+                            nowMs: clock.now(),
+                            fallback: 'Partner hat das Koop-Team verlassen.',
+                        });
                         checkingCombat = false;
-                        await api.leave({reason: 'Partner hat das Koop-Team verlassen.'});
+                        await api.leave({reason, toast: true});
                         return;
                     }
                 }
@@ -1614,154 +1677,17 @@ import {resolvePingPreset, resolveSquadOrder, getTeamSynergyBonus, formatPingLog
     }
 
     function renderCoopTradeOverlay() {
-        const existing = document.getElementById('coop-trade-overlay');
-        const tr = state.trade;
-        const myUid = window.Network?.myId;
-        if (!tr || tr.status !== 'open' || state.phase !== 'active' || !myUid) {
-            if (existing) existing.remove();
-            return;
-        }
-        let overlay = existing;
-        const mountTarget = document.getElementById('main-content') || document.body;
-        if (!overlay) {
-            overlay = document.createElement('section');
-            overlay.id = 'coop-trade-overlay';
-            overlay.dataset.coopInteractive = '1';
-            overlay.className = mountTarget.id === 'main-content'
-                ? 'unter-header-fenster z-[4200] bg-black/85 flex items-center justify-center p-4'
-                : 'fixed inset-0 z-[4200] bg-black/85 flex items-center justify-center p-4';
-            mountTarget.appendChild(overlay);
-        } else if (overlay.parentElement !== mountTarget) {
-            mountTarget.appendChild(overlay);
-        }
-        const myOffer = tr.offers?.[myUid] || {caps: 0, item: null, confirmed: false};
-        const pOffer = tr.offers?.[state.partnerUid] || {caps: 0, item: null, confirmed: false};
-        const inv = Array.isArray(window.Game?.state?.inventory) ? window.Game.state.inventory : [];
-        const items = window.Game?.items || {};
-
-        overlay.replaceChildren();
-        const box = document.createElement('div');
-        box.className = 'w-full max-w-lg border-2 border-cyan-500 bg-[#020c04] p-4 font-mono text-xs text-green-300 space-y-3 max-h-[90dvh] overflow-y-auto';
-        overlay.appendChild(box);
-
-        const title = document.createElement('h3');
-        title.className = 'text-lg font-bold text-cyan-300 border-b border-cyan-800 pb-1';
-        title.textContent = `🤝 SPIELER-HANDEL MIT ${state.partnerName || 'PARTNER'}`;
-        box.appendChild(title);
-
-        const statusNote = document.createElement('div');
-        statusNote.className = 'border border-cyan-900 bg-black/70 px-2.5 py-1.5 text-xs';
-        if (myOffer.confirmed && !pOffer.confirmed) {
-            statusNote.className += ' text-yellow-300';
-            statusNote.textContent = '⏳ Dein Angebot ist bestätigt — warte auf Bestätigung durch den Partner.';
-        } else if (!myOffer.confirmed && pOffer.confirmed) {
-            statusNote.className += ' text-[#39ff14] font-bold';
-            statusNote.textContent = '✓ Partner hat bestätigt! Prüfe sein Angebot und klicke HANDEL BESTÄTIGEN.';
-        } else {
-            statusNote.className += ' text-cyan-300';
-            statusNote.textContent = 'Beide Seiten setzen ihr Angebot und bestätigen anschließend den Tausch.';
-        }
-        box.appendChild(statusNote);
-
-        const grid = document.createElement('div');
-        grid.className = 'grid grid-cols-1 md:grid-cols-2 gap-3';
-        box.appendChild(grid);
-
-        const myCol = document.createElement('div');
-        myCol.className = 'border border-green-700 bg-black/70 p-2.5 space-y-2';
-        const myHdr = document.createElement('div');
-        myHdr.className = 'font-bold text-[#39ff14]';
-        myHdr.textContent = `DEIN ANGEBOT ${myOffer.confirmed ? '✓ BEREIT' : '⏳ OFFEN'}`;
-        myCol.appendChild(myHdr);
-
-        const capsInp = document.createElement('input');
-        capsInp.type = 'number';
-        capsInp.min = '0';
-        capsInp.max = String(Math.max(0, Number(window.Game?.state?.caps) || 0));
-        capsInp.value = String(myOffer.caps || 0);
-        capsInp.disabled = Boolean(myOffer.confirmed);
-        capsInp.className = 'w-full bg-black border border-green-600 text-yellow-300 px-2 py-1 disabled:opacity-60';
-        myCol.appendChild(capsInp);
-
-        const itemSel = document.createElement('select');
-        itemSel.disabled = Boolean(myOffer.confirmed);
-        itemSel.className = 'w-full bg-black border border-green-600 text-green-300 px-2 py-1 disabled:opacity-60';
-        const noneOpt = document.createElement('option');
-        noneOpt.value = '';
-        noneOpt.textContent = '-- Kein Item --';
-        itemSel.appendChild(noneOpt);
-        inv.forEach((entry, idx) => {
-            if (!entry || !entry.id || ['fists', 'vault_suit', 'camp_kit'].includes(entry.id)) return;
-            const opt = document.createElement('option');
-            opt.value = String(idx);
-            const nm = entry.props?.name || entry.name || items[entry.id]?.name || entry.id;
-            opt.textContent = `${nm} (x${entry.count || 1})`;
-            if (myOffer.item && myOffer.item.id === entry.id) opt.selected = true;
-            itemSel.appendChild(opt);
-        });
-        myCol.appendChild(itemSel);
-
-        const sendBtn = document.createElement('button');
-        sendBtn.type = 'button';
-        sendBtn.disabled = Boolean(myOffer.confirmed);
-        sendBtn.className = 'action-button w-full text-xs py-1';
-        sendBtn.textContent = myOffer.confirmed ? 'ANGEBOT GESPERRT' : 'ANGEBOT SETZEN';
-        sendBtn.onclick = () => {
-            const capsVal = Math.max(0, Math.min(Number(window.Game?.state?.caps) || 0, Math.floor(Number(capsInp.value) || 0)));
-            const selIdx = itemSel.value === '' ? -1 : Number(itemSel.value);
-            const selItem = selIdx >= 0 ? inv[selIdx] : null;
-            const itemPayload = selItem ? {
-                id: selItem.id,
-                count: 1,
-                name: selItem.props?.name || selItem.name || items[selItem.id]?.name || selItem.id,
-                props: selItem.props || null,
-                mods: selItem.mods || null,
-            } : null;
-            api.offerTrade({caps: capsVal, item: itemPayload}).catch(err => {
+        renderTradeOverlayUi(state, {
+            offerTrade: payload => api.offerTrade(payload).catch(err => {
                 state.lastError = err?.message || 'Angebot fehlgeschlagen.';
                 notifyUi();
-            });
-        };
-        myCol.appendChild(sendBtn);
-        grid.appendChild(myCol);
-
-        const pCol = document.createElement('div');
-        pCol.className = 'border border-cyan-800 bg-black/70 p-2.5 space-y-2';
-        const pHdr = document.createElement('div');
-        pHdr.className = 'font-bold text-cyan-300';
-        pHdr.textContent = `PARTNER-ANGEBOT ${pOffer.confirmed ? '✓ BEREIT' : '⏳ OFFEN'}`;
-        pCol.appendChild(pHdr);
-        const pCaps = document.createElement('div');
-        pCaps.className = 'text-yellow-300';
-        pCaps.textContent = `Kronkorken: ${pOffer.caps || 0} KK`;
-        pCol.appendChild(pCaps);
-        const pItemEl = document.createElement('div');
-        pItemEl.className = 'text-green-300';
-        pItemEl.textContent = pOffer.item
-            ? `Item: ${pOffer.item.name || items[pOffer.item.id]?.name || pOffer.item.id} (${pOffer.item.count || 1}x)`
-            : 'Item: —';
-        pCol.appendChild(pItemEl);
-        grid.appendChild(pCol);
-
-        const foot = document.createElement('div');
-        foot.className = 'flex gap-2 pt-2 border-t border-cyan-900';
-        const okBtn = document.createElement('button');
-        okBtn.type = 'button';
-        okBtn.className = 'action-button flex-1 text-xs border-[#39ff14] text-[#39ff14] py-1.5 font-bold';
-        okBtn.textContent = myOffer.confirmed ? 'WARTE AUF PARTNER …' : 'HANDEL BESTÄTIGEN';
-        okBtn.disabled = Boolean(myOffer.confirmed);
-        okBtn.onclick = () => api.confirmTrade().catch(err => {
-            state.lastError = err?.message || 'Bestätigung fehlgeschlagen.';
-            notifyUi();
+            }),
+            confirmTrade: () => api.confirmTrade().catch(err => {
+                state.lastError = err?.message || 'Bestätigung fehlgeschlagen.';
+                notifyUi();
+            }),
+            cancelTrade: () => api.cancelTrade().catch(() => {}),
         });
-        const cancelBtn = document.createElement('button');
-        cancelBtn.type = 'button';
-        cancelBtn.className = 'action-button text-xs border-red-600 text-red-400 px-3 py-1.5';
-        cancelBtn.textContent = 'ABBRECHEN';
-        cancelBtn.onclick = () => api.cancelTrade().catch(() => {});
-        foot.appendChild(okBtn);
-        foot.appendChild(cancelBtn);
-        box.appendChild(foot);
     }
 
     const normalizeStateAfterLeave = () => {
@@ -2483,7 +2409,10 @@ import {resolvePingPreset, resolveSquadOrder, getTeamSynergyBonus, formatPingLog
                 busy = false;
                 notifyUi();
                 if (opts.reason) {
-                    window.UI?.log?.(opts.reason, 'text-yellow-400');
+                    const isWarn = /beendet|verlassen|unterbrochen|abgelaufen|⚠️|🔴|⌛/.test(opts.reason);
+                    const cls = isWarn ? 'text-yellow-300 font-bold' : 'text-yellow-400';
+                    if (typeof window.UI?.log === 'function') window.UI.log(opts.reason, cls);
+                    else if (typeof window.UI?.toast === 'function') window.UI.toast(opts.reason, cls);
                 }
                 if (typeof window.Game?.renderStaticMap === 'function') window.Game.renderStaticMap();
                 if (typeof window.Game?.draw === 'function') window.Game.draw();
@@ -2504,6 +2433,7 @@ import {resolvePingPreset, resolveSquadOrder, getTeamSynergyBonus, formatPingLog
                 state.phase = 'recovering';
                 state.role = 'guest';
                 notifyUi();
+                const heldProof = activeRuntime?.guestRuntime?.guards?.getProtection?.() || null;
                 const inputToken = !window.CoopInputGuard?.isLocked() ? window.CoopInputGuard?.lockEmergency?.() : null;
                 const saveToken = !window.CoopSaveGuard?.isLocked() ? window.CoopSaveGuard?.lock?.() : null;
                 let res = null;
@@ -2517,11 +2447,42 @@ import {resolvePingPreset, resolveSquadOrder, getTeamSynergyBonus, formatPingLog
                     });
                     res = await rec.restore();
                     if (res?.status === 'home-locked') {
-                        await rec.journal.beginRelease();
-                        await rec.journal.retry();
+                        const liveMarker = (await store.read().catch(() => null))?.marker || marker;
+                        const digest = res.digest || liveMarker.digest;
+                        if (heldProof && typeof window.CoopSaveGuard?.releaseJournalHome === 'function' && digest) {
+                            const walkProof = !window.CoopWalkActionGuard?.isBlocked?.()
+                                ? window.CoopWalkActionGuard?.acquire?.({canRelease: () => true})
+                                : null;
+                            try {
+                                await window.CoopSaveGuard.releaseJournalHome(
+                                    heldProof,
+                                    {slot: liveMarker.slot, lockId: liveMarker.lockId, digest},
+                                    async () => {
+                                        await rec.journal.beginRelease();
+                                        await rec.journal.retry();
+                                        const after = await store.read().catch(() => null);
+                                        return {
+                                            status: after?.marker?.phase || 'released',
+                                            slot: liveMarker.slot,
+                                            lockId: liveMarker.lockId,
+                                            digest,
+                                        };
+                                    }
+                                );
+                            } finally {
+                                if (walkProof) {
+                                    try { walkProof.release?.(); } catch { /* ignore */ }
+                                    try { window.CoopWalkActionGuard?.release?.(walkProof); } catch { /* ignore */ }
+                                }
+                            }
+                        } else {
+                            await rec.journal.beginRelease();
+                            await rec.journal.retry();
+                        }
                     }
-                    state = {phase: 'idle', role: null, teamId: null, partnerUid: null, partnerName: null, until: null, partnerPos: null, partnerProfile: null, partnerPing: null, myPing: null, pendingSector: null, chat: [], unreadChat: 0, chatToast: null, lastError: null};
-                    window.UI?.log?.('Heimatspeicher nach Unterbrechung sicher wiederhergestellt.', 'text-green-400');
+                    state = {phase: 'idle', role: null, teamId: null, partnerUid: null, partnerName: null, until: null, partnerPos: null, partnerProfile: null, partnerPing: null, myPing: null, pendingSector: null, chat: [], unreadChat: 0, chatToast: null, syncHealth: 'online', lastError: null};
+                    if (typeof window.UI?.log === 'function') window.UI.log('🛡️ Heimatspeicher nach Unterbrechung sicher wiederhergestellt.', 'text-[#39ff14] font-bold');
+                    else if (typeof window.UI?.toast === 'function') window.UI.toast('🛡️ Heimatspeicher nach Unterbrechung sicher wiederhergestellt.', 'text-[#39ff14] font-bold');
                 } finally {
                     if (inputToken && window.CoopInputGuard?.isLocked()) {
                         try { window.CoopInputGuard.unlock(inputToken); } catch { /* ignore */ }

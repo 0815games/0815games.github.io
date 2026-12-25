@@ -1,10 +1,10 @@
 {
-  "version": "15.70",
+  "version": "15.71",
   "scripts": 54,
   "bytes": {
-    "js": 2025922,
-    "admin": 507112,
-    "patchArchive": 170730,
+    "js": 2015895,
+    "admin": 507420,
+    "patchArchive": 170933,
     "wiki": 101999,
     "world3d": 1063706,
     "css": 113274,
@@ -12,8 +12,8 @@
     "html": 59567
   },
   "sha256": {
-    "js": "7689ed790e546228",
-    "patchArchive": "5e964e21a999d104",
+    "js": "fb50ec26e1e8859d",
+    "patchArchive": "0147fa7947789d1d",
     "wiki": "36c5f707ad2add77",
     "world3d": "847f9c9004725d00",
     "css": "e6f46141e0420bf7",

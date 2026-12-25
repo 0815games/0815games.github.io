@@ -595,3 +595,148 @@ export function renderCoopHud(sessionState, actions) {
 
     hud.append(handleCol, panel);
 }
+
+export function renderCoopTradeOverlay(state, actions) {
+    const existing = document.getElementById('coop-trade-overlay');
+    const tr = state?.trade;
+    const myUid = window.Network?.myId;
+    if (!tr || tr.status !== 'open' || state.phase !== 'active' || !myUid) {
+        if (existing) existing.remove();
+        return;
+    }
+    let overlay = existing;
+    const mountTarget = document.getElementById('main-content') || document.body;
+    if (!overlay) {
+        overlay = document.createElement('section');
+        overlay.id = 'coop-trade-overlay';
+        overlay.dataset.coopInteractive = '1';
+        overlay.className = mountTarget.id === 'main-content'
+            ? 'unter-header-fenster z-[4200] bg-black/85 flex items-center justify-center p-4'
+            : 'fixed inset-0 z-[4200] bg-black/85 flex items-center justify-center p-4';
+        mountTarget.appendChild(overlay);
+    } else if (overlay.parentElement !== mountTarget) {
+        mountTarget.appendChild(overlay);
+    }
+    const myOffer = tr.offers?.[myUid] || {caps: 0, item: null, confirmed: false};
+    const pOffer = tr.offers?.[state.partnerUid] || {caps: 0, item: null, confirmed: false};
+    const inv = Array.isArray(window.Game?.state?.inventory) ? window.Game.state.inventory : [];
+    const items = window.Game?.items || {};
+
+    overlay.replaceChildren();
+    const box = document.createElement('div');
+    box.className = 'w-full max-w-lg border-2 border-cyan-500 bg-[#020c04] p-4 font-mono text-xs text-green-300 space-y-3 max-h-[90dvh] overflow-y-auto';
+    overlay.appendChild(box);
+
+    const title = document.createElement('h3');
+    title.className = 'text-lg font-bold text-cyan-300 border-b border-cyan-800 pb-1';
+    title.textContent = `🤝 SPIELER-HANDEL MIT ${state.partnerName || 'PARTNER'}`;
+    box.appendChild(title);
+
+    const statusNote = document.createElement('div');
+    statusNote.className = 'border border-cyan-900 bg-black/70 px-2.5 py-1.5 text-xs';
+    if (myOffer.confirmed && !pOffer.confirmed) {
+        statusNote.className += ' text-yellow-300';
+        statusNote.textContent = '⏳ Dein Angebot ist bestätigt — warte auf Bestätigung durch den Partner.';
+    } else if (!myOffer.confirmed && pOffer.confirmed) {
+        statusNote.className += ' text-[#39ff14] font-bold';
+        statusNote.textContent = '✓ Partner hat bestätigt! Prüfe sein Angebot und klicke HANDEL BESTÄTIGEN.';
+    } else {
+        statusNote.className += ' text-cyan-300';
+        statusNote.textContent = 'Beide Seiten setzen ihr Angebot und bestätigen anschließend den Tausch.';
+    }
+    box.appendChild(statusNote);
+
+    const grid = document.createElement('div');
+    grid.className = 'grid grid-cols-1 md:grid-cols-2 gap-3';
+    box.appendChild(grid);
+
+    const myCol = document.createElement('div');
+    myCol.className = 'border border-green-700 bg-black/70 p-2.5 space-y-2';
+    const myHdr = document.createElement('div');
+    myHdr.className = 'font-bold text-[#39ff14]';
+    myHdr.textContent = `DEIN ANGEBOT ${myOffer.confirmed ? '✓ BEREIT' : '⏳ OFFEN'}`;
+    myCol.appendChild(myHdr);
+
+    const capsInp = document.createElement('input');
+    capsInp.type = 'number';
+    capsInp.min = '0';
+    capsInp.max = String(Math.max(0, Number(window.Game?.state?.caps) || 0));
+    capsInp.value = String(myOffer.caps || 0);
+    capsInp.disabled = Boolean(myOffer.confirmed);
+    capsInp.className = 'w-full bg-black border border-green-600 text-yellow-300 px-2 py-1 disabled:opacity-60';
+    myCol.appendChild(capsInp);
+
+    const itemSel = document.createElement('select');
+    itemSel.disabled = Boolean(myOffer.confirmed);
+    itemSel.className = 'w-full bg-black border border-green-600 text-green-300 px-2 py-1 disabled:opacity-60';
+    const noneOpt = document.createElement('option');
+    noneOpt.value = '';
+    noneOpt.textContent = '-- Kein Item --';
+    itemSel.appendChild(noneOpt);
+    inv.forEach((entry, idx) => {
+        if (!entry || !entry.id || ['fists', 'vault_suit', 'camp_kit'].includes(entry.id)) return;
+        const opt = document.createElement('option');
+        opt.value = String(idx);
+        const nm = entry.props?.name || entry.name || items[entry.id]?.name || entry.id;
+        opt.textContent = `${nm} (x${entry.count || 1})`;
+        if (myOffer.item && myOffer.item.id === entry.id) opt.selected = true;
+        itemSel.appendChild(opt);
+    });
+    myCol.appendChild(itemSel);
+
+    const sendBtn = document.createElement('button');
+    sendBtn.type = 'button';
+    sendBtn.disabled = Boolean(myOffer.confirmed);
+    sendBtn.className = 'action-button w-full text-xs py-1';
+    sendBtn.textContent = myOffer.confirmed ? 'ANGEBOT GESPERRT' : 'ANGEBOT SETZEN';
+    sendBtn.onclick = () => {
+        const capsVal = Math.max(0, Math.min(Number(window.Game?.state?.caps) || 0, Math.floor(Number(capsInp.value) || 0)));
+        const selIdx = itemSel.value === '' ? -1 : Number(itemSel.value);
+        const selItem = selIdx >= 0 ? inv[selIdx] : null;
+        const itemPayload = selItem ? {
+            id: selItem.id,
+            count: 1,
+            name: selItem.props?.name || selItem.name || items[selItem.id]?.name || selItem.id,
+            props: selItem.props || null,
+            mods: selItem.mods || null,
+        } : null;
+        actions?.offerTrade?.({caps: capsVal, item: itemPayload});
+    };
+    myCol.appendChild(sendBtn);
+    grid.appendChild(myCol);
+
+    const pCol = document.createElement('div');
+    pCol.className = 'border border-cyan-800 bg-black/70 p-2.5 space-y-2';
+    const pHdr = document.createElement('div');
+    pHdr.className = 'font-bold text-cyan-300';
+    pHdr.textContent = `PARTNER-ANGEBOT ${pOffer.confirmed ? '✓ BEREIT' : '⏳ OFFEN'}`;
+    pCol.appendChild(pHdr);
+    const pCaps = document.createElement('div');
+    pCaps.className = 'text-yellow-300';
+    pCaps.textContent = `Kronkorken: ${pOffer.caps || 0} KK`;
+    pCol.appendChild(pCaps);
+    const pItemEl = document.createElement('div');
+    pItemEl.className = 'text-green-300';
+    pItemEl.textContent = pOffer.item
+        ? `Item: ${pOffer.item.name || items[pOffer.item.id]?.name || pOffer.item.id} (${pOffer.item.count || 1}x)`
+        : 'Item: —';
+    pCol.appendChild(pItemEl);
+    grid.appendChild(pCol);
+
+    const foot = document.createElement('div');
+    foot.className = 'flex gap-2 pt-2 border-t border-cyan-900';
+    const okBtn = document.createElement('button');
+    okBtn.type = 'button';
+    okBtn.className = 'action-button flex-1 text-xs border-[#39ff14] text-[#39ff14] py-1.5 font-bold';
+    okBtn.textContent = myOffer.confirmed ? 'WARTE AUF PARTNER …' : 'HANDEL BESTÄTIGEN';
+    okBtn.disabled = Boolean(myOffer.confirmed);
+    okBtn.onclick = () => actions?.confirmTrade?.();
+    const cancelBtn = document.createElement('button');
+    cancelBtn.type = 'button';
+    cancelBtn.className = 'action-button text-xs border-red-600 text-red-400 px-3 py-1.5';
+    cancelBtn.textContent = 'ABBRECHEN';
+    cancelBtn.onclick = () => actions?.cancelTrade?.();
+    foot.appendChild(okBtn);
+    foot.appendChild(cancelBtn);
+    box.appendChild(foot);
+}

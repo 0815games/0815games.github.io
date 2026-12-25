@@ -8,7 +8,7 @@ import {createCombatLootPolicy} from './shared-combat-loot.mjs';
 const KEY_RE = /^[A-Za-z0-9_-]{1,128}$/;
 const HEX_ID = /^[a-f0-9]{32}$/;
 const HEX_HASH = /^[a-f0-9]{64}$/;
-const BIOMES = new Set(['wasteland', 'forest', 'swamp', 'desert', 'mountain', 'city', 'jungle']);
+const BIOMES = new Set(['wasteland', 'forest', 'swamp', 'desert', 'mountain', 'city', 'jungle', 'glassed_crater', 'flooded_valley']);
 const isObj = x => x !== null && typeof x === 'object' && !Array.isArray(x);
 const isKey = x => typeof x === 'string' && KEY_RE.test(x) && !['__proto__', 'prototype', 'constructor'].includes(x);
 const copy = x => (x === undefined || x === null ? null : JSON.parse(JSON.stringify(x)));

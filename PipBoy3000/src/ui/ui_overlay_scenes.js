@@ -137,11 +137,11 @@ Object.assign(UI, {
         animLayer.setAttribute('role', 'dialog');
         animLayer.setAttribute('aria-label', 'Der Eingang zur Vault öffnet sich');
         animLayer.innerHTML = `
-            <div class="vault-cinematic-corridor" aria-hidden="true"></div>
-            <div class="vault-cinematic-vignette" aria-hidden="true"></div>
-            <div class="vault-cinematic-door" aria-hidden="true"></div>
-            <div class="vault-cinematic-caption" aria-hidden="true"><span>VAULT 101</span><small>ZUGANG WIRD FREIGEGEBEN</small></div>
-            <button type="button" class="vault-cinematic-skip">ÜBERSPRINGEN</button>`;
+<div class="vault-cinematic-corridor" aria-hidden="true"></div>
+<div class="vault-cinematic-vignette" aria-hidden="true"></div>
+<div class="vault-cinematic-door" aria-hidden="true"></div>
+<div class="vault-cinematic-caption" aria-hidden="true"><span>VAULT 101</span><small>ZUGANG WIRD FREIGEGEBEN</small></div>
+<button type="button" class="vault-cinematic-skip">ÜBERSPRINGEN</button>`;
         document.body.appendChild(animLayer);
         if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.ensureReadyForVault === 'function') {
             window.World3D.ensureReadyForVault(animLayer);
@@ -173,10 +173,10 @@ Object.assign(UI, {
 
         const msg = document.createElement('div');
         msg.innerHTML = `
-            <div class='vault-menu-kicker'>VAULT-TEC // SICHERHEITSBEREICH</div>
-            <h2 class='vault-menu-title'>VAULT <span>101</span></h2>
-            <div class='vault-menu-divider'></div>
-            <p class='vault-menu-description'>Willkommen zuhause, Bewohner.<br>Hier bist du sicher vor dem Ödland.</p>
+<div class='vault-menu-kicker'>VAULT-TEC // SICHERHEITSBEREICH</div>
+<h2 class='vault-menu-title'>VAULT <span>101</span></h2>
+<div class='vault-menu-divider'></div>
+<p class='vault-menu-description'>Willkommen zuhause, Bewohner.<br>Hier bist du sicher vor dem Ödland.</p>
         `;
         
         const restBtn = document.createElement('button'); 
@@ -264,13 +264,13 @@ Object.assign(UI, {
         animLayer.setAttribute('role', 'dialog');
         animLayer.setAttribute('aria-label', gateMeta.aria);
         animLayer.innerHTML = `
-            <div class="city-cinematic-street" aria-hidden="true"></div>
-            <div id="city-3d-backdrop" class="city-cinematic-3d hidden" aria-hidden="true"></div>
-            <div class="city-cinematic-vignette" aria-hidden="true"></div>
-            <div class="city-cinematic-door-left" aria-hidden="true"></div>
-            <div class="city-cinematic-door-right" aria-hidden="true"></div>
-            <div class="city-cinematic-caption" aria-hidden="true"><span>${gateMeta.title}</span><small>${gateMeta.sub}</small></div>
-            <button type="button" class="city-cinematic-skip">ÜBERSPRINGEN</button>
+<div class="city-cinematic-street" aria-hidden="true"></div>
+<div id="city-3d-backdrop" class="city-cinematic-3d hidden" aria-hidden="true"></div>
+<div class="city-cinematic-vignette" aria-hidden="true"></div>
+<div class="city-cinematic-door-left" aria-hidden="true"></div>
+<div class="city-cinematic-door-right" aria-hidden="true"></div>
+<div class="city-cinematic-caption" aria-hidden="true"><span>${gateMeta.title}</span><small>${gateMeta.sub}</small></div>
+<button type="button" class="city-cinematic-skip">ÜBERSPRINGEN</button>
         `;
 
         document.body.appendChild(animLayer);
@@ -392,22 +392,22 @@ Object.assign(UI, {
         };
 
         box.innerHTML = `
-            <div class="flex items-start justify-between gap-2 border-b border-cyan-800 pb-2">
-                <div>
-                    <div class="text-[10px] font-mono text-cyan-400 tracking-widest uppercase">${npc.role}</div>
-                    <h3 class="text-2xl font-vt323 text-yellow-300 tracking-wider leading-none">${npc.name}</h3>
-                </div>
-                <span class="text-2xl">${npc.icon || '🧭'}</span>
-            </div>
-            <div id="poi-wanderer-3d-stage" class="hidden w-full h-24 border border-cyan-700/80 bg-[#020a0d] rounded overflow-hidden"></div>
-            <p class="text-sm italic text-green-200/90 leading-relaxed">${npc.quote}</p>
-            <div id="wanderer-feedback" class="hidden text-xs font-mono p-2 border border-green-700 bg-black/60 text-[#39ff14]"></div>
-            <div class="flex flex-col gap-2">
-                <button type="button" id="w-btn-rumor" class="action-button text-sm py-2 border-cyan-500 text-cyan-300 text-left px-3 ${alreadyRumor ? 'opacity-50' : ''}" ${alreadyRumor ? 'disabled' : ''}>🗺️ ${alreadyRumor ? '✓ BEREITS GEFRAGT (+10 XP)' : 'NACH ORTEN & GERÜCHTEN FRAGEN (+10 XP)'}</button>
-                <button type="button" id="w-btn-trade" class="action-button text-sm py-2 border-yellow-500 text-yellow-300 text-left px-3 ${alreadyTraded ? 'opacity-50' : ''}" ${alreadyTraded ? 'disabled' : ''}>💊 ${alreadyTraded ? '✓ VORRAT BEREITS GETAUSCHT' : 'VORRAT TAUSCHEN: 1× STIMPACK (35 KK)'}</button>
-                <button type="button" id="w-btn-gift" class="action-button text-sm py-2 border-green-500 text-[#39ff14] text-left px-3 ${alreadyGifted ? 'opacity-50' : ''}" ${alreadyGifted ? 'disabled' : ''}>🎁 ${alreadyGifted ? 'BEREITS GRUSS GETAUSCHT' : 'FREUNDLICH GRÜSSEN & WEITERZIEHEN (+12 KK)'}</button>
-                <button type="button" id="w-btn-close" class="action-button text-sm py-2 border-green-800 text-green-400">VERABSCHIEDEN</button>
-            </div>
+<div class="flex items-start justify-between gap-2 border-b border-cyan-800 pb-2">
+<div>
+<div class="text-[10px] font-mono text-cyan-400 tracking-widest uppercase">${npc.role}</div>
+<h3 class="text-2xl font-vt323 text-yellow-300 tracking-wider leading-none">${npc.name}</h3>
+</div>
+<span class="text-2xl">${npc.icon || '🧭'}</span>
+</div>
+<div id="poi-wanderer-3d-stage" class="hidden w-full h-24 border border-cyan-700/80 bg-[#020a0d] rounded overflow-hidden"></div>
+<p class="text-sm italic text-green-200/90 leading-relaxed">${npc.quote}</p>
+<div id="wanderer-feedback" class="hidden text-xs font-mono p-2 border border-green-700 bg-black/60 text-[#39ff14]"></div>
+<div class="flex flex-col gap-2">
+<button type="button" id="w-btn-rumor" class="action-button text-sm py-2 border-cyan-500 text-cyan-300 text-left px-3 ${alreadyRumor ? 'opacity-50' : ''}" ${alreadyRumor ? 'disabled' : ''}>🗺️ ${alreadyRumor ? '✓ BEREITS GEFRAGT (+10 XP)' : 'NACH ORTEN & GERÜCHTEN FRAGEN (+10 XP)'}</button>
+<button type="button" id="w-btn-trade" class="action-button text-sm py-2 border-yellow-500 text-yellow-300 text-left px-3 ${alreadyTraded ? 'opacity-50' : ''}" ${alreadyTraded ? 'disabled' : ''}>💊 ${alreadyTraded ? '✓ VORRAT BEREITS GETAUSCHT' : 'VORRAT TAUSCHEN: 1× STIMPACK (35 KK)'}</button>
+<button type="button" id="w-btn-gift" class="action-button text-sm py-2 border-green-500 text-[#39ff14] text-left px-3 ${alreadyGifted ? 'opacity-50' : ''}" ${alreadyGifted ? 'disabled' : ''}>🎁 ${alreadyGifted ? 'BEREITS GRUSS GETAUSCHT' : 'FREUNDLICH GRÜSSEN & WEITERZIEHEN (+12 KK)'}</button>
+<button type="button" id="w-btn-close" class="action-button text-sm py-2 border-green-800 text-green-400">VERABSCHIEDEN</button>
+</div>
         `;
 
         overlay.innerHTML = '';
@@ -552,11 +552,11 @@ Object.assign(UI, {
             const flash = document.createElement('div');
             flash.className = "fixed inset-0 z-[9000] pointer-events-none flex flex-col items-center justify-center bg-[#1a0000] overflow-hidden";
             flash.innerHTML = `
-                <div class="absolute inset-0 bg-[linear-gradient(rgba(255,0,0,0.1)_50%,rgba(0,0,0,0.5)_50%)] bg-[length:100%_4px] mix-blend-overlay"></div>
-                <div class="text-red-600 font-mono text-5xl md:text-7xl font-bold tracking-[1em] animate-pulse opacity-90 text-shadow-md">TARGET: ???</div>
-                <div class="mt-10 w-full max-w-md border-2 border-red-900 p-4 bg-red-950/50">
-                    <div class="text-red-500 font-mono text-4xl flex justify-between"><span>SOUL</span><span>0%</span></div>
-                </div>
+<div class="absolute inset-0 bg-[linear-gradient(rgba(255,0,0,0.1)_50%,rgba(0,0,0,0.5)_50%)] bg-[length:100%_4px] mix-blend-overlay"></div>
+<div class="text-red-600 font-mono text-5xl md:text-7xl font-bold tracking-[1em] animate-pulse opacity-90 text-shadow-md">TARGET: ???</div>
+<div class="mt-10 w-full max-w-md border-2 border-red-900 p-4 bg-red-950/50">
+<div class="text-red-500 font-mono text-4xl flex justify-between"><span>SOUL</span><span>0%</span></div>
+</div>
             `;
             document.body.appendChild(flash);
             setTimeout(() => flash.remove(), 100 + Math.random() * 100);

@@ -563,8 +563,11 @@ const Network = window.Network = {
         // 1. In die Legendenliste als Toter eintragen
         this.db.ref(`leaderboard/${deadSafeName}`).set(entry).catch(e => console.error(e));
         
-        // 2. Den originalen Namen aus dem Leaderboard löschen, um ihn für neue Chars freizugeben!
+        // 2. Den originalen Namen aus dem Leaderboard und Sozialverzeichnis freigeben!
         this.db.ref(`leaderboard/${safeName}`).remove().catch(e => console.error(e));
+        if (typeof window !== 'undefined' && window.Social && typeof window.Social.freigebenName === 'function' && gameState.playerName) {
+            window.Social.freigebenName(gameState.playerName, gameState.saveSlot).catch(() => {});
+        }
     },
 
     getHighscores: async function() {
@@ -714,6 +717,9 @@ const Network = window.Network = {
                     const ts = Date.now();
                     await this.db.ref(`leaderboard/${safeName}_RIP_${ts}`).set({...entry, status: 'dead', deathTime: ts});
                     await lbRef.remove();
+                }
+                if (typeof window !== 'undefined' && window.Social && typeof window.Social.freigebenName === 'function') {
+                    await window.Social.freigebenName(save.playerName, slotIndex).catch(() => {});
                 }
             }
         })();

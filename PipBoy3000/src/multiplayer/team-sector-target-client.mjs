@@ -7,7 +7,7 @@ const hex=x=>typeof x==='string'&&/^[a-f0-9]{32}$/.test(x);
 const coord=x=>Number.isInteger(x)&&x>=0&&x<10;
 const copy=x=>JSON.parse(JSON.stringify(x));
 const stable=x=>Array.isArray(x)?'['+x.map(stable).join(',')+']':object(x)?'{'+Object.keys(x).sort().map(k=>JSON.stringify(k)+':'+stable(x[k])).join(',')+'}':JSON.stringify(x);
-const biomes=['wasteland','forest','swamp','desert','mountain','city','jungle'];
+const biomes=['wasteland','forest','swamp','desert','mountain','city','jungle','glassed_crater','flooded_valley'];
 export async function fingerprintTeamTarget(target,crypto=globalThis.crypto){
  if(!crypto?.subtle||typeof TextEncoder==='undefined')throw Error('Sektordigest nicht verfügbar.');
  const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(stable(target)));
