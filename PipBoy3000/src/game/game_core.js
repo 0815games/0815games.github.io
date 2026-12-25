@@ -577,11 +577,18 @@ window.Game = {
                                 if (window.CityReputation.getUpgradeLevel(this.state, s.target) >= reqLvl) {
                                     p = s.max || 1;
                                 }
+                            } else if (s.type === 'city_visited' && s.target && this.state.visitedCities && this.state.visitedCities[s.target]) {
+                                p = s.max || 1;
+                            } else if (s.type === 'ghost_action' && s.target === 'terminal' && Number(this.state._ghostTerminalLvl) > 0) {
+                                p = s.max || 1;
                             }
                             return { id: s.id, label: s.label, type: s.type, target: s.target, minUpgrade: s.minUpgrade, progress: p, max: s.max || 1 };
                         });
                         newQuest.max = newQuest.steps.length;
                         newQuest.progress = newQuest.steps.filter(s => s.progress >= s.max).length;
+                    }
+                    if (def.type === 'story_step' && def.target === 'vault_archive' && this.state._vaultArchiveRead) {
+                        newQuest.progress = newQuest.max || 1;
                     }
                     this.state.activeQuests.push(newQuest);
                     UI.log(`QUEST: "${def.title}" erhalten!`, "text-cyan-400 font-bold animate-pulse");
@@ -633,6 +640,18 @@ window.Game = {
                 } else if (step.type === 'city_upgrade' && step.target && window.CityReputation && typeof window.CityReputation.getUpgradeLevel === 'function') {
                     const reqLvl = (defStep && defStep.minUpgrade) || step.minUpgrade || 2;
                     const nextP = window.CityReputation.getUpgradeLevel(this.state, step.target) >= reqLvl ? (step.max || 1) : 0;
+                    if (step.progress !== nextP) {
+                        step.progress = nextP;
+                        changed = true;
+                    }
+                } else if (step.type === 'city_visited' && step.target) {
+                    const nextP = (this.state.visitedCities && this.state.visitedCities[step.target]) ? (step.max || 1) : 0;
+                    if (step.progress !== nextP) {
+                        step.progress = nextP;
+                        changed = true;
+                    }
+                } else if (step.type === 'ghost_action' && step.target === 'terminal') {
+                    const nextP = Number(this.state._ghostTerminalLvl) > 0 ? (step.max || 1) : step.progress;
                     if (step.progress !== nextP) {
                         step.progress = nextP;
                         changed = true;

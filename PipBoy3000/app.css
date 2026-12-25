@@ -1498,6 +1498,9 @@
 .border-amber-600\/70 {
     border-color: rgb(217 119 6 / 0.7)
 }
+.border-amber-600\/80 {
+    border-color: rgb(217 119 6 / 0.8)
+}
 .border-amber-700 {
     --tw-border-opacity: 1;
     border-color: rgb(180 83 9 / var(--tw-border-opacity, 1))
@@ -2062,6 +2065,10 @@
 .bg-\[\#021003\]\/90 {
     background-color: rgb(2 16 3 / 0.9)
 }
+.bg-\[\#021004\] {
+    --tw-bg-opacity: 1;
+    background-color: rgb(2 16 4 / var(--tw-bg-opacity, 1))
+}
 .bg-\[\#021007\] {
     --tw-bg-opacity: 1;
     background-color: rgb(2 16 7 / var(--tw-bg-opacity, 1))
@@ -2102,6 +2109,10 @@
     --tw-bg-opacity: 1;
     background-color: rgb(2 20 26 / var(--tw-bg-opacity, 1))
 }
+.bg-\[\#030d05\] {
+    --tw-bg-opacity: 1;
+    background-color: rgb(3 13 5 / var(--tw-bg-opacity, 1))
+}
 .bg-\[\#031304\] {
     --tw-bg-opacity: 1;
     background-color: rgb(3 19 4 / var(--tw-bg-opacity, 1))
@@ -2140,6 +2151,10 @@
 .bg-\[\#080902\] {
     --tw-bg-opacity: 1;
     background-color: rgb(8 9 2 / var(--tw-bg-opacity, 1))
+}
+.bg-\[\#081004\] {
+    --tw-bg-opacity: 1;
+    background-color: rgb(8 16 4 / var(--tw-bg-opacity, 1))
 }
 .bg-\[\#090202\] {
     --tw-bg-opacity: 1;
@@ -3607,6 +3622,11 @@
     --tw-shadow-colored: 0 0 25px var(--tw-shadow-color);
     box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)
 }
+.shadow-\[0_0_25px_rgba\(245\2c 158\2c 11\2c 0\.3\)\] {
+    --tw-shadow: 0 0 25px rgba(245,158,11,0.3);
+    --tw-shadow-colored: 0 0 25px var(--tw-shadow-color);
+    box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)
+}
 .shadow-\[0_0_25px_rgba\(57\2c 255\2c 20\2c 0\.35\)\] {
     --tw-shadow: 0 0 25px rgba(57,255,20,0.35);
     --tw-shadow-colored: 0 0 25px var(--tw-shadow-color);
@@ -3639,6 +3659,11 @@
 }
 .shadow-\[0_0_30px_rgba\(255\2c 215\2c 0\2c 0\.6\)\] {
     --tw-shadow: 0 0 30px rgba(255,215,0,0.6);
+    --tw-shadow-colored: 0 0 30px var(--tw-shadow-color);
+    box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)
+}
+.shadow-\[0_0_30px_rgba\(57\2c 255\2c 20\2c 0\.3\)\] {
+    --tw-shadow: 0 0 30px rgba(57,255,20,0.3);
     --tw-shadow-colored: 0 0 30px var(--tw-shadow-color);
     box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)
 }
@@ -3900,6 +3925,10 @@
 }
 .hover\:border-\[\#39ff14\]\/80:hover {
     border-color: rgb(57 255 20 / 0.8)
+}
+.hover\:border-amber-300:hover {
+    --tw-border-opacity: 1;
+    border-color: rgb(252 211 77 / var(--tw-border-opacity, 1))
 }
 .hover\:border-amber-400:hover {
     --tw-border-opacity: 1;

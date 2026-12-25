@@ -209,6 +209,7 @@ window.GameData.itemBilder = [
   'ultracite',
   'unique_arroyo_coat',
   'unique_citadel_fist',
+  'unique_overlord_gauss',
   'unique_reaktor_plasma',
   'unique_rusty_carbine',
   'unique_tundra_helm',

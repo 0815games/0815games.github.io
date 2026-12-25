@@ -259,15 +259,11 @@
 <div id="coop-tut-progress" class="h-full bg-cyan-400 transition-all duration-200" style="width:${pct}%"></div>
 </div>
 
-<div id="coop-tut-nav-pills" class="flex gap-1 overflow-x-auto custom-scroll pb-1 shrink-0">
-                    ${COOP_STEPS.map((s, idx) => `
-<button type="button" data-coop-interactive="1" data-coop-tut-step="${idx}"
-                            class="px-2 py-1 text-[11px] font-mono whitespace-nowrap border transition-colors shrink-0 ${idx === activeStep
+<div id="coop-tut-nav-pills" class="flex gap-1 overflow-x-auto custom-scroll pb-1 shrink-0">${COOP_STEPS.map((s, idx) => `
+<button type="button" data-coop-interactive="1" data-coop-tut-step="${idx}" class="px-2 py-1 text-[11px] font-mono whitespace-nowrap border transition-colors shrink-0 ${idx === activeStep
                                 ? 'border-cyan-300 bg-cyan-400 text-black font-bold'
-                                : 'border-cyan-900 bg-black/70 text-cyan-400 hover:border-cyan-500'}">
-                            ${s.kurz}
-</button>
-                    `).join('')}
+                                : 'border-cyan-900 bg-black/70 text-cyan-400 hover:border-cyan-500'}">${s.kurz}
+</button>`).join('')}
 </div>
 
 <div class="flex-1 min-h-0 overflow-y-auto custom-scroll pr-1 space-y-3">
@@ -280,45 +276,34 @@
 <div class="flex flex-wrap items-center justify-between gap-2 border-b border-green-900/70 pb-1.5">
 <span class="text-[11px] font-mono uppercase tracking-wider text-green-400 font-bold">PERSPEKTIVE PRÜFEN:</span>
 <div class="flex gap-1.5">
-<button type="button" id="coop-tut-role-host" data-coop-interactive="1"
-                                    class="px-2.5 py-0.5 text-xs font-mono border ${activeRole === 'host'
+<button type="button" id="coop-tut-role-host" data-coop-interactive="1" class="px-2.5 py-0.5 text-xs font-mono border ${activeRole === 'host'
                                         ? 'border-yellow-400 bg-yellow-400 text-black font-bold'
-                                        : 'border-yellow-800 text-yellow-300 bg-black/60 hover:border-yellow-500'}">
-                                    👑 ALS GASTGEBER
+                                        : 'border-yellow-800 text-yellow-300 bg-black/60 hover:border-yellow-500'}">👑 ALS GASTGEBER
 </button>
-<button type="button" id="coop-tut-role-guest" data-coop-interactive="1"
-                                    class="px-2.5 py-0.5 text-xs font-mono border ${activeRole === 'guest'
+<button type="button" id="coop-tut-role-guest" data-coop-interactive="1" class="px-2.5 py-0.5 text-xs font-mono border ${activeRole === 'guest'
                                         ? 'border-cyan-300 bg-cyan-300 text-black font-bold'
-                                        : 'border-cyan-800 text-cyan-300 bg-black/60 hover:border-cyan-400'}">
-                                    🧳 ALS GAST
+                                        : 'border-cyan-800 text-cyan-300 bg-black/60 hover:border-cyan-400'}">🧳 ALS GAST
 </button>
 </div>
 </div>
-<p id="coop-tut-role-text" class="text-sm leading-relaxed ${activeRole === 'host' ? 'text-yellow-200' : 'text-cyan-200'}">
-                            ${activeRole === 'host' ? step.rolleHost : step.rolleGast}
+<p id="coop-tut-role-text" class="text-sm leading-relaxed ${activeRole === 'host' ? 'text-yellow-200' : 'text-cyan-200'}">${activeRole === 'host' ? step.rolleHost : step.rolleGast}
 </p>
 </div>
 
 <div id="coop-tut-diagram">${step.diagramm()}</div>
 
-<div class="border-l-2 border-yellow-500 bg-yellow-950/20 px-3 py-2 text-xs font-mono text-yellow-200">
-                        💡 ${step.tipp}
+<div class="border-l-2 border-yellow-500 bg-yellow-950/20 px-3 py-2 text-xs font-mono text-yellow-200">💡 ${step.tipp}
 </div>
 </div>
 
 <div class="flex items-center justify-between gap-2 pt-2 border-t border-cyan-900 shrink-0">
-<button type="button" id="coop-tut-prev" data-coop-interactive="1"
-                        class="action-button px-3 py-1.5 text-xs border-green-700 text-green-300 ${isFirst ? 'opacity-40 cursor-not-allowed' : ''}"
-                        ${isFirst ? 'disabled' : ''}>
-                        ◄ ZURÜCK
+<button type="button" id="coop-tut-prev" data-coop-interactive="1" class="action-button px-3 py-1.5 text-xs border-green-700 text-green-300 ${isFirst ? 'opacity-40 cursor-not-allowed' : ''}"
+                        ${isFirst ? 'disabled' : ''}>◄ ZURÜCK
 </button>
-<button type="button" id="coop-tut-next" data-coop-interactive="1"
-                        class="action-button flex-1 py-1.5 text-sm font-bold border-cyan-400 text-cyan-300">
-                        ${isLast ? '✔ VERSTANDEN & SCHLIESSEN' : 'WEITER ►'}
+<button type="button" id="coop-tut-next" data-coop-interactive="1" class="action-button flex-1 py-1.5 text-sm font-bold border-cyan-400 text-cyan-300">${isLast ? '✔ VERSTANDEN & SCHLIESSEN' : 'WEITER ►'}
 </button>
 </div>
-</div>
-        `;
+</div>`;
 
         overlay.querySelector('#coop-tut-close-top').onclick = () => closeCoopTutorial();
         overlay.querySelector('#coop-tut-role-host').onclick = () => {

@@ -3833,6 +3833,14 @@ Object.assign(Game, {
                 dI("EXIT","#67e8f9",11);
                 ctx.restore();
                 break;
+            case 'Q':
+                ctx.save();
+                ctx.fillStyle='#2a0a0a'; _roundRectPath(ctx,cx-11,cy-10,22,20,3); ctx.fill();
+                ctx.strokeStyle='#f59e0b'; ctx.lineWidth=2; ctx.stroke();
+                ctx.fillStyle='#f59e0b'; ctx.fillRect(cx-8,cy-8,16,3);
+                dI("OB","#fde047",12);
+                ctx.restore();
+                break;
             case 'P':
                 ctx.save();
                 ctx.fillStyle='#450a0a'; ctx.strokeStyle='#ef4444'; ctx.lineWidth=1.5;

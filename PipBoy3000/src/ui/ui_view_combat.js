@@ -357,8 +357,7 @@ Object.assign(UI, {
 <stop offset="100%" stop-color="#0a2a0a" stop-opacity="0.9"/>
 </linearGradient>
 </defs>
-</svg>
-        `;
+</svg>`;
         root.insertBefore(fxBg, root.firstChild);
 
         const bossTag = enemy.isBoss ? '<span class="mr-2 px-1.5 py-0.5 text-xs sm:text-sm bg-red-900/80 border border-red-500 text-red-200 rounded">☠️ BOSS</span>' : '';
@@ -406,8 +405,7 @@ Object.assign(UI, {
 <div id="vats-status-overlay" class="absolute inset-0 z-20 pointer-events-none"></div>
 <div id="vats-reticle-overlay" class="absolute inset-0 z-30 pointer-events-none"></div>
 <div id="vats-vfx-layer" class="absolute inset-0 z-40 pointer-events-none overflow-hidden"></div>
-<button type="button" id="btn-vats-duel-cam" class="${vats3dOn ? '' : 'hidden '}absolute bottom-2 right-2 z-[45] px-2 py-0.5 text-[10px] font-mono font-bold bg-black/85 border border-cyan-400/80 text-cyan-200 rounded hover:border-yellow-400 hover:text-yellow-300 shadow-[0_0_8px_rgba(34,211,238,0.3)]" title="Kamera zwischen 3D-Duell und V.A.T.S.-Fokus umschalten">🎥 DUELL</button>
-                `;
+<button type="button" id="btn-vats-duel-cam" class="${vats3dOn ? '' : 'hidden '}absolute bottom-2 right-2 z-[45] px-2 py-0.5 text-[10px] font-mono font-bold bg-black/85 border border-cyan-400/80 text-cyan-200 rounded hover:border-yellow-400 hover:text-yellow-300 shadow-[0_0_8px_rgba(34,211,238,0.3)]" title="Kamera zwischen 3D-Duell und V.A.T.S.-Fokus umschalten">🎥 DUELL</button>`;
                 appendScanner(frame);
                 const camBtn = frame.querySelector('#btn-vats-duel-cam');
                 if (camBtn) {
@@ -476,16 +474,14 @@ Object.assign(UI, {
                 
                 parent.insertAdjacentHTML('beforeend', `
 <div class="vats-hp-overlay absolute inset-0 flex justify-center items-center pointer-events-none z-30">
-<span class="vats-hp-num font-bold text-[#39ff14] text-base sm:text-lg tracking-widest" style="text-shadow: 1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000;">
-                            ${currentHp} / ${enemy.maxHp} TP
+<span class="vats-hp-num font-bold text-[#39ff14] text-base sm:text-lg tracking-widest" style="text-shadow: 1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000;">${currentHp} / ${enemy.maxHp} TP
 </span>
 </div>
 <div class="vats-hp-overlay absolute inset-0 flex justify-between pointer-events-none opacity-50 z-20">
 <div class="h-full w-[2px] bg-black ml-[25%]"></div>
 <div class="h-full w-[2px] bg-black ml-[25%]"></div>
 <div class="h-full w-[2px] bg-black ml-[25%]"></div>
-</div>
-                `);
+</div>`);
             }
         }
 
@@ -650,8 +646,7 @@ Object.assign(UI, {
 <div class="min-w-0 flex-1">
 <div class="font-bold text-red-200">⚠️ ${tg.icon} ${tg.isAoe && tg.aoeLabel ? tg.aoeLabel : tg.title} (${tg.mult}× DMG!)${phaseTag}${aoeTag}</div>
 <div class="text-xs sm:text-sm text-cyan-200">🛡️ ${tg.counterHint}</div>
-</div>
-                    ${evadeBtn}
+</div>${evadeBtn}
 </div>`;
             } else {
                 telegraphBar.innerHTML = '';
@@ -956,16 +951,13 @@ Object.assign(UI, {
 <div class="h-full ${barColor} transition-all duration-200" style="width: ${chance}%"></div>
 </div>
 <div class="flex flex-wrap items-center gap-x-2.5 sm:gap-x-3 gap-y-0.5 text-xs sm:text-base font-mono text-green-200 min-h-[1.6rem]">
-<span class="${multTone} font-bold whitespace-nowrap">💥 ${multTxt} (${dmgEstTxt})</span>
-                ${critEstTxt ? `<span class="text-cyan-300 font-bold whitespace-nowrap">✦ ${critEstTxt}</span>` : ''}
+<span class="${multTone} font-bold whitespace-nowrap">💥 ${multTxt} (${dmgEstTxt})</span>${critEstTxt ? `<span class="text-cyan-300 font-bold whitespace-nowrap">✦ ${critEstTxt}</span>` : ''}
                 ${armorNote}
                 ${bonusBadges}
                 ${isCounterPart ? '<span class="border border-cyan-400 bg-cyan-950/80 text-cyan-200 px-1.5 py-0.5 text-xs sm:text-sm font-bold animate-pulse whitespace-nowrap">🛡️ KONTER! +15% DMG</span>' : ''}
                 ${isCrippled ? '<span class="border border-yellow-400 bg-yellow-950/60 text-yellow-200 px-1.5 py-0.5 text-xs sm:text-sm font-bold whitespace-nowrap">GETROFFEN</span>' : ''}
-</div>
-            ${formulaBits ? `<div class="text-[11px] sm:text-xs font-mono text-green-300/90 mt-0.5 truncate">${formulaBits}</div>` : ''}
-<div class="text-xs sm:text-sm font-mono text-green-300 mt-0.5 min-h-[1.25rem] truncate">${part.tag ? part.tag : '\u00a0'}</div>
-            ${(() => {
+</div>${formulaBits ? `<div class="text-[11px] sm:text-xs font-mono text-green-300/90 mt-0.5 truncate">${formulaBits}</div>` : ''}
+<div class="text-xs sm:text-sm font-mono text-green-300 mt-0.5 min-h-[1.25rem] truncate">${part.tag ? part.tag : '\u00a0'}</div>${(() => {
                 const curDist = Math.max(1, Number(Combat.distance || 1));
                 const wCls = window.VatsSystem ? window.VatsSystem.getWeaponClass(wpn) : { isRanged: true };
                 if (curDist > 1 && (!wCls.isRanged || wpn.id === 'fists' || wpn.id === 'rifle_butt')) {
@@ -1007,8 +999,7 @@ Object.assign(UI, {
                 const lineX = pos.bx <= 32 ? 12 : (pos.bx >= 68 ? 88 : pos.bx);
                 return `
 <line data-vats-line="${idx}" x1="${ax}" y1="${ay}" x2="${lineX}" y2="${pos.by}" stroke="${isSelected ? '#facc15' : '#39ff14'}" stroke-opacity="${isSelected ? '0.92' : '0.55'}" stroke-width="${isSelected ? '1.1' : '0.7'}" stroke-dasharray="${isSelected ? '0' : '2 1.5'}"/>
-<circle data-vats-anchor="${idx}" cx="${ax}" cy="${ay}" r="${isSelected ? '2.4' : '1.7'}" fill="${isSelected ? '#facc15' : '#39ff14'}" stroke="#020802" stroke-width="0.6" class="${isSelected ? 'vats-anchor-selected' : ''}"/>
-                `;
+<circle data-vats-anchor="${idx}" cx="${ax}" cy="${ay}" r="${isSelected ? '2.4' : '1.7'}" fill="${isSelected ? '#facc15' : '#39ff14'}" stroke="#020802" stroke-width="0.6" class="${isSelected ? 'vats-anchor-selected' : ''}"/>`;
             }).join('');
 
             reticleLayer.innerHTML = `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" class="vats-reticle-svg absolute inset-0 w-full h-full pointer-events-none">${svgLines}</svg>`;
@@ -1085,8 +1076,7 @@ Object.assign(UI, {
 
             container.innerHTML = `
 <div class="vats-chip-strip flex flex-wrap gap-1.5 justify-center md:justify-start">${chipsHtml}</div>
-<div data-vats-inspector="1" class="vats-inspector-card border-2 border-green-600/85 bg-[#020e02]/90 p-2.5 sm:p-3 rounded-sm shadow-[0_0_16px_rgba(0,0,0,0.65)]"></div>
-            `;
+<div data-vats-inspector="1" class="vats-inspector-card border-2 border-green-600/85 bg-[#020e02]/90 p-2.5 sm:p-3 rounded-sm shadow-[0_0_16px_rgba(0,0,0,0.65)]"></div>`;
             this.updateVatsTargetInspector(enemy);
             if (typeof Combat.moveSelection === 'function') Combat.moveSelection(0);
             return;
@@ -1148,13 +1138,11 @@ Object.assign(UI, {
 <div class="pointer-events-none w-full flex items-center justify-between gap-2 relative z-20">
 <div class="flex flex-col text-left min-w-0 flex-1">
 <div class="flex items-center gap-2 min-w-0">
-<span class="vats-part-name text-base sm:text-lg md:text-xl font-bold text-green-300 uppercase tracking-wider group-hover:text-[#39ff14] transition-colors truncate">${part.name}</span>
-                            ${isCounterPart ? '<span class="text-xs border border-cyan-400 bg-cyan-950/75 text-cyan-200 px-1.5 shrink-0 animate-pulse">🛡️ KONTER!</span>' : ''}
+<span class="vats-part-name text-base sm:text-lg md:text-xl font-bold text-green-300 uppercase tracking-wider group-hover:text-[#39ff14] transition-colors truncate">${part.name}</span>${isCounterPart ? '<span class="text-xs border border-cyan-400 bg-cyan-950/75 text-cyan-200 px-1.5 shrink-0 animate-pulse">🛡️ KONTER!</span>' : ''}
                             ${isCrippled ? '<span class="text-xs border border-yellow-500 text-yellow-300 px-1.5 shrink-0">GETROFFEN</span>' : ''}
 </div>
 <div class="vats-part-meta flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs sm:text-sm font-mono text-green-200">
-<span class="text-yellow-300 font-bold">💥 ${effMult}× (${dmgEstTxt})</span>
-                            ${preview ? `<span class="text-cyan-300 font-bold">${preview.critChance}% KRIT (2×)</span>` : ''}
+<span class="text-yellow-300 font-bold">💥 ${effMult}× (${dmgEstTxt})</span>${preview ? `<span class="text-cyan-300 font-bold">${preview.critChance}% KRIT (2×)</span>` : ''}
                             ${armorNote}
                             ${part.tag ? `<span class="opacity-90 truncate">${part.tag}</span>` : ''}
 </div>
@@ -1162,11 +1150,9 @@ Object.assign(UI, {
 <div class="h-full ${barColor}" style="width: ${chance}%"></div>
 </div>
 </div>
-<div class="vats-part-chance font-mono font-bold ${textColor} text-2xl md:text-3xl drop-shadow-[0_0_8px_currentColor] flex items-start shrink-0">
-                        ${chance}<span class="text-sm mt-1 opacity-85">%</span>
+<div class="vats-part-chance font-mono font-bold ${textColor} text-2xl md:text-3xl drop-shadow-[0_0_8px_currentColor] flex items-start shrink-0">${chance}<span class="text-sm mt-1 opacity-85">%</span>
 </div>
-</div>
-            `;
+</div>`;
             container.appendChild(btn);
         });
         if (typeof Combat.moveSelection === 'function') Combat.moveSelection(0);
@@ -1317,16 +1303,14 @@ Object.assign(UI, {
 <svg class="vats-vfx-arc-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
 <path class="vats-vfx-arc-path" d="M ${ox} ${oy} Q ${(ox + fxX) * 0.5} ${ctrlY} ${fxX} ${fxY}" fill="none" stroke="${arcColor}" stroke-width="1.6" stroke-dasharray="3 2" />
 </svg>
-<span class="vats-vfx-burst" style="left:${fxX}%;top:${fxY}%;"></span>
-            `;
+<span class="vats-vfx-burst" style="left:${fxX}%;top:${fxY}%;"></span>`;
         } else {
             const beamStyle = baseKind === 'melee'
                 ? ''
                 : ` style="left:${ox}%;top:${oy}%;width:${beamLen.toFixed(1)}%;--vats-ang:${angleDeg.toFixed(1)}deg;"`;
             fx.innerHTML = `
 <span class="vats-vfx-beam"${beamStyle}></span>
-<span class="vats-vfx-burst" style="left:${fxX}%;top:${fxY}%;"></span>
-            `;
+<span class="vats-vfx-burst" style="left:${fxX}%;top:${fxY}%;"></span>`;
         }
         vfxLayer.appendChild(fx);
         setTimeout(() => fx.remove(), isArc ? 480 : 380);

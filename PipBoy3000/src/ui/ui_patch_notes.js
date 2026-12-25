@@ -32,6 +32,15 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.74',
+    datum: '2026-11-24',
+    title: 'Monat 10 · Große Story-Kampagne, Hauptquest-Strang & Overlord-Bunker',
+    punkte: [
+      'Durchgehender Hauptstrang (`StoryCampaign`): Kapitel 1–5 von Vault 101 (Aufseher-Archiv `q_story_vault_archive`) über alle drei Städte & Geisterstadt (`q_story_tri_city_accord`) bis zum Overlord-Bunker (`q_overlord_breach`).',
+      '3-stufiger Endgame-Dungeon `Overlord-Bunker (Q)` mit Endboss `OVERLORD-WÄCHTER KRONOS`, Schicksals-Konsole mit 3 wählbaren Enden (`🕊️ Neue Republik`, `⚙️ Stählerne Kontrolle`, `☢️ Entfesseltes Ödland`), Epilog & Unikat `Overlord-Gaußgewehr ★`.'
+    ]
+  },
+  {
     version: '15.73',
     datum: '2026-11-24',
     title: 'Monat 9 · Seasons, Ödland-Modifikatoren & Run-Chronik',
@@ -91,14 +100,6 @@ window.GameData.RELEASED_PATCHES = [
     title: 'Monat 3 · Belebte Städte, Karawanen-Kurs & Wetter-Audio',
     punkte: [
       'Stadt-Patrouillen (`TownHub.stepPatrols`) in 2D/3D, Karawanen-Etappen auf der Weltkarte & `PipAudio.tickAmbience`.'
-    ]
-  },
-  {
-    version: '15.66',
-    datum: '2026-11-24',
-    title: 'Monat 3 · Tag-/Nacht-Ökologie (Sporen, Lagerfeuer & Mutanten)',
-    punkte: [
-      'Biolumineszente Sporen (`biolum_spores`), Wildnis-Lagerfeuer (`wild_campfire`) & nachtaktive Jäger (`+1` Aggro).'
     ]
   },
   {
@@ -184,22 +185,7 @@ window.UI.showPatchNotes = function(reiter) {
     const offen = window.GameData.offenePunkte || [];
     const build = (document.querySelector('meta[name="pipboy-build"]') || {}).content || '?';
 
-    const kopf = `
-        <div class="flex items-center justify-between border-b-2 border-green-800 pb-2 mb-3">
-            <div>
-                <div class="text-[10px] tracking-[0.3em] text-green-700 uppercase">Vault-Tec // Änderungsprotokoll</div>
-                <h2 class="text-3xl font-bold text-[#39ff14] glow-text leading-none mt-1">PATCH-NOTIZEN</h2>
-            </div>
-            <div class="text-right text-sm text-green-600">
-                <div>INSTALLIERT</div>
-                <div class="text-[#39ff14] font-bold text-lg leading-none">v${build}</div>
-            </div>
-        </div>
-        <div class="flex border-b-2 border-green-800 mb-3">
-            <button onclick="UI.showPatchNotes('veroeffentlicht')" class="flex-1 py-2 uppercase tracking-widest text-lg ${tab === 'veroeffentlicht' ? 'bg-[#39ff14] text-black font-bold' : 'bg-[#001100] text-green-600 hover:text-green-300'}">VERÖFFENTLICHT</button>
-            <button onclick="UI.showPatchNotes('offen')" class="flex-1 py-2 uppercase tracking-widest text-lg ${tab === 'offen' ? 'bg-[#39ff14] text-black font-bold' : 'bg-[#001100] text-green-600 hover:text-green-300'}">NOCH OFFEN</button>
-        </div>
-    `;
+    const kopf = `<div class="flex items-center justify-between border-b-2 border-green-800 pb-2 mb-3"><div><div class="text-[10px] tracking-[0.3em] text-green-700 uppercase">Vault-Tec // Änderungsprotokoll</div><h2 class="text-3xl font-bold text-[#39ff14] glow-text leading-none mt-1">PATCH-NOTIZEN</h2></div><div class="text-right text-sm text-green-600"><div>INSTALLIERT</div><div class="text-[#39ff14] font-bold text-lg leading-none">v${build}</div></div></div><div class="flex border-b-2 border-green-800 mb-3"><button onclick="UI.showPatchNotes('veroeffentlicht')" class="flex-1 py-2 uppercase tracking-widest text-lg ${tab === 'veroeffentlicht' ? 'bg-[#39ff14] text-black font-bold' : 'bg-[#001100] text-green-600 hover:text-green-300'}">VERÖFFENTLICHT</button><button onclick="UI.showPatchNotes('offen')" class="flex-1 py-2 uppercase tracking-widest text-lg ${tab === 'offen' ? 'bg-[#39ff14] text-black font-bold' : 'bg-[#001100] text-green-600 hover:text-green-300'}">NOCH OFFEN</button></div>`;
 
     let rumpf = '';
     if (tab === 'veroeffentlicht') {
@@ -207,36 +193,13 @@ window.UI.showPatchNotes = function(reiter) {
             const aktuell = index === 0;
             const punkte = (eintrag.punkte || []).map(p => `<li class="mb-1 leading-snug">${p}</li>`).join('');
             const offenePunkte = (eintrag.offen || []).map(p => `<li class="mb-1 leading-snug">${p}</li>`).join('');
-            return `
-                <article class="border border-green-800 bg-[#001100]/60 p-3 mb-3 ${aktuell ? 'border-l-4 border-l-[#39ff14]' : ''}">
-                    <div class="flex items-baseline justify-between gap-2 mb-1">
-                        <span class="text-sm text-green-700 tracking-widest">v${eintrag.version} · ${eintrag.datum}</span>
-                        ${aktuell ? '<span class="text-[10px] bg-[#39ff14] text-black px-1 font-bold tracking-widest">NEU</span>' : ''}
-                    </div>
-                    <h3 class="text-xl font-bold text-[#39ff14] leading-tight mb-2">${eintrag.title}</h3>
-                    <ul class="text-base text-green-300 list-none">${punkte}</ul>
-                    ${offenePunkte ? `<div class="mt-2 pt-2 border-t border-green-900/60"><div class="text-[10px] tracking-[0.2em] text-yellow-600 uppercase mb-1">Dabei aufgefallen</div><ul class="text-sm text-yellow-200/80 list-none">${offenePunkte}</ul></div>` : ''}
-                </article>
-            `;
+            return `<article class="border border-green-800 bg-[#001100]/60 p-3 mb-3 ${aktuell ? 'border-l-4 border-l-[#39ff14]' : ''}"><div class="flex items-baseline justify-between gap-2 mb-1"><span class="text-sm text-green-700 tracking-widest">v${eintrag.version} · ${eintrag.datum}</span>${aktuell ? '<span class="text-[10px] bg-[#39ff14] text-black px-1 font-bold tracking-widest">NEU</span>' : ''}</div><h3 class="text-xl font-bold text-[#39ff14] leading-tight mb-2">${eintrag.title}</h3><ul class="text-base text-green-300 list-none">${punkte}</ul>${offenePunkte ? `<div class="mt-2 pt-2 border-t border-green-900/60"><div class="text-[10px] tracking-[0.2em] text-yellow-600 uppercase mb-1">Dabei aufgefallen</div><ul class="text-sm text-yellow-200/80 list-none">${offenePunkte}</ul></div>` : ''}</article>`;
         }).join('');
         if (!archiv) {
-            rumpf += `
-                <div class="mt-2 mb-3 text-center">
-                    <button id="btn-load-patch-archive" type="button" onclick="UI.loadOlderPatchNotes()" class="w-full py-2 px-3 border border-green-700 bg-[#001400] text-[#39ff14] hover:bg-green-950/60 font-mono text-sm tracking-widest uppercase">
-                        📜 ÄLTERE PATCH-NOTIZEN LADEN (v11–v15.59)
-                    </button>
-                </div>
-            `;
+            rumpf += `<div class="mt-2 mb-3 text-center"><button id="btn-load-patch-archive" type="button" onclick="UI.loadOlderPatchNotes()" class="w-full py-2 px-3 border border-green-700 bg-[#001400] text-[#39ff14] hover:bg-green-950/60 font-mono text-sm tracking-widest uppercase">📜 ÄLTERE PATCH-NOTIZEN LADEN (v11–v15.59)</button></div>`;
         }
     } else {
-        rumpf = `
-            <div class="border border-yellow-800 bg-[#0f0f00]/60 p-3">
-                <div class="text-[10px] tracking-[0.3em] text-yellow-600 uppercase mb-2">Bekannt und nicht behoben</div>
-                <ul class="text-base text-yellow-200/90 list-none space-y-2">
-                    ${offen.map(punkt => `<li class="flex gap-2"><span class="text-yellow-500">▸</span><span>${punkt}</span></li>`).join('')}
-                </ul>
-            </div>
-        `;
+        rumpf = `<div class="border border-yellow-800 bg-[#0f0f00]/60 p-3"><div class="text-[10px] tracking-[0.3em] text-yellow-600 uppercase mb-2">Bekannt und nicht behoben</div><ul class="text-base text-yellow-200/90 list-none space-y-2">${offen.map(punkt => `<li class="flex gap-2"><span class="text-yellow-500">▸</span><span>${punkt}</span></li>`).join('')}</ul></div>`;
     }
 
     inhalt.innerHTML = kopf + rumpf;

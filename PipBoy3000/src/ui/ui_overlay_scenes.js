@@ -193,6 +193,12 @@ Object.assign(UI, {
             this.showInfoDialog("DEKONTAMINIERT & AUSGERUHT", "Du hast sicher in der Vault geschlafen. Deine TP sind vollständig regeneriert und die Dekontaminationsduschen haben jegliche Verstrahlung abgewaschen!");
         }; 
         
+        const archiveBtn = document.createElement('button');
+        const archiveActive = Boolean(Game?.state?.activeQuests?.some(q => q && q.id === 'q_story_vault_archive'));
+        archiveBtn.className = `action-button vault-menu-action ${archiveActive ? 'border-cyan-400 text-cyan-200 animate-pulse' : 'border-green-700 text-green-300'}`;
+        archiveBtn.innerHTML = archiveActive ? "🖥️ AUFSEHER-ARCHIV (HAUPTQUEST!)" : "🖥️ AUFSEHER-ARCHIV (STORY)";
+        archiveBtn.onclick = () => window.StoryCampaign?.accessVaultStoryArchive(Game);
+
         const leaveBtn = document.createElement('button'); 
         leaveBtn.className = "action-button vault-menu-action vault-menu-leave"; 
         leaveBtn.innerHTML = "🚪 ZURÜCK INS ÖDLAND"; 
@@ -200,6 +206,7 @@ Object.assign(UI, {
         
         box.appendChild(msg);
         box.appendChild(restBtn); 
+        box.appendChild(archiveBtn);
         box.appendChild(leaveBtn);
         overlay.appendChild(box);
     },
@@ -589,6 +596,81 @@ Object.assign(UI, {
                 setTimeout(() => txt.remove(), 200);
             }, 500 + Math.random() * 500);
         }
+    },
+
+    showOverlordEntrance: function() {
+        const overlay = this.restoreOverlay();
+        overlay.style.display = 'flex';
+        overlay.innerHTML = '';
+        if (Game.state) Game.state.inDialog = true;
+        if (typeof this.schliesseMenue === 'function') this.schliesseMenue();
+        const cleared = Number(Game?.state?.overlordClearedCount || 0);
+        const box = document.createElement('div');
+        box.className = 'vault-menu-panel border-amber-500';
+        box.onclick = e => e.stopPropagation();
+        box.innerHTML = `<div class="vault-menu-kicker text-amber-400">VORKRIEGS-KOMMANDOKOMPLEX // FINALE</div><h2 class="vault-menu-title text-amber-300">OVERLORD-<span>BUNKER</span></h2><div class="vault-menu-divider"></div><p class="vault-menu-description">3 tief gestaffelte Ebenen voller Sicherheits-Roboter, Geschütze und Wächter <b>KRONOS</b>.<br>${cleared > 0 ? `<span class="text-cyan-300">Bereits ${cleared}× bezwungen — du kannst erneut ein anderes Ende wählen!</span>` : 'Auf Ebene 3 wartet die Schicksals-Konsole des Ödlands.'}</p>`;
+        const enterBtn = document.createElement('button');
+        enterBtn.className = 'action-button vault-menu-action border-amber-400 text-amber-200 font-bold';
+        enterBtn.innerHTML = '☢️ OVERLORD-BUNKER BETRETEN (3 EBENEN)';
+        enterBtn.onclick = () => {
+            this.leaveDialog();
+            Game.enterDungeon('overlord', 1, 1);
+        };
+        const cancelBtn = document.createElement('button');
+        cancelBtn.className = 'action-button vault-menu-action vault-menu-leave';
+        cancelBtn.innerHTML = '🚪 SPÄTER ZURÜCKKEHREN';
+        cancelBtn.onclick = () => this.leaveDialog();
+        box.appendChild(enterBtn);
+        box.appendChild(cancelBtn);
+        overlay.appendChild(box);
+    },
+
+    showOverlordEndingChoice: function() {
+        const overlay = this.restoreOverlay();
+        overlay.style.display = 'flex';
+        overlay.innerHTML = '';
+        if (Game.state) Game.state.inDialog = true;
+        const endings = window.StoryCampaign?.ENDINGS || {};
+        const unlocked = Game?.state?.unlockedEndings || {};
+        const box = document.createElement('div');
+        box.className = 'bg-[#030d05] border-2 border-amber-400 p-4 max-w-xl w-full space-y-3 shadow-[0_0_25px_rgba(245,158,11,0.3)]';
+        box.onclick = e => e.stopPropagation();
+        box.innerHTML = `<div class="text-[11px] font-mono text-amber-400 uppercase tracking-widest">OVERLORD-ZENTRALKERN // SCHICKSALS-KONSOLE</div><h2 class="text-2xl font-bold text-[#39ff14]">WÄHLE DAS SCHICKSAL DES ÖDLANDS</h2><p class="text-xs text-green-200 font-mono">Wächter KRONOS ist gefallen. Der Zentralreaktor wartet auf deinen letzten Befehl:</p>`;
+        ['republic', 'citadel', 'chaos'].forEach(id => {
+            const ed = endings[id];
+            if (!ed) return;
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'w-full text-left border border-amber-600/80 hover:border-amber-300 bg-black/80 p-3 space-y-1 transition';
+            btn.innerHTML = `<div class="flex items-center justify-between gap-2"><span class="font-bold text-amber-300 text-sm">${ed.icon} ${ed.title}</span>${unlocked[id] ? '<span class="text-[10px] text-cyan-300 font-mono">✔ BEREITS ERLEBT</span>' : ''}</div><div class="text-xs text-green-100">${ed.summary}</div><div class="text-[11px] text-yellow-300 font-mono">${ed.rewardText}</div>`;
+            btn.onclick = () => window.StoryCampaign?.chooseEnding(Game, id);
+            box.appendChild(btn);
+        });
+        overlay.appendChild(box);
+    },
+
+    showOverlordEpilogue: function(ed) {
+        const overlay = this.restoreOverlay();
+        overlay.style.display = 'flex';
+        overlay.innerHTML = '';
+        if (Game.state) Game.state.inDialog = true;
+        const sum = window.WastelandChronicle?.getSummary(Game.state) || {};
+        const card = window.WastelandChronicle?.formatRunCard(Game.state) || {};
+        const endCount = Object.keys(Game?.state?.unlockedEndings || {}).length;
+        const box = document.createElement('div');
+        box.className = 'bg-[#021004] border-2 border-[#39ff14] p-5 max-w-xl w-full space-y-3 shadow-[0_0_30px_rgba(57,255,20,0.3)]';
+        box.onclick = e => e.stopPropagation();
+        box.innerHTML = `<div class="text-[11px] font-mono text-yellow-400 uppercase tracking-widest">KAMPAGNEN-EPILOG · ${endCount}/3 ENDEN FREIGESCHALTET</div><h2 class="text-2xl font-bold text-[#39ff14]">${ed.icon} ${ed.title}</h2><p class="text-sm text-green-100 leading-relaxed">${ed.summary}</p><div class="border border-green-800 bg-black/70 p-2.5 text-xs font-mono text-cyan-200 space-y-1"><div>🏛️ <b>Vault 101 &amp; Drei Städte:</b> Deine Taten prägen das gesamte Ödland-Netzwerk.</div><div>🎁 <b>Finale-Belohnung:</b> ${ed.rewardText} · <span class="text-yellow-300">Overlord-Gaußgewehr ★</span></div><div>📊 <b>Lauf-Bilanz:</b> Lvl ${Game?.state?.lvl || 1} · ${sum.bossesKilled || 0} Bosse · ${sum.daysSurvived || 1} Tage · ${sum.exploredCount || 0}/100 Sektoren</div>${card.summaryLine ? `<div class="text-[11px] text-green-400 pt-1 border-t border-green-900">${card.summaryLine}</div>` : ''}</div>`;
+        const contBtn = document.createElement('button');
+        contBtn.type = 'button';
+        contBtn.className = 'action-button w-full py-2 font-bold border-[#39ff14] text-[#39ff14]';
+        contBtn.innerHTML = '▶ WEITER IM ÖDLAND (ENDLOS-MODUS)';
+        contBtn.onclick = () => {
+            this.leaveDialog();
+            if (typeof Game.leaveCity === 'function') Game.leaveCity();
+        };
+        box.appendChild(contBtn);
+        overlay.appendChild(box);
     }
 });
 

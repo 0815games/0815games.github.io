@@ -92,12 +92,10 @@ Object.assign(UI, {
 <p>${info.text}</p>
 </div>
 <div class="flex justify-center">
-<button type="button" id="btn-tutorial-start" class="action-button w-full font-bold">
-                            SYSTEM STARTEN
+<button type="button" id="btn-tutorial-start" class="action-button w-full font-bold">SYSTEM STARTEN
 </button>
 </div>
-</div>
-            `;
+</div>`;
 
             const btn = document.getElementById('btn-tutorial-start');
             if(btn) {
@@ -202,16 +200,14 @@ Object.assign(UI, {
 </div>
 <div class="flex-grow flex flex-col sm:flex-row gap-4 overflow-hidden relative min-h-0">
 <div id="hack-words" class="grid grid-cols-1 sm:grid-cols-2 content-start gap-x-4 gap-y-1 text-sm overflow-y-auto flex-1 pr-1"></div>
-<div class="sm:w-2/5 border-t sm:border-t-0 sm:border-l border-green-900 pt-2 sm:pt-0 sm:pl-3 text-xs overflow-y-auto flex flex-col-reverse min-h-[90px]" id="hack-log">
-                            ${h.logs.map(l => `<div>${l}</div>`).join('')}
+<div class="sm:w-2/5 border-t sm:border-t-0 sm:border-l border-green-900 pt-2 sm:pt-0 sm:pl-3 text-xs overflow-y-auto flex flex-col-reverse min-h-[90px]" id="hack-log">${h.logs.map(l => `<div>${l}</div>`).join('')}
 </div>
 </div>
 <div class="flex justify-between items-center pt-2 border-t border-green-900/60 mt-2">
 <span class="text-[11px] text-green-600">&gt; <span class="animate-pulse">_</span></span>
 <button type="button" class="border border-red-500 text-red-400 px-3 py-1 text-xs hover:bg-red-950" onclick="MiniGames.hacking.end(null)">ABBRECHEN (ESC)</button>
 </div>
-</div>
-            `;
+</div>`;
         } else {
             const log = document.getElementById('hack-log');
             if(log) log.innerHTML = h.logs.map(l => `<div>${l}</div>`).join('');
@@ -281,15 +277,13 @@ Object.assign(UI, {
 
 <div class="flex gap-3 mt-4 items-center">
 <button type="button" id="btn-pin-left" class="border border-green-600 text-green-300 px-3 py-2 font-mono text-lg hover:bg-green-900/40" aria-label="Dietrich links">◀</button>
-<button type="button" id="btn-turn-lock" class="border-2 border-yellow-400 bg-yellow-900/30 text-yellow-400 w-40 h-12 text-lg font-bold tracking-widest active:bg-yellow-400 active:text-black hover:bg-yellow-500/20">
-                            DREHEN
+<button type="button" id="btn-turn-lock" class="border-2 border-yellow-400 bg-yellow-900/30 text-yellow-400 w-40 h-12 text-lg font-bold tracking-widest active:bg-yellow-400 active:text-black hover:bg-yellow-500/20">DREHEN
 </button>
 <button type="button" id="btn-pin-right" class="border border-green-600 text-green-300 px-3 py-2 font-mono text-lg hover:bg-green-900/40" aria-label="Dietrich rechts">▶</button>
 </div>
 
 <button type="button" class="absolute bottom-3 right-3 border border-red-500 text-red-400 px-3 py-1 text-xs hover:bg-red-950" onclick="MiniGames.lockpicking.end(null)">ABBRECHEN (ESC)</button>
-</div>
-            `;
+</div>`;
 
             const root = document.getElementById('lockpicking-root');
             const btn = document.getElementById('btn-turn-lock');
@@ -380,33 +374,26 @@ Object.assign(UI, {
 
         container.innerHTML = `
 <div class="w-full h-full flex flex-col items-center justify-center p-4 overflow-y-auto">
-<div class="border-4 border-yellow-500 p-6 sm:p-8 bg-[#1a1100] shadow-[0_0_50px_#ffd700] text-center w-full max-w-md relative">
-                    ${isPractice ? '<div class="text-[11px] font-mono font-bold tracking-widest bg-cyan-950/90 border border-cyan-500 text-cyan-200 px-2 py-1 mb-3">🎓 TRAININGS-SIMULATOR · OHNE EINSATZ</div>' : ''}
+<div class="border-4 border-yellow-500 p-6 sm:p-8 bg-[#1a1100] shadow-[0_0_50px_#ffd700] text-center w-full max-w-md relative">${isPractice ? '<div class="text-[11px] font-mono font-bold tracking-widest bg-cyan-950/90 border border-cyan-500 text-cyan-200 px-2 py-1 mb-3">🎓 TRAININGS-SIMULATOR · OHNE EINSATZ</div>' : ''}
 <h2 class="text-4xl font-bold text-yellow-400 mb-6 font-vt323 tracking-widest animate-pulse">LEGENDÄRE BEUTE-CHANCE</h2>
 <div class="flex justify-center gap-4 mb-8">
-<div class="w-20 h-20 bg-black border-2 border-yellow-600 flex items-center justify-center text-5xl text-yellow-500 font-bold shadow-inner">
-                            ${game.d1}
+<div class="w-20 h-20 bg-black border-2 border-yellow-600 flex items-center justify-center text-5xl text-yellow-500 font-bold shadow-inner">${game.d1}
 </div>
-<div class="w-20 h-20 bg-black border-2 border-yellow-600 flex items-center justify-center text-5xl text-yellow-500 font-bold shadow-inner">
-                            ${game.d2}
+<div class="w-20 h-20 bg-black border-2 border-yellow-600 flex items-center justify-center text-5xl text-yellow-500 font-bold shadow-inner">${game.d2}
 </div>
-<div class="w-20 h-20 bg-black border-2 border-yellow-600 flex items-center justify-center text-5xl text-yellow-500 font-bold shadow-inner">
-                            ${game.d3 || 1}
+<div class="w-20 h-20 bg-black border-2 border-yellow-600 flex items-center justify-center text-5xl text-yellow-500 font-bold shadow-inner">${game.d3 || 1}
 </div>
 </div>
-<div class="text-yellow-200 font-mono text-sm mb-6 bg-black/40 p-2 rounded">
-                        Glück (LUC): <span class="text-[#39ff14] font-bold">${luck}</span>
+<div class="text-yellow-200 font-mono text-sm mb-6 bg-black/40 p-2 rounded">Glück (LUC): <span class="text-[#39ff14] font-bold">${luck}</span>
 <span class="text-gray-400">|</span> Bonus: <span class="text-[#39ff14] font-bold">+${bonus}</span>
-</div>
-                    ${!game.rolling && finalResult === null ?
+</div>${!game.rolling && finalResult === null ?
                         `<button type="button" onclick="MiniGames.dice.roll()" class="w-full py-4 text-2xl font-bold bg-yellow-600 text-black hover:bg-yellow-400 transition-all border-2 border-yellow-400 uppercase tracking-widest shadow-lg cursor-pointer">🎲 WÜRFELN</button>` :
                         `<div class="text-yellow-500 text-xl font-bold h-16 flex items-center justify-center">${finalResult !== null ? (isPractice ? 'Training abgeschlossen!' : 'Loot wird berechnet...') : 'ROLLING...'}</div>`
                     }
                     ${canAbort ? `<button type="button" onclick="MiniGames.dice.abort()" class="mt-3 w-full py-1.5 text-xs border border-red-500 text-red-400 hover:bg-red-950 font-mono cursor-pointer">ABBRECHEN (ESC)</button>` : ''}
                     ${resultHtml}
 </div>
-</div>
-        `;
+</div>`;
         const diceCard = container.querySelector('.border-4');
         this._syncMinigame3dStage('dice', game, diceCard || container);
     },
@@ -432,22 +419,16 @@ Object.assign(UI, {
 <div id="defusal-cursor" class="absolute top-0 bottom-0 w-1.5 bg-yellow-300 shadow-[0_0_10px_#fde047]"></div>
 </div>
 
-<button type="button" onmousedown="MiniGames.defusal.cutWire()" ontouchstart="event.preventDefault(); MiniGames.defusal.cutWire()"
-                            class="w-full py-4 text-xl font-bold bg-red-900/30 border-2 border-red-500 text-red-400 hover:bg-red-500 hover:text-black transition-all uppercase tracking-widest active:scale-95">
-                            ✂️ CUT WIRE (LEERTASTE)
+<button type="button" onmousedown="MiniGames.defusal.cutWire()" ontouchstart="event.preventDefault(); MiniGames.defusal.cutWire()" class="w-full py-4 text-xl font-bold bg-red-900/30 border-2 border-red-500 text-red-400 hover:bg-red-500 hover:text-black transition-all uppercase tracking-widest active:scale-95">✂️ CUT WIRE (LEERTASTE)
 </button>
 
-<button type="button" id="btn-defusal-abort" onclick="MiniGames.defusal.end(null)"
-                            class="mt-3 w-full py-1.5 text-xs border border-green-800 text-green-400 hover:border-yellow-500 hover:text-yellow-300">
-                            ZURÜCKTRETEN (VOR 1. SCHNITT)
+<button type="button" id="btn-defusal-abort" onclick="MiniGames.defusal.end(null)" class="mt-3 w-full py-1.5 text-xs border border-green-800 text-green-400 hover:border-yellow-500 hover:text-yellow-300">ZURÜCKTRETEN (VOR 1. SCHNITT)
 </button>
 </div>
 
-<div class="absolute bottom-3 text-xs text-green-500/80 text-center">
-                        PER erhöht Breite • AGI senkt Tempo
+<div class="absolute bottom-3 text-xs text-green-500/80 text-center">PER erhöht Breite • AGI senkt Tempo
 </div>
-</div>
-            `;
+</div>`;
         }
 
         const cursor = document.getElementById('defusal-cursor');
@@ -493,24 +474,19 @@ Object.assign(UI, {
 <button type="button" class="border border-green-500 px-2 text-xs hover:bg-green-900" onclick="UI.showMiniGameHelp('memory')">?</button>
 </div>
 
-<div class="grid grid-cols-3 gap-3 bg-black border border-green-900 p-3">
-                            ${[0,1,2,3,4,5,6,7,8].map(i => `
-<button type="button" id="mem-btn-${i}" onclick="MiniGames.memory.input(${i})"
-                                    class="w-16 h-16 border-2 border-green-800 bg-black hover:border-green-400 active:bg-green-900 transition-all shadow-inner relative">
+<div class="grid grid-cols-3 gap-3 bg-black border border-green-900 p-3">${[0,1,2,3,4,5,6,7,8].map(i => `
+<button type="button" id="mem-btn-${i}" onclick="MiniGames.memory.input(${i})" class="w-16 h-16 border-2 border-green-800 bg-black hover:border-green-400 active:bg-green-900 transition-all shadow-inner relative">
 <span class="absolute top-0.5 left-1 text-[10px] text-green-700">${i + 1}</span>
 <div class="absolute inset-2 bg-green-500 opacity-0 transition-opacity duration-100" id="mem-light-${i}"></div>
-</button>
-                            `).join('')}
+</button>`).join('')}
 </div>
 
 <div id="mem-status" class="text-center text-xs h-4"></div>
 
-<button type="button" onclick="MiniGames.memory.end(null)" class="w-full border border-red-500 text-red-400 py-1 text-xs hover:bg-red-950">
-                            ABBRECHEN (ESC)
+<button type="button" onclick="MiniGames.memory.end(null)" class="w-full border border-red-500 text-red-400 py-1 text-xs hover:bg-red-950">ABBRECHEN (ESC)
 </button>
 </div>
-</div>
-            `;
+</div>`;
         }
 
         const status = document.getElementById('mem-status');
@@ -567,15 +543,12 @@ Object.assign(UI, {
 <span id="wiring-out-badge">🔓 OUT</span>
 </div>
 </div>
-<div class="text-[11px] text-green-400/80 text-center">
-                            Tippen / Klicken dreht Leitung um 90° · Pfeile + LEERTASTE
+<div class="text-[11px] text-green-400/80 text-center">Tippen / Klicken dreht Leitung um 90° · Pfeile + LEERTASTE
 </div>
-<button type="button" onclick="MiniGames.wiring.end(null)" class="w-full border border-red-500 text-red-400 py-1.5 text-xs hover:bg-red-950">
-                            ABBRECHEN (ESC)
+<button type="button" onclick="MiniGames.wiring.end(null)" class="w-full border border-red-500 text-red-400 py-1.5 text-xs hover:bg-red-950">ABBRECHEN (ESC)
 </button>
 </div>
-</div>
-            `;
+</div>`;
         }
 
         const statusEl = document.getElementById('wiring-status');
@@ -610,16 +583,12 @@ Object.assign(UI, {
                     ports[3] ? `<line x1="50" y1="50" x2="0" y2="50" stroke="${stroke}" stroke-width="14" stroke-linecap="round"/>` : ''
                 ].join('');
                 return `
-<button type="button" data-wire-r="${r}" data-wire-c="${c}"
-                        onclick="MiniGames.wiring.rotate(${r}, ${c})"
-                        class="${cellSize} border-2 ${borderCls} bg-[#020d03] hover:border-green-400 active:scale-95 transition-all flex items-center justify-center p-1 cursor-pointer"
+<button type="button" data-wire-r="${r}" data-wire-c="${c}" onclick="MiniGames.wiring.rotate(${r}, ${c})" class="${cellSize} border-2 ${borderCls} bg-[#020d03] hover:border-green-400 active:scale-95 transition-all flex items-center justify-center p-1 cursor-pointer"
                         aria-label="Feld ${r + 1},${c + 1} drehen">
 <svg viewBox="0 0 100 100" class="w-full h-full" style="${glow}">
-<circle cx="50" cy="50" r="10" fill="${stroke}"/>
-                            ${segs}
+<circle cx="50" cy="50" r="10" fill="${stroke}"/>${segs}
 </svg>
-</button>
-                `;
+</button>`;
             }).join('')).join('');
         }
         this._syncMinigame3dStage('wiring', game, '#wiring-game-root');
@@ -647,20 +616,15 @@ Object.assign(UI, {
 <span id="safe-attempts" class="text-yellow-300 font-bold">VERSUCHE: ${game.attempts}</span>
 </div>
 <div id="safe-dials" class="flex justify-center gap-3 py-2"></div>
-<button type="button" id="safe-submit-btn" onclick="MiniGames.safecracker.submit()"
-                            class="action-button w-full py-2.5 font-bold tracking-wider text-base">
-                            🔓 KOMBINATION TESTEN (ENTER)
+<button type="button" id="safe-submit-btn" onclick="MiniGames.safecracker.submit()" class="action-button w-full py-2.5 font-bold tracking-wider text-base">🔓 KOMBINATION TESTEN (ENTER)
 </button>
 <div id="safe-history" class="border border-green-900 bg-black/80 p-2 min-h-[84px] max-h-36 overflow-y-auto text-xs space-y-1"></div>
-<div class="text-[11px] text-green-400/80 text-center">
-                            +/- oder Ziffern 0–9 · Pfeile wählen Walze
+<div class="text-[11px] text-green-400/80 text-center">+/- oder Ziffern 0–9 · Pfeile wählen Walze
 </div>
-<button type="button" onclick="MiniGames.safecracker.end(null)" class="w-full border border-red-500 text-red-400 py-1.5 text-xs hover:bg-red-950">
-                            ABBRECHEN (ESC)
+<button type="button" onclick="MiniGames.safecracker.end(null)" class="w-full border border-red-500 text-red-400 py-1.5 text-xs hover:bg-red-950">ABBRECHEN (ESC)
 </button>
 </div>
-</div>
-            `;
+</div>`;
         }
 
         const attemptsEl = document.getElementById('safe-attempts');
@@ -676,14 +640,10 @@ Object.assign(UI, {
                 const borderCls = active ? 'border-yellow-400 shadow-[0_0_12px_rgba(250,204,21,0.35)]' : 'border-green-700';
                 return `
 <div class="flex flex-col items-center gap-1">
-<button type="button" onclick="MiniGames.safecracker.stepDigit(${idx}, 1)"
-                            class="w-12 h-8 border border-green-700 bg-green-950/40 hover:bg-green-900 text-[#39ff14] font-bold text-lg leading-none" aria-label="Walze ${idx + 1} hoch">+</button>
-<button type="button" onclick="MiniGames.safecracker.selectDial(${idx})"
-                            class="w-12 h-14 border-2 ${borderCls} bg-black text-3xl font-bold font-vt323 text-[#39ff14] flex items-center justify-center">${val}</button>
-<button type="button" onclick="MiniGames.safecracker.stepDigit(${idx}, -1)"
-                            class="w-12 h-8 border border-green-700 bg-green-950/40 hover:bg-green-900 text-[#39ff14] font-bold text-lg leading-none" aria-label="Walze ${idx + 1} runter">-</button>
-</div>
-                `;
+<button type="button" onclick="MiniGames.safecracker.stepDigit(${idx}, 1)" class="w-12 h-8 border border-green-700 bg-green-950/40 hover:bg-green-900 text-[#39ff14] font-bold text-lg leading-none" aria-label="Walze ${idx + 1} hoch">+</button>
+<button type="button" onclick="MiniGames.safecracker.selectDial(${idx})" class="w-12 h-14 border-2 ${borderCls} bg-black text-3xl font-bold font-vt323 text-[#39ff14] flex items-center justify-center">${val}</button>
+<button type="button" onclick="MiniGames.safecracker.stepDigit(${idx}, -1)" class="w-12 h-8 border border-green-700 bg-green-950/40 hover:bg-green-900 text-[#39ff14] font-bold text-lg leading-none" aria-label="Walze ${idx + 1} runter">-</button>
+</div>`;
             }).join('');
         }
 
@@ -705,8 +665,7 @@ Object.assign(UI, {
 <div class="flex items-center gap-1">${cells}</div>
 <div class="flex items-center gap-2 text-[11px]">
 <span class="text-[#39ff14]">█${entry.exact}</span>
-<span class="text-yellow-300">▓${entry.misplaced}</span>
-                            ${hintHtml}
+<span class="text-yellow-300">▓${entry.misplaced}</span>${hintHtml}
 </div>
 </div>`;
                 }).join('');
@@ -823,13 +782,11 @@ Object.assign(UI, {
 <div class="flex-1 min-w-0 text-left overflow-hidden">
 <div class="flex items-center gap-2 text-sm font-bold ${done ? 'text-[#39ff14]' : 'text-green-200'} min-w-0">
 <span class="shrink-0">${m.icon}</span>
-<span class="truncate">${m.name}</span>
-                            ${done ? '<span class="text-[10px] px-1.5 py-0.5 bg-green-900/70 border border-green-500 text-[#39ff14] shrink-0">✔ GEÜBT</span>' : ''}
+<span class="truncate">${m.name}</span>${done ? '<span class="text-[10px] px-1.5 py-0.5 bg-green-900/70 border border-green-500 text-[#39ff14] shrink-0">✔ GEÜBT</span>' : ''}
 </div>
 <div class="text-[11px] text-green-400/80 truncate mt-0.5">${m.where}</div>
 </div>
-<button type="button" data-train-game="${m.id}" class="action-button text-xs px-3 py-1.5 shrink-0 font-bold">
-                        ÜBEN
+<button type="button" data-train-game="${m.id}" class="action-button text-xs px-3 py-1.5 shrink-0 font-bold">ÜBEN
 </button>
 </div>`;
         }).join('');
@@ -842,16 +799,12 @@ Object.assign(UI, {
 </div>
 <span class="text-xs px-2 py-0.5 border border-cyan-700 text-cyan-300 font-bold">${trainedCount}/${catalog.length} GEÜBT</span>
 </div>
-<p class="text-xs text-green-200 mb-3 leading-relaxed text-left">
-                Trainiere alle 7 Minispiele risikofrei — kein Verlust von Haarklammern, TP oder Kronkorken. Im Ödland findest du sie an verschlossenen Türen (<span class="text-yellow-300">S/A/K/R</span>), Truhen und in Städten.
+<p class="text-xs text-green-200 mb-3 leading-relaxed text-left">Trainiere alle 7 Minispiele risikofrei — kein Verlust von Haarklammern, TP oder Kronkorken. Im Ödland findest du sie an verschlossenen Türen (<span class="text-yellow-300">S/A/K/R</span>), Truhen und in Städten.
 </p>
-<div class="flex flex-col gap-2 mb-4">
-                ${rowsHtml}
+<div class="flex flex-col gap-2 mb-4">${rowsHtml}
 </div>
-<button type="button" id="btn-close-minigame-trainer" class="action-button w-full py-2 font-bold border-green-700 text-green-300">
-                SCHLIESSEN (ESC)
-</button>
-        `;
+<button type="button" id="btn-close-minigame-trainer" class="action-button w-full py-2 font-bold border-green-700 text-green-300">SCHLIESSEN (ESC)
+</button>`;
 
         overlay.appendChild(box);
 

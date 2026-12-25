@@ -111,8 +111,7 @@ Object.assign(UI, {
                 ? WorldGen.getSectorDanger(Game.state.sector.x, Game.state.sector.y)
                 : { shortLabel: 'LVL 1-2', label: 'NIEDRIG (LVL 1–2)', color: '#39ff14', textClass: 'text-[#39ff14]' });
 
-        const qb = (attr, oc, title, cls, icon, label, dis = false) =>
-            `<button type="button" ${attr} ${dis ? 'disabled' : ''} onclick="${oc}" title="${title}" class="hud-quickbar-btn px-2 py-1 text-xs font-mono font-bold border rounded bg-black/85 transition-colors ${cls}"><span class="hud-qb-icon" aria-hidden="true">${icon}</span><span class="hud-qb-label">${label}</span></button>`;
+        const qb = (attr, oc, title, cls, icon, label, dis = false) =>`<button type="button" ${attr} ${dis ? 'disabled' : ''} onclick="${oc}" title="${title}" class="hud-quickbar-btn px-2 py-1 text-xs font-mono font-bold border rounded bg-black/85 transition-colors ${cls}"><span class="hud-qb-icon" aria-hidden="true">${icon}</span><span class="hud-qb-label">${label}</span></button>`;
         const offCls = 'border-green-900/50 text-green-800 opacity-50 cursor-not-allowed';
 
         bar.innerHTML = `<span class="hud-quickbar-badge px-2 py-1 text-xs font-mono font-bold border bg-black/85 rounded ${sectorDanger.textClass || 'text-[#39ff14]'}" style="border-color:${sectorDanger.color || '#39ff14'};" title="Gegner-Level in diesem Sektor: ${sectorDanger.label || sectorDanger.shortLabel}">☠ ${sectorDanger.shortLabel || 'LVL 1-2'}</span>` +
@@ -165,8 +164,7 @@ Object.assign(UI, {
 <div class="worldmap-gps-bar absolute bottom-2 left-0 w-full flex justify-start pointer-events-none z-20 px-2.5">
 <div class="worldmap-gps-card bg-[#020a02]/94 border border-green-600/80 px-3 py-1 shadow-[0_0_16px_rgba(0,0,0,0.85)] text-left pointer-events-auto max-w-[calc(100%-5.5rem)]">
 <div class="worldmap-gps-title text-[10px] text-green-500 tracking-widest uppercase border-b border-green-900 pb-0.5 mb-0.5">PIP-OS V7.1.0 // GPS MODULE</div>
-<div id="world-location-text" class="text-[#39ff14] font-mono font-bold text-sm animate-pulse truncate">
-                                STANDORT WIRD BERECHNET...
+<div id="world-location-text" class="text-[#39ff14] font-mono font-bold text-sm animate-pulse truncate">STANDORT WIRD BERECHNET...
 </div>
 </div>
 </div>
@@ -201,8 +199,7 @@ Object.assign(UI, {
 <button type="button" onclick="UI.closeWorldPoiWindow()" class="action-button w-full border-green-700 text-green-400 py-1.5 text-sm shrink-0">SCHLIESSEN (ESC)</button>
 </div>
 </div>
-</div>
-        `;
+</div>`;
         
         if(UI.mapState) UI.mapState.centeredOnce = false;
 
@@ -250,8 +247,7 @@ Object.assign(UI, {
         topBar.className = "pip-header flex items-center justify-between gap-2";
         topBar.innerHTML = `
 <h1 class="pip-title">CHARAKTER</h1>
-<button type="button" class="action-button pip-back-btn">ZURÜCK</button>
-        `;
+<button type="button" class="action-button pip-back-btn">ZURÜCK</button>`;
         topBar.querySelector('button').onclick = () => UI.switchView('map');
         wrapper.appendChild(topBar);
 
@@ -264,8 +260,7 @@ Object.assign(UI, {
         header.innerHTML = `
 <button type="button" onclick="UI.renderStats('stats', event)" class="flex-1 py-1.5 uppercase font-vt323 text-xl tracking-widest ${getTabClass('stats')}">STATUS</button>
 <button type="button" data-char-tab="special" onclick="UI.renderStats('special', event)" class="char-tab flex-1 py-1.5 uppercase font-vt323 text-xl tracking-widest ${getTabClass('special')}">S.P.E.C.I.A.L.<span class="char-punkte-badge" data-punkte hidden></span></button>
-<button type="button" data-char-tab="perks" onclick="UI.renderStats('perks', event)" class="char-tab flex-1 py-1.5 uppercase font-vt323 text-xl tracking-widest ${getTabClass('perks')}">PERKS<span class="char-punkte-badge" data-punkte hidden></span></button>
-        `;
+<button type="button" data-char-tab="perks" onclick="UI.renderStats('perks', event)" class="char-tab flex-1 py-1.5 uppercase font-vt323 text-xl tracking-widest ${getTabClass('perks')}">PERKS<span class="char-punkte-badge" data-punkte hidden></span></button>`;
         wrapper.appendChild(header);
 
         const scrollContainer = document.createElement('div');
@@ -362,8 +357,7 @@ Object.assign(UI, {
 <div class="text-[9px] tracking-widest uppercase ${hasItem ? 'text-green-400/85' : 'text-green-800'} mb-0.5 pointer-events-none">${slotLabels[slotName] || slotName}</div>
 <div class="mb-0.5 pointer-events-none">${slotBild(slotName, item)}</div>
 <div class="text-[10px] text-center font-bold truncate w-full pointer-events-none ${col || (hasItem ? 'text-[#39ff14]' : 'text-green-800')}">${name}</div>
-</button>
-            `;
+</button>`;
         };
         
         let actionText = '<span class="ml-2 text-xs uppercase border border-green-700 px-1 rounded text-green-500 opacity-70">Details ▶</span>';
@@ -378,14 +372,12 @@ Object.assign(UI, {
 <button type="button" class="text-center w-full border-b-2 border-green-800 pb-2 cursor-pointer hover:bg-green-900/20 transition-all group rounded p-2 relative z-20 bg-[#001100]/70 ${highlightClass}" onclick="UI.handleHeaderClick(event)">
 <div class="text-[10px] tracking-[0.3em] text-green-700 uppercase pointer-events-none">VAULT-TEC // BEWOHNERDATEN</div>
 <div class="text-4xl sm:text-5xl font-bold text-[#39ff14] glow-text group-hover:text-yellow-400 transition-colors pointer-events-none leading-none mt-1">${p.playerName}</div>
-<div class="text-sm text-green-600 group-hover:text-green-300 mt-1.5 pointer-events-none tracking-widest">
-                        LVL ${p.lvl} &nbsp;|&nbsp; XP ${p.xp} / ${Game.expToNextLevel(p.lvl)}
+<div class="text-sm text-green-600 group-hover:text-green-300 mt-1.5 pointer-events-none tracking-widest">LVL ${p.lvl} &nbsp;|&nbsp; XP ${p.xp} / ${Game.expToNextLevel(p.lvl)}
                         ${actionText}
 </div>
 </button>
 <div class="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_240px_minmax(0,1fr)] gap-3 w-full items-center z-10">
-<div class="grid grid-cols-2 md:grid-cols-1 gap-2 order-2 md:order-1">
-                        ${renderSlot('head', eq.head)}
+<div class="grid grid-cols-2 md:grid-cols-1 gap-2 order-2 md:order-1">${renderSlot('head', eq.head)}
                         ${renderSlot('weapon', eq.weapon)}
                         ${renderSlot('arms', eq.arms)}
                         ${renderSlot('back', eq.back)}
@@ -399,16 +391,14 @@ Object.assign(UI, {
 <canvas id="char-silhouette-canvas" width="240" height="290" class="block w-[220px] sm:w-[240px] h-auto"></canvas>
 <div id="char-3d-hint" class="hidden text-[9px] font-mono text-green-500/80 tracking-widest mt-1">⟳ ZIEHEN ZUM 360°-DREHEN</div>
 </div>
-<div class="grid grid-cols-3 md:grid-cols-1 gap-2 order-3">
-                        ${renderSlot('body', eq.body)}
+<div class="grid grid-cols-3 md:grid-cols-1 gap-2 order-3">${renderSlot('body', eq.body)}
                         ${renderSlot('legs', eq.legs)}
                         ${renderSlot('feet', eq.feet)}
 </div>
 </div>
 <!-- Datenblock: Beschriftung in Versalien und gedeckt, Wert in
                      Leuchtgruen. Das ist das Pip-Boy-Muster - Vorher standen
-                     hier gemischte Groessen ohne System. -->
-                ${(() => {
+                     hier gemischte Groessen ohne System. -->${(() => {
                     const effStr = (typeof Game.getStat === 'function') ? Game.getStat('STR') : (p.stats?.STR || 5);
                     const effInt = (typeof Game.getStat === 'function') ? Game.getStat('INT') : (p.stats?.INT || 5);
                     const effAgi = (typeof Game.getStat === 'function') ? Game.getStat('AGI') : (p.stats?.AGI || 5);
@@ -446,8 +436,7 @@ Object.assign(UI, {
 <span class="text-cyan-300 font-bold tracking-widest uppercase">⚡ AUSRÜSTUNGS-LOADOUTS</span>
 <span class="text-[10px] text-green-600 font-mono">Aktuelle Ausrüstung speichern &amp; per Tipp wechseln</span>
 </div>
-<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                            ${[1, 2].map(num => {
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${[1, 2].map(num => {
                                 const entry = loadouts[num];
                                 const hasSaved = Boolean(entry && entry.slots);
                                 const summary = window.EquipLoadouts.getSummary(num, p);
@@ -458,8 +447,7 @@ Object.assign(UI, {
 </div>
 <div class="flex gap-1.5">
 <button type="button" onclick="window.EquipLoadouts.save(${num}); if(UI.renderStats) UI.renderStats('stats');" class="action-button flex-1 text-[11px] py-1 border-green-700 text-green-300 font-bold">SPEICHERN</button>
-<button type="button" onclick="window.EquipLoadouts.apply(${num});" ${hasSaved ? '' : 'disabled'} class="action-button flex-1 text-[11px] py-1 ${hasSaved ? 'border-cyan-400 text-cyan-200 font-bold bg-cyan-950/30' : 'border-green-900 text-green-800 opacity-50 cursor-not-allowed'}">LADEN</button>
-                                        ${hasSaved ? `<button type="button" onclick="window.EquipLoadouts.clear(${num});" title="Loadout leeren" aria-label="Loadout ${num} leeren" class="action-button px-2 text-[11px] py-1 border-red-800/80 text-red-400">✕</button>` : ''}
+<button type="button" onclick="window.EquipLoadouts.apply(${num});" ${hasSaved ? '' : 'disabled'} class="action-button flex-1 text-[11px] py-1 ${hasSaved ? 'border-cyan-400 text-cyan-200 font-bold bg-cyan-950/30' : 'border-green-900 text-green-800 opacity-50 cursor-not-allowed'}">LADEN</button>${hasSaved ? `<button type="button" onclick="window.EquipLoadouts.clear(${num});" title="Loadout leeren" aria-label="Loadout ${num} leeren" class="action-button px-2 text-[11px] py-1 border-red-800/80 text-red-400">✕</button>` : ''}
 </div>
 </div>`;
                             }).join('')}
@@ -473,8 +461,7 @@ Object.assign(UI, {
                     const blocks = [];
                     if (sets.length > 0) {
                         blocks.push(`<div class="w-full bg-[#001100]/70 border border-cyan-700/80 p-2.5 text-xs space-y-1">
-<div class="text-cyan-300 font-bold tracking-widest uppercase">★ RÜSTUNGS-SET-BONI</div>
-                            ${sets.map(s => `<div class="flex justify-between gap-2"><span class="text-yellow-300 font-bold">${s.name} (${s.count}/${s.total})</span><span class="text-[#39ff14] font-mono">${s.desc}</span></div>`).join('')}
+<div class="text-cyan-300 font-bold tracking-widest uppercase">★ RÜSTUNGS-SET-BONI</div>${sets.map(s => `<div class="flex justify-between gap-2"><span class="text-yellow-300 font-bold">${s.name} (${s.count}/${s.total})</span><span class="text-[#39ff14] font-mono">${s.desc}</span></div>`).join('')}
 </div>`);
                     }
                     if (window.CompanionSystem) {
@@ -502,17 +489,14 @@ Object.assign(UI, {
                     blocks.push(`<div id="char-milestones" class="w-full bg-[#001100]/70 border border-green-900 p-2.5 text-xs">
 <div class="flex flex-wrap justify-between items-center gap-2 mb-2">
 <span class="text-yellow-400 font-bold tracking-widest uppercase">★ ÖDLAND-ABZEICHEN (${badgesUnlocked}/${badges.length})</span>
-<div class="flex flex-wrap items-center gap-1.5">
-                                ${modeBadge && modeBadge.active ? `<span id="char-hardcore-mode-badge" title="${modeBadge.hint}" class="px-2 py-0.5 border text-[10px] font-mono font-bold ${modeBadge.cls}">${modeBadge.label}</span>` : ''}
+<div class="flex flex-wrap items-center gap-1.5">${modeBadge && modeBadge.active ? `<span id="char-hardcore-mode-badge" title="${modeBadge.hint}" class="px-2 py-0.5 border text-[10px] font-mono font-bold ${modeBadge.cls}">${modeBadge.label}</span>` : ''}
 <span id="char-hardcore-seal" class="px-2 py-0.5 border text-[10px] font-mono font-bold ${seal.cls}">${seal.label}</span>
 <button id="btn-badges-guide" type="button" onclick="UI.showBadgesGuide()" class="px-2 py-0.5 border border-yellow-600/80 text-yellow-300 hover:bg-yellow-950/40 text-[10px] font-mono font-bold">❓ ERKLÄRUNG</button>
 </div>
 </div>
-<div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
-                            ${badges.map(b => `<button type="button" data-badge-id="${b.id}" onclick="UI.showBadgesGuide('${b.id}')" class="text-left px-2 py-1.5 border transition-colors ${b.ok ? 'border-[#39ff14] text-[#39ff14] bg-green-950/40 font-bold' : 'border-green-900/60 text-green-400/80 bg-black/40 hover:border-green-600'}">
+<div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5">${badges.map(b => `<button type="button" data-badge-id="${b.id}" onclick="UI.showBadgesGuide('${b.id}')" class="text-left px-2 py-1.5 border transition-colors ${b.ok ? 'border-[#39ff14] text-[#39ff14] bg-green-950/40 font-bold' : 'border-green-900/60 text-green-400/80 bg-black/40 hover:border-green-600'}">
 <div class="flex items-center justify-between gap-1 text-[11px] leading-tight">
-<span class="truncate">${b.ok ? '✔' : '○'} ${b.label}</span>
-                                    ${b.progressText ? `<span class="text-[10px] font-mono shrink-0 ${b.ok ? 'text-yellow-300' : 'text-green-600'}">${b.progressText}</span>` : ''}
+<span class="truncate">${b.ok ? '✔' : '○'} ${b.label}</span>${b.progressText ? `<span class="text-[10px] font-mono shrink-0 ${b.ok ? 'text-yellow-300' : 'text-green-600'}">${b.progressText}</span>` : ''}
 </div>
 <div class="text-[10px] font-mono truncate mt-0.5 ${b.ok ? 'text-green-200/90' : 'text-green-600'}">${b.hint}</div>
 </button>`).join('')}
@@ -546,16 +530,14 @@ ${seasonInfo && seasonInfo.active ? `<div id="char-season-badge" class="px-2 py-
 <div class="flex justify-between border-b border-green-900/50 pb-0.5"><span class="text-green-600">KRITS:</span><span class="text-yellow-300 font-bold">${vatsCrits}</span></div>
 <div class="flex justify-between border-b border-green-900/50 pb-0.5"><span class="text-green-600">ZERLEGT:</span><span class="text-cyan-300 font-bold">${scrapped}</span></div>
 </div>
-<div id="char-chronicle" class="pt-1 border-t border-green-900/40 text-[11px] font-mono space-y-0.5">
-                            ${chronicleList.length > 0
+<div id="char-chronicle" class="pt-1 border-t border-green-900/40 text-[11px] font-mono space-y-0.5">${chronicleList.length > 0
                                 ? chronicleList.slice(0, 5).map(ev => `<div class="text-green-300/90 truncate">${ev.icon || '📜'} <span class="text-green-600">[Lvl ${ev.lvl || 1}]</span> ${(ev.text || '').replace(/[<>&]/g, '')}</div>`).join('')
                                 : '<div class="text-green-700 italic">Noch keine besonderen Chronik-Meilensteine erfasst.</div>'}
 </div>
 </div>`);
                     return blocks.join('');
                 })()}
-</div>
-        `;
+</div>`;
     },
 
     copyRunChronicle: function() {
@@ -612,11 +594,9 @@ ${seasonInfo && seasonInfo.active ? `<div id="char-season-badge" class="px-2 py-
 <div class="text-green-300">• <span class="text-cyan-300 font-bold">🛡️ VETERAN</span>: Erreiche Level 5+ und besiege 15+ Gegner.</div>
 <div class="text-green-300">• <span class="text-yellow-300 font-bold">🏆 LEGENDE</span>: Erreiche Level 10+ mit 3+ Bossen, 1+ Apex-Weltboss oder Endgame-Quest.</div>
 </div>
-<div class="flex-1 overflow-y-auto custom-scroll flex flex-col gap-1.5 pr-1 min-h-0">
-                ${badgeRows}
+<div class="flex-1 overflow-y-auto custom-scroll flex flex-col gap-1.5 pr-1 min-h-0">${badgeRows}
 </div>
-<button type="button" onclick="UI.leaveDialog()" class="action-button w-full border-[#39ff14] text-[#39ff14] py-1.5 text-sm font-bold shrink-0">SCHLIESSEN (ESC)</button>
-        `;
+<button type="button" onclick="UI.leaveDialog()" class="action-button w-full border-[#39ff14] text-[#39ff14] py-1.5 text-sm font-bold shrink-0">SCHLIESSEN (ESC)</button>`;
         overlay.appendChild(box);
     },
 
@@ -684,10 +664,8 @@ ${seasonInfo && seasonInfo.active ? `<div id="char-season-badge" class="px-2 py-
 <span class="text-3xl font-bold text-[#39ff14] leading-none">${key}</span>
 <span class="text-sm text-green-600 tracking-widest uppercase truncate">${labels[key]}</span>
 </div>
-<div class="flex items-center gap-2 shrink-0">
-                        ${bonusBadge}
-<span class="text-3xl font-bold text-[#39ff14] leading-none">${val}</span>
-                        ${btnHtml}
+<div class="flex items-center gap-2 shrink-0">${bonusBadge}
+<span class="text-3xl font-bold text-[#39ff14] leading-none">${val}</span>${btnHtml}
 </div>
 </div>
 <div class="text-[11px] font-mono text-green-300/85 pl-1 border-l-2 border-green-800/80">${describeStat(key, val, effVal)}</div>
@@ -720,8 +698,7 @@ ${seasonInfo && seasonInfo.active ? `<div id="char-season-badge" class="px-2 py-
 <div class="text-5xl font-bold leading-none ${points > 0 ? 'text-yellow-400' : 'text-green-900'}">${points}</div>
 <div class="text-[11px] font-mono text-green-500/90 mt-1.5">1 Perk-Punkt alle 2 Level (Stufe 2, 4, 6, …) · Neuverteilung in jeder Klinik</div>
 </div>
-<div class="flex flex-wrap gap-1.5 mb-3 text-[11px] font-mono">
-            ${filterBtns.map(b => `<button type="button" data-perk-filter="${b.id}" class="px-2 py-1 border ${activeFilter === b.id ? 'border-[#39ff14] bg-[#39ff14] text-black font-bold' : 'border-green-800 text-green-400 hover:border-[#39ff14]'}">${b.label}</button>`).join('')}
+<div class="flex flex-wrap gap-1.5 mb-3 text-[11px] font-mono">${filterBtns.map(b => `<button type="button" data-perk-filter="${b.id}" class="px-2 py-1 border ${activeFilter === b.id ? 'border-[#39ff14] bg-[#39ff14] text-black font-bold' : 'border-green-800 text-green-400 hover:border-[#39ff14]'}">${b.label}</button>`).join('')}
 </div>
 <div class="space-y-2">`;
 
@@ -735,13 +712,11 @@ ${seasonInfo && seasonInfo.active ? `<div id="char-season-badge" class="px-2 py-
 <div class="flex justify-between items-start gap-2">
 <div class="min-w-0">
 <div class="flex items-center gap-2 flex-wrap">
-<span class="font-bold text-yellow-400 text-lg">${p.icon || ''} ${p.name}</span>
-                            ${catTag ? `<span class="text-[10px] font-mono border border-green-800 px-1.5 py-0.5 text-green-400">${catTag}</span>` : ''}
+<span class="font-bold text-yellow-400 text-lg">${p.icon || ''} ${p.name}</span>${catTag ? `<span class="text-[10px] font-mono border border-green-800 px-1.5 py-0.5 text-green-400">${catTag}</span>` : ''}
 </div>
 <div class="text-xs ${cur > 0 ? 'text-[#39ff14] font-bold' : 'text-green-600'}">Rang: ${cur}/${maxLvl}</div>
 </div>
-<button type="button" class="action-button px-3 py-1 text-xs font-bold shrink-0 ${canBuy ? 'border-yellow-500 text-yellow-400' : 'border-green-900 text-green-800'}" style="min-height: 2rem; margin: 0;" ${canBuy ? `onclick="Game.choosePerk('${p.id}')"` : 'disabled'}>
-                        ${cur >= maxLvl ? 'MAX' : 'LERNEN'}
+<button type="button" class="action-button px-3 py-1 text-xs font-bold shrink-0 ${canBuy ? 'border-yellow-500 text-yellow-400' : 'border-green-900 text-green-800'}" style="min-height: 2rem; margin: 0;" ${canBuy ? `onclick="Game.choosePerk('${p.id}')"` : 'disabled'}>${cur >= maxLvl ? 'MAX' : 'LERNEN'}
 </button>
 </div>
 <div class="text-xs text-green-300/85 mt-1">${p.desc}</div>
@@ -957,12 +932,10 @@ ${seasonInfo && seasonInfo.active ? `<div id="char-season-badge" class="px-2 py-
 <div class="char-slot-details">
 <div class="text-[11px] font-mono text-red-300/80">Diese Akte ist gefallen. Platz kann freigegeben werden.</div>
 <div class="char-slot-actions">
-<button type="button" onclick="event.stopPropagation(); UI.deleteSaveSlot(${i})" ${isSaveLocked ? 'disabled' : ''} class="action-button flex-1 border-red-500 text-red-400 font-bold px-3 text-xs" style="min-height: 2.1rem;">
-                                    LÖSCHEN
+<button type="button" onclick="event.stopPropagation(); UI.deleteSaveSlot(${i})" ${isSaveLocked ? 'disabled' : ''} class="action-button flex-1 border-red-500 text-red-400 font-bold px-3 text-xs" style="min-height: 2.1rem;">LÖSCHEN
 </button>
 </div>
-</div>
-                    `;
+</div>`;
                     slot.onclick = () => { if(typeof this.selectSlot === 'function') this.selectSlot(i); };
                 } else {
                     const lvl = Math.max(1, Number(save.lvl || 1));
@@ -1022,8 +995,7 @@ ${seasonInfo && seasonInfo.active ? `<div id="char-season-badge" class="px-2 py-
 </div>
 <div class="min-w-0">
 <div class="flex items-center gap-1.5 flex-wrap">
-<span class="text-lg sm:text-xl text-yellow-300 font-bold tracking-wide truncate">${esc(save.playerName || 'BEWOHNER')}</span>
-                                        ${save.hardcoreMode ? '<span class="px-1.5 py-0.5 text-[10px] font-mono font-bold border border-amber-500/80 bg-amber-950/60 text-amber-300 rounded-sm">💀 HART</span>' : ''}
+<span class="text-lg sm:text-xl text-yellow-300 font-bold tracking-wide truncate">${esc(save.playerName || 'BEWOHNER')}</span>${save.hardcoreMode ? '<span class="px-1.5 py-0.5 text-[10px] font-mono font-bold border border-amber-500/80 bg-amber-950/60 text-amber-300 rounded-sm">💀 HART</span>' : ''}
                                         ${seasonModDef ? `<span class="px-1.5 py-0.5 text-[10px] font-mono font-bold border border-cyan-500/80 bg-cyan-950/60 text-cyan-200 rounded-sm">${seasonModDef.icon} SAISON</span>` : ''}
                                         ${openPts > 0 ? `<span class="px-1.5 py-0.5 text-[10px] font-mono font-bold border border-yellow-400/80 bg-yellow-950/60 text-yellow-200 rounded-sm animate-pulse">⭐ +${openPts} PKT</span>` : ''}
 </div>
@@ -1036,8 +1008,7 @@ ${seasonInfo && seasonInfo.active ? `<div id="char-season-badge" class="px-2 py-
 <div class="grid grid-cols-2 gap-2 w-full text-[11px] font-mono">
 <div>
 <div class="flex justify-between text-green-300/90 mb-0.5">
-<span>TP ${hp}/${maxHp}</span>
-                                        ${rads > 0 ? `<span class="text-amber-300">☢️ ${rads}</span>` : `<span class="text-green-500">${hpPct}%</span>`}
+<span>TP ${hp}/${maxHp}</span>${rads > 0 ? `<span class="text-amber-300">☢️ ${rads}</span>` : `<span class="text-green-500">${hpPct}%</span>`}
 </div>
 <div class="char-bar-track"><div class="char-bar-fill" style="width:${hpPct}%; background:${hpBarColor};"></div></div>
 </div>
@@ -1051,8 +1022,7 @@ ${seasonInfo && seasonInfo.active ? `<div id="char-season-badge" class="px-2 py-
 </div>
 <div class="flex flex-wrap gap-1.5 text-[11px] font-mono text-green-200/90">
 <span class="px-1.5 py-0.5 border border-green-800/80 bg-black/70 rounded-sm">🪙 ${caps} KK</span>
-<span class="px-1.5 py-0.5 border border-green-800/80 bg-black/70 rounded-sm truncate max-w-[12rem]">⚔️ ${esc(wpnName)}</span>
-                                ${bodyName ? `<span class="px-1.5 py-0.5 border border-green-800/80 bg-black/70 rounded-sm truncate max-w-[10rem]">🛡️ ${esc(bodyName)}</span>` : ''}
+<span class="px-1.5 py-0.5 border border-green-800/80 bg-black/70 rounded-sm truncate max-w-[12rem]">⚔️ ${esc(wpnName)}</span>${bodyName ? `<span class="px-1.5 py-0.5 border border-green-800/80 bg-black/70 rounded-sm truncate max-w-[10rem]">🛡️ ${esc(bodyName)}</span>` : ''}
                                 ${kills > 0 ? `<span class="px-1.5 py-0.5 border border-green-800/80 bg-black/70 rounded-sm">💀 ${kills}</span>` : ''}
                                 ${compDef ? `<span class="px-1.5 py-0.5 border border-cyan-700/70 bg-cyan-950/40 text-cyan-200 rounded-sm">${esc(compDef.icon || '🐾')} ${esc(compDef.name.split(' ')[0])}</span>` : ''}
 </div>
@@ -1060,8 +1030,7 @@ ${seasonInfo && seasonInfo.active ? `<div id="char-season-badge" class="px-2 py-
 <button type="button" class="action-button flex-1 px-3 text-xs sm:text-sm font-bold border-[#39ff14] text-[#39ff14]" style="min-height: 2.2rem;" onclick="event.stopPropagation(); UI.selectedSlot = ${i}; UI.triggerCharSlot();">START ▶</button>
 <button type="button" class="action-button px-3 text-xs font-bold border-red-500 text-red-400 shrink-0" style="min-height: 2.2rem;" ${isSaveLocked ? 'disabled' : ''} onclick="event.stopPropagation(); UI.selectedSlot = ${i}; UI.triggerDeleteSlot();">LÖSCHEN</button>
 </div>
-</div>
-                    `;
+</div>`;
                     slot.onclick = () => { if(typeof this.selectSlot === 'function') this.selectSlot(i); };
                 }
             } else {
@@ -1081,8 +1050,7 @@ ${seasonInfo && seasonInfo.active ? `<div id="char-season-badge" class="px-2 py-
 <div class="char-slot-actions">
 <button type="button" class="action-button flex-1 px-3 text-xs sm:text-sm font-bold border-[#39ff14] text-[#39ff14]" style="min-height: 2.2rem;" onclick="event.stopPropagation(); UI.selectedSlot = ${i}; UI.triggerCharSlot();">ERSTELLEN ＋</button>
 </div>
-</div>
-                    `;
+</div>`;
                 } else {
                     slot.className = "char-slot char-slot-empty-compact flex flex-col w-full text-left group";
                     slot.innerHTML = `
@@ -1095,8 +1063,7 @@ ${seasonInfo && seasonInfo.active ? `<div id="char-season-badge" class="px-2 py-
 <div class="char-slot-actions">
 <button type="button" class="action-button flex-1 px-3 text-xs sm:text-sm font-bold border-[#39ff14] text-[#39ff14]" style="min-height: 2.2rem;" onclick="event.stopPropagation(); UI.selectedSlot = ${i}; UI.triggerCharSlot();">ERSTELLEN ＋</button>
 </div>
-</div>
-                    `;
+</div>`;
                 }
                 slot.onclick = () => { if(typeof this.selectSlot === 'function') this.selectSlot(i); };
             }

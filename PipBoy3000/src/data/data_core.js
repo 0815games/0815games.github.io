@@ -149,6 +149,28 @@ window.GameData.questDefs = [
         id: "q_apex_predator", title: "Der Schrecken des Ödlands", desc: "Eine Todeskralle streift durch die Ruinenstädte und tiefen Dungeons (Ebene 3). Erlege die Bestie und beweise dich als Ödland-Legende.",
         type: "kill", target: "deathclaw", amount: 1, preReq: "q_ghost_signal", minLvl: 8, reward: { xp: 1200, caps: 600, items: [{id:'nuka_quantum', c:1}, {id:'legendary_part', c:1}] }
     },
+    // AKT 5 (Große Story-Kampagne & Overlord-Bunker)
+    {
+        id: "q_story_vault_archive", title: "Akte Vault 101", desc: "Die Signale aus der Geisterstadt verweisen auf ein geheimes EVAK-Protokoll in Vault 101. Kehre zu Vault 101 (V) zurück und öffne das Aufseher-Archiv.",
+        type: "story_step", target: "vault_archive", navTarget: "vault", amount: 1, preReq: "q_ghost_signal", minLvl: 7, isMainStory: true,
+        reward: { xp: 500, caps: 250, items: [{id:'stimpack', c:1}, {id:'radaway', c:1}] }
+    },
+    {
+        id: "q_story_tri_city_accord", title: "Pakt der Drei Städte", desc: "Verknüpfe die Signale aller drei Siedlungen (Rusty Springs, Oase Neu-Arroyo, Stahl-Zitadelle) mit dem Stimmen-Terminal der Geisterstadt, um den Overlord-Bunker zu entschlüsseln.",
+        type: "multi_trial", preReq: "q_story_vault_archive", minLvl: 8, isMainStory: true,
+        steps: [
+            { id: "accord_rusty", label: "Rusty Springs (C) betreten & Code bestätigt", type: "city_visited", target: "rusty_springs", max: 1 },
+            { id: "accord_arroyo", label: "Oase Neu-Arroyo (O) betreten & Schlüssel bestätigt", type: "city_visited", target: "new_arroyo", max: 1 },
+            { id: "accord_citadel", label: "Stahl-Zitadelle (Z) betreten & Vektor bestätigt", type: "city_visited", target: "steel_citadel", max: 1 },
+            { id: "accord_ghost", label: "Geisterstadt-Stimmen-Terminal gehackt", type: "ghost_action", target: "terminal", max: 1 }
+        ],
+        reward: { xp: 900, caps: 500, items: [{id:'super_stimpack', c:2}, {id:'fusion_core', c:1}] }
+    },
+    {
+        id: "q_overlord_breach", title: "Finale: Der Overlord-Bunker", desc: "Dringe über Sektor [Q] in den 3-stufigen Overlord-Bunker vor, bezwinge Wächter KRONOS auf Ebene 3 und bestimme an der Zentralkonsole das Schicksal des Ödlands.",
+        type: "overlord_clear", target: "overlord", navTarget: "overlord", amount: 1, preReq: "q_story_tri_city_accord", minLvl: 9, isMainStory: true,
+        reward: { xp: 2500, caps: 1500, items: [{id:'legendary_part', c:2}, {id:'nuka_quantum', c:2}], uniqueItem: "unique_overlord_gauss" }
+    },
     // NEBENQUESTS
     {
         id: "q_camp_builder", title: "Dach über dem Kopf", desc: "Schlage dein Zelt-Lager im freien Ödland auf, um unterwegs zu kochen, Items einzulagern und dich auszuruhen.",
@@ -497,6 +519,7 @@ window.GameData.locations = [
     { name: "Stahl-Zitadelle (Z)", coord: "[KOMPASS / KARAWANE]", desc: "Schwer befestigte Bastion: Rüstungs- & Waffenkammer, Taktik-Simulator, Stählerner Ring (Best-of-3-Arena), Panzer-Werkbank (inkl. Modding & Veredelung), Schwarzes Brett & Apex-Weltboss-Koordinaten ab Lvl 8." },
     { name: "Stadtruf & Karawanen-Tor", coord: "[STÄDTE]", desc: "Jede Stadt hat eigenen Ruf (Fremder → Bekannter → Verbündeter → Ehrenbürger): bis zu −25 % Händlerpreise, ab Verbündeter kostenlose Schnellreise am Karawanen-Tor und ab 100 Ruf ein Ehrenbürger-Unikat (★)." },
     { name: "Geisterstadt (G)", coord: "[KOMPASS]", desc: "Eine verlassene, schwer verstrahlte Ruinenstadt voller Leuchtender Nebel-Ghule, Mutanten, verschlossener Schließfächer, Stimmen-Terminal und dem Leuchtenden Aufseher." },
+    { name: "Overlord-Bunker (Q)", coord: "[FINALE]", desc: "Geheimer Vorkriegs-Zentralbunker mit 3 Ebenen, Wächter KRONOS und der Schicksals-Konsole für das Kampagnen-Finale (3 Enden)." },
     { name: "Fahrende Karawanen (N)", coord: "[STRASSEN]", desc: "Wandernde Händler entlang von Handelsstraßen: verkaufen seltene Waffen-Mods, zahlen +40 % mehr für Schrott und bieten Feldjustierung, Truhen-Kurier und Späher-Karten." },
     { name: "Dungeons (S/H/A/R/K)", coord: "[WELT]", desc: "Supermärkte, verstrahlte Höhlen, Militärbunker, Raider-Lager und Funkturm-Labyrinthe mit 3 Ebenen, Minispiel-Truhen und benannten Ebene-3-Endbossen (garantierter Mod + Legendäres Modul)." },
     { name: "Brunnen & Pfützen (b/p)", coord: "[ÖDLAND]", desc: "Gelegentliche Wasserquellen am Kartenrand: freiwilliges Trinken heilt bis zu 20 TP, verursacht aber Strahlung (Brunnen 5 RAD, Pfütze 10 RAD)." },

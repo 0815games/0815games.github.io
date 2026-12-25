@@ -3,7 +3,7 @@
 Erzeugt von `node tools/balance.mjs --write`. Nicht von Hand ändern —
 die Zahlen kommen aus dem gebauten Bündel und dem Quelltext.
 
-Stand: Version 15.73
+Stand: Version 15.74
 
 ## 1. Waffen
 
@@ -11,6 +11,7 @@ Stand: Version 15.73
 |---|---:|---:|---|---:|---:|---:|---:|
 | Alien Blaster | 80 | 80 | — | 1 | 0.00 KK | 3000 | 37.50 |
 | Gauss-Gewehr | 68 | 68 | Energiezellen | 2 | 8.00 KK | 2650 | 38.97 |
+| Overlord-Gaußgewehr ★ | 68 | 68 | Energiezellen | 2 | 8.00 KK | 2600 | 38.24 |
 | Gatling-Laser | 62 | 62 | Energiezellen | 3 | 12.00 KK | 2400 | 38.71 |
 | Plasmakanone | 58 | 58 | Energiezellen | 3 | 12.00 KK | 2200 | 37.93 |
 | Grüner Zorn ★ | 56 | 56 | Energiezellen | 2 | 8.00 KK | 2100 | 37.50 |
@@ -61,12 +62,12 @@ Stand: Version 15.73
 | Nudelholz | 3 | 3 | — | 1 | 0.00 KK | 5 | 1.67 |
 | Fäuste | 2 | 2 | — | 1 | 0.00 KK | 0 | 0.00 |
 
-Katalog- und Kampfwert stimmen bei 51 von 51 Waffen überein.
+Katalog- und Kampfwert stimmen bei 52 von 52 Waffen überein.
 
 Günstigste Leistung: **Nudelholz** (1.67 KK pro Schadenspunkt).
 Teuerste Leistung: **Gauss-Gewehr** (38.97 KK pro Schadenspunkt).
 
-Preis gegen Schaden: Steigung 36.43 KK pro Schadenspunkt, Korrelation r = 0.92.
+Preis gegen Schaden: Steigung 37.46 KK pro Schadenspunkt, Korrelation r = 0.93.
 Der Preis folgt dem Schaden fast linear — es gibt keine Waffe, die ihr Geld nicht wert ist.
 
 ## 2. Rüstung
@@ -157,13 +158,13 @@ Alle 17 Perks werden im Code gelesen.
 
 | Wert | gelesen an | Anzahl | Boni aus Rüstung |
 |---|---|---:|---:|
-| STR | `src/game/game_combat.js:1199`<br>`src/ui/ui_desktop_dock.js:290`<br>`src/ui/ui_render_views.js:412`<br>`src/ui/ui_view_combat.js:829`<br>`src/ui/ui_view_town.js:1534` | 5 | 19 |
+| STR | `src/game/game_combat.js:1199`<br>`src/ui/ui_desktop_dock.js:265`<br>`src/ui/ui_render_views.js:402`<br>`src/ui/ui_view_combat.js:824`<br>`src/ui/ui_view_town.js:1490` | 5 | 19 |
 | PER | `src/data/data_minigames.js:222`<br>`src/data/data_minigames.js:423`<br>`src/data/data_minigames.js:883`<br>`src/game/game_combat.js:348`<br>`src/game/game_combat.js:1056`<br>`src/game/game_combat.js:1473`<br>`src/ui/ui_view_combat.js:275` | 7 | 16 |
-| END | `src/game/game_core.js:285`<br>`src/game/game_world_logic.js:842`<br>`src/ui/ui_render_views.js:415` | 3 | 76 |
-| CHA | `src/game/game_world_logic.js:935`<br>`src/game/world_air.js:649`<br>`src/ui/ui_render_views.js:416` | 3 | 3 |
-| INT | `src/data/data_minigames.js:106`<br>`src/data/data_minigames.js:528`<br>`src/data/data_minigames.js:703`<br>`src/game/game_core.js:476`<br>`src/game/game_inv_logic.js:1640`<br>`src/ui/ui_render_views.js:413` | 6 | 8 |
-| AGI | `src/data/data_minigames.js:422`<br>`src/game/game_combat.js:1711`<br>`src/game/game_combat.js:2071`<br>`src/ui/ui_render_views.js:414`<br>`src/ui/ui_view_town.js:1535` | 5 | 2 |
-| LUC | `src/data/data_minigames.js:349`<br>`src/data/data_minigames.js:884`<br>`src/game/game_combat.js:2032`<br>`src/game/game_core.js:291`<br>`src/ui/ui_render_minigames.js:370` | 5 | 2 |
+| END | `src/game/game_core.js:285`<br>`src/game/game_world_logic.js:842`<br>`src/ui/ui_render_views.js:405` | 3 | 76 |
+| CHA | `src/game/game_world_logic.js:935`<br>`src/game/world_air.js:649`<br>`src/ui/ui_render_views.js:406` | 3 | 3 |
+| INT | `src/data/data_minigames.js:106`<br>`src/data/data_minigames.js:528`<br>`src/data/data_minigames.js:703`<br>`src/game/game_core.js:476`<br>`src/game/game_inv_logic.js:1640`<br>`src/ui/ui_render_views.js:403` | 6 | 8 |
+| AGI | `src/data/data_minigames.js:422`<br>`src/game/game_combat.js:1711`<br>`src/game/game_combat.js:2071`<br>`src/ui/ui_render_views.js:404`<br>`src/ui/ui_view_town.js:1491` | 5 | 2 |
+| LUC | `src/data/data_minigames.js:349`<br>`src/data/data_minigames.js:884`<br>`src/game/game_combat.js:2032`<br>`src/game/game_core.js:291`<br>`src/ui/ui_render_minigames.js:364` | 5 | 2 |
 
 ## 5. Verbrauchsgüter
 
@@ -279,16 +280,16 @@ kommt mit rund 16 RAD durch - etwa ein halbes RadAway.
 
 ## 9. Wirtschaft
 
-- Waffenpreise: 0 bis 3000 KK (Median 350)
+- Waffenpreise: 0 bis 3000 KK (Median 420)
 - Startkapital: 50 KK (Harter Ödland-Modus: 25 KK)
 - Höchste Beute pro Kampf: 85 KK
-- Durchschnittliche Munitionskosten pro Schuss (Fernkampf): 5.86 KK
+- Durchschnittliche Munitionskosten pro Schuss (Fernkampf): 5.93 KK
 - Kämpfe bis zur teuersten Waffe (nur Beute, ohne Verkäufe): **36**
 - Händlerbudget skaliert mit Spieler-Level (700–1500 KK auf Stufe 1 bis zu ~5100 KK im Endgame)
 
 ## 10. Fazit
 
-Das Spiel hat 51 Waffen, 48 Rüstungsteile, 17 Perks,
+Das Spiel hat 52 Waffen, 48 Rüstungsteile, 17 Perks,
 25 Verbrauchsgüter und 20 Monster.
 
 - ✓ Rüstung mindert Schaden

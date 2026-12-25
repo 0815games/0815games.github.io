@@ -42,8 +42,7 @@ Object.assign(UI, {
 <div class="w-12 ${textClass}">Lvl ${l}</div>
 <div class="w-20 text-[#39ff14] text-center">${Math.floor(healPct)}% HP</div>
 <div class="flex-1 text-right text-green-300">${costStr}</div>
-</div>
-            `;
+</div>`;
         }
 
         const content = `
@@ -52,14 +51,10 @@ Object.assign(UI, {
 <span class="w-20 text-center">Heilung</span>
 <span class="flex-1 text-right">Kosten</span>
 </div>
-<div class="flex flex-col gap-1 max-h-[50vh] overflow-y-auto custom-scroll mb-4 border border-green-800 bg-black/70 p-1">
-                ${rows}
+<div class="flex flex-col gap-1 max-h-[50vh] overflow-y-auto custom-scroll mb-4 border border-green-800 bg-black/70 p-1">${rows}
 </div>
-<div class="text-xs text-green-500/80 text-center italic">
-                Höhere Stufen heilen effektiver und vergrößern die Lagertruhe<br>
-                (10 Plätze auf Stufe 1, +5 je Stufe). Schlafen verursacht 5 RAD vor Schutz.
-</div>
-        `;
+<div class="text-xs text-green-500/80 text-center italic">Höhere Stufen heilen effektiver und vergrößern die Lagertruhe<br>(10 Plätze auf Stufe 1, +5 je Stufe). Schlafen verursacht 5 RAD vor Schutz.
+</div>`;
 
         this.showInfoDialog("LAGER INFO", content);
     },
@@ -213,15 +208,12 @@ Object.assign(UI, {
                 modPanel.classList.remove('hidden');
                 modPanel.innerHTML = `
 <div class="font-bold text-cyan-300 uppercase tracking-wider mb-1">🏕️ BASTION-MODULE (CAMP 2.0 · BIS LV ${maxLvl})</div>
-<div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                        ${mods.map(m => `
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">${mods.map(m => `
 <div class="border px-2 py-1 rounded ${m.unlocked ? 'border-[#39ff14]/70 bg-green-950/30 text-green-200' : 'border-green-900/50 bg-black/50 text-green-600'}">
 <div class="font-bold">${m.icon} ${m.name} <span class="text-[10px]">(${m.unlocked ? 'AKTIV' : `ab Lv ${m.minLevel}`})</span></div>
 <div class="text-[11px] opacity-85">${m.desc}</div>
-</div>
-                        `).join('')}
-</div>
-                `;
+</div>`).join('')}
+</div>`;
             } else {
                 modPanel.classList.add('hidden');
             }
@@ -270,8 +262,7 @@ Object.assign(UI, {
                     onclick="Game.upgradeCamp()" ${upgradeDisabled ? 'disabled' : ''}>
 <span class="font-bold text-lg tracking-wider">${upgradeText}</span>
 <span class="text-xs opacity-85">${upgradeSub}</span>
-</button>
-            `;
+</button>`;
         }
     },
 
@@ -323,8 +314,7 @@ Object.assign(UI, {
 <div class="text-[10px] font-mono text-cyan-400 tracking-widest uppercase">🔮 3D-TRUHEN-SCAN</div>
 <div id="camp-3d-item-title" class="text-lg font-vt323 font-bold text-[#39ff14] truncate">VORRAT WÄHLEN</div>
 <div id="camp-3d-item-meta" class="text-xs font-mono text-green-400/85 truncate">Überfahre einen Gegenstand für Live-3D</div>
-</div>
-                `;
+</div>`;
                 liste.parentElement.insertBefore(campBar, liste);
             }
         } else if (campBar) {
@@ -354,8 +344,7 @@ Object.assign(UI, {
                 div.className = "border border-green-600 bg-[#020d02] p-2.5 mb-2 flex justify-between items-center gap-2";
                 div.onmouseenter = () => UI.previewCampItem3d(campDef, eintrag, campMeta);
                 div.innerHTML = `
-<div class="flex items-center gap-2 overflow-hidden">
-                        ${UI.itemSymbol(eintrag.id, def.type, 'klein')}
+<div class="flex items-center gap-2 overflow-hidden">${UI.itemSymbol(eintrag.id, def.type, 'klein')}
 <div class="flex flex-col min-w-0">
 <span class="font-bold text-yellow-400 truncate">${displayName}</span>
 <span class="text-xs text-green-400">${eintrag.count || 1}x</span>
@@ -364,8 +353,7 @@ Object.assign(UI, {
 <div class="flex gap-1 shrink-0">
 <button type="button" data-einzeln class="action-button px-2.5 text-sm" style="min-height: 2.1rem; margin: 0;" aria-label="Ein Stück entnehmen">1x</button>
 <button type="button" data-alle class="action-button px-3 text-sm font-bold" style="min-height: 2.1rem; margin: 0;">ENTNEHMEN</button>
-</div>
-                `;
+</div>`;
                 div.querySelector('[data-einzeln]').onclick = () => { Game.takeFromCamp(i, 1); this.renderCampStorage(); };
                 div.querySelector('[data-alle]').onclick = () => { Game.takeFromCamp(i); this.renderCampStorage(); };
                 liste.appendChild(div);
@@ -390,8 +378,7 @@ Object.assign(UI, {
             div.className = "border border-green-800 bg-[#020a02] p-2.5 mb-1.5 flex justify-between items-center gap-2";
             div.onmouseenter = () => UI.previewCampItem3d(rDef, item, rMeta);
             div.innerHTML = `
-<div class="flex items-center gap-2 overflow-hidden">
-                    ${UI.itemSymbol(item.id, def.type, 'klein')}
+<div class="flex items-center gap-2 overflow-hidden">${UI.itemSymbol(item.id, def.type, 'klein')}
 <div class="flex flex-col min-w-0">
 <span class="text-green-300 truncate">${displayName}</span>
 <span class="text-xs text-green-500/80">${item.count || 1}x</span>
@@ -400,8 +387,7 @@ Object.assign(UI, {
 <div class="flex gap-1 shrink-0">
 <button type="button" data-einzeln class="action-button px-2.5 text-sm" style="min-height: 2.1rem; margin: 0;" aria-label="Ein Stück einlagern">1x</button>
 <button type="button" data-alle class="action-button px-3 text-sm font-bold" style="min-height: 2.1rem; margin: 0;">EINLAGERN</button>
-</div>
-            `;
+</div>`;
             div.querySelector('[data-einzeln]').onclick = () => { Game.storeInCamp(i, 1); this.renderCampStorage(); };
             div.querySelector('[data-alle]').onclick = () => { Game.storeInCamp(i); this.renderCampStorage(); };
             liste.appendChild(div);
@@ -529,12 +515,10 @@ Object.assign(UI, {
                 : '';
 
             div.innerHTML = `
-<div class="flex items-start gap-2.5 min-w-0">
-                    ${iconHtml}
+<div class="flex items-start gap-2.5 min-w-0">${iconHtml}
 <div class="flex flex-col min-w-0">
 <div class="flex items-center gap-1.5 flex-wrap">
-<span class="font-bold text-yellow-400 text-lg truncate">${outItem.name}</span>
-                            ${methodBadge}
+<span class="font-bold text-yellow-400 text-lg truncate">${outItem.name}</span>${methodBadge}
                             ${lvlBadge}
 </div>
 <span class="text-xs text-green-500/80 italic">${outItem.desc || ''}</span>
@@ -543,10 +527,8 @@ Object.assign(UI, {
 </div>
 </div>
 <button type="button" class="action-button px-4 py-2 font-bold shrink-0" data-cook-recipe="${recipe.id}"
-                    onclick="event.stopPropagation(); UI.startCookingRitual('${recipe.id}')" ${canCraft ? '' : 'disabled'}>
-                    ${methodMeta.label}
-</button>
-            `;
+                    onclick="event.stopPropagation(); UI.startCookingRitual('${recipe.id}')" ${canCraft ? '' : 'disabled'}>${methodMeta.label}
+</button>`;
             list.appendChild(div);
         });
 
@@ -807,8 +789,7 @@ Object.assign(UI, {
             }
             actions.innerHTML = `
                 ${canAgain ? `<button type="button" id="camp-cook-again-btn" class="action-button px-4 py-1.5 text-sm font-bold">NOCHMAL</button>` : ''}
-<button type="button" id="camp-cook-close-btn" class="action-button px-4 py-1.5 text-sm">WEITER KOCHEN</button>
-            `;
+<button type="button" id="camp-cook-close-btn" class="action-button px-4 py-1.5 text-sm">WEITER KOCHEN</button>`;
             const againBtn = document.getElementById('camp-cook-again-btn');
             if (againBtn) againBtn.onclick = () => this.startCookingRitual(recipeId);
             const closeBtn = document.getElementById('camp-cook-close-btn');

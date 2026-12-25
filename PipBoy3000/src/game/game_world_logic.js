@@ -2744,4 +2744,197 @@ window.SectorEvents = {
     }
 };
 
+window.StoryCampaign = {
+    CHAPTERS: [
+        { id: 'act1', num: 1, label: '1·Vault', title: 'Akt 1: Aufbruch aus Vault 101', quests: ['q_start', 'q_explore', 'q_backpack'] },
+        { id: 'act2', num: 2, label: '2·Städte', title: 'Akt 2: Funk & Drei Städte', quests: ['q_visit_arroyo', 'q_visit_citadel', 'q_radio_silence', 'q_ghost_machine'] },
+        { id: 'act3', num: 3, label: '3·Nebel', title: 'Akt 3: Tiefen & Geisterstadt', quests: ['q_dungeon_dive', 'q_ghost_signal'] },
+        { id: 'act4', num: 4, label: '4·Pakt', title: 'Akt 4: Akte Vault 101 & Drei-Städte-Pakt', quests: ['q_story_vault_archive', 'q_story_tri_city_accord'] },
+        { id: 'act5', num: 5, label: '5·Overlord', title: 'Akt 5: Finale im Overlord-Bunker', quests: ['q_overlord_breach'] }
+    ],
+    ENDINGS: {
+        republic: {
+            id: 'republic',
+            icon: '🕊️',
+            title: 'ENDE A · DIE NEUE REPUBLIK',
+            subtitle: 'Energie für alle drei Siedlungen',
+            summary: 'Du drosselst den Overlord-Reaktor und speist Rusty Springs, Oase Neu-Arroyo und die Stahl-Zitadelle mit sauberer Energie. Karawanen verbinden das Ödland unter einer gemeinsamen Charta.',
+            rewardText: '+500 KK · +1× Nuka-Cola Quantum · +25 Ruf in allen 3 Städten'
+        },
+        citadel: {
+            id: 'citadel',
+            icon: '⚙️',
+            title: 'ENDE B · STÄHLERNE KONTROLLE',
+            subtitle: 'Unbezwingbare Bastion-Doktrin',
+            summary: 'Du übernimmst die Sicherheitsprotokolle des Overlord-Kerns und schmiedest mit der Stahl-Zitadelle eine gepanzerte Schutzmacht über dem Ödland.',
+            rewardText: '+1× Exoskelett-Modul · +1× Kryo-Spule · +1× Legendäres Modul'
+        },
+        chaos: {
+            id: 'chaos',
+            icon: '☢️',
+            title: 'ENDE C · ENTFESSELTES ÖDLAND',
+            subtitle: 'Zentralkern überladen & zerstört',
+            summary: 'Du sprengst die Vorkriegskontrolle für immer, entkommst im letzten Moment aus der Notschleuse und schenkst dem Ödland seine wilde Freiheit zurück.',
+            rewardText: '+1000 KK · +2× Legendäres Modul · +1× Stealth Boy'
+        }
+    },
+    getProgress: function(state) {
+        const s = state || (typeof Game !== 'undefined' ? Game.state : null);
+        const done = (s && Array.isArray(s.completedQuests)) ? s.completedQuests : [];
+        const active = (s && Array.isArray(s.activeQuests)) ? s.activeQuests : [];
+        const chapters = this.CHAPTERS.map(ch => {
+            const total = ch.quests.length;
+            const completedCount = ch.quests.filter(qid => done.includes(qid)).length;
+            const hasActive = ch.quests.some(qid => active.some(aq => aq && aq.id === qid));
+            return {
+                ...ch,
+                total,
+                completedCount,
+                done: completedCount >= total,
+                active: completedCount < total && hasActive
+            };
+        });
+        const storyOrder = this.CHAPTERS.flatMap(c => c.quests);
+        const activeStoryId = storyOrder.find(qid => active.some(aq => aq && aq.id === qid)) || null;
+        return {
+            chapters,
+            doneChapters: chapters.filter(c => c.done).length,
+            totalChapters: chapters.length,
+            activeStoryId,
+            isOverlordUnlocked: this.isOverlordUnlocked(s),
+            campaignCompleted: Boolean(s && s.campaignCompleted),
+            ending: (s && s.campaignEnding && this.ENDINGS[s.campaignEnding]) ? this.ENDINGS[s.campaignEnding] : null
+        };
+    },
+    isOverlordUnlocked: function(state) {
+        const s = state || (typeof Game !== 'undefined' ? Game.state : null);
+        if (!s) return false;
+        const done = Array.isArray(s.completedQuests) ? s.completedQuests : [];
+        const active = Array.isArray(s.activeQuests) ? s.activeQuests : [];
+        return done.includes('q_story_tri_city_accord')
+            || active.some(q => q && q.id === 'q_overlord_breach')
+            || done.includes('q_overlord_breach')
+            || Boolean(s.campaignCompleted)
+            || Number(s.lvl || 1) >= 10;
+    },
+    accessVaultStoryArchive: function(game) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return false;
+        const g = game || (typeof Game !== 'undefined' ? Game : null);
+        if (!g || !g.state) return false;
+        const firstTime = !g.state._vaultArchiveRead;
+        g.state._vaultArchiveRead = true;
+        const ov = (typeof WorldGen !== 'undefined' && WorldGen.locations && WorldGen.locations.overlord) ? WorldGen.locations.overlord : { x: 8, y: 8 };
+        if (typeof g.addNotebookNote === 'function') {
+            g.addNotebookNote({
+                id: 'story_vault_dossier',
+                title: 'EVAK-Akte: Projekt OVERLORD',
+                text: `Aufseher-Protokoll entschlüsselt: Rusty Springs, Oase Neu-Arroyo, die Stahl-Zitadelle und das Geisterstadt-Relais bildeten das Vorkriegs-Versorgungsnetz für den geheimen Overlord-Bunker in Sektor [${ov.x}, ${ov.y}].`,
+                sectorX: ov.x,
+                sectorY: ov.y,
+                source: 'Vault 101 Aufseher-Archiv',
+                category: 'story'
+            });
+        }
+        if (typeof g.updateQuestProgress === 'function') {
+            g.updateQuestProgress('story_step', 'vault_archive', 1);
+        }
+        if (typeof g.saveGame === 'function') g.saveGame(true);
+        if (typeof UI !== 'undefined' && typeof UI.showInfoDialog === 'function') {
+            UI.showInfoDialog(
+                'AUFSEHER-ARCHIV: PROJEKT OVERLORD',
+                `${firstTime ? '🔓 EVAK-Protokoll entschlüsselt! ' : ''}Rusty Springs, Oase Neu-Arroyo, die Stahl-Zitadelle und die Geisterstadt waren einst Relaisknoten für den zentralen Overlord-Bunker (Sektor [${ov.x}, ${ov.y}]). Verbinde ihre Signale, um die Bunker-Schleuse zu öffnen!`
+            );
+        }
+        return true;
+    },
+    onEnterOverlordTile: function(game) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return false;
+        const g = game || (typeof Game !== 'undefined' ? Game : null);
+        if (!g || !g.state) return false;
+        if (!this.isOverlordUnlocked(g.state)) {
+            const prog = this.getProgress(g.state);
+            const activeDef = prog.activeStoryId && Array.isArray(g.questDefs)
+                ? g.questDefs.find(q => q && q.id === prog.activeStoryId)
+                : null;
+            const hint = activeDef ? `Aktuelle Hauptmission: „${activeDef.title}“.` : 'Schließe zuerst den „Pakt der Drei Städte“ ab (oder erreiche Stufe 10).';
+            if (typeof UI !== 'undefined' && typeof UI.showInfoDialog === 'function') {
+                UI.showInfoDialog('OVERLORD-BUNKER VERSIEGELT', `Die meterdicke Vorkriegs-Panzertür verweigert den Zutritt. ${hint}`);
+            } else if (typeof UI !== 'undefined' && UI.log) {
+                UI.log(`🔒 Overlord-Bunker versiegelt! ${hint}`, 'text-yellow-300');
+            }
+            return false;
+        }
+        if (typeof UI !== 'undefined' && typeof UI.showOverlordEntrance === 'function') {
+            UI.showOverlordEntrance();
+            return true;
+        }
+        if (typeof g.enterDungeon === 'function') {
+            g.enterDungeon('overlord', 1, 1);
+            return true;
+        }
+        return false;
+    },
+    onOverlordVaultOpened: function(game, capsReward = 300) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return false;
+        const g = game || (typeof Game !== 'undefined' ? Game : null);
+        if (!g || !g.state) return false;
+        g.state._overlordVaultPending = true;
+        g.state._overlordLastCaps = capsReward;
+        if (typeof g.saveGame === 'function') g.saveGame(true);
+        if (typeof UI !== 'undefined' && typeof UI.showOverlordEndingChoice === 'function' && typeof document !== 'undefined' && document.body) {
+            UI.showOverlordEndingChoice();
+            return true;
+        }
+        return this.chooseEnding(g, 'republic');
+    },
+    chooseEnding: function(game, endingId = 'republic') {
+        if (window.CoopWalkActionGuard?.isBlocked()) return null;
+        const g = game || (typeof Game !== 'undefined' ? Game : null);
+        if (!g || !g.state) return null;
+        const ed = this.ENDINGS[endingId] || this.ENDINGS.republic;
+        const s = g.state;
+        s._overlordVaultPending = false;
+        s.campaignCompleted = true;
+        s.campaignEnding = ed.id;
+        s.overlordClearedCount = (Number(s.overlordClearedCount) || 0) + 1;
+        if (!s.unlockedEndings || typeof s.unlockedEndings !== 'object') s.unlockedEndings = {};
+        s.unlockedEndings[ed.id] = true;
+
+        if (ed.id === 'republic') {
+            s.caps = (Number(s.caps) || 0) + 500;
+            if (typeof g.addToInventory === 'function') g.addToInventory('nuka_quantum', 1);
+            if (window.CityReputation && typeof window.CityReputation.add === 'function') {
+                ['rusty_springs', 'new_arroyo', 'steel_citadel'].forEach(cid => window.CityReputation.add(s, cid, 25, 'Neue Republik'));
+            }
+        } else if (ed.id === 'citadel') {
+            if (typeof g.addToInventory === 'function') {
+                g.addToInventory('armor_mod_exo_pack', 1);
+                g.addToInventory('mod_cryo_coil', 1);
+                g.addToInventory('legendary_part', 1);
+            }
+        } else {
+            s.caps = (Number(s.caps) || 0) + 1000;
+            if (typeof g.addToInventory === 'function') {
+                g.addToInventory('legendary_part', 2);
+                g.addToInventory('stealth_boy', 1);
+            }
+        }
+
+        if (window.WastelandChronicle) {
+            window.WastelandChronicle.record(s, ed.icon, `Kampagnen-Finale: ${ed.title}`);
+        }
+        if (typeof g.updateQuestProgress === 'function') {
+            g.updateQuestProgress('overlord_clear', 'overlord', 1);
+        }
+        if (typeof g.saveGame === 'function') g.saveGame(true);
+        if (typeof UI !== 'undefined' && typeof UI.showOverlordEpilogue === 'function' && typeof document !== 'undefined' && document.body) {
+            UI.showOverlordEpilogue(ed);
+        } else if (typeof UI !== 'undefined' && UI.log) {
+            UI.log(`${ed.icon} ${ed.title} abgeschlossen!`, 'text-yellow-300 font-bold');
+        }
+        return ed;
+    }
+};
+
+
 

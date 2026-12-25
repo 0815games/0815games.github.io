@@ -240,9 +240,9 @@ window.VatsSystem = {
                 .some(k => wId.includes(k))
         );
         if (wId === 'fists') return { id: wId, archetype: 'fists', label: 'FÄUSTE', isRanged: false, baseArmorPierce: 0 };
-        if (['hunting_rifle', 'laser_rifle', 'unique_rusty_carbine', 'lever_rifle', 'gauss_rifle', 'sniper_rifle', 'pipe_sniper', 'pipe_rifle'].includes(wId)) {
-            const pierceMap = { gauss_rifle: 0.50, sniper_rifle: 0.25, laser_rifle: 0.15, pipe_sniper: 0.10, pipe_rifle: 0.08 };
-            return { id: wId, archetype: 'sniper', label: wId === 'gauss_rifle' ? 'GAUSS/AP' : 'PRÄZISION', isRanged: true, baseArmorPierce: pierceMap[wId] ?? 0.10 };
+        if (['hunting_rifle', 'laser_rifle', 'unique_rusty_carbine', 'lever_rifle', 'gauss_rifle', 'unique_overlord_gauss', 'sniper_rifle', 'pipe_sniper', 'pipe_rifle'].includes(wId)) {
+            const pierceMap = { unique_overlord_gauss: 0.55, gauss_rifle: 0.50, sniper_rifle: 0.25, laser_rifle: 0.15, pipe_sniper: 0.10, pipe_rifle: 0.08 };
+            return { id: wId, archetype: 'sniper', label: (wId === 'gauss_rifle' || wId === 'unique_overlord_gauss') ? 'GAUSS/AP' : 'PRÄZISION', isRanged: true, baseArmorPierce: pierceMap[wId] ?? 0.10 };
         }
         if (wId === 'unique_reaktor_plasma') {
             return { id: wId, archetype: 'laser', label: 'ENERGIE', isRanged: true, baseArmorPierce: 0.20 };

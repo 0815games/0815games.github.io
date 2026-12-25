@@ -990,7 +990,7 @@ class OverworldStageMethods {
                     const ringCol = tile.isBorderExit ? 0x22d3ee
                         : (ch === 'M' ? 0xef4444
                         : (ch === 'D' ? 0xf97316
-                        : (['C', 'N', 'W', 'U', 'V', 'O', 'R', 'T', 'B', 'K', 'A', 'L', 'I', 'J', 'Z', 'G', 'H', 'X', '!', 'v', 'E'].includes(ch) ? 0xfacc15
+                        : (['C', 'N', 'W', 'U', 'V', 'O', 'R', 'T', 'B', 'K', 'A', 'L', 'I', 'J', 'Z', 'G', 'Q', 'H', 'X', '!', 'v', 'E'].includes(ch) ? 0xfacc15
                         : (ch === '~' ? 0x38bdf8 : ((ch === '#' || ch === 'Y') ? 0x94a3b8 : 0x39ff14)))));
                     this.hoverRing.material.color.setHex(ringCol);
                 }
@@ -1412,7 +1412,7 @@ class OverworldStageMethods {
                     } else {
                         treePos.push({ x: wx, z: wz, y: tileY, tx: x, ty: y });
                     }
-                } else if (['V', 'C', 'O', 'Z', 'G', 'S', 'H', 'A', 'R', 'K', 'N', 'X', 'B', '!', 'P', 'v', 'E'].includes(ch)) {
+                } else if (['V', 'C', 'O', 'Z', 'G', 'Q', 'S', 'H', 'A', 'R', 'K', 'N', 'X', 'B', '!', 'P', 'v', 'E'].includes(ch)) {
                     poiList.push({ ch, x: wx, z: wz, y: tileY, tx: x, ty: y });
                 }
             }
@@ -3236,7 +3236,7 @@ class OverworldStageMethods {
                         treeRim.push({ x: wx, y, z: wz, tx: lx, ty: ly, biome: sec.biome || st.currentBiome || 'wasteland' });
                     } else if (approachedSide && (ch === '.' || ch === '"' || ch === ';') && r < 0.30) {
                         grassRim.push({ x: wx + (r - 0.15) * 1.4, y, z: wz + (pseudoRand(ly, lx) - 0.5) * 0.45, tx: lx, ty: ly });
-                    } else if (approachedSide && edgeDist <= 9 && ['T', 'D', 'V', 'C', 'S', 'H', 'A', 'K', 'R', 'O', 'Z', 'G'].includes(ch)) {
+                    } else if (approachedSide && edgeDist <= 9 && ['T', 'D', 'V', 'C', 'S', 'H', 'A', 'K', 'R', 'O', 'Z', 'G', 'Q'].includes(ch)) {
                         poiRim.push({ ch, x: wx, y, z: wz });
                     }
                 }
@@ -3719,7 +3719,7 @@ class OverworldStageMethods {
             g.add(mound, jawL, jawR, beamL, beamR, crossTimber, caveVoid, lantern);
             return g;
         }
-        if (ch === 'A') {
+        if (ch === 'A' || ch === 'Q') {
             // 3D-Militärbunker: Stahlbeton, Panzerschott, Sandsackwall, Funkmast & Schleusen-Statusleuchte
             const concreteMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.88, flatShading: true });
             const sandbagMat = new THREE.MeshStandardMaterial({ color: 0xa16207, roughness: 0.92, flatShading: true });

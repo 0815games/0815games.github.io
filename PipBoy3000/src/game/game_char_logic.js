@@ -364,11 +364,12 @@ window.DungeonBosses = {
         raider: { baseId: 'superMutant', name: 'Kriegsherr „Eisenfaust“', hpMult: 2.4, dmgMult: 1.45, xpMult: 3.0, lootMult: 3.0, dropMod: 'mod_heavy_barrel' },
         tower: { baseId: 'deathclaw', name: 'Alpha-Todeskralle des Turms', hpMult: 2.1, dmgMult: 1.3, xpMult: 3.0, lootMult: 3.0, dropMod: 'mod_receiver_hardened' }
     },
+    overlordConfig: { baseId: 'sentryBot', name: 'OVERLORD-WÄCHTER KRONOS', hpMult: 3.1, dmgMult: 1.55, xpMult: 4.0, lootMult: 4.0, dropMod: 'mod_overcharge_coil' },
     start: function() {
         if (window.CoopWalkActionGuard?.isBlocked()) return;
         if (typeof Game === 'undefined' || !Game.state) return;
         const dType = Game.state.dungeonType || 'market';
-        const cfg = this.configs[dType] || this.configs.market;
+        const cfg = (dType === 'overlord' && this.overlordConfig) ? this.overlordConfig : (this.configs[dType] || this.configs.market);
         const template = (Game.monsters && Game.monsters[cfg.baseId]) || (Game.monsters && Game.monsters.raider) || {
             name: 'Wächter', hp: 60, dmg: 10, xp: [30, 50], loot: 40, drops: []
         };

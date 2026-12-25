@@ -451,6 +451,7 @@ Object.assign(UI, {
             O: { icon: '🌴', name: 'Oase Neu-Arroyo', desc: 'Grüne Hydroponik-Siedlung mit Heilquelle, Botanik-Handel & Stadtplatz', farbe: '#22d3ee' },
             Z: { icon: '🏰', name: 'Stahl-Zitadelle', desc: 'Befestigte Bastion mit Waffenkammer, Taktik-Simulator & Mod-Werkbank', farbe: '#facc15' },
             G: { icon: '👻', name: 'Geisterstadt', desc: 'Verlassene Ruinen im radioaktiven Nebel', farbe: '#c084fc' },
+            Q: { icon: '☢️', name: 'Overlord-Bunker', desc: 'Vorkriegs-Zentralbunker (3 Ebenen · Kampagnen-Finale)', farbe: '#f59e0b' },
             S: { icon: '🛒', name: 'Supermarkt', desc: 'Dungeon (3 Ebenen) · Vorräte & Plünderer', farbe: '#38bdf8' },
             H: { icon: '🕳️', name: 'Verstrahlte Höhle', desc: 'Dungeon (3 Ebenen) · Mutierte Kreaturen', farbe: '#a855f7' },
             A: { icon: '☢️', name: 'Militärbunker', desc: 'Dungeon (3 Ebenen) · Vorkriegs-Technologie & Roboter', farbe: '#f87171' },
@@ -479,6 +480,9 @@ Object.assign(UI, {
 
         if (Game.state && Game.state.camp && Game.state.camp.sector) {
             addPoi(Game.state.camp.sector.x, Game.state.camp.sector.y, 'CAMP');
+        }
+        if (Game.state && (Game.state._vaultArchiveRead || window.StoryCampaign?.isOverlordUnlocked(Game.state)) && typeof WorldGen !== 'undefined' && WorldGen.locations && WorldGen.locations.overlord) {
+            addPoi(WorldGen.locations.overlord.x, WorldGen.locations.overlord.y, 'Q');
         }
 
         // Stufe 3: Exakte Punkte erst, sobald der POI im Sektor entdeckt wurde.
@@ -513,7 +517,8 @@ Object.assign(UI, {
                     if ((locs.city && locs.city.x === sx && locs.city.y === sy) ||
                         (locs.oasis && locs.oasis.x === sx && locs.oasis.y === sy) ||
                         (locs.citadel && locs.citadel.x === sx && locs.citadel.y === sy) ||
-                        (locs.ghostTown && locs.ghostTown.x === sx && locs.ghostTown.y === sy)) {
+                        (locs.ghostTown && locs.ghostTown.x === sx && locs.ghostTown.y === sy) ||
+                        (locs.overlord && locs.overlord.x === sx && locs.overlord.y === sy)) {
                         hasHiddenPoi = true;
                     }
                     if (!hasHiddenPoi && !(locs.vault && locs.vault.x === sx && locs.vault.y === sy) && wgSeed !== null) {
@@ -685,31 +690,10 @@ Object.assign(UI, {
                     : (istGewaehlt
                         ? 'border-2 border-yellow-400 bg-yellow-950/30 p-2.5 flex flex-col gap-1.5'
                         : 'border border-green-800 bg-[#021202] p-2.5 flex flex-col gap-1.5');
-                card.innerHTML = `
-                    <div class="flex items-start justify-between gap-2">
-                        <div class="flex items-center gap-2 min-w-0">
-                            <span class="text-xl shrink-0">${poi.icon}</span>
-                            <div class="min-w-0">
-                                <div class="font-bold text-base text-[#39ff14] leading-tight truncate flex items-center gap-1.5">
-                                    <span class="truncate">${poi.name}</span>
-                                    ${istAktivesZiel ? '<span class="text-[10px] px-1.5 py-0.5 border border-[#39ff14] text-[#39ff14] bg-black/70 shrink-0">🎯 ZIEL</span>' : ''}
-                                </div>
-                                <div class="text-xs text-green-500 leading-snug">${poi.desc}</div>
-                            </div>
-                        </div>
-                        <span class="text-xs font-mono text-yellow-400 shrink-0">[${poi.x}, ${poi.y}]</span>
-                    </div>
-                    <div class="flex items-center justify-between gap-2 text-xs text-green-400 border-t border-green-900/60 pt-1.5">
-                        <span>${amOrt ? 'HIER IM SEKTOR' : `${richtung} · ${felder} Felder`}</span>
-                        <div class="flex gap-1.5 shrink-0">
-                            <button type="button" data-poi-action="focus" class="action-button px-2.5 py-1 text-xs border-green-700 text-green-300" style="min-height: 1.75rem; margin: 0;">ZEIGEN</button>
-                            ${istAktivesZiel
+                card.innerHTML = `<div class="flex items-start justify-between gap-2"><div class="flex items-center gap-2 min-w-0"><span class="text-xl shrink-0">${poi.icon}</span><div class="min-w-0"><div class="font-bold text-base text-[#39ff14] leading-tight truncate flex items-center gap-1.5"><span class="truncate">${poi.name}</span>${istAktivesZiel ? '<span class="text-[10px] px-1.5 py-0.5 border border-[#39ff14] text-[#39ff14] bg-black/70 shrink-0">🎯 ZIEL</span>' : ''}</div><div class="text-xs text-green-500 leading-snug">${poi.desc}</div></div></div><span class="text-xs font-mono text-yellow-400 shrink-0">[${poi.x}, ${poi.y}]</span></div><div class="flex items-center justify-between gap-2 text-xs text-green-400 border-t border-green-900/60 pt-1.5"><span>${amOrt ? 'HIER IM SEKTOR' : `${richtung} · ${felder} Felder`}</span><div class="flex gap-1.5 shrink-0"><button type="button" data-poi-action="focus" class="action-button px-2.5 py-1 text-xs border-green-700 text-green-300" style="min-height: 1.75rem; margin: 0;">ZEIGEN</button>${istAktivesZiel
                                 ? '<button type="button" data-poi-action="clear" class="action-button px-2.5 py-1 text-xs border-red-600 text-red-400 font-bold" style="min-height: 1.75rem; margin: 0;">AUFHEBEN</button>'
                                 : '<button type="button" data-poi-action="nav" class="action-button px-2.5 py-1 text-xs border-[#39ff14] text-[#39ff14] font-bold" style="min-height: 1.75rem; margin: 0;">ALS ZIEL</button>'
-                            }
-                        </div>
-                    </div>
-                `;
+                            }</div></div>`;
                 card.querySelector('[data-poi-action="focus"]').onclick = () => this.focusWorldPoi(poi.x, poi.y);
                 const navBtn = card.querySelector('[data-poi-action="nav"]');
                 if (navBtn) navBtn.onclick = () => this.selectWorldPoi(poi.x, poi.y, poi.name, poi);
@@ -1088,8 +1072,7 @@ Object.assign(UI, {
         const pDrawY = (pGlobalY * s) + oy + (s/2);
         const drawnLabelBoxes = [];
         const placeLabelBox = (cx, cy, w, h, altY = null) => {
-            const overlaps = (bx, by) => drawnLabelBoxes.some(b =>
-                bx < b.x + b.w + 3 && bx + w + 3 > b.x && by < b.y + b.h + 2 && by + h + 2 > b.y
+            const overlaps = (bx, by) => drawnLabelBoxes.some(b =>bx < b.x + b.w + 3 && bx + w + 3 > b.x && by < b.y + b.h + 2 && by + h + 2 > b.y
             );
             const x = cx - w / 2;
             const y = cy - h / 2;

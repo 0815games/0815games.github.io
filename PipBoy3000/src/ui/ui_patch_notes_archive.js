@@ -2,6 +2,14 @@
 window.GameData = window.GameData || {};
 window.GameData.PATCH_ARCHIVE = [
   {
+    version: '15.66',
+    datum: '2026-11-24',
+    title: 'Monat 3 · Tag-/Nacht-Ökologie (Sporen, Lagerfeuer & Mutanten)',
+    punkte: [
+      'Biolumineszente Sporen (`biolum_spores`), Wildnis-Lagerfeuer (`wild_campfire`) & nachtaktive Jäger (`+1` Aggro).'
+    ]
+  },
+  {
     version: '15.65',
     datum: '2026-11-24',
     title: 'Monat 2 · Granaten-Wurfbogen, Flugbahnen & Gegner-Taktik',

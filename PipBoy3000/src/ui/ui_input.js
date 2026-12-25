@@ -90,17 +90,7 @@ Object.assign(UI, {
         };
         rowsEl.innerHTML = Object.keys(shortInfo).map(k => {
             const val = Number(draft[k] || 5);
-            return `<div class="flex items-center justify-between gap-2 border-b border-green-900/40 py-0.5">
-                <div class="flex items-baseline gap-1.5 min-w-0">
-                    <span class="text-[#39ff14] font-bold w-8">${k}</span>
-                    <span class="text-[10px] text-green-500 truncate">${shortInfo[k]}</span>
-                </div>
-                <div class="flex items-center gap-1.5 shrink-0">
-                    <button type="button" data-special-step="${k}:-1" class="w-6 h-5 border border-green-700 text-green-300 hover:bg-green-900/60 font-bold leading-none" ${val <= 1 ? 'disabled' : ''}>-</button>
-                    <span class="w-5 text-center text-yellow-300 font-bold">${val}</span>
-                    <button type="button" data-special-step="${k}:1" class="w-6 h-5 border border-green-700 text-green-300 hover:bg-green-900/60 font-bold leading-none" ${val >= 10 || rem <= 0 ? 'disabled' : ''}>+</button>
-                </div>
-            </div>`;
+            return `<div class="flex items-center justify-between gap-2 border-b border-green-900/40 py-0.5"><div class="flex items-baseline gap-1.5 min-w-0"><span class="text-[#39ff14] font-bold w-8">${k}</span><span class="text-[10px] text-green-500 truncate">${shortInfo[k]}</span></div><div class="flex items-center gap-1.5 shrink-0"><button type="button" data-special-step="${k}:-1" class="w-6 h-5 border border-green-700 text-green-300 hover:bg-green-900/60 font-bold leading-none" ${val <= 1 ? 'disabled' : ''}>-</button><span class="w-5 text-center text-yellow-300 font-bold">${val}</span><button type="button" data-special-step="${k}:1" class="w-6 h-5 border border-green-700 text-green-300 hover:bg-green-900/60 font-bold leading-none" ${val >= 10 || rem <= 0 ? 'disabled' : ''}>+</button></div></div>`;
         }).join('');
         rowsEl.querySelectorAll('[data-special-step]').forEach(btn => {
             btn.onclick = () => {
@@ -192,8 +182,7 @@ Object.assign(UI, {
                     
                     if(!isFree) {
                         UI.showInfoDialog("IDENTITÄT ABGELEHNT", `
-                            Der Name <span class="text-[#39ff14] font-bold">'${name}'</span> ist bereits vergeben.<br><br>
-                            <span class="text-xs text-red-400 uppercase tracking-widest">>> Ein lebender Bewohner nutzt diesen Namen bereits.</span>
+                            Der Name <span class="text-[#39ff14] font-bold">'${name}'</span> ist bereits vergeben.<br><br><span class="text-xs text-red-400 uppercase tracking-widest">>> Ein lebender Bewohner nutzt diesen Namen bereits.</span>
                         `);
                         // Reset
                         btn.textContent = originalText;
@@ -1142,21 +1131,7 @@ Object.assign(UI, {
         const overlay = document.createElement('div');
         overlay.id = 'ranged-combat-prompt';
         overlay.className = 'fixed inset-0 z-[120] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4';
-        overlay.innerHTML = `
-            <div class="w-full max-w-md border-2 border-[#39ff14] bg-[#041204] p-4 rounded shadow-[0_0_28px_rgba(57,255,20,0.3)] space-y-3 font-mono">
-                <div class="flex items-center justify-between border-b border-green-800 pb-2">
-                    <div class="text-yellow-300 font-bold text-base tracking-wider">🎯 ZIEL IN FEUERREICHWEITE</div>
-                    <span class="text-xs px-2 py-0.5 border border-cyan-500 text-cyan-200 bg-cyan-950/60">📏 ${dist} / ${range} FELDER</span>
-                </div>
-                <div class="text-sm text-green-200 leading-relaxed">
-                    <div class="font-bold text-red-300 text-base mb-1">⚠️ ${targetName} ${targetLvl}</div>
-                    <div>Mit <span class="text-[#39ff14] font-bold">${wName}</span>${ammoStr} besteht freie Sichtlinie auf ${dist} ${dist === 1 ? 'Feld' : 'Felder'} Distanz. Kampf jetzt aus der Distanz starten?</div>
-                </div>
-                <div class="flex flex-col sm:flex-row gap-2 pt-1">
-                    <button type="button" id="btn-ranged-prompt-start" class="action-button flex-1 py-2 border-2 border-[#39ff14] bg-green-950/70 text-[#39ff14] hover:bg-[#39ff14] hover:text-black font-bold text-sm">🎯 KAMPF STARTEN</button>
-                    <button type="button" id="btn-ranged-prompt-cancel" class="action-button flex-1 py-2 border border-green-700 text-green-300 hover:border-yellow-400 text-sm">🚶 NÄHER / WEITER</button>
-                </div>
-            </div>
+        overlay.innerHTML = `<div class="w-full max-w-md border-2 border-[#39ff14] bg-[#041204] p-4 rounded shadow-[0_0_28px_rgba(57,255,20,0.3)] space-y-3 font-mono"><div class="flex items-center justify-between border-b border-green-800 pb-2"><div class="text-yellow-300 font-bold text-base tracking-wider">🎯 ZIEL IN FEUERREICHWEITE</div><span class="text-xs px-2 py-0.5 border border-cyan-500 text-cyan-200 bg-cyan-950/60">📏 ${dist} / ${range} FELDER</span></div><div class="text-sm text-green-200 leading-relaxed"><div class="font-bold text-red-300 text-base mb-1">⚠️ ${targetName} ${targetLvl}</div><div>Mit <span class="text-[#39ff14] font-bold">${wName}</span>${ammoStr} besteht freie Sichtlinie auf ${dist} ${dist === 1 ? 'Feld' : 'Felder'} Distanz. Kampf jetzt aus der Distanz starten?</div></div><div class="flex flex-col sm:flex-row gap-2 pt-1"><button type="button" id="btn-ranged-prompt-start" class="action-button flex-1 py-2 border-2 border-[#39ff14] bg-green-950/70 text-[#39ff14] hover:bg-[#39ff14] hover:text-black font-bold text-sm">🎯 KAMPF STARTEN</button><button type="button" id="btn-ranged-prompt-cancel" class="action-button flex-1 py-2 border border-green-700 text-green-300 hover:border-yellow-400 text-sm">🚶 NÄHER / WEITER</button></div></div>
         `;
         document.body.appendChild(overlay);
 
@@ -1736,14 +1711,7 @@ Object.assign(UI, {
             root = document.createElement('div');
             root.id = 'touch-3d-controls';
             root.className = 'hidden no-joystick';
-            root.innerHTML = `
-                <div id="touch-3d-stick-pad" class="hidden" aria-label="Bewegungs-Stick">
-                    <div id="touch-3d-stick-knob"></div>
-                </div>
-                <div id="touch-3d-run-panel" class="hidden">
-                    <button type="button" id="btn-3d-run" class="touch-3d-action-btn">🏃 LAUFEN</button>
-                    <button type="button" id="btn-3d-autorun" class="touch-3d-action-btn">🔒 AUTO-LAUF</button>
-                </div>
+            root.innerHTML = `<div id="touch-3d-stick-pad" class="hidden" aria-label="Bewegungs-Stick"><div id="touch-3d-stick-knob"></div></div><div id="touch-3d-run-panel" class="hidden"><button type="button" id="btn-3d-run" class="touch-3d-action-btn">🏃 LAUFEN</button><button type="button" id="btn-3d-autorun" class="touch-3d-action-btn">🔒 AUTO-LAUF</button></div>
             `;
             stageEl.appendChild(root);
 

@@ -289,7 +289,7 @@ window.WeaponMods = {
         if ([
             'laser_pistol', 'laser_rifle', 'plasma_pistol', 'plasma_rifle',
             'alien_blaster', 'unique_reaktor_plasma',
-            'laser_scatter', 'cryo_pistol', 'plasma_caster', 'gatling_laser', 'gauss_rifle'
+            'laser_scatter', 'cryo_pistol', 'plasma_caster', 'gatling_laser', 'gauss_rifle', 'unique_overlord_gauss'
         ].includes(weaponId)) {
             return 'energy';
         }
@@ -2620,7 +2620,8 @@ window.WastelandChronicle = {
             ? ` · ${sum.season.trophyUnlocked ? `🏅 ${sum.season.trophyLabel}` : sum.season.label} (${sum.season.seasonKey})`
             : '';
         const hcPart = sum.hardcoreMode ? ' · 💀 HART' : '';
-        const summaryLine = `📜 ${name} (Lvl ${lvl}${hcPart}) — 👹 ${sum.bossesKilled} Bosse · 🗺️ ${sum.exploredCount}/100 Sek. · ☀️ ${sum.daysSurvived} Tage${seasonPart}`;
+        const endingPart = sum.campaignEndingLabel ? ` · ${sum.campaignEndingLabel}` : '';
+        const summaryLine = `📜 ${name} (Lvl ${lvl}${hcPart}) — 👹 ${sum.bossesKilled} Bosse · 🗺️ ${sum.exploredCount}/100 Sek. · ☀️ ${sum.daysSurvived} Tage${seasonPart}${endingPart}`;
         return {
             playerName: name,
             lvl,
@@ -2631,6 +2632,8 @@ window.WastelandChronicle = {
             kills: sum.kills,
             sealLabel: sum.seal ? sum.seal.label : '☢️ ÖDLAND',
             season: sum.season,
+            campaignEnding: sum.campaignEnding,
+            campaignEndingLabel: sum.campaignEndingLabel,
             summaryLine
         };
     },
@@ -2645,6 +2648,9 @@ window.WastelandChronicle = {
         const season = (typeof window !== 'undefined' && window.SeasonModifiers)
             ? window.SeasonModifiers.getSeasonSummary(s)
             : { active: false, seasonKey: '', modifierId: null, trophyLabel: '', trophyUnlocked: false };
+        const endMap = { republic: '🕊️ NEUE REPUBLIK', citadel: '⚙️ STAHL-DOKTRIN', chaos: '☢️ ENTFESSELTES ÖDLAND' };
+        const campaignEnding = (s && s.campaignEnding) ? String(s.campaignEnding) : '';
+        const campaignEndingLabel = campaignEnding ? (endMap[campaignEnding] || '👑 FINALE') : '';
         return {
             badges,
             badgesUnlocked: badges.filter(b => b.ok).length,
@@ -2654,6 +2660,9 @@ window.WastelandChronicle = {
             hardcoreBadge,
             daysSurvived,
             season,
+            campaignCompleted: Boolean(s && s.campaignCompleted),
+            campaignEnding,
+            campaignEndingLabel,
             kills: Number((s && s.kills) || 0),
             bossesKilled: Number(log.bossesKilled || 0),
             apexKilled: Number(log.apexKilled || 0),

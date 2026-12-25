@@ -99,14 +99,7 @@ Object.assign(UI, {
                 invBar = document.createElement('div');
                 invBar.id = 'inv-3d-preview-bar';
                 invBar.className = 'w-full mb-2 p-2 border border-green-700/80 bg-[#020c03] rounded flex items-center gap-3';
-                invBar.innerHTML = `
-                    <div id="inv-3d-preview-stage" class="w-28 h-24 shrink-0 border border-green-800/80 bg-black rounded overflow-hidden"></div>
-                    <div class="flex-1 min-w-0">
-                        <div class="text-[10px] font-mono text-cyan-400 tracking-widest uppercase">🔮 3D-RUCKSACK-SCANNER</div>
-                        <div id="inv-3d-preview-title" class="text-lg font-vt323 font-bold text-[#39ff14] truncate">GEGENSTAND WÄHLEN</div>
-                        <div id="inv-3d-preview-meta" class="text-xs font-mono text-green-400/85 truncate">Überfahre ein Item für Live-3D</div>
-                    </div>
-                `;
+                invBar.innerHTML = `<div id="inv-3d-preview-stage" class="w-28 h-24 shrink-0 border border-green-800/80 bg-black rounded overflow-hidden"></div><div class="flex-1 min-w-0"><div class="text-[10px] font-mono text-cyan-400 tracking-widest uppercase">🔮 3D-RUCKSACK-SCANNER</div><div id="inv-3d-preview-title" class="text-lg font-vt323 font-bold text-[#39ff14] truncate">GEGENSTAND WÄHLEN</div><div id="inv-3d-preview-meta" class="text-xs font-mono text-green-400/85 truncate">Überfahre ein Item für Live-3D</div></div>`;
                 list.parentElement.insertBefore(invBar, list);
             }
         } else if (invBar) {
@@ -127,14 +120,9 @@ Object.assign(UI, {
                 backpackId = bp.id || null;
             }
 
-            countDisplay.innerHTML = `
-                <span class="inline-flex items-center gap-1.5 flex-wrap">
-                    <span class="text-xs font-bold">${usedSlots} / ${maxSlots}</span>
-                    ${backpackName
+            countDisplay.innerHTML = `<span class="inline-flex items-center gap-1.5 flex-wrap"><span class="text-xs font-bold">${usedSlots} / ${maxSlots}</span>${backpackName
                         ? `<button type="button" id="btn-backpack-manager" onclick="UI.openBackpackManager()" class="inline-flex items-center gap-1 text-[11px] text-[#39ff14] font-bold tracking-wider border border-green-700/80 bg-green-950/35 hover:border-[#39ff14] px-1.5 py-0.5 rounded">${UI.itemSymbol(backpackId, 'back', 'klein')} ${backpackName} <span class="text-cyan-300">⚙</span></button>`
-                        : `<button type="button" id="btn-backpack-manager" onclick="UI.openBackpackManager()" class="text-[11px] text-yellow-300 border border-yellow-700/80 bg-yellow-950/30 hover:border-yellow-400 px-1.5 py-0.5 rounded font-bold">🎒 RUCKSACK BAUEN</button>`}
-                </span>
-            `;
+                        : `<button type="button" id="btn-backpack-manager" onclick="UI.openBackpackManager()" class="text-[11px] text-yellow-300 border border-yellow-700/80 bg-yellow-950/30 hover:border-yellow-400 px-1.5 py-0.5 rounded font-bold">🎒 RUCKSACK BAUEN</button>`}</span>`;
             countDisplay.className = usedSlots >= maxSlots ? "text-red-500 font-bold animate-pulse" : "text-[#39ff14] font-mono";
         }
 
@@ -210,10 +198,7 @@ Object.assign(UI, {
 
             btn.innerHTML = `
                 ${upgradeBadge}
-                ${newBadge}
-                <div class="flex items-center justify-center">${itemBild(itemDef, entry)}</div>
-                <div class="text-[11px] leading-tight truncate max-w-full px-1 font-bold text-green-300 ${extraClass}">${displayName}</div>
-                ${countBadge}
+                ${newBadge}<div class="flex items-center justify-center">${itemBild(itemDef, entry)}</div><div class="text-[11px] leading-tight truncate max-w-full px-1 font-bold text-green-300 ${extraClass}">${displayName}</div>${countBadge}
             `;
 
             if (isEquipped) {

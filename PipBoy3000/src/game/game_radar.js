@@ -162,7 +162,7 @@ Object.assign(Game, {
                             if (t === 'E' || t === 'O') {
                                 rctx.fillStyle = '#22d3ee';
                                 rctx.fillRect(x * sx - 1, y * sy - 1, 3, 3);
-                            } else if (t === 'C' || t === 'V' || t === 'Z' || t === 'S' || t === 'N') {
+                            } else if (t === 'C' || t === 'V' || t === 'Z' || t === 'S' || t === 'N' || t === 'Q') {
                                 rctx.fillStyle = '#eab308';
                                 rctx.fillRect(x * sx - 1, y * sy - 1, 3, 3);
                             } else if (t === 'W') {
@@ -224,7 +224,7 @@ Object.assign(Game, {
                     if (t === 'E' || t === 'O') {
                         ctx.fillStyle = '#22d3ee';
                         ctx.fillRect(rx + x * sx - 1, ry + y * sy - 1, 3, 3);
-                    } else if (t === 'C' || t === 'V' || t === 'Z' || t === 'S' || t === 'N') {
+                    } else if (t === 'C' || t === 'V' || t === 'Z' || t === 'S' || t === 'N' || t === 'Q') {
                         ctx.fillStyle = '#eab308';
                         ctx.fillRect(rx + x * sx - 1, ry + y * sy - 1, 3, 3);
                     } else if (t === 'W') {

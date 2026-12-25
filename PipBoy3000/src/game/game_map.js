@@ -301,6 +301,9 @@ const SectorCreatures = {
         } else if (zone.includes("Raider-Lager")) {
             pool = [monsters.raider, monsters.wildDog, monsters.superMutant];
             if (lvl >= 6) pool.push(monsters.gunner);
+        } else if (zone.includes("Overlord-Bunker")) {
+            pool = [monsters.protectron, monsters.sentryBot, monsters.superMutant, monsters.gunner];
+            if (lvl >= 7) pool.push(monsters.deathclaw);
         } else if (zone.includes("Geisterstadt")) {
             pool = [monsters.ghoul, monsters.centaur, monsters.superMutant, monsters.nightstalker, monsters.gulper, monsters.radScorpion];
             if (lvl >= 7) pool.push(monsters.deathclaw);
@@ -1258,6 +1261,14 @@ Object.assign(Game, {
             this.enterGhostCity();
             return;
         }
+        if(t==='Q') {
+            if (window.StoryCampaign && typeof window.StoryCampaign.onEnterOverlordTile === 'function') {
+                window.StoryCampaign.onEnterOverlordTile(this);
+            } else {
+                this.tryEnterDungeon('overlord');
+            }
+            return;
+        }
         if(t==='S'||t==='H'||t==='A'||t==='R'||t==='K') { this.tryEnterDungeon(t==='S'?'market':(t==='H'?'cave':(t==='A'?'military':(t==='R'?'raider':'tower')))); return; }
         if(t==='N') {
             if(typeof this.updateQuestProgress === 'function') this.updateQuestProgress('caravan', 'any', 1);
@@ -1569,6 +1580,7 @@ Object.assign(Game, {
             if (WorldGen.locations.city && WorldGen.locations.city.x === sx && WorldGen.locations.city.y === sy) zn = "Rusty Springs";
             else if (WorldGen.locations.oasis && WorldGen.locations.oasis.x === sx && WorldGen.locations.oasis.y === sy) zn = "Oase Neu-Arroyo";
             else if (WorldGen.locations.citadel && WorldGen.locations.citadel.x === sx && WorldGen.locations.citadel.y === sy) zn = "Stahl-Zitadelle";
+            else if (WorldGen.locations.overlord && WorldGen.locations.overlord.x === sx && WorldGen.locations.overlord.y === sy) zn = "Overlord-Bunker";
         }
         this.state.zone = `${zn} (${sx},${sy})`; 
         this.state.sectorDanger = (typeof WorldGen !== 'undefined' && typeof WorldGen.getSectorDanger === 'function')
@@ -1675,7 +1687,7 @@ Object.assign(Game, {
             this.state.currentMap=d.map;this.state.player.x=d.startX;this.state.player.y=d.startY;
             if(l<maxL){let hasStairs=false;for(let y=0;y<this.MAP_H;y++)for(let x=0;x<this.MAP_W;x++)if(this.state.currentMap[y][x]==='v')hasStairs=true;if(!hasStairs)for(let y=0;y<this.MAP_H;y++)for(let x=0;x<this.MAP_W;x++)if(this.state.currentMap[y][x]==='X')this.state.currentMap[y][x]='v';}
         }
-        const dungeonNames={market:'Supermarkt',cave:'Höhle',military:'Militärbunker',raider:'Raider-Lager',tower:'Funkturm'};
+        const dungeonNames={market:'Supermarkt',cave:'Höhle',military:'Militärbunker',raider:'Raider-Lager',tower:'Funkturm',overlord:'Overlord-Bunker'};
         const tierLabel=activeTier===3?' [STUFE III]':(activeTier===2?' [STUFE II]':'');
         const depthLabel=maxL>3?` (Ebene ${l}/${maxL})`:` (Ebene ${l})`;
         this.state.zone=`${dungeonNames[t]||'Dungeon'}${tierLabel}${depthLabel}`;
@@ -1689,7 +1701,7 @@ Object.assign(Game, {
     },
     descendDungeon: function(){ if (window.CoopWalkActionGuard?.isBlocked()) return;this.enterDungeon(this.state.dungeonType,this.state.dungeonLevel+1);if(typeof UI!=='undefined'){UI.shakeView();UI.log("Tiefer...","text-purple-400");}},
     openChest: function(x,y){ if (window.CoopWalkActionGuard?.isBlocked()) return;if(this.state)this.state._encounterTarget={x,y};if(typeof window.World3D!=='undefined'&&window.World3D.focusEncounter)window.World3D.focusEncounter(x,y);const targetBossLvl=this.state.dungeonMaxLevel||3;if(this.state.dungeonLevel>=targetBossLvl){if(!this.state.dungeonBossDefeated&&window.DungeonBosses&&typeof window.DungeonBosses.start==='function'){window.DungeonBosses.start();return;}if(typeof UI!=='undefined')UI.startMinigame('memory',()=>this.forceOpenChest(x,y));return;}this.forceOpenChest(x,y);},
-    forceOpenChest: function(x,y){ if (window.CoopWalkActionGuard?.isBlocked()) return;this.state.currentMap[y][x]='B';if(this.renderStaticMap)this.renderStaticMap();const m=this.state.dungeonLevel||1;const tier=this.state.dungeonTier||1;const maxL=this.state.dungeonMaxLevel||3;const isFinal=m>=maxL;const capsReward=100*m*(isFinal&&tier>=2?tier:1);this.state.caps+=capsReward;this.addToInventory('legendary_part',isFinal&&tier>=3?2:1);if(Math.random()<0.5)this.addToInventory('stimpack',1);if(isFinal){if(!this.state.statsLog)this.state.statsLog={};this.state.statsLog.dungeonsCleared=(Number(this.state.statsLog.dungeonsCleared)||0)+1;if(window.WastelandChronicle){const dN={market:'Supermarkt',cave:'Höhle',military:'Militärbunker',raider:'Raider-Lager',tower:'Funkturm'}[this.state.dungeonType]||'Dungeon';window.WastelandChronicle.record(this.state,'🏰',`Dungeon gecleared: ${dN}${tier>1?` (Stufe ${tier===3?'III':'II'})`:''}`);}}if(isFinal&&tier>=2){const endgameMods=['mod_suppressor','mod_cryo_coil','armor_mod_ceramic','armor_mod_exo_pack'].filter(id=>this.items&&this.items[id]);if(endgameMods.length){const pick=endgameMods[Math.floor(Math.random()*endgameMods.length)];this.addToInventory(pick,1);if(typeof UI!=='undefined'&&UI.log)UI.log(`🎁 STUFE-${tier===3?'III':'II'}-TRESOR: ${this.items[pick].name} erhalten!`,'text-amber-300 font-bold');}}if(typeof this.updateQuestProgress==='function'){this.updateQuestProgress('minigame','chest',1);this.updateQuestProgress('minigame_with_companion','chest',1);if(isFinal){this.updateQuestProgress('dungeon_clear','any',1);if(this.state.dungeonType)this.updateQuestProgress('dungeon_clear',this.state.dungeonType,1);}}if(window.CityReputation&&typeof window.CityReputation.onFactionOpProgress==='function')window.CityReputation.onFactionOpProgress('sabotage',1,this.state);if(typeof UI!=='undefined')UI.showDungeonVictory(capsReward,m,tier);if(this._leaveTimer)clearTimeout(this._leaveTimer);this._leaveTimer=setTimeout(()=>{if(this.state)this.leaveCity();},4000);},
+    forceOpenChest: function(x,y){ if (window.CoopWalkActionGuard?.isBlocked()) return;this.state.currentMap[y][x]='B';if(this.renderStaticMap)this.renderStaticMap();const m=this.state.dungeonLevel||1;const tier=this.state.dungeonTier||1;const maxL=this.state.dungeonMaxLevel||3;const isFinal=m>=maxL;const capsReward=100*m*(isFinal&&tier>=2?tier:1);this.state.caps+=capsReward;this.addToInventory('legendary_part',isFinal&&tier>=3?2:1);if(Math.random()<0.5)this.addToInventory('stimpack',1);if(isFinal){if(!this.state.statsLog)this.state.statsLog={};this.state.statsLog.dungeonsCleared=(Number(this.state.statsLog.dungeonsCleared)||0)+1;if(window.WastelandChronicle){const dN={market:'Supermarkt',cave:'Höhle',military:'Militärbunker',raider:'Raider-Lager',tower:'Funkturm',overlord:'Overlord-Bunker'}[this.state.dungeonType]||'Dungeon';window.WastelandChronicle.record(this.state,'🏰',`Dungeon gecleared: ${dN}${tier>1?` (Stufe ${tier===3?'III':'II'})`:''}`);}}if(isFinal&&tier>=2){const endgameMods=['mod_suppressor','mod_cryo_coil','armor_mod_ceramic','armor_mod_exo_pack'].filter(id=>this.items&&this.items[id]);if(endgameMods.length){const pick=endgameMods[Math.floor(Math.random()*endgameMods.length)];this.addToInventory(pick,1);if(typeof UI!=='undefined'&&UI.log)UI.log(`🎁 STUFE-${tier===3?'III':'II'}-TRESOR: ${this.items[pick].name} erhalten!`,'text-amber-300 font-bold');}}if(typeof this.updateQuestProgress==='function'){this.updateQuestProgress('minigame','chest',1);this.updateQuestProgress('minigame_with_companion','chest',1);if(isFinal){this.updateQuestProgress('dungeon_clear','any',1);if(this.state.dungeonType)this.updateQuestProgress('dungeon_clear',this.state.dungeonType,1);}}if(window.CityReputation&&typeof window.CityReputation.onFactionOpProgress==='function')window.CityReputation.onFactionOpProgress('sabotage',1,this.state);if(isFinal&&this.state.dungeonType==='overlord'&&window.StoryCampaign&&typeof window.StoryCampaign.onOverlordVaultOpened==='function'){window.StoryCampaign.onOverlordVaultOpened(this,capsReward);return;}if(typeof UI!=='undefined')UI.showDungeonVictory(capsReward,m,tier);if(this._leaveTimer)clearTimeout(this._leaveTimer);this._leaveTimer=setTimeout(()=>{if(this.state)this.leaveCity();},4000);},
     leaveCity: function(){ if (window.CoopWalkActionGuard?.isBlocked()) return;if(!this.state)return;if(window.TownHub && window.TownHub.isActive(this.state)){window.TownHub.leaveHub(this);return;}const warImDungeon = (this.state.dungeonLevel || 0) > 0;this.state.view='map';this.state.dungeonLevel=0;this.state.dungeonTier=1;this.state.dungeonMaxLevel=3;if(warImDungeon && this.state.sectorExploredCache){this.state.explored=this.state.sectorExploredCache;delete this.state.sectorExploredCache;if(window.ExploredCodec)window.ExploredCodec.rev++;}if(this.state.savedPosition){this.state.player.x=this.state.savedPosition.x;this.state.player.y=this.state.savedPosition.y;this.state.savedPosition=null;}if(warImDungeon && this.state.sector && this.worldData && this.worldData[`${this.state.sector.x},${this.state.sector.y}`] && this.loadSector){if(!Array.isArray(this.state.visitedSectors))this.state.visitedSectors=[];this.loadSector(this.state.sector.x,this.state.sector.y);}if(typeof UI!=='undefined' && typeof UI.switchView==='function')Promise.resolve(UI.switchView('map')).then(()=>{if(this.renderStaticMap)this.renderStaticMap();}).catch(()=>{});},
     
     enterCity: function(cityId = 'rusty_springs') { if (window.CoopWalkActionGuard?.isBlocked()) return;
@@ -1712,7 +1724,10 @@ Object.assign(Game, {
             if (!this.state.discoveredPOIs[sk].includes(cfg.poi)) this.state.discoveredPOIs[sk].push(cfg.poi);
         }
         const visitTarget = cid === 'rusty_springs' ? 'city' : cid;
-        if(typeof this.updateQuestProgress === 'function') this.updateQuestProgress('visit', visitTarget, 1);
+        if(typeof this.updateQuestProgress === 'function') {
+            this.updateQuestProgress('visit', visitTarget, 1);
+            this.updateQuestProgress('city_visited', cid, 1);
+        }
         if (!this.state._firstCityRep || typeof this.state._firstCityRep !== 'object') this.state._firstCityRep = {};
         if (!this.state._firstCityRep[cid]) {
             this.state._firstCityRep[cid] = true;

@@ -32,11 +32,11 @@ function setup(lvl = 1, options = null) {
   };
 }
 
-test('Alle 51 Waffen besitzen einen spezifischen V.A.T.S.-Archetyp (kein generischer Fallback)', () => {
+test('Alle 52 Waffen besitzen einen spezifischen V.A.T.S.-Archetyp (kein generischer Fallback)', () => {
   const { game, vats, close } = setup(1);
   try {
     const weapons = Object.entries(game.items).filter(([, def]) => def && def.type === 'weapon');
-    assert.equal(weapons.length, 51);
+    assert.equal(weapons.length, 52);
     const fallbacks = [];
     for (const [id, def] of weapons) {
       const cls = vats.getWeaponClass({ id, ...def });
@@ -50,6 +50,10 @@ test('Alle 51 Waffen besitzen einen spezifischen V.A.T.S.-Archetyp (kein generis
     const sniperCls = vats.getWeaponClass({ id: 'sniper_rifle', ...game.items.sniper_rifle });
     assert.equal(sniperCls.archetype, 'sniper');
     assert.ok(sniperCls.baseArmorPierce >= 0.25);
+
+    const overlordGaussCls = vats.getWeaponClass({ id: 'unique_overlord_gauss', ...game.items.unique_overlord_gauss });
+    assert.equal(overlordGaussCls.archetype, 'sniper');
+    assert.ok(overlordGaussCls.baseArmorPierce >= 0.50);
 
     const citadelCls = vats.getWeaponClass({ id: 'unique_citadel_fist', ...game.items.unique_citadel_fist });
     assert.equal(citadelCls.archetype, 'heavy_melee');
