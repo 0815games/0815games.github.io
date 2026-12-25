@@ -985,39 +985,7 @@
             }
             overlay.onclick = e => { if (e.target === overlay) this.schliesseBugModal(); };
 
-            overlay.innerHTML = `
-                <div class="bug-modal-card rounded">
-                    <h2 class="text-2xl text-red-500 font-bold mb-1 font-vt323 tracking-widest">${title}</h2>
-                    <div class="text-red-300 text-xs font-mono mb-2 border-b border-red-900 pb-1.5">${subText}</div>
-                    <div class="bug-modal-grid">
-                        <div class="bug-modal-main flex flex-col">
-                            <label for="bug-desc" class="block text-green-500 text-xs mb-1 uppercase tracking-wider">Was stimmt nicht? (1. Zeile = Titel, ganzer Text wird gespeichert)</label>
-                            <textarea id="bug-desc" class="w-full bg-black border border-green-700 text-green-400 p-2 font-mono text-sm h-20 focus:border-green-400 outline-none mb-2" placeholder="Kurz beschreiben, was gerade passiert ist..."></textarea>
-                            <label id="bug-consent-label" class="bug-consent-label">
-                                <input type="checkbox" id="bug-consent-check">
-                                <span>Upload ans 0815-Bug-Board (Notion) bestätigen — Screenshot &amp; Technik-Logs werden gesendet (ohne E-Mail/Passwort).</span>
-                            </label>
-                            <div id="bug-submit-status" class="text-xs font-mono text-yellow-400 min-h-[1.1rem] mb-2"></div>
-                            <div class="flex gap-2">
-                                <button id="btn-bug-send" type="button" class="action-button flex-1 border-red-500 text-red-400 py-2 font-bold">AN BUG-BOARD SENDEN</button>
-                                <button id="btn-bug-close" type="button" class="action-button px-4 border-green-800 text-green-600">ABBRECHEN</button>
-                            </div>
-                        </div>
-                        <div class="bug-modal-side">
-                            <div id="bug-screenshot-preview" class="bug-preview-box">
-                                <div class="flex justify-between items-center text-xs text-green-500 font-mono mb-1">
-                                    <span>LIVE-SCREENSHOT</span>
-                                    <span id="bug-screenshot-state" class="text-yellow-400">Wird erstellt…</span>
-                                </div>
-                                <img id="bug-screenshot-img" class="bug-preview-img hidden" alt="Live-Screenshot-Vorschau">
-                                <label class="flex items-center gap-2 text-xs text-green-400 font-mono mt-1.5 cursor-pointer">
-                                    <input type="checkbox" id="bug-include-screenshot" checked>
-                                    <span>Screenshot + Diagnose (v${escapeHtml(diagnostics.version)}, ${escapeHtml(diagnostics.view)}, Logzeilen) anhängen</span>
-                                </label>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+            overlay.innerHTML = `<div class="bug-modal-card rounded"><h2 class="text-2xl text-red-500 font-bold mb-1 font-vt323 tracking-widest">${title}</h2><div class="text-red-300 text-xs font-mono mb-2 border-b border-red-900 pb-1.5">${subText}</div><div class="bug-modal-grid"><div class="bug-modal-main flex flex-col"><label for="bug-desc" class="block text-green-500 text-xs mb-1 uppercase tracking-wider">Was stimmt nicht? (1. Zeile = Titel, ganzer Text wird gespeichert)</label><textarea id="bug-desc" class="w-full bg-black border border-green-700 text-green-400 p-2 font-mono text-sm h-20 focus:border-green-400 outline-none mb-2" placeholder="Kurz beschreiben, was gerade passiert ist..."></textarea><label id="bug-consent-label" class="bug-consent-label"><input type="checkbox" id="bug-consent-check"><span>Upload ans 0815-Bug-Board (Notion) bestätigen — Screenshot &amp; Technik-Logs werden gesendet (ohne E-Mail/Passwort).</span></label><div id="bug-submit-status" class="text-xs font-mono text-yellow-400 min-h-[1.1rem] mb-2"></div><div class="flex gap-2"><button id="btn-bug-send" type="button" class="action-button flex-1 border-red-500 text-red-400 py-2 font-bold">AN BUG-BOARD SENDEN</button><button id="btn-bug-close" type="button" class="action-button px-4 border-green-800 text-green-600">ABBRECHEN</button></div></div><div class="bug-modal-side"><div id="bug-screenshot-preview" class="bug-preview-box"><div class="flex justify-between items-center text-xs text-green-500 font-mono mb-1"><span>LIVE-SCREENSHOT</span><span id="bug-screenshot-state" class="text-yellow-400">Wird erstellt…</span></div><img id="bug-screenshot-img" class="bug-preview-img hidden" alt="Live-Screenshot-Vorschau"><label class="flex items-center gap-2 text-xs text-green-400 font-mono mt-1.5 cursor-pointer"><input type="checkbox" id="bug-include-screenshot" checked><span>Screenshot + Diagnose (v${escapeHtml(diagnostics.version)}, ${escapeHtml(diagnostics.view)}, Logzeilen) anhängen</span></label></div></div></div></div>
             `;
 
             mountTarget.appendChild(overlay);

@@ -3,6 +3,8 @@
 const BIOME_FLOOR_RGB = {
     wasteland: [34, 29, 24],
     desert: [88, 69, 36],
+    glassed_crater: [74, 48, 28],
+    flooded_valley: [34, 52, 56],
     forest: [24, 56, 24],
     jungle: [15, 62, 36],
     swamp: [31, 46, 25],
@@ -394,6 +396,60 @@ function _drawTerrainEventSprite(ctx, ev, ts, time, liftPx = 0) {
             ctx.lineWidth = 1;
             ctx.strokeRect(cx - 5, cy - 5, 10, 13);
         }
+    } else if (ev.type === 'biolum_spores') {
+        const isNight = Boolean(typeof window !== 'undefined' && window.TerrainSystem && typeof window.TerrainSystem.isNightActive === 'function' && window.TerrainSystem.isNightActive(typeof Game !== 'undefined' ? Game.state : null));
+        const flashRad = (typeof window !== 'undefined' && window.TerrainSystem && typeof window.TerrainSystem.getFlashlightScanRadius === 'function')
+            ? window.TerrainSystem.getFlashlightScanRadius(typeof Game !== 'undefined' ? Game.state : null)
+            : 4;
+        const pPos = (typeof Game !== 'undefined' && Game.state && Game.state.player) ? Game.state.player : null;
+        const inFlash = pPos ? Math.hypot(ev.x - pPos.x, ev.y - pPos.y) <= flashRad : false;
+        const glowAlpha = ev.triggered ? 0.25 : ((isNight || inFlash) ? (0.65 + Math.abs(Math.sin((time || 0) / 210 + ev.x)) * 0.35) : 0.42);
+        ctx.fillStyle = ev.triggered ? '#334155' : `rgba(34, 211, 238, ${glowAlpha.toFixed(2)})`;
+        ctx.beginPath(); ctx.arc(cx - 4, cy + 2, 4, Math.PI, 0); ctx.fill();
+        ctx.beginPath(); ctx.arc(cx + 4, cy + 3, 3.2, Math.PI, 0); ctx.fill();
+        if (!ev.triggered) {
+            ctx.fillStyle = `rgba(57, 255, 20, ${glowAlpha.toFixed(2)})`;
+            ctx.beginPath(); ctx.arc(cx, cy - 2, 4.5, Math.PI, 0); ctx.fill();
+        }
+    } else if (ev.type === 'wild_campfire') {
+        ctx.fillStyle = '#57534e';
+        for (let a = 0; a < 6; a++) {
+            const ang = (a / 6) * Math.PI * 2;
+            ctx.fillRect(cx + Math.cos(ang) * 6 - 1.5, cy + Math.sin(ang) * 4 - 1.5, 3, 3);
+        }
+        if (!ev.triggered) {
+            const flk = 0.72 + Math.sin((time || 0) / 110 + ev.x) * 0.22;
+            ctx.fillStyle = `rgba(249, 115, 22, ${flk.toFixed(2)})`;
+            ctx.beginPath();
+            ctx.moveTo(cx, cy - 8);
+            ctx.lineTo(cx + 4, cy + 2);
+            ctx.lineTo(cx - 4, cy + 2);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = '#fde047';
+            ctx.fillRect(cx - 1.5, cy - 3, 3, 4);
+        }
+    } else if (ev.type === 'power_generator' || ev.type === 'energy_cache' || ev.type === 'sluice_valve' || ev.type === 'sluice_depot' || ev.type === 'signal_relay' || ev.type === 'signal_cache') {
+        if (ev.hidden && !ev.triggered) { ctx.restore(); return; }
+        const pal = {
+            power_generator: ['#facc15', '#334155'],
+            energy_cache: ['#38bdf8', '#1e293b'],
+            sluice_valve: ['#22d3ee', '#7c2d12'],
+            sluice_depot: ['#34d399', '#334155'],
+            signal_relay: ['#a855f7', '#475569'],
+            signal_cache: ['#fde047', '#3f3f46']
+        }[ev.type];
+        ctx.fillStyle = ev.triggered ? '#334155' : pal[1];
+        ctx.fillRect(cx - 7, cy - 5, 14, 11);
+        ctx.strokeStyle = ev.triggered ? '#64748b' : pal[0];
+        ctx.lineWidth = 1.4;
+        ctx.strokeRect(cx - 7, cy - 5, 14, 11);
+        if (!ev.triggered) {
+            const p = 0.5 + Math.abs(Math.sin((time || 0) / 240 + ev.x)) * 0.5;
+            ctx.fillStyle = pal[0];
+            ctx.globalAlpha = p;
+            ctx.beginPath(); ctx.arc(cx, cy, 3, 0, Math.PI * 2); ctx.fill();
+        }
     }
     ctx.restore();
 }
@@ -531,7 +587,7 @@ let _mapZoomCache = null;
 const _playerVisual = {
     mapRef: null, sx: null, sy: null, dl: null,
     fromX: 0, fromY: 0, targetX: 0, targetY: 0,
-    renderX: 0, renderY: 0, startMs: 0, animMs: 195
+    renderX: 0, renderY: 0, startMs: 0, animMs: 195, chainedUntil: 0
 };
 
 const _partnerVisual = {
@@ -556,6 +612,11 @@ const _lightPolyCache = {
 function _easeOutCubic(t) {
     const inv = 1 - Math.max(0, Math.min(1, t));
     return 1 - inv * inv * inv;
+}
+
+function _easeOutQuart(t) {
+    const inv = 1 - Math.max(0, Math.min(1, t));
+    return 1 - inv * inv * inv * inv;
 }
 
 function _animationsEnabled() {
@@ -638,11 +699,13 @@ function _syncPlayerVisual(game, nowMs) {
     if (_playerVisual.targetX !== tx || _playerVisual.targetY !== ty) {
         const dist = Math.hypot(tx - _playerVisual.renderX, ty - _playerVisual.renderY);
         if (_animationsEnabled() && dist > 0.05 && dist <= 2.6) {
+            const wasMidStep = nowMs - _playerVisual.startMs < _playerVisual.animMs;
             _playerVisual.fromX = _playerVisual.renderX;
             _playerVisual.fromY = _playerVisual.renderY;
             _playerVisual.targetX = tx;
             _playerVisual.targetY = ty;
             _playerVisual.startMs = nowMs;
+            _playerVisual.chainedUntil = wasMidStep ? (nowMs + 240) : 0;
             if (typeof window !== 'undefined') window.__pipMapAnimUntil = nowMs + _playerVisual.animMs + 25;
             if (mapRef && mapRef[ty] && _DUST_TILES.has(mapRef[ty][tx]) && typeof game.spawnParticle === 'function') {
                 game.spawnParticle(tx, ty, 'dust', 2);
@@ -655,6 +718,7 @@ function _syncPlayerVisual(game, nowMs) {
             _playerVisual.renderX = tx;
             _playerVisual.renderY = ty;
             _playerVisual.startMs = nowMs;
+            _playerVisual.chainedUntil = 0;
         }
     }
 
@@ -663,7 +727,8 @@ function _syncPlayerVisual(game, nowMs) {
         _playerVisual.renderX = _playerVisual.targetX;
         _playerVisual.renderY = _playerVisual.targetY;
     } else {
-        const t = _easeOutCubic(elapsed / _playerVisual.animMs);
+        const u = elapsed / _playerVisual.animMs;
+        const t = nowMs <= (_playerVisual.chainedUntil || 0) ? _easeOutCubic(u) : _easeOutQuart(u);
         _playerVisual.renderX = _playerVisual.fromX + (_playerVisual.targetX - _playerVisual.fromX) * t;
         _playerVisual.renderY = _playerVisual.fromY + (_playerVisual.targetY - _playerVisual.fromY) * t;
         if (typeof window !== 'undefined') window.__pipMapAnimUntil = Math.max(window.__pipMapAnimUntil || 0, nowMs + 25);
@@ -2692,6 +2757,22 @@ Object.assign(Game, {
             });
         }
 
+        if (Array.isArray(this.state.townNpcs) && this.state.townNpcs.length > 0 && window.TownHub && window.TownHub.isActive(this.state)) {
+            for (const npc of this.state.townNpcs) {
+                if (!npc || npc.x < startX || npc.x >= endX || npc.y < startY || npc.y >= endY) continue;
+                yDrawables.push({
+                    sortY: npc.y + 0.49,
+                    fn: () => {
+                        this.drawWanderer(ctx, npc.x, npc.y, time);
+                        if (npc.role === 'guard') {
+                            ctx.fillStyle = '#38bdf8';
+                            ctx.fillRect(npc.x * this.TILE + this.TILE / 2 - 2, npc.y * this.TILE + 2, 4, 4);
+                        }
+                    }
+                });
+            }
+        }
+
         const campImSektor = this.state.camp && this.state.camp.sector &&
             this.state.camp.sector.x === this.state.sector.x &&
             this.state.camp.sector.y === this.state.sector.y;
@@ -2965,10 +3046,13 @@ Object.assign(Game, {
             const wideR = Math.round((flSpecBeam.twoDRangePx || 310) * 0.72) * zoom;
             const beamR = (flSpecBeam.twoDRangePx || 310) * zoom;
             const beamSpread = flSpecBeam.twoDSpread || (Math.PI / 3);
+            const uvOn2d = Boolean(typeof window !== 'undefined' && window.FlashlightSystem && window.FlashlightSystem.isUvActive && window.FlashlightSystem.isUvActive(this.state));
+            const wideRgb = uvOn2d ? '192, 132, 252' : '210, 255, 200';
+            const beamRgb = uvOn2d ? '216, 180, 254' : '255, 255, 200';
             
             const wideGrad = ctx.createRadialGradient(0, 0, 12 * zoom, 0, 0, wideR);
-            wideGrad.addColorStop(0, `rgba(210, 255, 200, ${darkness * (usedCutoutMask ? 0.14 : 0.25)})`);
-            wideGrad.addColorStop(1, 'rgba(210, 255, 200, 0)');
+            wideGrad.addColorStop(0, `rgba(${wideRgb}, ${darkness * (usedCutoutMask ? 0.14 : 0.25)})`);
+            wideGrad.addColorStop(1, `rgba(${wideRgb}, 0)`);
             ctx.fillStyle = wideGrad;
             ctx.beginPath();
             ctx.moveTo(0, 0);
@@ -2976,8 +3060,8 @@ Object.assign(Game, {
             ctx.fill();
 
             const beamGrad = ctx.createRadialGradient(0, 0, 10 * zoom, 0, 0, beamR);
-            beamGrad.addColorStop(0, `rgba(255, 255, 200, ${darkness * (usedCutoutMask ? 0.26 : 0.62)})`);
-            beamGrad.addColorStop(1, 'rgba(255, 255, 200, 0)');
+            beamGrad.addColorStop(0, `rgba(${beamRgb}, ${darkness * (usedCutoutMask ? 0.26 : 0.62)})`);
+            beamGrad.addColorStop(1, `rgba(${beamRgb}, 0)`);
             
             ctx.fillStyle = beamGrad;
             ctx.beginPath();
@@ -3037,14 +3121,15 @@ Object.assign(Game, {
                 const evs = window.TerrainSystem.getSectorEvents(this.state);
                 for (let i = 0; i < evs.length; i++) {
                     const ev = evs[i];
-                    if (!ev || ev.type !== 'radio_tower') continue;
+                    if (!ev || (ev.type !== 'radio_tower' && ev.type !== 'biolum_spores' && ev.type !== 'wild_campfire')) continue;
+                    if (ev.triggered && ev.type !== 'radio_tower') continue;
                     const ltx = ((ev.x * this.TILE + this.TILE / 2) - Math.floor(this.camera.x)) * zoom;
                     const lty = ((ev.y * this.TILE + this.TILE / 2) - Math.floor(this.camera.y)) * zoom;
                     if (ltx > -120 && ltx < viewW + 120 && lty > -120 && lty < viewH + 120) {
-                        const rRad = (62 + Math.sin(time / 200) * 8) * zoom;
+                        const rRad = (ev.type === 'wild_campfire' ? (76 + Math.sin(time / 130) * 6) : (62 + Math.sin(time / 200) * 8)) * zoom;
                         const rg = ctx.createRadialGradient(ltx, lty, 3 * zoom, ltx, lty, rRad);
-                        const col = ev.triggered ? '57, 255, 20' : '34, 211, 238';
-                        rg.addColorStop(0, `rgba(${col}, ${(darkness * 0.34).toFixed(3)})`);
+                        const col = ev.type === 'wild_campfire' ? '251, 146, 60' : (ev.type === 'biolum_spores' ? '34, 211, 238' : (ev.triggered ? '57, 255, 20' : '34, 211, 238'));
+                        rg.addColorStop(0, `rgba(${col}, ${(darkness * (ev.type === 'wild_campfire' ? 0.44 : 0.34)).toFixed(3)})`);
                         rg.addColorStop(1, `rgba(${col}, 0)`);
                         ctx.fillStyle = rg;
                         ctx.beginPath(); ctx.arc(ltx, lty, rRad, 0, Math.PI * 2); ctx.fill();
@@ -3088,6 +3173,42 @@ Object.assign(Game, {
             const navPx = ((visualPos.x * this.TILE + this.TILE / 2) - Math.floor(this.camera.x)) * zoom;
             const navPy = ((visualPos.y * this.TILE + this.TILE / 2) - Math.floor(this.camera.y)) * zoom;
             Navigation.zeichneSpielerPfeil(ctx, navPx, navPy);
+        }
+
+        if (typeof window !== 'undefined' && window.FlashlightSystem && window.FlashlightSystem.isUvActive && window.FlashlightSystem.isUvActive(this.state)) {
+            const scan = window.FlashlightSystem.scanHiddenNear(this.state);
+            const pulse = 0.55 + Math.abs(Math.sin((time || 0) / 260)) * 0.45;
+            const drawUvMark = (gx, gy, col, label) => {
+                const sx = ((gx * this.TILE + this.TILE / 2) - Math.floor(this.camera.x)) * zoom;
+                const sy = ((gy * this.TILE + this.TILE / 2) - Math.floor(this.camera.y)) * zoom;
+                ctx.save();
+                ctx.strokeStyle = col;
+                ctx.lineWidth = Math.max(1.5, 2 * zoom);
+                ctx.beginPath();
+                ctx.arc(sx, sy, (10 + pulse * 4) * zoom, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.fillStyle = col;
+                ctx.font = `bold ${Math.round(11 * zoom)}px VT323, monospace`;
+                ctx.textAlign = 'center';
+                ctx.fillText(label, sx, sy - 12 * zoom);
+                ctx.restore();
+            };
+            scan.hiddenItems.forEach(h => drawUvMark(h.x, h.y, `rgba(192,132,252,${pulse.toFixed(2)})`, '✨'));
+            scan.caches.forEach(c => drawUvMark(c.x, c.y, `rgba(250,204,21,${pulse.toFixed(2)})`, '⛏️'));
+            scan.traps.forEach(t => drawUvMark(t.x, t.y, `rgba(248,113,113,${pulse.toFixed(2)})`, '☢️'));
+            (scan.puzzles || []).forEach(p => drawUvMark(p.x, p.y, `rgba(56,189,248,${pulse.toFixed(2)})`, p.type.includes('sluice') ? '🔧' : (p.type.includes('signal') ? '📡' : '⚡')));
+        }
+
+        if (typeof window !== 'undefined' && window.PipAudio && typeof window.PipAudio.tickAmbience === 'function') {
+            const wStat = (window.WorldWeather && typeof window.WorldWeather.getStatus === 'function') ? window.WorldWeather.getStatus(this.state) : null;
+            window.PipAudio.tickAmbience({
+                radIntensity: Math.min(1, (Number(this.state.rads) || 0) / 100),
+                weatherKind: wStat ? wStat.kind : 'clear',
+                isNight: Boolean(wStat && wStat.isNight),
+                inCityHub: Boolean(window.TownHub && window.TownHub.isActive(this.state)),
+                isDungeon: (this.state.dungeonLevel || 0) > 0,
+                nowMs: time
+            });
         }
 
         // Koop-Partner auch nachts als Peilpunkt auf der gemeinsamen Karte sichtbar halten
@@ -3412,7 +3533,7 @@ Object.assign(Game, {
         let archetype = 'beast';
         const cid = creature && creature.id ? String(creature.id) : '';
         if (cid === 'protectron' || cid === 'sentryBot') archetype = 'bot';
-        else if (cid === 'raider' || cid === 'gunner' || cid === 'ghoul' || cid === 'superMutant' || cid === 'centaur') archetype = 'humanoid';
+        else if (cid === 'raider' || cid === 'gunner' || cid === 'ghoul' || cid === 'superMutant' || cid === 'rustMutant' || cid === 'centaur') archetype = 'humanoid';
         else if (cid === 'radRoach' || cid === 'radScorpion' || cid === 'mirelurk' || cid === 'bloatfly' || cid === 'cazador') archetype = 'crawler';
         else if (cid) archetype = 'beast';
         else if (dt === 'tower' || dt === 'military') archetype = seed > 0.28 ? 'bot' : 'humanoid';
@@ -3489,8 +3610,8 @@ Object.assign(Game, {
             ctx.beginPath(); ctx.moveTo(-4, -7); ctx.lineTo(-6, -11); ctx.moveTo(4, -7); ctx.lineTo(6, -11); ctx.stroke();
         } else if (archetype === 'humanoid') {
             // Raider / Mutant / Ghul Silhouette mit Schulterplatten
-            const bodyCol = cid === 'ghoul' ? '#4d7c0f' : (cid === 'superMutant' ? '#3f6212' : (cid === 'gunner' ? '#1e3a8a' : '#7f1d1d'));
-            const rimCol = (cid === 'ghoul' || cid === 'superMutant') ? '#a3e635' : '#f87171';
+            const bodyCol = cid === 'ghoul' ? '#4d7c0f' : (cid === 'superMutant' ? '#3f6212' : (cid === 'rustMutant' ? '#9a3412' : (cid === 'gunner' ? '#1e3a8a' : '#7f1d1d')));
+            const rimCol = (cid === 'ghoul' || cid === 'superMutant') ? '#a3e635' : (cid === 'rustMutant' ? '#fb923c' : '#f87171');
             ctx.fillStyle = bodyCol;
             ctx.strokeStyle = rimCol;
             ctx.lineWidth = 1.3;
@@ -3710,6 +3831,14 @@ Object.assign(Game, {
                 ctx.fillStyle="#041d1d"; _roundRectPath(ctx, cx-12, cy-8, 24, 16, 2); ctx.fill();
                 ctx.strokeStyle="#22d3ee"; ctx.lineWidth=1.8; ctx.stroke();
                 dI("EXIT","#67e8f9",11);
+                ctx.restore();
+                break;
+            case 'Q':
+                ctx.save();
+                ctx.fillStyle='#2a0a0a'; _roundRectPath(ctx,cx-11,cy-10,22,20,3); ctx.fill();
+                ctx.strokeStyle='#f59e0b'; ctx.lineWidth=2; ctx.stroke();
+                ctx.fillStyle='#f59e0b'; ctx.fillRect(cx-8,cy-8,16,3);
+                dI("OB","#fde047",12);
                 ctx.restore();
                 break;
             case 'P':

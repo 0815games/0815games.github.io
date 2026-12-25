@@ -86,6 +86,32 @@ export function advanceSquadChallenge(challenge, eventKind, amount = 1) {
     };
 }
 
+export function describeTeamCloseReason(closedMeta, {role, partnerName, nowMs, fallback} = {}) {
+    const partner = partnerName || (role === 'guest' ? 'Gastgeber' : 'Partner');
+    if (closedMeta && typeof closedMeta === 'object') {
+        if (closedMeta.leftReason === 'expired' || (Number.isFinite(closedMeta.until) && Number.isFinite(nowMs) && nowMs >= closedMeta.until)) {
+            return '⌛ Koop-Sitzung abgelaufen — Heimatstand wiederhergestellt.';
+        }
+        if (closedMeta.leftBy && closedMeta.host && closedMeta.leftBy === closedMeta.host && role === 'guest') {
+            return `⚠️ Gastgeber ${partner} hat die Koop-Sitzung beendet — Heimatstand wiederhergestellt.`;
+        }
+        if (closedMeta.leftBy && closedMeta.guest && closedMeta.leftBy === closedMeta.guest && role === 'host') {
+            return `⚠️ Gast ${partner} hat das Koop-Team verlassen.`;
+        }
+        if (closedMeta.state === 'left' || closedMeta.state === 'ended') {
+            return role === 'guest'
+                ? `⚠️ Koop-Sitzung mit ${partner} beendet — Heimatstand wiederhergestellt.`
+                : `⚠️ Koop-Sitzung mit ${partner} beendet.`;
+        }
+    }
+    if (typeof fallback === 'string' && /Truppverbindung antwortet nicht|offline|network|timeout/i.test(fallback)) {
+        return `🔴 Verbindung zu ${partner} unterbrochen — Heimatstand wird sicher wiederhergestellt.`;
+    }
+    return fallback || (role === 'guest'
+        ? `⚠️ Koop-Verbindung zu ${partner} beendet — Heimatstand wiederhergestellt.`
+        : `⚠️ Koop-Verbindung zu ${partner} beendet.`);
+}
+
 if (typeof window !== 'undefined') {
     window.CoopTactical = Object.freeze({
         PING_TYPES: COOP_PING_TYPES,
@@ -96,5 +122,6 @@ if (typeof window !== 'undefined') {
         formatPingLog,
         getCoopSquadChallenge,
         advanceSquadChallenge,
+        describeTeamCloseReason,
     });
 }

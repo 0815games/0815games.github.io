@@ -237,6 +237,21 @@ class OverworldStageMethods {
         };
         stage.appendChild(camBtn);
 
+        const ctrlBtn = document.createElement('button');
+        ctrlBtn.id = 'world3d-ctrl-btn';
+        ctrlBtn.type = 'button';
+        ctrlBtn.className = 'no-joystick hidden absolute bottom-[6.75rem] right-3 z-20 px-2.5 py-0.5 bg-black/85 border border-cyan-400/75 rounded-full text-[11px] font-mono text-cyan-200 shadow-[0_0_8px_rgba(34,211,238,0.25)] cursor-pointer hover:border-yellow-400 hover:text-yellow-300';
+        ctrlBtn.title = '3D-Handysteuerung wechseln';
+        ctrlBtn.setAttribute('aria-label', '3D-Handysteuerung wechseln');
+        ctrlBtn.textContent = '🕹️ STICK';
+        ctrlBtn.onclick = (ev) => {
+            ev.stopPropagation();
+            if (typeof UI !== 'undefined' && typeof UI.cycle3dControlMode === 'function') {
+                UI.cycle3dControlMode();
+            }
+        };
+        stage.appendChild(ctrlBtn);
+
         const hint = document.createElement('div');
         hint.className = 'hidden md:flex items-center gap-2 absolute top-2 left-1/2 -translate-x-1/2 z-10 px-2.5 py-0.5 bg-black/75 border border-green-800/70 rounded-full text-[11px] font-mono text-green-300/90 pointer-events-none whitespace-nowrap';
         hint.textContent = 'Ziehen: Kamera · Scrollen: Zoom · V: Kamera-Modus · Klick: Laufen';
@@ -379,11 +394,13 @@ class OverworldStageMethods {
         const fogGroup = new THREE.Group();
         const neighborGroup = new THREE.Group();
         const dynamicGroup = new THREE.Group();
+        const radCloudGroup = new THREE.Group();
         const fxGroup = new THREE.Group();
         scene.add(staticGroup);
         scene.add(fogGroup);
         scene.add(neighborGroup);
         scene.add(dynamicGroup);
+        scene.add(radCloudGroup);
         scene.add(fxGroup);
 
         const hoverRing = new THREE.Mesh(this._sharedGeo.ring, this._sharedMat.hover);
@@ -545,6 +562,15 @@ class OverworldStageMethods {
         this.fogGroup = fogGroup;
         this.neighborGroup = neighborGroup;
         this.dynamicGroup = dynamicGroup;
+        this.radCloudGroup = radCloudGroup;
+        this._lastRadCloudSig = '';
+        this._atmosColors = {
+            day: new THREE.Color(),
+            night: new THREE.Color(),
+            dusk: new THREE.Color(),
+            sky: new THREE.Color(),
+            tint: new THREE.Color()
+        };
         this.fxGroup = fxGroup;
         this.hoverRing = hoverRing;
         this.targetPulseRing = targetPulseRing;
@@ -621,6 +647,9 @@ class OverworldStageMethods {
             try { this.bloomComposer.dispose(); } catch (_) {}
             this.bloomComposer = null;
         }
+        if (this.fxPool) {
+            this.fxPool.clear(true);
+        }
         if (this.scene) {
             const disposed = disposeObjectTree(this.scene, this._getSharedAssetSet(), false);
             if (this.perfMonitor) this.perfMonitor.disposedObjects += disposed;
@@ -646,6 +675,9 @@ class OverworldStageMethods {
         this.rockLowMesh = null;
         this.rockHighMesh = null;
         this.dynamicGroup = null;
+        this.radCloudGroup = null;
+        this._lastRadCloudSig = '';
+        this._atmosColors = null;
         this.fxGroup = null;
         this.hoverRing = null;
         this.targetPulseRing = null;
@@ -922,8 +954,13 @@ class OverworldStageMethods {
                     const nowDrag = Date.now();
                     this._lastInteractionMs = nowDrag;
                     this._lastManualOrbitMs = nowDrag;
-                    this.orbit.yaw -= dx * 0.008;
-                    this.orbit.pitch = Math.max(0.32, Math.min(1.28, this.orbit.pitch + dy * 0.006));
+                    const sensRaw = (typeof window !== 'undefined' && window.PipSettings && typeof window.PipSettings.get === 'function')
+                        ? Number(window.PipSettings.get('cameraSensitivity3d') || 1)
+                        : 1;
+                    const sens = (Number.isFinite(sensRaw) && sensRaw >= 0.5 && sensRaw <= 2.5) ? sensRaw : 1;
+                    const invertY = Boolean(typeof window !== 'undefined' && window.PipSettings && typeof window.PipSettings.get === 'function' && window.PipSettings.get('invertCameraY3d'));
+                    this.orbit.yaw -= dx * 0.008 * sens;
+                    this.orbit.pitch = Math.max(0.32, Math.min(1.28, this.orbit.pitch + dy * 0.006 * sens * (invertY ? -1 : 1)));
                 }
                 this.pointer.lastX = e.clientX;
                 this.pointer.lastY = e.clientY;
@@ -953,7 +990,7 @@ class OverworldStageMethods {
                     const ringCol = tile.isBorderExit ? 0x22d3ee
                         : (ch === 'M' ? 0xef4444
                         : (ch === 'D' ? 0xf97316
-                        : (['C', 'N', 'W', 'U', 'V', 'O', 'R', 'T', 'B', 'K', 'A', 'L', 'I', 'J', 'Z', 'G', 'H', 'X', '!', 'v', 'E'].includes(ch) ? 0xfacc15
+                        : (['C', 'N', 'W', 'U', 'V', 'O', 'R', 'T', 'B', 'K', 'A', 'L', 'I', 'J', 'Z', 'G', 'Q', 'H', 'X', '!', 'v', 'E'].includes(ch) ? 0xfacc15
                         : (ch === '~' ? 0x38bdf8 : ((ch === '#' || ch === 'Y') ? 0x94a3b8 : 0x39ff14)))));
                     this.hoverRing.material.color.setHex(ringCol);
                 }
@@ -993,7 +1030,7 @@ class OverworldStageMethods {
                     const inDungeon = (Game.state?.dungeonLevel || 0) > 0;
                     if (!inDungeon && typeof window !== 'undefined' && window.TerrainSystem) {
                         const ev = window.TerrainSystem.getEventAt(Game.state, tile.x, tile.y);
-                        if (ev && window.TerrainSystem.canRemoteInteract(ev, px, py)) {
+                        if (ev && window.TerrainSystem.canRemoteInteract(ev, px, py, Game.state)) {
                             this.targetPulseState = { x: tile.x, y: tile.y, until: Date.now() + 1400 };
                             window.TerrainSystem.triggerEventAt(Game, tile.x, tile.y);
                             if (typeof UI !== 'undefined' && typeof UI.update === 'function') UI.update();
@@ -1375,7 +1412,7 @@ class OverworldStageMethods {
                     } else {
                         treePos.push({ x: wx, z: wz, y: tileY, tx: x, ty: y });
                     }
-                } else if (['V', 'C', 'O', 'Z', 'G', 'S', 'H', 'A', 'R', 'K', 'N', 'X', 'B', '!', 'P', 'v', 'E'].includes(ch)) {
+                } else if (['V', 'C', 'O', 'Z', 'G', 'Q', 'S', 'H', 'A', 'R', 'K', 'N', 'X', 'B', '!', 'P', 'v', 'E'].includes(ch)) {
                     poiList.push({ ch, x: wx, z: wz, y: tileY, tx: x, ty: y });
                 }
             }
@@ -2564,6 +2601,106 @@ class OverworldStageMethods {
                     relay.position.set(wx, baseH, wz);
                     relay.userData.terrainEvent = { x: ev.x, y: ev.y, type: ev.type, id: ev.id };
                     this.staticGroup.add(relay);
+                } else if (ev.type === 'biolum_spores') {
+                    const cluster = new THREE.Group();
+                    const stemMat = new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.72, flatShading: true });
+                    const capMat = new THREE.MeshStandardMaterial({
+                        color: ev.triggered ? 0x334155 : 0x22d3ee,
+                        emissive: ev.triggered ? 0x000000 : 0x10b981,
+                        emissiveIntensity: ev.triggered ? 0 : 1.15,
+                        roughness: 0.35,
+                        flatShading: true
+                    });
+                    const spots = [[-0.16, 0.22, -0.1, 0.16], [0.15, 0.17, 0.12, 0.12], [0.02, 0.30, 0.02, 0.20]];
+                    const stemGeo = new THREE.CylinderGeometry(0.03, 0.05, 1, 6);
+                    const capGeo = new THREE.SphereGeometry(1, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.55);
+                    for (const [sx, sh, sz, rad] of spots) {
+                        const stem = new THREE.Mesh(stemGeo, stemMat);
+                        stem.scale.set(1, sh, 1);
+                        stem.position.set(sx, sh * 0.5, sz);
+                        const cap = new THREE.Mesh(capGeo, capMat);
+                        cap.scale.set(rad, rad * 0.72, rad);
+                        cap.position.set(sx, sh, sz);
+                        cluster.add(stem, cap);
+                    }
+                    if (!ev.triggered) {
+                        const orb = new THREE.Mesh(
+                            new THREE.OctahedronGeometry(0.11, 0),
+                            new THREE.MeshBasicMaterial({ color: 0x39ff14, transparent: true, opacity: 0.85 })
+                        );
+                        orb.position.set(0.02, 0.52, 0.02);
+                        cluster.add(orb);
+                        this.entityCache.towerLights.push({ mesh: orb, baseY: 0.52, phase: ev.x + ev.y * 0.7 });
+                        this.entityCache.interactiveProps.push(cluster);
+                    }
+                    cluster.position.set(wx, baseH, wz);
+                    cluster.userData.terrainEvent = { x: ev.x, y: ev.y, type: ev.type, id: ev.id };
+                    this.staticGroup.add(cluster);
+                } else if (ev.type === 'wild_campfire') {
+                    const camp = new THREE.Group();
+                    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x57534e, roughness: 0.9, flatShading: true });
+                    const stoneGeo = new THREE.OctahedronGeometry(0.11, 0);
+                    for (let a = 0; a < 7; a++) {
+                        const ang = (a / 7) * Math.PI * 2;
+                        const stMesh = new THREE.Mesh(stoneGeo, stoneMat);
+                        stMesh.scale.set(1.1, 0.65, 1.0);
+                        stMesh.position.set(Math.cos(ang) * 0.34, 0.06, Math.sin(ang) * 0.34);
+                        camp.add(stMesh);
+                    }
+                    const logMat = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.92, flatShading: true });
+                    const logGeo = new THREE.BoxGeometry(1, 1, 1);
+                    for (let l = 0; l < 2; l++) {
+                        const log = new THREE.Mesh(logGeo, logMat);
+                        log.scale.set(0.55, 0.08, 0.09);
+                        log.position.y = 0.06;
+                        log.rotation.y = (l === 0 ? 0.65 : -0.65);
+                        camp.add(log);
+                    }
+                    if (!ev.triggered) {
+                        const flame = new THREE.Mesh(
+                            new THREE.ConeGeometry(0.16, 0.38, 6),
+                            new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.92 })
+                        );
+                        flame.position.y = 0.25;
+                        camp.add(flame);
+                        this.entityCache.towerLights.push({ mesh: flame, baseY: 0.25, phase: ev.x * 1.9 + ev.y });
+                        this.entityCache.interactiveProps.push(camp);
+                    }
+                    camp.position.set(wx, baseH, wz);
+                    camp.userData.terrainEvent = { x: ev.x, y: ev.y, type: ev.type, id: ev.id };
+                    this.staticGroup.add(camp);
+                } else if (ev.type === 'power_generator' || ev.type === 'energy_cache' || ev.type === 'sluice_valve' || ev.type === 'sluice_depot' || ev.type === 'signal_relay' || ev.type === 'signal_cache') {
+                    if (ev.hidden && !ev.triggered) continue;
+                    const pGrp = new THREE.Group();
+                    const pCols = {
+                        power_generator: [0x475569, 0xfacc15],
+                        energy_cache: [0x1e293b, 0x38bdf8],
+                        sluice_valve: [0x7c2d12, 0x22d3ee],
+                        sluice_depot: [0x334155, 0x34d399],
+                        signal_relay: [0x475569, 0xa855f7],
+                        signal_cache: [0x3f3f46, 0xfde047]
+                    }[ev.type];
+                    const box = new THREE.Mesh(
+                        new THREE.BoxGeometry(0.56, 0.44, 0.56),
+                        new THREE.MeshStandardMaterial({ color: ev.triggered ? 0x334155 : pCols[0], roughness: 0.72, metalness: 0.4, flatShading: true })
+                    );
+                    box.position.y = 0.22;
+                    box.castShadow = true;
+                    pGrp.add(box);
+                    if (!ev.triggered) {
+                        const orb = new THREE.Mesh(
+                            this._sharedGeo.beacon,
+                            new THREE.MeshStandardMaterial({ color: pCols[1], emissive: pCols[1], emissiveIntensity: 1.25 })
+                        );
+                        orb.scale.setScalar(0.6);
+                        orb.position.y = 0.56;
+                        pGrp.add(orb);
+                        this.entityCache.towerLights.push({ mesh: orb, baseY: 0.56, phase: ev.x + ev.y * 0.9 });
+                        this.entityCache.interactiveProps.push(pGrp);
+                    }
+                    pGrp.position.set(wx, baseH, wz);
+                    pGrp.userData.terrainEvent = { x: ev.x, y: ev.y, type: ev.type, id: ev.id };
+                    this.staticGroup.add(pGrp);
                 }
             }
         }
@@ -3099,7 +3236,7 @@ class OverworldStageMethods {
                         treeRim.push({ x: wx, y, z: wz, tx: lx, ty: ly, biome: sec.biome || st.currentBiome || 'wasteland' });
                     } else if (approachedSide && (ch === '.' || ch === '"' || ch === ';') && r < 0.30) {
                         grassRim.push({ x: wx + (r - 0.15) * 1.4, y, z: wz + (pseudoRand(ly, lx) - 0.5) * 0.45, tx: lx, ty: ly });
-                    } else if (approachedSide && edgeDist <= 9 && ['T', 'D', 'V', 'C', 'S', 'H', 'A', 'K', 'R', 'O', 'Z', 'G'].includes(ch)) {
+                    } else if (approachedSide && edgeDist <= 9 && ['T', 'D', 'V', 'C', 'S', 'H', 'A', 'K', 'R', 'O', 'Z', 'G', 'Q'].includes(ch)) {
                         poiRim.push({ ch, x: wx, y, z: wz });
                     }
                 }
@@ -3582,7 +3719,7 @@ class OverworldStageMethods {
             g.add(mound, jawL, jawR, beamL, beamR, crossTimber, caveVoid, lantern);
             return g;
         }
-        if (ch === 'A') {
+        if (ch === 'A' || ch === 'Q') {
             // 3D-Militärbunker: Stahlbeton, Panzerschott, Sandsackwall, Funkmast & Schleusen-Statusleuchte
             const concreteMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.88, flatShading: true });
             const sandbagMat = new THREE.MeshStandardMaterial({ color: 0xa16207, roughness: 0.92, flatShading: true });
@@ -4027,7 +4164,10 @@ class OverworldStageMethods {
             : null;
         const partnerKey = coopPartner && Number.isInteger(coopPartner.x) ? `${coopPartner.x},${coopPartner.y}` : '';
         const pingKey = `${coopPartnerPing ? `${coopPartnerPing.x},${coopPartnerPing.y},${coopPartnerPing.kind || ''}` : ''}|${coopMyPing ? `${coopMyPing.x},${coopMyPing.y},${coopMyPing.kind || ''}` : ''}`;
-        const nonMonsterSig = `${armorId}|${headId}|${weaponId}|${compId}|${partnerKey}|${pingKey}|${campHere ? `${st.camp.x},${st.camp.y},${st.camp.level || 1}` : ''}|W:${wanderers.map(w => `${w.x},${w.y}`).join(';')}|C:${clouds.map(c => `${c.x},${c.y},${c.radius}`).join(';')}`;
+        const townNpcs = (inCityHub && Array.isArray(st.townNpcs)) ? st.townNpcs : [];
+        const npcSig = townNpcs.map(n => `${n.x},${n.y}`).join(';');
+        this._syncRadClouds(game, clouds);
+        const nonMonsterSig = `${armorId}|${headId}|${weaponId}|${compId}|${partnerKey}|${pingKey}|${campHere ? `${st.camp.x},${st.camp.y},${st.camp.level || 1}` : ''}|W:${wanderers.map(w => `${w.x},${w.y}`).join(';')}|TN:${npcSig}`;
         const mIdsSig = monsters.map(m => (m.info && m.info.uid) ? m.info.uid : `${m.x},${m.y}`).join(';');
         const dynSig = `${nonMonsterSig}|M:${monsters.map(m => `${m.x},${m.y},${m.info?.alerted ? 1 : 0}`).join(';')}`;
 
@@ -4063,7 +4203,6 @@ class OverworldStageMethods {
         this._lastMonsterIdsSig = mIdsSig;
 
         this._clearGroup(this.dynamicGroup);
-        this.entityCache.radOrbs = [];
         this.entityCache.campFlames = [];
         this._campDomeMesh = null;
         this._campDomeRing = null;
@@ -4143,7 +4282,7 @@ class OverworldStageMethods {
             const hLift = this._sampleTerrainHeight(m.x + 0.5, m.y + 0.5, game);
             const ringCol = (m.isBoss || (mInfo && (mInfo.isBoss || mInfo.isLegendary))) ? 0xfacc15 : 0xef4444;
             const threatRing = new THREE.Mesh(
-                new THREE.RingGeometry(0.30, 0.44, 18),
+                this._sharedGeo.threatRing || new THREE.RingGeometry(0.30, 0.44, 18),
                 new THREE.MeshBasicMaterial({ color: ringCol, side: THREE.DoubleSide, transparent: true, opacity: 0.72, depthWrite: false })
             );
             threatRing.rotation.x = -Math.PI / 2;
@@ -4153,9 +4292,10 @@ class OverworldStageMethods {
 
             // Dezenter Sichtbarkeits-Indikator über der Kreatur (verhindert Verdeckung hinter Baumkronen/Schatten)
             const sightPip = new THREE.Mesh(
-                new THREE.OctahedronGeometry(0.10, 0),
+                this._sharedGeo.beacon || new THREE.OctahedronGeometry(0.10, 0),
                 new THREE.MeshBasicMaterial({ color: ringCol, transparent: true, opacity: 0.75, depthTest: false })
             );
+            sightPip.scale.setScalar(0.45);
             sightPip.position.y = 1.32;
             sightPip.renderOrder = 10;
             mg.add(sightPip);
@@ -4164,9 +4304,9 @@ class OverworldStageMethods {
             const alertBadge = new THREE.Group();
             const alertCol = (m.isBoss || (mInfo && (mInfo.isBoss || mInfo.isLegendary))) ? 0xfacc15 : 0xf97316;
             const alertMat = new THREE.MeshBasicMaterial({ color: alertCol, transparent: true, opacity: 0.95, depthTest: false });
-            const alertBar = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.28, 0.08), alertMat);
+            const alertBar = new THREE.Mesh(this._sharedGeo.alertBar || new THREE.BoxGeometry(0.08, 0.28, 0.08), alertMat);
             alertBar.position.y = 0.22;
-            const alertDot = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.08), alertMat);
+            const alertDot = new THREE.Mesh(this._sharedGeo.alertDot || new THREE.BoxGeometry(0.08, 0.08, 0.08), alertMat);
             alertDot.position.y = 0.02;
             alertBadge.add(alertBar, alertDot);
             alertBadge.position.y = 1.48;
@@ -4214,6 +4354,31 @@ class OverworldStageMethods {
                 z: wzW,
                 baseY: hLift,
                 phase: w.x * 1.7 + w.y * 0.9
+            });
+        }
+
+        for (const tn of townNpcs) {
+            const tg = this._buildWandererGroup();
+            if (tn.role === 'guard') {
+                const crest = new THREE.Mesh(
+                    new THREE.OctahedronGeometry(0.11, 0),
+                    new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+                );
+                crest.position.y = 1.38;
+                tg.add(crest);
+            }
+            const hLift = this._sampleTerrainHeight(tn.x + 0.5, tn.y + 0.5, game);
+            const txW = tn.x - mw / 2 + 0.5;
+            const tzW = tn.y - mh / 2 + 0.5;
+            tg.position.set(txW, hLift, tzW);
+            tg.rotation.y = Number(tn.rot) || 0;
+            this.dynamicGroup.add(tg);
+            this.entityCache.wanderers.push({
+                group: tg,
+                x: txW,
+                z: tzW,
+                baseY: hLift,
+                phase: tn.x * 1.3 + tn.y * 1.1
             });
         }
 
@@ -4403,8 +4568,35 @@ class OverworldStageMethods {
         } else if (this.campLight) {
             this.campLight.intensity = 0;
         }
+    }
 
-        for (const cl of clouds) {
+    _syncRadClouds(game, clouds) {
+        const list = Array.isArray(clouds) ? clouds : [];
+        const targetGroup = this.radCloudGroup || this.dynamicGroup;
+        if (!targetGroup) return;
+        const mw = game.MAP_W || 50;
+        const mh = game.MAP_H || 50;
+        const shapeSig = list.map(cl => Math.max(1.2, Number(cl.radius) || 2.5).toFixed(2)).join(',');
+        if (shapeSig === this._lastRadCloudSig && this.entityCache.radOrbs.length === list.length) {
+            for (let i = 0; i < list.length; i++) {
+                const cl = list[i];
+                const ro = this.entityCache.radOrbs[i];
+                const hLift = this._sampleTerrainHeight(cl.x + 0.5, cl.y + 0.5, game);
+                const cx = cl.x - mw / 2 + 0.5;
+                const cz = cl.y - mh / 2 + 0.5;
+                if (ro && ro.group && ro.group.position) {
+                    ro.group.position.set(cx, hLift, cz);
+                }
+                if (ro) ro.phase = cl.x + cl.y;
+            }
+            return;
+        }
+
+        this._lastRadCloudSig = shapeSig;
+        this._clearGroup(targetGroup);
+        this.entityCache.radOrbs = [];
+
+        for (const cl of list) {
             const r = Math.max(1.2, Number(cl.radius) || 2.5);
             const hLift = this._sampleTerrainHeight(cl.x + 0.5, cl.y + 0.5, game);
             const cx = cl.x - mw / 2 + 0.5;
@@ -4445,8 +4637,8 @@ class OverworldStageMethods {
                 spores.push(sm);
             }
 
-            this.dynamicGroup.add(cloudGrp);
-            this.entityCache.radOrbs.push({ mesh: orb, ring, spores, baseScale: r, phase: cl.x + cl.y });
+            targetGroup.add(cloudGrp);
+            this.entityCache.radOrbs.push({ group: cloudGrp, mesh: orb, ring, spores, baseScale: r, phase: cl.x + cl.y });
         }
     }
 
@@ -4455,9 +4647,12 @@ class OverworldStageMethods {
         const particlesOn = !(typeof window !== 'undefined' && window.PipSettings && !window.PipSettings.get('particles'));
         if (!particlesOn) {
             if (this.entityCache.weatherPts) {
+                if (this.fxPool) this.fxPool.clear(true);
                 this._clearGroup(this.fxGroup);
                 this.entityCache.weatherPts = null;
                 this.entityCache.stepDust = [];
+                this.entityCache.ambientSparks = [];
+                this.entityCache.rainSplashes = [];
             }
             return;
         }
@@ -4470,8 +4665,11 @@ class OverworldStageMethods {
         const q = resolveQualitySetting(this.qualityTier);
         const targetCount = Math.max(40, Math.round(180 * q.particleScale));
         if (!this.entityCache.weatherPts || this.entityCache.weatherKind !== `${kind}:${targetCount}`) {
+            if (this.fxPool) this.fxPool.clear(true);
             this._clearGroup(this.fxGroup);
             this.entityCache.stepDust = [];
+            this.entityCache.ambientSparks = [];
+            this.entityCache.rainSplashes = [];
             const isRain = kind === 'rain';
             if (isRain && typeof THREE.LineSegments === 'function') {
                 const linePos = new Float32Array(targetCount * 6);
@@ -4592,22 +4790,36 @@ class OverworldStageMethods {
                 op = 0.62;
                 vy = 0.018;
             }
-            const puff = new THREE.Mesh(
-                new THREE.DodecahedronGeometry(isWater ? 0.065 : 0.08, 0),
-                new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op })
-            );
+            const acquireFx = (kind, geo, colorHex, opacity) => {
+                if (this.fxPool) {
+                    const m = this.fxPool.acquire(kind, () => new THREE.Mesh(
+                        geo,
+                        new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity })
+                    ));
+                    if (m && m.material) {
+                        if (m.material.color && typeof m.material.color.setHex === 'function') m.material.color.setHex(colorHex);
+                        m.material.opacity = opacity;
+                    }
+                    return m;
+                }
+                return new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity }));
+            };
+            const puffGeo = (this._sharedGeo && this._sharedGeo.stepDustPuff) || new THREE.DodecahedronGeometry(0.08, 0);
+            const puff = acquireFx('stepDust', puffGeo, col, op);
             puff.position.set(wx + (Math.random() - 0.5) * spread, lift + 0.08, wz + (Math.random() - 0.5) * spread);
-            this.fxGroup.add(puff);
-            this.entityCache.stepDust.push({ mesh: puff, life: 1.0, vy, baseOp: op });
+            if (isWater) puff.scale.setScalar(0.82);
+            if (!puff.parent) this.fxGroup.add(puff);
+            this.entityCache.stepDust.push({ mesh: puff, life: 1.0, vy, baseOp: op, baseScale: isWater ? 0.82 : 1.0 });
         }
         for (let i = this.entityCache.stepDust.length - 1; i >= 0; i--) {
             const d = this.entityCache.stepDust[i];
             d.life -= 0.06;
             d.mesh.position.y += d.vy || 0.014;
-            d.mesh.scale.setScalar(1 + (1 - d.life) * 0.8);
+            d.mesh.scale.setScalar((d.baseScale || 1) * (1 + (1 - d.life) * 0.8));
             if (d.mesh.material) d.mesh.material.opacity = Math.max(0, d.life * (d.baseOp || 0.55));
             if (d.life <= 0) {
-                this.fxGroup.remove(d.mesh);
+                if (this.fxPool) this.fxPool.release('stepDust', d.mesh);
+                else this.fxGroup.remove(d.mesh);
                 this.entityCache.stepDust.splice(i, 1);
             }
         }
@@ -4617,51 +4829,57 @@ class OverworldStageMethods {
         if (!this.fxGroup) return;
         const particlesOn = !(typeof window !== 'undefined' && window.PipSettings && !window.PipSettings.get('particles'));
         if (!particlesOn) {
-            for (const sp of this.entityCache.ambientSparks) this.fxGroup.remove(sp.mesh);
+            for (const sp of this.entityCache.ambientSparks) {
+                if (this.fxPool) this.fxPool.release('ambientSpark', sp.mesh);
+                else this.fxGroup.remove(sp.mesh);
+            }
             this.entityCache.ambientSparks = [];
             return;
         }
+        const acquireSpark = (colorHex, opacity, baseScale = 1) => {
+            const sparkGeo = (this._sharedGeo && this._sharedGeo.sparkOct) || new THREE.OctahedronGeometry(0.048, 0);
+            const m = this.fxPool
+                ? this.fxPool.acquire('ambientSpark', () => new THREE.Mesh(sparkGeo, new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity })))
+                : new THREE.Mesh(sparkGeo, new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity }));
+            if (m && m.material) {
+                if (m.material.color && typeof m.material.color.setHex === 'function') m.material.color.setHex(colorHex);
+                m.material.opacity = opacity;
+            }
+            if (m && m.scale && typeof m.scale.setScalar === 'function') m.scale.setScalar(baseScale);
+            if (m && !m.parent) this.fxGroup.add(m);
+            return m;
+        };
         // Lagerfeuer-Glutfunken (warme Glut) + Strahlungswolken-Sporen (neongrün)
         if (this.entityCache.ambientSparks.length < 18) {
             if (this.entityCache.campFlames.length && this.campLight && this.campLight.intensity > 0 && (timeMs % 3 === 0)) {
-                const ember = new THREE.Mesh(
-                    new THREE.OctahedronGeometry(0.045, 0),
-                    new THREE.MeshBasicMaterial({ color: 0xfb923c, transparent: true, opacity: 0.9 })
-                );
+                const ember = acquireSpark(0xfb923c, 0.9, 0.94);
                 ember.position.set(
                     this.campLight.position.x + (Math.random() - 0.5) * 0.24,
                     this.campLight.position.y - 0.25,
                     this.campLight.position.z + (Math.random() - 0.5) * 0.24
                 );
-                this.fxGroup.add(ember);
                 this.entityCache.ambientSparks.push({ mesh: ember, life: 1.0, vy: 0.032, drift: (Math.random() - 0.5) * 0.01 });
             } else if (this.entityCache.radOrbs.length && (timeMs % 5 === 0)) {
                 const ro = this.entityCache.radOrbs[Math.floor(Math.random() * this.entityCache.radOrbs.length)];
                 if (ro && ro.mesh) {
-                    const spore = new THREE.Mesh(
-                        new THREE.OctahedronGeometry(0.055, 0),
-                        new THREE.MeshBasicMaterial({ color: 0x39ff14, transparent: true, opacity: 0.78 })
-                    );
+                    const spore = acquireSpark(0x39ff14, 0.78, 1.12);
                     const spread = ro.baseScale * 0.75;
+                    const basePx = (ro.group && ro.group.position) ? ro.group.position.x : ro.mesh.position.x;
+                    const basePz = (ro.group && ro.group.position) ? ro.group.position.z : ro.mesh.position.z;
                     spore.position.set(
-                        ro.mesh.position.x + (Math.random() - 0.5) * spread,
+                        basePx + (Math.random() - 0.5) * spread,
                         0.28 + Math.random() * 0.4,
-                        ro.mesh.position.z + (Math.random() - 0.5) * spread
+                        basePz + (Math.random() - 0.5) * spread
                     );
-                    this.fxGroup.add(spore);
                     this.entityCache.ambientSparks.push({ mesh: spore, life: 1.0, vy: 0.018, drift: (Math.random() - 0.5) * 0.015 });
                 }
             } else if (this._lastDarkness > 0.35 && this.playerGroup && ['forest', 'jungle', 'swamp'].includes(String(this._lastBiome || '')) && (timeMs % 7 === 0)) {
-                const firefly = new THREE.Mesh(
-                    new THREE.OctahedronGeometry(0.04, 0),
-                    new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.9 })
-                );
+                const firefly = acquireSpark(0xfef08a, 0.9, 0.85);
                 firefly.position.set(
                     this.playerGroup.position.x + (Math.random() - 0.5) * 9,
                     0.35 + Math.random() * 1.1,
                     this.playerGroup.position.z + (Math.random() - 0.5) * 9
                 );
-                this.fxGroup.add(firefly);
                 this.entityCache.ambientSparks.push({ mesh: firefly, life: 1.0, vy: 0.008, drift: (Math.random() - 0.5) * 0.02 });
             }
         }
@@ -4673,7 +4891,8 @@ class OverworldStageMethods {
             sp.mesh.rotation.y += 0.08;
             if (sp.mesh.material) sp.mesh.material.opacity = Math.max(0, sp.life * 0.85);
             if (sp.life <= 0) {
-                this.fxGroup.remove(sp.mesh);
+                if (this.fxPool) this.fxPool.release('ambientSpark', sp.mesh);
+                else this.fxGroup.remove(sp.mesh);
                 this.entityCache.ambientSparks.splice(i, 1);
             }
         }
@@ -4685,13 +4904,17 @@ class OverworldStageMethods {
         const particlesOn = !(typeof window !== 'undefined' && window.PipSettings && !window.PipSettings.get('particles'));
         const isRain = !isDungeon && particlesOn && weatherStatus && weatherStatus.kind === 'rain';
         if (isRain && splashes.length < 14 && (timeMs % 2 === 0)) {
-            const ring = new THREE.Mesh(
-                new THREE.RingGeometry(0.05, 0.09, 12),
-                new THREE.MeshBasicMaterial({ color: 0xbae6fd, side: THREE.DoubleSide, transparent: true, opacity: 0.62, depthWrite: false })
-            );
-            ring.rotation.x = -Math.PI / 2;
+            const splashGeo = (this._sharedGeo && this._sharedGeo.rainSplashRing) || new THREE.RingGeometry(0.05, 0.09, 12);
+            const ring = this.fxPool
+                ? this.fxPool.acquire('rainSplash', () => new THREE.Mesh(
+                    splashGeo,
+                    new THREE.MeshBasicMaterial({ color: 0xbae6fd, side: THREE.DoubleSide, transparent: true, opacity: 0.62, depthWrite: false })
+                ))
+                : new THREE.Mesh(splashGeo, new THREE.MeshBasicMaterial({ color: 0xbae6fd, side: THREE.DoubleSide, transparent: true, opacity: 0.62, depthWrite: false }));
+            if (ring.material) ring.material.opacity = 0.62;
+            ring.rotation.set(-Math.PI / 2, 0, 0);
             ring.position.set(wx + (Math.random() - 0.5) * 12, playerLift + 0.04, wz + (Math.random() - 0.5) * 12);
-            this.fxGroup.add(ring);
+            if (!ring.parent) this.fxGroup.add(ring);
             splashes.push({ mesh: ring, life: 1.0 });
         }
         for (let i = splashes.length - 1; i >= 0; i--) {
@@ -4701,7 +4924,8 @@ class OverworldStageMethods {
             sp.mesh.scale.set(sc, sc, 1);
             if (sp.mesh.material) sp.mesh.material.opacity = Math.max(0, sp.life * 0.55);
             if (sp.life <= 0) {
-                this.fxGroup.remove(sp.mesh);
+                if (this.fxPool) this.fxPool.release('rainSplash', sp.mesh);
+                else this.fxGroup.remove(sp.mesh);
                 splashes.splice(i, 1);
             }
         }
@@ -4725,16 +4949,23 @@ class OverworldStageMethods {
         }
         this._lastDarkness = darkness;
         this._lastBiome = st?.currentBiome || 'wasteland';
-        const dayCol = new THREE.Color(dTheme ? dTheme.skyCol : pal.skyDay);
-        const nightCol = new THREE.Color(dTheme ? dTheme.skyCol : pal.skyNight);
-        const duskCol = new THREE.Color(dTheme ? dTheme.skyCol : pal.skyDusk);
+        const ac = this._atmosColors || (this._atmosColors = {
+            day: new THREE.Color(),
+            night: new THREE.Color(),
+            dusk: new THREE.Color(),
+            sky: new THREE.Color(),
+            tint: new THREE.Color()
+        });
+        ac.day.set(dTheme ? dTheme.skyCol : pal.skyDay);
+        ac.night.set(dTheme ? dTheme.skyCol : pal.skyNight);
+        ac.dusk.set(dTheme ? dTheme.skyCol : pal.skyDusk);
         const sky = darkness > 0.45
-            ? duskCol.clone().lerp(nightCol, (darkness - 0.45) / 0.4)
-            : dayCol.clone().lerp(duskCol, darkness / 0.45);
+            ? ac.sky.copy(ac.dusk).lerp(ac.night, (darkness - 0.45) / 0.4)
+            : ac.sky.copy(ac.day).lerp(ac.dusk, darkness / 0.45);
         if (!isDungeon && weatherStatus && weatherStatus.kind === 'radstorm') {
-            sky.lerp(new THREE.Color(0x1f3a11), 0.5);
+            sky.lerp(ac.tint.setHex(0x1f3a11), 0.5);
         } else if (!isDungeon && weatherStatus && weatherStatus.kind === 'sandstorm') {
-            sky.lerp(new THREE.Color(0x5c4223), 0.45);
+            sky.lerp(ac.tint.setHex(0x5c4223), 0.45);
         }
 
         const particlesAllowed = !(typeof window !== 'undefined' && window.PipSettings && !window.PipSettings.get('particles'));
@@ -4745,7 +4976,7 @@ class OverworldStageMethods {
             isDungeon
         );
         if (lightning.intensity > 0.01) {
-            sky.lerp(new THREE.Color(lightning.colorHex), lightning.intensity * 0.65);
+            sky.lerp(ac.tint.setHex(lightning.colorHex), lightning.intensity * 0.65);
             if (lightning.peakTrigger && this.bloomComposer && typeof this.bloomComposer.triggerFlash === 'function') {
                 this.bloomComposer.triggerFlash(0.28);
             }
@@ -5105,6 +5336,8 @@ class OverworldStageMethods {
             window.PipAudio.tickAmbience({
                 radIntensity: Math.min(1, Math.max(radBase, stormBoost, cloudBoost)),
                 weatherKind: weatherStatus ? weatherStatus.kind : 'clear',
+                isNight: Boolean(weatherStatus && weatherStatus.isNight),
+                inCityHub: Boolean(st.inCityHub),
                 isDungeon,
                 biome: st.currentBiome,
                 nowMs: timeMs
@@ -5166,7 +5399,17 @@ class OverworldStageMethods {
             }
         }
 
-        const bob = isMoving ? Math.abs(Math.sin(timeMs * 0.015)) * 0.07 : Math.sin(timeMs * 0.003) * 0.015;
+        const pm = this._playerMotion || (this._playerMotion = { speed: 0, lastMovingMs: 0 });
+        if (isMoving) {
+            pm.speed = Math.min(1, pm.speed + (1 - pm.speed) * 0.38);
+            pm.lastMovingMs = timeMs;
+        } else {
+            pm.speed = pm.speed > 0.025 ? pm.speed * 0.80 : 0;
+        }
+        const stride = isMoving ? 1 : pm.speed;
+        const bob = stride > 0.02
+            ? Math.abs(Math.sin(timeMs * 0.015)) * 0.07 * stride + Math.sin(timeMs * 0.003) * 0.015 * (1 - stride)
+            : Math.sin(timeMs * 0.003) * 0.015;
 
         if (this.playerGroup) {
             this.playerGroup.position.set(wx, playerLift + bob, wz);
@@ -5175,14 +5418,19 @@ class OverworldStageMethods {
                 this.playerGroup.userData.contactShadow.position.y = 0.025 - bob;
             }
             if (this.playerGroup.userData.legL && this.playerGroup.userData.legR) {
-                const swing = isMoving ? Math.sin(timeMs * 0.02) * 0.55 : 0;
+                const swing = stride > 0.02 ? Math.sin(timeMs * 0.02) * 0.55 * stride : 0;
                 this.playerGroup.userData.legL.rotation.x = swing;
                 this.playerGroup.userData.legR.rotation.x = -swing;
             }
             if (this.playerGroup.userData.armL && this.playerGroup.userData.armR) {
-                const armSwing = isMoving ? Math.sin(timeMs * 0.02) * 0.32 : Math.sin(timeMs * 0.0028) * 0.04;
-                this.playerGroup.userData.armL.rotation.x = isMoving ? -armSwing : (-0.08 + armSwing);
-                this.playerGroup.userData.armR.rotation.x = isMoving ? (armSwing * 0.5) : (-0.05 - armSwing * 0.6);
+                const idleArm = Math.sin(timeMs * 0.0028) * 0.04;
+                const moveArm = Math.sin(timeMs * 0.02) * 0.32 * stride;
+                this.playerGroup.userData.armL.rotation.x = stride > 0.02
+                    ? (-moveArm * stride + (-0.08 + idleArm) * (1 - stride))
+                    : (-0.08 + idleArm);
+                this.playerGroup.userData.armR.rotation.x = stride > 0.02
+                    ? ((moveArm * 0.5) * stride + (-0.05 - idleArm * 0.6) * (1 - stride))
+                    : (-0.05 - idleArm * 0.6);
             }
         }
 
@@ -5190,12 +5438,12 @@ class OverworldStageMethods {
             const c = this.entityCache.companions[0];
             const hoverY = c.userData.isBot
                 ? Math.sin(timeMs * 0.005) * 0.08
-                : (isMoving ? Math.abs(Math.sin(timeMs * 0.015 + 0.8)) * 0.05 : Math.sin(timeMs * 0.003 + 0.5) * 0.012);
+                : (stride > 0.02 ? Math.abs(Math.sin(timeMs * 0.015 + 0.8)) * 0.05 * stride : Math.sin(timeMs * 0.003 + 0.5) * 0.012);
             const compLift = this._sampleTerrainHeight(vx - 0.05, vy + 0.95, game);
             c.position.set(wx - 0.55, compLift + hoverY, wz + 0.45);
             c.rotation.y = -(st.player.rot || 0);
             if (c.userData.isBot) {
-                c.rotation.x = isMoving ? -0.14 : Math.sin(timeMs * 0.0025) * 0.04;
+                c.rotation.x = stride > 0.02 ? (-0.14 * stride + Math.sin(timeMs * 0.0025) * 0.04 * (1 - stride)) : Math.sin(timeMs * 0.0025) * 0.04;
                 if (c.userData.thruster) {
                     const ts = 0.92 + Math.sin(timeMs * 0.018) * 0.14;
                     c.userData.thruster.scale.set(ts, ts, 1);
@@ -5203,24 +5451,24 @@ class OverworldStageMethods {
             } else {
                 c.rotation.x = 0;
                 if (c.userData.legL && c.userData.legR) {
-                    const cSwing = isMoving ? Math.sin(timeMs * 0.02 + 0.7) * 0.50 : 0;
+                    const cSwing = stride > 0.02 ? Math.sin(timeMs * 0.02 + 0.7) * 0.50 * stride : 0;
                     c.userData.legL.rotation.x = cSwing;
                     c.userData.legR.rotation.x = -cSwing;
                 }
                 if (c.userData.armL && c.userData.armR) {
-                    const ca = isMoving ? Math.sin(timeMs * 0.02 + 0.7) * 0.18 : Math.sin(timeMs * 0.0026) * 0.035;
+                    const ca = stride > 0.02 ? Math.sin(timeMs * 0.02 + 0.7) * 0.18 * stride : Math.sin(timeMs * 0.0026) * 0.035;
                     c.userData.armL.rotation.x = ca;
                     c.userData.armR.rotation.x = -ca * 0.6;
                 }
                 if (Array.isArray(c.userData.quadLegs)) {
-                    const trotAmp = isMoving ? 0.46 : 0;
+                    const trotAmp = 0.46 * stride;
                     for (const ql of c.userData.quadLegs) {
-                        ql.pivot.rotation.x = Math.sin(timeMs * 0.022 + ql.phase) * trotAmp;
+                        ql.pivot.rotation.x = trotAmp > 0.01 ? Math.sin(timeMs * 0.022 + ql.phase) * trotAmp : 0;
                     }
                 }
             }
             if (c.userData.tail) {
-                c.userData.tail.rotation.y = Math.sin(timeMs * (isMoving ? 0.022 : 0.014)) * 0.45;
+                c.userData.tail.rotation.y = Math.sin(timeMs * (stride > 0.25 ? 0.022 : 0.014)) * 0.45;
             }
         }
 
@@ -5253,6 +5501,13 @@ class OverworldStageMethods {
             const flSpec = (typeof window !== 'undefined' && window.FlashlightSystem && typeof window.FlashlightSystem.getSpec === 'function')
                 ? window.FlashlightSystem.getSpec(st)
                 : { spotDistance: 14, spotAngle: Math.PI / 3.4, coneLengthScale: 1, coneWidthScale: 1 };
+            const uvActive3d = Boolean(typeof window !== 'undefined' && window.FlashlightSystem && window.FlashlightSystem.isUvActive && window.FlashlightSystem.isUvActive(st));
+            if (this.flashlight.color && typeof this.flashlight.color.setHex === 'function') {
+                this.flashlight.color.setHex(uvActive3d ? 0xc084fc : 0xfff5d6);
+            }
+            if (uvActive3d && (this.flashlight.intensity || 0) < 1.8) {
+                this.flashlight.intensity = 1.8;
+            }
             if (typeof this.flashlight.distance === 'number') {
                 this.flashlight.distance = flSpec.spotDistance * flashRangeMult;
             }
@@ -5266,6 +5521,9 @@ class OverworldStageMethods {
             if (this.flashConeMesh) {
                 const flashOn = this.flashlight.intensity > 0.05;
                 this.flashConeMesh.visible = flashOn;
+                if (this.flashConeMesh.material && this.flashConeMesh.material.color && typeof this.flashConeMesh.material.color.setHex === 'function') {
+                    this.flashConeMesh.material.color.setHex(uvActive3d ? 0xc084fc : 0xfff3c4);
+                }
                 if (flashOn) {
                     this.flashConeMesh.position.set(wx, playerLift + 0.12, wz);
                     this.flashConeMesh.rotation.y = -pRot;
@@ -5616,8 +5874,9 @@ class OverworldStageMethods {
             this.orbit.targetX = camTargetX;
             this.orbit.targetZ = camTargetZ;
         } else {
-            this.orbit.targetX += (camTargetX - this.orbit.targetX) * 0.16;
-            this.orbit.targetZ += (camTargetZ - this.orbit.targetZ) * 0.16;
+            const camDamp = isMoving ? 0.16 : 0.11;
+            this.orbit.targetX += (camTargetX - this.orbit.targetX) * camDamp;
+            this.orbit.targetZ += (camTargetZ - this.orbit.targetZ) * camDamp;
         }
         const effYaw = camPose.effYaw;
         const horiz = Math.cos(camPitch) * camDist;
@@ -5709,6 +5968,14 @@ class OverworldStageMethods {
             scrap_car: 0xfbbf24,
             radio_tower: 0x22d3ee,
             plasma_relay: 0x38bdf8,
+            biolum_spores: 0x22d3ee,
+            wild_campfire: 0xf97316,
+            power_generator: 0xfacc15,
+            energy_cache: 0x38bdf8,
+            sluice_valve: 0x22d3ee,
+            sluice_depot: 0x34d399,
+            signal_relay: 0xa855f7,
+            signal_cache: 0xfde047,
             dungeon_switch: 0x39ff14
         };
         const col = colMap[kind] || 0x39ff14;

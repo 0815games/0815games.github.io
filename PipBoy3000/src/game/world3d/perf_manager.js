@@ -310,3 +310,106 @@ export function applySectorLodAndCulling(staticGroup, playerX, playerZ, tier = '
     }
     return out;
 }
+
+export class FxMeshPool {
+    constructor({ maxPerKind = 24 } = {}) {
+        this.maxPerKind = Math.max(4, Number(maxPerKind) || 24);
+        this._pools = new Map();
+        this.hits = 0;
+        this.misses = 0;
+        this.recycled = 0;
+        this.disposed = 0;
+    }
+
+    _bucket(kind) {
+        const key = String(kind || 'default');
+        let b = this._pools.get(key);
+        if (!b) {
+            b = { active: new Set(), free: [] };
+            this._pools.set(key, b);
+        }
+        return b;
+    }
+
+    acquire(kind, factory) {
+        const b = this._bucket(kind);
+        let mesh = b.free.pop();
+        if (mesh) {
+            this.hits++;
+            mesh.visible = true;
+            if (mesh.scale && typeof mesh.scale.set === 'function') mesh.scale.set(1, 1, 1);
+            if (mesh.rotation && typeof mesh.rotation.set === 'function') mesh.rotation.set(0, 0, 0);
+        } else {
+            this.misses++;
+            mesh = typeof factory === 'function' ? factory() : null;
+            if (mesh) mesh.visible = true;
+        }
+        if (mesh) b.active.add(mesh);
+        return mesh;
+    }
+
+    release(kind, mesh) {
+        if (!mesh) return false;
+        const b = this._bucket(kind);
+        b.active.delete(mesh);
+        mesh.visible = false;
+        if (mesh.scale && typeof mesh.scale.set === 'function') mesh.scale.set(1, 1, 1);
+        if (b.free.length < this.maxPerKind) {
+            b.free.push(mesh);
+            this.recycled++;
+            return true;
+        }
+        if (mesh.parent && typeof mesh.parent.remove === 'function') {
+            try { mesh.parent.remove(mesh); } catch (_) {}
+        }
+        if (mesh.material && typeof mesh.material.dispose === 'function') {
+            try { mesh.material.dispose(); } catch (_) {}
+        }
+        this.disposed++;
+        return false;
+    }
+
+    clear(disposeAll = false) {
+        for (const b of this._pools.values()) {
+            const items = [...b.active, ...b.free];
+            b.active.clear();
+            b.free.length = 0;
+            for (const mesh of items) {
+                if (!mesh) continue;
+                mesh.visible = false;
+                if (disposeAll) {
+                    if (mesh.parent && typeof mesh.parent.remove === 'function') {
+                        try { mesh.parent.remove(mesh); } catch (_) {}
+                    }
+                    if (mesh.material && typeof mesh.material.dispose === 'function') {
+                        try { mesh.material.dispose(); } catch (_) {}
+                    }
+                    this.disposed++;
+                } else if (b.free.length < this.maxPerKind) {
+                    b.free.push(mesh);
+                }
+            }
+        }
+        if (disposeAll) this._pools.clear();
+    }
+
+    getStats() {
+        let active = 0;
+        let pooled = 0;
+        for (const b of this._pools.values()) {
+            active += b.active.size;
+            pooled += b.free.length;
+        }
+        const total = this.hits + this.misses;
+        return {
+            active,
+            pooled,
+            hits: this.hits,
+            misses: this.misses,
+            recycled: this.recycled,
+            disposed: this.disposed,
+            hitRate: total > 0 ? Number((this.hits / total).toFixed(3)) : 1
+        };
+    }
+}
+

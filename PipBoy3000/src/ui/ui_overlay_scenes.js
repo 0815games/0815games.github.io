@@ -60,149 +60,6 @@ Object.assign(UI, {
             .replace(/(<\/(?:h1|h2|h3|div)>|<hr[^>]*>)<br>/g, '$1');
     },
 
-    aktiviereHandbuchInteraktion: function(container) {
-        if (!container) return;
-        const kapitelTitel = Array.from(container.querySelectorAll('h2.handbuch-kapitel-titel'));
-        if (kapitelTitel.length === 0) return;
-
-        const sektionen = [];
-        kapitelTitel.forEach((h2, idx) => {
-            const details = document.createElement('details');
-            details.className = 'handbuch-kapitel border border-green-800/80 bg-black/70 mb-2.5 transition-colors open:border-green-500/80';
-            details.open = idx < 2;
-            details.dataset.kapitelIndex = String(idx);
-
-            const summary = document.createElement('summary');
-            summary.className = 'cursor-pointer list-none flex items-center justify-between gap-2 px-3 py-2 bg-green-950/35 hover:bg-green-900/40 select-none';
-            const titelSpan = document.createElement('span');
-            titelSpan.className = 'text-base sm:text-lg font-bold text-[#39ff14] tracking-wide';
-            titelSpan.textContent = h2.textContent.trim();
-            const toggleIcon = document.createElement('span');
-            toggleIcon.className = 'text-xs font-mono text-yellow-400 border border-green-800 px-1.5 py-0.5 shrink-0';
-            toggleIcon.textContent = details.open ? '−' : '+';
-            summary.appendChild(titelSpan);
-            summary.appendChild(toggleIcon);
-            details.appendChild(summary);
-
-            const body = document.createElement('div');
-            body.className = 'px-3 py-2.5 text-sm text-green-100 leading-relaxed border-t border-green-900/70';
-
-            let cursor = h2.nextSibling;
-            const knoten = [];
-            while (cursor) {
-                const next = cursor.nextSibling;
-                if (cursor.nodeType === 1 && (cursor.matches('h2.handbuch-kapitel-titel') || cursor.classList.contains('handbuch-footer'))) {
-                    break;
-                }
-                knoten.push(cursor);
-                cursor = next;
-            }
-            knoten.forEach(node => {
-                if (node.nodeType === 1 && node.tagName === 'HR' && !node.nextSibling) return;
-                body.appendChild(node);
-            });
-            details.appendChild(body);
-            h2.replaceWith(details);
-
-            details.addEventListener('toggle', () => {
-                toggleIcon.textContent = details.open ? '−' : '+';
-            });
-
-            sektionen.push({
-                details,
-                title: titelSpan.textContent,
-                searchText: (titelSpan.textContent + ' ' + body.textContent).toLowerCase()
-            });
-        });
-
-        const leitstand = document.createElement('div');
-        leitstand.className = 'handbuch-leitstand border border-green-700 bg-black/85 p-3 mb-3 space-y-2.5';
-
-        const kopf = document.createElement('div');
-        kopf.className = 'flex flex-col sm:flex-row gap-2 sm:items-center sm:justify-between';
-
-        const suchInput = document.createElement('input');
-        suchInput.type = 'search';
-        suchInput.placeholder = 'HANDBUCH DURCHSUCHEN (Z.B. V.A.T.S., MOD, KARAWANE, KOOP)...';
-        suchInput.className = 'w-full sm:flex-1 bg-black border border-green-600 px-2.5 py-1.5 text-xs sm:text-sm text-[#39ff14] placeholder-green-700 font-mono focus:outline-none focus:border-yellow-400';
-
-        const aktionen = document.createElement('div');
-        aktionen.className = 'flex items-center gap-1.5 shrink-0 flex-wrap';
-
-        const statusBadge = document.createElement('span');
-        statusBadge.className = 'text-[11px] font-mono text-yellow-300 border border-green-800 bg-green-950/40 px-2 py-1';
-        statusBadge.textContent = `${sektionen.length} / ${sektionen.length} KAPITEL`;
-
-        const btnAuf = document.createElement('button');
-        btnAuf.type = 'button';
-        btnAuf.className = 'text-[11px] font-mono border border-green-600 text-green-300 hover:bg-green-900/50 px-2 py-1';
-        btnAuf.textContent = 'ALLE AUF';
-
-        const btnZu = document.createElement('button');
-        btnZu.type = 'button';
-        btnZu.className = 'text-[11px] font-mono border border-green-800 text-green-400 hover:bg-green-900/50 px-2 py-1';
-        btnZu.textContent = 'ALLE ZU';
-
-        aktionen.appendChild(statusBadge);
-        aktionen.appendChild(btnAuf);
-        aktionen.appendChild(btnZu);
-        kopf.appendChild(suchInput);
-        kopf.appendChild(aktionen);
-        leitstand.appendChild(kopf);
-
-        const chips = document.createElement('div');
-        chips.className = 'flex flex-wrap gap-1.5';
-        sektionen.forEach((sec) => {
-            const chip = document.createElement('button');
-            chip.type = 'button';
-            chip.className = 'text-[11px] font-mono border border-green-800 bg-green-950/30 text-green-300 hover:border-yellow-400 hover:text-yellow-300 px-2 py-1 transition-colors text-left';
-            const kurz = sec.title.replace(/^[^\wÄÖÜäöüß]*\s*/, '').split('(')[0].trim();
-            chip.textContent = kurz.length > 26 ? kurz.slice(0, 25) + '…' : kurz;
-            chip.addEventListener('click', () => {
-                sec.details.classList.remove('hidden');
-                sec.details.open = true;
-                if (typeof sec.details.scrollIntoView === 'function') {
-                    sec.details.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-                }
-            });
-            chips.appendChild(chip);
-        });
-        leitstand.appendChild(chips);
-
-        const leerHinweis = document.createElement('div');
-        leerHinweis.className = 'hidden text-center text-yellow-400 border border-yellow-700/70 bg-black/70 p-3 text-sm font-mono';
-        leerHinweis.textContent = 'Keine passenden Handbuch-Kapitel gefunden.';
-
-        btnAuf.addEventListener('click', () => {
-            sektionen.forEach(s => { if (!s.details.classList.contains('hidden')) s.details.open = true; });
-        });
-        btnZu.addEventListener('click', () => {
-            sektionen.forEach(s => { s.details.open = false; });
-        });
-
-        suchInput.addEventListener('input', () => {
-            const q = suchInput.value.trim().toLowerCase();
-            let treffer = 0;
-            sektionen.forEach((sec, i) => {
-                const passt = !q || sec.searchText.includes(q);
-                sec.details.classList.toggle('hidden', !passt);
-                if (passt) {
-                    treffer++;
-                    if (q) sec.details.open = true;
-                    else sec.details.open = i < 2;
-                }
-            });
-            statusBadge.textContent = `${treffer} / ${sektionen.length} KAPITEL`;
-            leerHinweis.classList.toggle('hidden', treffer > 0);
-        });
-
-        const ersteSektion = sektionen[0]?.details;
-        if (ersteSektion) {
-            container.insertBefore(leitstand, ersteSektion);
-            container.insertBefore(leerHinweis, ersteSektion);
-        }
-    },
-
     showManualOverlay: async function() {
         if (typeof UI.isCombatActive === 'function' && UI.isCombatActive()) {
             if (typeof UI.notifyCombatLocked === 'function') UI.notifyCombatLocked();
@@ -228,9 +85,12 @@ Object.assign(UI, {
             content.innerHTML = '<div class="text-center animate-pulse">Lade Handbuch...</div>';
             overlay.style.display = 'flex'; overlay.classList.remove('hidden');
             try {
+                if (typeof UI.aktiviereHandbuchInteraktion !== 'function' && typeof UI.loadWikiChunk === 'function') {
+                    await UI.loadWikiChunk();
+                }
                 const html = await UI.ladeHandbuch();
                 content.innerHTML = html + '<div class="handbuch-footer"><button class="action-button w-full mt-4 border-red-500 text-red-500" onclick="UI.schliesseHandbuch()">SCHLIESSEN (ESC)</button></div>';
-                UI.aktiviereHandbuchInteraktion(content);
+                if (typeof UI.aktiviereHandbuchInteraktion === 'function') UI.aktiviereHandbuchInteraktion(content);
             } catch(e) { content.textContent = 'Fehler beim Laden des Handbuchs. Bitte erneut versuchen.'; }
         }
     },
@@ -277,11 +137,11 @@ Object.assign(UI, {
         animLayer.setAttribute('role', 'dialog');
         animLayer.setAttribute('aria-label', 'Der Eingang zur Vault öffnet sich');
         animLayer.innerHTML = `
-            <div class="vault-cinematic-corridor" aria-hidden="true"></div>
-            <div class="vault-cinematic-vignette" aria-hidden="true"></div>
-            <div class="vault-cinematic-door" aria-hidden="true"></div>
-            <div class="vault-cinematic-caption" aria-hidden="true"><span>VAULT 101</span><small>ZUGANG WIRD FREIGEGEBEN</small></div>
-            <button type="button" class="vault-cinematic-skip">ÜBERSPRINGEN</button>`;
+<div class="vault-cinematic-corridor" aria-hidden="true"></div>
+<div class="vault-cinematic-vignette" aria-hidden="true"></div>
+<div class="vault-cinematic-door" aria-hidden="true"></div>
+<div class="vault-cinematic-caption" aria-hidden="true"><span>VAULT 101</span><small>ZUGANG WIRD FREIGEGEBEN</small></div>
+<button type="button" class="vault-cinematic-skip">ÜBERSPRINGEN</button>`;
         document.body.appendChild(animLayer);
         if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.ensureReadyForVault === 'function') {
             window.World3D.ensureReadyForVault(animLayer);
@@ -313,10 +173,10 @@ Object.assign(UI, {
 
         const msg = document.createElement('div');
         msg.innerHTML = `
-            <div class='vault-menu-kicker'>VAULT-TEC // SICHERHEITSBEREICH</div>
-            <h2 class='vault-menu-title'>VAULT <span>101</span></h2>
-            <div class='vault-menu-divider'></div>
-            <p class='vault-menu-description'>Willkommen zuhause, Bewohner.<br>Hier bist du sicher vor dem Ödland.</p>
+<div class='vault-menu-kicker'>VAULT-TEC // SICHERHEITSBEREICH</div>
+<h2 class='vault-menu-title'>VAULT <span>101</span></h2>
+<div class='vault-menu-divider'></div>
+<p class='vault-menu-description'>Willkommen zuhause, Bewohner.<br>Hier bist du sicher vor dem Ödland.</p>
         `;
         
         const restBtn = document.createElement('button'); 
@@ -333,6 +193,12 @@ Object.assign(UI, {
             this.showInfoDialog("DEKONTAMINIERT & AUSGERUHT", "Du hast sicher in der Vault geschlafen. Deine TP sind vollständig regeneriert und die Dekontaminationsduschen haben jegliche Verstrahlung abgewaschen!");
         }; 
         
+        const archiveBtn = document.createElement('button');
+        const archiveActive = Boolean(Game?.state?.activeQuests?.some(q => q && q.id === 'q_story_vault_archive'));
+        archiveBtn.className = `action-button vault-menu-action ${archiveActive ? 'border-cyan-400 text-cyan-200 animate-pulse' : 'border-green-700 text-green-300'}`;
+        archiveBtn.innerHTML = archiveActive ? "🖥️ AUFSEHER-ARCHIV (HAUPTQUEST!)" : "🖥️ AUFSEHER-ARCHIV (STORY)";
+        archiveBtn.onclick = () => window.StoryCampaign?.accessVaultStoryArchive(Game);
+
         const leaveBtn = document.createElement('button'); 
         leaveBtn.className = "action-button vault-menu-action vault-menu-leave"; 
         leaveBtn.innerHTML = "🚪 ZURÜCK INS ÖDLAND"; 
@@ -340,6 +206,7 @@ Object.assign(UI, {
         
         box.appendChild(msg);
         box.appendChild(restBtn); 
+        box.appendChild(archiveBtn);
         box.appendChild(leaveBtn);
         overlay.appendChild(box);
     },
@@ -404,13 +271,13 @@ Object.assign(UI, {
         animLayer.setAttribute('role', 'dialog');
         animLayer.setAttribute('aria-label', gateMeta.aria);
         animLayer.innerHTML = `
-            <div class="city-cinematic-street" aria-hidden="true"></div>
-            <div id="city-3d-backdrop" class="city-cinematic-3d hidden" aria-hidden="true"></div>
-            <div class="city-cinematic-vignette" aria-hidden="true"></div>
-            <div class="city-cinematic-door-left" aria-hidden="true"></div>
-            <div class="city-cinematic-door-right" aria-hidden="true"></div>
-            <div class="city-cinematic-caption" aria-hidden="true"><span>${gateMeta.title}</span><small>${gateMeta.sub}</small></div>
-            <button type="button" class="city-cinematic-skip">ÜBERSPRINGEN</button>
+<div class="city-cinematic-street" aria-hidden="true"></div>
+<div id="city-3d-backdrop" class="city-cinematic-3d hidden" aria-hidden="true"></div>
+<div class="city-cinematic-vignette" aria-hidden="true"></div>
+<div class="city-cinematic-door-left" aria-hidden="true"></div>
+<div class="city-cinematic-door-right" aria-hidden="true"></div>
+<div class="city-cinematic-caption" aria-hidden="true"><span>${gateMeta.title}</span><small>${gateMeta.sub}</small></div>
+<button type="button" class="city-cinematic-skip">ÜBERSPRINGEN</button>
         `;
 
         document.body.appendChild(animLayer);
@@ -532,22 +399,22 @@ Object.assign(UI, {
         };
 
         box.innerHTML = `
-            <div class="flex items-start justify-between gap-2 border-b border-cyan-800 pb-2">
-                <div>
-                    <div class="text-[10px] font-mono text-cyan-400 tracking-widest uppercase">${npc.role}</div>
-                    <h3 class="text-2xl font-vt323 text-yellow-300 tracking-wider leading-none">${npc.name}</h3>
-                </div>
-                <span class="text-2xl">${npc.icon || '🧭'}</span>
-            </div>
-            <div id="poi-wanderer-3d-stage" class="hidden w-full h-24 border border-cyan-700/80 bg-[#020a0d] rounded overflow-hidden"></div>
-            <p class="text-sm italic text-green-200/90 leading-relaxed">${npc.quote}</p>
-            <div id="wanderer-feedback" class="hidden text-xs font-mono p-2 border border-green-700 bg-black/60 text-[#39ff14]"></div>
-            <div class="flex flex-col gap-2">
-                <button type="button" id="w-btn-rumor" class="action-button text-sm py-2 border-cyan-500 text-cyan-300 text-left px-3 ${alreadyRumor ? 'opacity-50' : ''}" ${alreadyRumor ? 'disabled' : ''}>🗺️ ${alreadyRumor ? '✓ BEREITS GEFRAGT (+10 XP)' : 'NACH ORTEN & GERÜCHTEN FRAGEN (+10 XP)'}</button>
-                <button type="button" id="w-btn-trade" class="action-button text-sm py-2 border-yellow-500 text-yellow-300 text-left px-3 ${alreadyTraded ? 'opacity-50' : ''}" ${alreadyTraded ? 'disabled' : ''}>💊 ${alreadyTraded ? '✓ VORRAT BEREITS GETAUSCHT' : 'VORRAT TAUSCHEN: 1× STIMPACK (35 KK)'}</button>
-                <button type="button" id="w-btn-gift" class="action-button text-sm py-2 border-green-500 text-[#39ff14] text-left px-3 ${alreadyGifted ? 'opacity-50' : ''}" ${alreadyGifted ? 'disabled' : ''}>🎁 ${alreadyGifted ? 'BEREITS GRUSS GETAUSCHT' : 'FREUNDLICH GRÜSSEN & WEITERZIEHEN (+12 KK)'}</button>
-                <button type="button" id="w-btn-close" class="action-button text-sm py-2 border-green-800 text-green-400">VERABSCHIEDEN</button>
-            </div>
+<div class="flex items-start justify-between gap-2 border-b border-cyan-800 pb-2">
+<div>
+<div class="text-[10px] font-mono text-cyan-400 tracking-widest uppercase">${npc.role}</div>
+<h3 class="text-2xl font-vt323 text-yellow-300 tracking-wider leading-none">${npc.name}</h3>
+</div>
+<span class="text-2xl">${npc.icon || '🧭'}</span>
+</div>
+<div id="poi-wanderer-3d-stage" class="hidden w-full h-24 border border-cyan-700/80 bg-[#020a0d] rounded overflow-hidden"></div>
+<p class="text-sm italic text-green-200/90 leading-relaxed">${npc.quote}</p>
+<div id="wanderer-feedback" class="hidden text-xs font-mono p-2 border border-green-700 bg-black/60 text-[#39ff14]"></div>
+<div class="flex flex-col gap-2">
+<button type="button" id="w-btn-rumor" class="action-button text-sm py-2 border-cyan-500 text-cyan-300 text-left px-3 ${alreadyRumor ? 'opacity-50' : ''}" ${alreadyRumor ? 'disabled' : ''}>🗺️ ${alreadyRumor ? '✓ BEREITS GEFRAGT (+10 XP)' : 'NACH ORTEN & GERÜCHTEN FRAGEN (+10 XP)'}</button>
+<button type="button" id="w-btn-trade" class="action-button text-sm py-2 border-yellow-500 text-yellow-300 text-left px-3 ${alreadyTraded ? 'opacity-50' : ''}" ${alreadyTraded ? 'disabled' : ''}>💊 ${alreadyTraded ? '✓ VORRAT BEREITS GETAUSCHT' : 'VORRAT TAUSCHEN: 1× STIMPACK (35 KK)'}</button>
+<button type="button" id="w-btn-gift" class="action-button text-sm py-2 border-green-500 text-[#39ff14] text-left px-3 ${alreadyGifted ? 'opacity-50' : ''}" ${alreadyGifted ? 'disabled' : ''}>🎁 ${alreadyGifted ? 'BEREITS GRUSS GETAUSCHT' : 'FREUNDLICH GRÜSSEN & WEITERZIEHEN (+12 KK)'}</button>
+<button type="button" id="w-btn-close" class="action-button text-sm py-2 border-green-800 text-green-400">VERABSCHIEDEN</button>
+</div>
         `;
 
         overlay.innerHTML = '';
@@ -692,11 +559,11 @@ Object.assign(UI, {
             const flash = document.createElement('div');
             flash.className = "fixed inset-0 z-[9000] pointer-events-none flex flex-col items-center justify-center bg-[#1a0000] overflow-hidden";
             flash.innerHTML = `
-                <div class="absolute inset-0 bg-[linear-gradient(rgba(255,0,0,0.1)_50%,rgba(0,0,0,0.5)_50%)] bg-[length:100%_4px] mix-blend-overlay"></div>
-                <div class="text-red-600 font-mono text-5xl md:text-7xl font-bold tracking-[1em] animate-pulse opacity-90 text-shadow-md">TARGET: ???</div>
-                <div class="mt-10 w-full max-w-md border-2 border-red-900 p-4 bg-red-950/50">
-                    <div class="text-red-500 font-mono text-4xl flex justify-between"><span>SOUL</span><span>0%</span></div>
-                </div>
+<div class="absolute inset-0 bg-[linear-gradient(rgba(255,0,0,0.1)_50%,rgba(0,0,0,0.5)_50%)] bg-[length:100%_4px] mix-blend-overlay"></div>
+<div class="text-red-600 font-mono text-5xl md:text-7xl font-bold tracking-[1em] animate-pulse opacity-90 text-shadow-md">TARGET: ???</div>
+<div class="mt-10 w-full max-w-md border-2 border-red-900 p-4 bg-red-950/50">
+<div class="text-red-500 font-mono text-4xl flex justify-between"><span>SOUL</span><span>0%</span></div>
+</div>
             `;
             document.body.appendChild(flash);
             setTimeout(() => flash.remove(), 100 + Math.random() * 100);
@@ -729,6 +596,81 @@ Object.assign(UI, {
                 setTimeout(() => txt.remove(), 200);
             }, 500 + Math.random() * 500);
         }
+    },
+
+    showOverlordEntrance: function() {
+        const overlay = this.restoreOverlay();
+        overlay.style.display = 'flex';
+        overlay.innerHTML = '';
+        if (Game.state) Game.state.inDialog = true;
+        if (typeof this.schliesseMenue === 'function') this.schliesseMenue();
+        const cleared = Number(Game?.state?.overlordClearedCount || 0);
+        const box = document.createElement('div');
+        box.className = 'vault-menu-panel border-amber-500';
+        box.onclick = e => e.stopPropagation();
+        box.innerHTML = `<div class="vault-menu-kicker text-amber-400">VORKRIEGS-KOMMANDOKOMPLEX // FINALE</div><h2 class="vault-menu-title text-amber-300">OVERLORD-<span>BUNKER</span></h2><div class="vault-menu-divider"></div><p class="vault-menu-description">3 tief gestaffelte Ebenen voller Sicherheits-Roboter, Geschütze und Wächter <b>KRONOS</b>.<br>${cleared > 0 ? `<span class="text-cyan-300">Bereits ${cleared}× bezwungen — du kannst erneut ein anderes Ende wählen!</span>` : 'Auf Ebene 3 wartet die Schicksals-Konsole des Ödlands.'}</p>`;
+        const enterBtn = document.createElement('button');
+        enterBtn.className = 'action-button vault-menu-action border-amber-400 text-amber-200 font-bold';
+        enterBtn.innerHTML = '☢️ OVERLORD-BUNKER BETRETEN (3 EBENEN)';
+        enterBtn.onclick = () => {
+            this.leaveDialog();
+            Game.enterDungeon('overlord', 1, 1);
+        };
+        const cancelBtn = document.createElement('button');
+        cancelBtn.className = 'action-button vault-menu-action vault-menu-leave';
+        cancelBtn.innerHTML = '🚪 SPÄTER ZURÜCKKEHREN';
+        cancelBtn.onclick = () => this.leaveDialog();
+        box.appendChild(enterBtn);
+        box.appendChild(cancelBtn);
+        overlay.appendChild(box);
+    },
+
+    showOverlordEndingChoice: function() {
+        const overlay = this.restoreOverlay();
+        overlay.style.display = 'flex';
+        overlay.innerHTML = '';
+        if (Game.state) Game.state.inDialog = true;
+        const endings = window.StoryCampaign?.ENDINGS || {};
+        const unlocked = Game?.state?.unlockedEndings || {};
+        const box = document.createElement('div');
+        box.className = 'bg-[#030d05] border-2 border-amber-400 p-4 max-w-xl w-full space-y-3 shadow-[0_0_25px_rgba(245,158,11,0.3)]';
+        box.onclick = e => e.stopPropagation();
+        box.innerHTML = `<div class="text-[11px] font-mono text-amber-400 uppercase tracking-widest">OVERLORD-ZENTRALKERN // SCHICKSALS-KONSOLE</div><h2 class="text-2xl font-bold text-[#39ff14]">WÄHLE DAS SCHICKSAL DES ÖDLANDS</h2><p class="text-xs text-green-200 font-mono">Wächter KRONOS ist gefallen. Der Zentralreaktor wartet auf deinen letzten Befehl:</p>`;
+        ['republic', 'citadel', 'chaos'].forEach(id => {
+            const ed = endings[id];
+            if (!ed) return;
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'w-full text-left border border-amber-600/80 hover:border-amber-300 bg-black/80 p-3 space-y-1 transition';
+            btn.innerHTML = `<div class="flex items-center justify-between gap-2"><span class="font-bold text-amber-300 text-sm">${ed.icon} ${ed.title}</span>${unlocked[id] ? '<span class="text-[10px] text-cyan-300 font-mono">✔ BEREITS ERLEBT</span>' : ''}</div><div class="text-xs text-green-100">${ed.summary}</div><div class="text-[11px] text-yellow-300 font-mono">${ed.rewardText}</div>`;
+            btn.onclick = () => window.StoryCampaign?.chooseEnding(Game, id);
+            box.appendChild(btn);
+        });
+        overlay.appendChild(box);
+    },
+
+    showOverlordEpilogue: function(ed) {
+        const overlay = this.restoreOverlay();
+        overlay.style.display = 'flex';
+        overlay.innerHTML = '';
+        if (Game.state) Game.state.inDialog = true;
+        const sum = window.WastelandChronicle?.getSummary(Game.state) || {};
+        const card = window.WastelandChronicle?.formatRunCard(Game.state) || {};
+        const endCount = Object.keys(Game?.state?.unlockedEndings || {}).length;
+        const box = document.createElement('div');
+        box.className = 'bg-[#021004] border-2 border-[#39ff14] p-5 max-w-xl w-full space-y-3 shadow-[0_0_30px_rgba(57,255,20,0.3)]';
+        box.onclick = e => e.stopPropagation();
+        box.innerHTML = `<div class="text-[11px] font-mono text-yellow-400 uppercase tracking-widest">KAMPAGNEN-EPILOG · ${endCount}/3 ENDEN FREIGESCHALTET</div><h2 class="text-2xl font-bold text-[#39ff14]">${ed.icon} ${ed.title}</h2><p class="text-sm text-green-100 leading-relaxed">${ed.summary}</p><div class="border border-green-800 bg-black/70 p-2.5 text-xs font-mono text-cyan-200 space-y-1"><div>🏛️ <b>Vault 101 &amp; Drei Städte:</b> Deine Taten prägen das gesamte Ödland-Netzwerk.</div><div>🎁 <b>Finale-Belohnung:</b> ${ed.rewardText} · <span class="text-yellow-300">Overlord-Gaußgewehr ★</span></div><div>📊 <b>Lauf-Bilanz:</b> Lvl ${Game?.state?.lvl || 1} · ${sum.bossesKilled || 0} Bosse · ${sum.daysSurvived || 1} Tage · ${sum.exploredCount || 0}/100 Sektoren</div>${card.summaryLine ? `<div class="text-[11px] text-green-400 pt-1 border-t border-green-900">${card.summaryLine}</div>` : ''}</div>`;
+        const contBtn = document.createElement('button');
+        contBtn.type = 'button';
+        contBtn.className = 'action-button w-full py-2 font-bold border-[#39ff14] text-[#39ff14]';
+        contBtn.innerHTML = '▶ WEITER IM ÖDLAND (ENDLOS-MODUS)';
+        contBtn.onclick = () => {
+            this.leaveDialog();
+            if (typeof Game.leaveCity === 'function') Game.leaveCity();
+        };
+        box.appendChild(contBtn);
+        overlay.appendChild(box);
     }
 });
 

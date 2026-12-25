@@ -32,11 +32,11 @@ function setup(lvl = 1, options = null) {
   };
 }
 
-test('Alle 51 Waffen besitzen einen spezifischen V.A.T.S.-Archetyp (kein generischer Fallback)', () => {
+test('Alle 52 Waffen besitzen einen spezifischen V.A.T.S.-Archetyp (kein generischer Fallback)', () => {
   const { game, vats, close } = setup(1);
   try {
     const weapons = Object.entries(game.items).filter(([, def]) => def && def.type === 'weapon');
-    assert.equal(weapons.length, 51);
+    assert.equal(weapons.length, 52);
     const fallbacks = [];
     for (const [id, def] of weapons) {
       const cls = vats.getWeaponClass({ id, ...def });
@@ -50,6 +50,10 @@ test('Alle 51 Waffen besitzen einen spezifischen V.A.T.S.-Archetyp (kein generis
     const sniperCls = vats.getWeaponClass({ id: 'sniper_rifle', ...game.items.sniper_rifle });
     assert.equal(sniperCls.archetype, 'sniper');
     assert.ok(sniperCls.baseArmorPierce >= 0.25);
+
+    const overlordGaussCls = vats.getWeaponClass({ id: 'unique_overlord_gauss', ...game.items.unique_overlord_gauss });
+    assert.equal(overlordGaussCls.archetype, 'sniper');
+    assert.ok(overlordGaussCls.baseArmorPierce >= 0.50);
 
     const citadelCls = vats.getWeaponClass({ id: 'unique_citadel_fist', ...game.items.unique_citadel_fist });
     assert.equal(citadelCls.archetype, 'heavy_melee');
@@ -174,7 +178,8 @@ test('Start-Build-Grid nutzt 2-Spalten-Landscape und Hologramm unterstützt T-51
   const html = readFileSync(join(ROOT, 'index.html'), 'utf8');
   assert.match(html, /id="new-char-special-rows"[^>]*sm:grid-cols-2/);
 
-  const viewsJs = readFileSync(join(ROOT, 'src', 'ui', 'ui_render_views.js'), 'utf8');
+  const viewsJs = readFileSync(join(ROOT, 'src', 'ui', 'ui_render_views.js'), 'utf8')
+    + '\n' + readFileSync(join(ROOT, 'src', 'wiki', 'wiki_render.js'), 'utf8');
   assert.match(viewsJs, /power_armor_t51.*synth_armor|synth_armor.*power_armor_t51/);
 });
 

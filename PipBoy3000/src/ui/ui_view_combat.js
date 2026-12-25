@@ -4,7 +4,7 @@ Object.assign(UI, {
         if (!enemy) return null;
         const known = [
             'radRoach','moleRat','wildDog','raider','bloatfly','ghoul','mirelurk','radScorpion','yaoGuai','superMutant','deathclaw',
-            'gecko','protectron','cazador','nightstalker','gulper','centaur','gunner','sentryBot'
+            'gecko','protectron','cazador','nightstalker','gulper','centaur','gunner','sentryBot','rustMutant'
         ];
         if (enemy.id && known.includes(enemy.id)) return `assets/monsters/${enemy.id}.jpg`;
         const name = String(enemy.name || '').toLowerCase();
@@ -14,6 +14,7 @@ Object.assign(UI, {
             ['deathclaw', 'deathclaw'],
             ['wachbot', 'sentryBot'],
             ['sentry', 'sentryBot'],
+            ['rost-mutant', 'rustMutant'],
             ['protectron', 'protectron'],
             ['söldner', 'gunner'],
             ['gunner', 'gunner'],
@@ -343,21 +344,20 @@ Object.assign(UI, {
         const fxBg = document.createElement('div');
         fxBg.className = "vats-fx-layer absolute inset-0 pointer-events-none flex flex-col justify-end overflow-hidden z-[0]";
         fxBg.innerHTML = `
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 500" preserveAspectRatio="xMidYMax slice" class="w-full h-full opacity-35">
-                <rect width="1000" height="500" fill="url(#skylineGlow)" />
-                <path d="${horizonSpec.pathD}" fill="#041204" stroke="${horizonSpec.accent}" stroke-width="2"/>
-                <rect x="160" y="150" width="12" height="20" fill="${horizonSpec.accent}" class="animate-pulse" />
-                <rect x="260" y="100" width="10" height="15" fill="${horizonSpec.accent}" opacity="0.5" />
-                <rect x="470" y="130" width="15" height="25" fill="#eab308" class="animate-pulse" />
-                <rect x="700" y="190" width="18" height="12" fill="${horizonSpec.accent}" />
-                <defs>
-                    <linearGradient id="skylineGlow" x1="0" x2="0" y1="0" y2="1">
-                        <stop offset="0%" stop-color="transparent"/>
-                        <stop offset="100%" stop-color="#0a2a0a" stop-opacity="0.9"/>
-                    </linearGradient>
-                </defs>
-            </svg>
-        `;
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 500" preserveAspectRatio="xMidYMax slice" class="w-full h-full opacity-35">
+<rect width="1000" height="500" fill="url(#skylineGlow)" />
+<path d="${horizonSpec.pathD}" fill="#041204" stroke="${horizonSpec.accent}" stroke-width="2"/>
+<rect x="160" y="150" width="12" height="20" fill="${horizonSpec.accent}" class="animate-pulse" />
+<rect x="260" y="100" width="10" height="15" fill="${horizonSpec.accent}" opacity="0.5" />
+<rect x="470" y="130" width="15" height="25" fill="#eab308" class="animate-pulse" />
+<rect x="700" y="190" width="18" height="12" fill="${horizonSpec.accent}" />
+<defs>
+<linearGradient id="skylineGlow" x1="0" x2="0" y1="0" y2="1">
+<stop offset="0%" stop-color="transparent"/>
+<stop offset="100%" stop-color="#0a2a0a" stop-opacity="0.9"/>
+</linearGradient>
+</defs>
+</svg>`;
         root.insertBefore(fxBg, root.firstChild);
 
         const bossTag = enemy.isBoss ? '<span class="mr-2 px-1.5 py-0.5 text-xs sm:text-sm bg-red-900/80 border border-red-500 text-red-200 rounded">☠️ BOSS</span>' : '';
@@ -390,23 +390,22 @@ Object.assign(UI, {
                 const frame = document.createElement('div');
                 frame.className = `vats-monster-frame relative mx-auto mb-1 w-full max-w-[min(86vw,340px)] sm:max-w-[360px] md:max-w-[420px] aspect-square bg-[#020c02]/70 border border-green-600/60 rounded overflow-hidden z-[10] flex items-center justify-center shrink-0 shadow-[0_0_24px_rgba(57,255,20,0.14)]`;
                 frame.innerHTML = `
-                    <svg viewBox="0 0 160 160" aria-hidden="true" class="absolute inset-0 w-full h-full pointer-events-none z-0 opacity-25">
-                        <circle cx="80" cy="80" r="68" fill="none" stroke="#39ff14" stroke-width="0.7" stroke-dasharray="4 3"/>
-                        <circle cx="80" cy="80" r="42" fill="none" stroke="#39ff14" stroke-width="0.5"/>
-                        <line x1="8" y1="80" x2="152" y2="80" stroke="#39ff14" stroke-width="0.45" stroke-opacity="0.45"/>
-                        <line x1="80" y1="8" x2="80" y2="152" stroke="#39ff14" stroke-width="0.45" stroke-opacity="0.45"/>
-                    </svg>
-                    <div class="absolute top-1.5 left-1.5 w-3.5 h-3.5 border-t-2 border-l-2 ${enemy.isLegendary ? 'border-yellow-400' : 'border-[#39ff14]'} pointer-events-none z-20 opacity-85"></div>
-                    <div class="absolute top-1.5 right-1.5 w-3.5 h-3.5 border-t-2 border-r-2 ${enemy.isLegendary ? 'border-yellow-400' : 'border-[#39ff14]'} pointer-events-none z-20 opacity-85"></div>
-                    <div class="absolute bottom-1.5 left-1.5 w-3.5 h-3.5 border-b-2 border-l-2 ${enemy.isLegendary ? 'border-yellow-400' : 'border-[#39ff14]'} pointer-events-none z-20 opacity-85"></div>
-                    <div class="absolute bottom-1.5 right-1.5 w-3.5 h-3.5 border-b-2 border-r-2 ${enemy.isLegendary ? 'border-yellow-400' : 'border-[#39ff14]'} pointer-events-none z-20 opacity-85"></div>
-                    <div class="vats-scope-scan z-20" aria-hidden="true"></div>
-                    <img id="enemy-img" src="${monsterImgPath}" alt="${enemy.name}" class="${vats3dOn ? 'opacity-0 ' : ''}w-full h-full object-contain transition-transform duration-150 artwork-soft relative z-10 p-2" onerror="const f=this.closest('.vats-monster-frame');if(f){f.remove();if(typeof UI!=='undefined'&&UI.renderVatsTargets)UI.renderVatsTargets(null);}">
-                    <div id="vats-status-overlay" class="absolute inset-0 z-20 pointer-events-none"></div>
-                    <div id="vats-reticle-overlay" class="absolute inset-0 z-30 pointer-events-none"></div>
-                    <div id="vats-vfx-layer" class="absolute inset-0 z-40 pointer-events-none overflow-hidden"></div>
-                    <button type="button" id="btn-vats-duel-cam" class="${vats3dOn ? '' : 'hidden '}absolute bottom-2 right-2 z-[45] px-2 py-0.5 text-[10px] font-mono font-bold bg-black/85 border border-cyan-400/80 text-cyan-200 rounded hover:border-yellow-400 hover:text-yellow-300 shadow-[0_0_8px_rgba(34,211,238,0.3)]" title="Kamera zwischen 3D-Duell und V.A.T.S.-Fokus umschalten">🎥 DUELL</button>
-                `;
+<svg viewBox="0 0 160 160" aria-hidden="true" class="absolute inset-0 w-full h-full pointer-events-none z-0 opacity-25">
+<circle cx="80" cy="80" r="68" fill="none" stroke="#39ff14" stroke-width="0.7" stroke-dasharray="4 3"/>
+<circle cx="80" cy="80" r="42" fill="none" stroke="#39ff14" stroke-width="0.5"/>
+<line x1="8" y1="80" x2="152" y2="80" stroke="#39ff14" stroke-width="0.45" stroke-opacity="0.45"/>
+<line x1="80" y1="8" x2="80" y2="152" stroke="#39ff14" stroke-width="0.45" stroke-opacity="0.45"/>
+</svg>
+<div class="absolute top-1.5 left-1.5 w-3.5 h-3.5 border-t-2 border-l-2 ${enemy.isLegendary ? 'border-yellow-400' : 'border-[#39ff14]'} pointer-events-none z-20 opacity-85"></div>
+<div class="absolute top-1.5 right-1.5 w-3.5 h-3.5 border-t-2 border-r-2 ${enemy.isLegendary ? 'border-yellow-400' : 'border-[#39ff14]'} pointer-events-none z-20 opacity-85"></div>
+<div class="absolute bottom-1.5 left-1.5 w-3.5 h-3.5 border-b-2 border-l-2 ${enemy.isLegendary ? 'border-yellow-400' : 'border-[#39ff14]'} pointer-events-none z-20 opacity-85"></div>
+<div class="absolute bottom-1.5 right-1.5 w-3.5 h-3.5 border-b-2 border-r-2 ${enemy.isLegendary ? 'border-yellow-400' : 'border-[#39ff14]'} pointer-events-none z-20 opacity-85"></div>
+<div class="vats-scope-scan z-20" aria-hidden="true"></div>
+<img id="enemy-img" src="${monsterImgPath}" alt="${enemy.name}" class="${vats3dOn ? 'opacity-0 ' : ''}w-full h-full object-contain transition-transform duration-150 artwork-soft relative z-10 p-2" onerror="const f=this.closest('.vats-monster-frame');if(f){f.remove();if(typeof UI!=='undefined'&&UI.renderVatsTargets)UI.renderVatsTargets(null);}">
+<div id="vats-status-overlay" class="absolute inset-0 z-20 pointer-events-none"></div>
+<div id="vats-reticle-overlay" class="absolute inset-0 z-30 pointer-events-none"></div>
+<div id="vats-vfx-layer" class="absolute inset-0 z-40 pointer-events-none overflow-hidden"></div>
+<button type="button" id="btn-vats-duel-cam" class="${vats3dOn ? '' : 'hidden '}absolute bottom-2 right-2 z-[45] px-2 py-0.5 text-[10px] font-mono font-bold bg-black/85 border border-cyan-400/80 text-cyan-200 rounded hover:border-yellow-400 hover:text-yellow-300 shadow-[0_0_8px_rgba(34,211,238,0.3)]" title="Kamera zwischen 3D-Duell und V.A.T.S.-Fokus umschalten">🎥 DUELL</button>`;
                 appendScanner(frame);
                 const camBtn = frame.querySelector('#btn-vats-duel-cam');
                 if (camBtn) {
@@ -426,7 +425,14 @@ Object.assign(UI, {
             terrainBar.id = 'vats-terrain-badge';
             terrainBar.className = 'w-full px-1 flex flex-wrap items-center justify-center md:justify-start gap-1.5 z-[10] relative';
             const highGroundOn = Boolean(horizonSpec.elev && horizonSpec.elev.isHighGround);
-            terrainBar.innerHTML = `<span class="px-2 py-0.5 text-[11px] sm:text-xs font-mono border rounded ${highGroundOn ? 'border-yellow-400 bg-yellow-950/60 text-yellow-300 font-bold' : 'border-green-700/80 bg-black/80 text-green-300'}">${horizonSpec.badge}</span>`;
+            const coverInfo = (typeof Combat !== 'undefined' && Combat.playerCover)
+                || ((typeof window !== 'undefined' && window.TerrainSystem && typeof window.TerrainSystem.getCombatCover === 'function' && typeof Game !== 'undefined' && Game.state)
+                    ? window.TerrainSystem.getCombatCover(Game.state)
+                    : null);
+            const coverTag = (coverInfo && coverInfo.coverPct > 0)
+                ? `<span class="px-2 py-0.5 text-[11px] sm:text-xs font-mono border border-cyan-400/80 bg-cyan-950/55 text-cyan-200 font-bold rounded">${coverInfo.icon} ${coverInfo.label}</span>`
+                : '';
+            terrainBar.innerHTML = `<span class="px-2 py-0.5 text-[11px] sm:text-xs font-mono border rounded ${highGroundOn ? 'border-yellow-400 bg-yellow-950/60 text-yellow-300 font-bold' : 'border-green-700/80 bg-black/80 text-green-300'}">${horizonSpec.badge}</span>${coverTag}`;
             appendInfo(terrainBar);
 
             const modsBar = document.createElement('div');
@@ -467,17 +473,15 @@ Object.assign(UI, {
                 parent.querySelectorAll('.vats-hp-overlay').forEach(e => e.remove());
                 
                 parent.insertAdjacentHTML('beforeend', `
-                    <div class="vats-hp-overlay absolute inset-0 flex justify-center items-center pointer-events-none z-30">
-                        <span class="vats-hp-num font-bold text-[#39ff14] text-base sm:text-lg tracking-widest" style="text-shadow: 1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000;">
-                            ${currentHp} / ${enemy.maxHp} TP
-                        </span>
-                    </div>
-                    <div class="vats-hp-overlay absolute inset-0 flex justify-between pointer-events-none opacity-50 z-20">
-                        <div class="h-full w-[2px] bg-black ml-[25%]"></div>
-                        <div class="h-full w-[2px] bg-black ml-[25%]"></div>
-                        <div class="h-full w-[2px] bg-black ml-[25%]"></div>
-                    </div>
-                `);
+<div class="vats-hp-overlay absolute inset-0 flex justify-center items-center pointer-events-none z-30">
+<span class="vats-hp-num font-bold text-[#39ff14] text-base sm:text-lg tracking-widest" style="text-shadow: 1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000;">${currentHp} / ${enemy.maxHp} TP
+</span>
+</div>
+<div class="vats-hp-overlay absolute inset-0 flex justify-between pointer-events-none opacity-50 z-20">
+<div class="h-full w-[2px] bg-black ml-[25%]"></div>
+<div class="h-full w-[2px] bg-black ml-[25%]"></div>
+<div class="h-full w-[2px] bg-black ml-[25%]"></div>
+</div>`);
             }
         }
 
@@ -597,6 +601,16 @@ Object.assign(UI, {
             }
             modsBar.innerHTML = `<span class="vats-chip-badge border border-green-500 bg-black/90 text-[#39ff14] px-2 py-0.5 font-bold truncate max-w-[200px]">${wName}</span>` +
                 ammoBadge +
+                (() => {
+                    const rm = (window.VatsSystem && typeof window.VatsSystem.getRangeModifiers === 'function')
+                        ? window.VatsSystem.getRangeModifiers(wpn, curDist)
+                        : null;
+                    if (!rm || !rm.tag) return '';
+                    const cls = rm.status === 'optimal'
+                        ? 'border-[#39ff14]/80 text-[#39ff14] bg-green-950/50'
+                        : (rm.status === 'far' || rm.status === 'close' ? 'border-yellow-500/80 text-yellow-200 bg-yellow-950/45' : 'border-green-700 text-green-200 bg-black/85');
+                    return `<span class="vats-chip-badge border ${cls} px-2 py-0.5 font-mono">${rm.tag}</span>`;
+                })() +
                 badges.map(b => `<span title="${b.desc || ''}" class="vats-chip-badge border ${b.desc ? 'border-yellow-500/80 text-yellow-200 bg-yellow-950/40' : 'border-green-700 text-green-200 bg-black/85'} px-2 py-0.5 font-mono">${b.badge}</span>`).join('') +
                 synBadge + masteryBadge + compBadge;
         }
@@ -607,7 +621,9 @@ Object.assign(UI, {
             if (d.hitPenalty > 0) tags.push(`<span class="vats-chip-badge border border-yellow-500 bg-black/85 text-yellow-200 px-2 py-0.5">👁️ FEIND-TREFFER -${d.hitPenalty}%</span>`);
             if (d.dmgMult && d.dmgMult < 1) tags.push(`<span class="vats-chip-badge border border-yellow-500 bg-black/85 text-yellow-200 px-2 py-0.5">💥 FEIND-DMG ${Math.round(d.dmgMult * 100)}%</span>`);
             if (d.bleedTurns > 0) tags.push(`<span class="vats-chip-badge border border-red-500 bg-red-950/55 text-red-200 px-2 py-0.5">🩸 BLUTET (-${d.bleedDmg} TP ×${d.bleedTurns})</span>`);
+            if ((d.burnTurns || 0) > 0) tags.push(`<span class="vats-chip-badge border border-orange-500 bg-orange-950/55 text-orange-200 px-2 py-0.5">🔥 BRENNT (-${d.burnDmg} TP ×${d.burnTurns})</span>`);
             if ((d.stunnedTurns || 0) > 0) tags.push(`<span class="vats-chip-badge border border-cyan-400 bg-cyan-950/55 text-cyan-200 px-2 py-0.5">⚡ BETÄUBT</span>`);
+            if ((d.enemyCoverTurns || 0) > 0) tags.push(`<span class="vats-chip-badge border border-amber-400 bg-amber-950/55 text-amber-200 px-2 py-0.5">🛡️ GEGNER IN DECKUNG (-12%)</span>`);
             if (d.guaranteedFlee) tags.push(`<span class="vats-chip-badge border border-green-400 bg-black/85 text-[#39ff14] px-2 py-0.5">💨 FLUCHT 100%</span>`);
             if (d.stealthCrit) tags.push(`<span class="vats-chip-badge border border-cyan-400 bg-black/85 text-cyan-200 px-2 py-0.5">👻 +25% KRIT</span>`);
             debuffsBar.innerHTML = tags.join('');
@@ -627,12 +643,11 @@ Object.assign(UI, {
                 const evadeDisabled = (typeof Combat !== 'undefined' && (Combat.ended || Combat.turn !== 'player')) ? 'disabled' : '';
                 const evadeBtn = `<button type="button" id="btn-combat-evade" ${evadeDisabled} onclick="if(typeof Combat!=='undefined') Combat.evadeTelegraph()" class="px-2.5 py-1 text-xs sm:text-sm font-mono font-bold border-2 border-cyan-400 bg-cyan-950/85 text-cyan-200 hover:bg-cyan-900 shrink-0 rounded-sm">💨 AUSWEICHEN (-75%)</button>`;
                 telegraphBar.innerHTML = `<div class="border-2 border-red-500 bg-red-950/85 px-2.5 py-1.5 text-xs sm:text-sm md:text-base font-mono text-amber-200 animate-pulse shadow-[0_0_12px_rgba(239,68,68,0.4)] flex flex-wrap items-center justify-between gap-2">
-                    <div class="min-w-0 flex-1">
-                        <div class="font-bold text-red-200">⚠️ ${tg.icon} ${tg.isAoe && tg.aoeLabel ? tg.aoeLabel : tg.title} (${tg.mult}× DMG!)${phaseTag}${aoeTag}</div>
-                        <div class="text-xs sm:text-sm text-cyan-200">🛡️ ${tg.counterHint}</div>
-                    </div>
-                    ${evadeBtn}
-                </div>`;
+<div class="min-w-0 flex-1">
+<div class="font-bold text-red-200">⚠️ ${tg.icon} ${tg.isAoe && tg.aoeLabel ? tg.aoeLabel : tg.title} (${tg.mult}× DMG!)${phaseTag}${aoeTag}</div>
+<div class="text-xs sm:text-sm text-cyan-200">🛡️ ${tg.counterHint}</div>
+</div>${evadeBtn}
+</div>`;
             } else {
                 telegraphBar.innerHTML = '';
             }
@@ -693,10 +708,32 @@ Object.assign(UI, {
             ];
             const disabled = (typeof Combat !== 'undefined' && (Combat.ended || Combat.turn !== 'player')) ? 'disabled' : '';
             const btns = [];
+            if (window.SpecialAmmo && typeof Combat !== 'undefined' && Combat.getSafeWeapon && Combat.getWeaponStats) {
+                const cWpn = Combat.getSafeWeapon();
+                const cStats = cWpn ? Combat.getWeaponStats(cWpn) : null;
+                if (cStats && cStats.ammoType) {
+                    const activeSa = window.SpecialAmmo.getActive(Game.state);
+                    const availSa = ['ap', 'emp', 'incendiary'].filter(k => window.SpecialAmmo.getCount(Game.state, k) > 0);
+                    if (availSa.length > 0) {
+                        btns.push(`<button type="button" data-special-ammo="" ${disabled} onclick="Combat.setSpecialAmmo(null)" class="vats-tac-btn border ${!activeSa ? 'border-[#39ff14] text-[#39ff14] bg-green-950/70 font-bold' : 'border-green-800 text-green-400 bg-black/90'} shrink-0">STD</button>`);
+                        for (const k of availSa) {
+                            const sp = window.SpecialAmmo.TYPES[k];
+                            const cnt = window.SpecialAmmo.getCount(Game.state, k);
+                            const on = activeSa === k;
+                            btns.push(`<button type="button" data-special-ammo="${k}" ${disabled} onclick="Combat.setSpecialAmmo('${k}')" title="${sp.name}: ${sp.desc}" class="vats-tac-btn border-2 ${on ? 'border-amber-300 text-amber-200 bg-amber-950/70 font-bold' : 'border-amber-700/70 text-amber-300 bg-black/90'} shrink-0">${sp.icon} ${sp.shortLabel} (${cnt})</button>`);
+                        }
+                    }
+                }
+            }
             for (const t of tacticalIds) {
                 const count = Game.state.inventory.filter(i => i && i.id === t.id).reduce((s, i) => s + (Number(i.count) || 0), 0);
                 if (count <= 0) continue;
-                btns.push(`<button type="button" data-tactical-item="${t.id}" ${disabled} onclick="Combat.useCombatItem('${t.id}')" title="${t.label} (${count})" aria-label="${t.label} (${count})" class="vats-tac-btn border-2 ${t.cls} bg-black/90 hover:bg-green-950/80 transition-colors shrink-0"><span class="vats-tac-icon" aria-hidden="true">${t.icon}</span><span class="vats-tac-label">${t.label}</span><span class="vats-tac-count">(${count})</span></button>`);
+                const itemDef = Game.items && Game.items[t.id];
+                const gp = (itemDef && itemDef.type === 'grenade' && window.VatsSystem && typeof window.VatsSystem.getGrenadePreview === 'function')
+                    ? window.VatsSystem.getGrenadePreview(itemDef, curDist, enemy)
+                    : null;
+                const tip = gp ? `${t.label} (${count}) · ~${gp.dmg} DMG + ${gp.splashDmg} AoE` : `${t.label} (${count})`;
+                btns.push(`<button type="button" data-tactical-item="${t.id}" ${disabled} onclick="Combat.useCombatItem('${t.id}')" title="${tip}" aria-label="${tip}" class="vats-tac-btn border-2 ${t.cls} bg-black/90 hover:bg-green-950/80 transition-colors shrink-0"><span class="vats-tac-icon" aria-hidden="true">${t.icon}</span><span class="vats-tac-label">${t.label}</span><span class="vats-tac-count">(${count})</span></button>`);
             }
             tacBar.innerHTML = btns.join('');
         }
@@ -797,7 +834,10 @@ Object.assign(UI, {
             ? window.VatsSystem.getPartModifiers(wpn, part, enemy)
             : { critBonus: 0, effectiveArmor: 0, dmgMultExtra: 1, vsRobotMult: 1, armorPierce: 0, followUpChance: 0, bleedOnHit: false };
         const zoneMult = Number(part.dmgMod || 1);
-        let mult = zoneMult * (1 - (pMod.effectiveArmor || 0)) * (pMod.dmgMultExtra || 1) * (pMod.vsRobotMult || 1);
+        const rangeMod = (wCls.isRanged && window.VatsSystem && typeof window.VatsSystem.getRangeModifiers === 'function')
+            ? window.VatsSystem.getRangeModifiers(wpn, Math.max(1, Number(Combat.distance || 1)))
+            : { dmgMult: 1 };
+        let mult = zoneMult * (1 - (pMod.effectiveArmor || 0)) * (pMod.dmgMultExtra || 1) * (pMod.vsRobotMult || 1) * (rangeMod.dmgMult || 1);
         if (part.key === 'head' && typeof Game !== 'undefined' && typeof Game.getPerkLevel === 'function') {
             const sniperLvl = Game.getPerkLevel('sniper');
             if (sniperLvl > 0) mult *= (1 + sniperLvl * 0.10);
@@ -894,33 +934,30 @@ Object.assign(UI, {
         ].filter(Boolean).join('');
 
         inspector.innerHTML = `
-            <div class="flex items-center justify-between gap-2 border-b border-green-700/80 pb-1 sm:pb-1.5">
-                <div class="flex items-center gap-1.5 min-w-0">
-                    <button type="button" ${turnLocked ? 'disabled' : ''} onclick="Combat.moveSelection(-1)" class="vats-cycle-btn px-2 py-0.5 border border-green-600 text-green-200 hover:border-[#39ff14] rounded font-bold" aria-label="Vorheriges Körperteil">◀</button>
-                    <div class="min-w-0">
-                        <div class="hidden sm:block text-xs font-mono text-green-300 uppercase tracking-wider">ZIEL-TELEMETRIE</div>
-                        <div class="text-base sm:text-xl font-bold text-[#39ff14] uppercase tracking-wider truncate leading-tight">${part.name}</div>
-                    </div>
-                </div>
-                <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-                    <div class="font-mono font-bold ${textColor} text-xl sm:text-3xl leading-none">${chance}%</div>
-                    <button type="button" ${turnLocked ? 'disabled' : ''} onclick="Combat.moveSelection(1)" class="vats-cycle-btn px-2 py-0.5 border border-green-600 text-green-200 hover:border-[#39ff14] rounded font-bold" aria-label="Nächstes Körperteil">▶</button>
-                </div>
-            </div>
-            <div class="w-full h-1.5 sm:h-2 bg-green-950/90 border border-green-700/80 rounded-sm overflow-hidden my-1 sm:my-1.5">
-                <div class="h-full ${barColor} transition-all duration-200" style="width: ${chance}%"></div>
-            </div>
-            <div class="flex flex-wrap items-center gap-x-2.5 sm:gap-x-3 gap-y-0.5 text-xs sm:text-base font-mono text-green-200 min-h-[1.6rem]">
-                <span class="${multTone} font-bold whitespace-nowrap">💥 ${multTxt} (${dmgEstTxt})</span>
-                ${critEstTxt ? `<span class="text-cyan-300 font-bold whitespace-nowrap">✦ ${critEstTxt}</span>` : ''}
+<div class="flex items-center justify-between gap-2 border-b border-green-700/80 pb-1 sm:pb-1.5">
+<div class="flex items-center gap-1.5 min-w-0">
+<button type="button" ${turnLocked ? 'disabled' : ''} onclick="Combat.moveSelection(-1)" class="vats-cycle-btn px-2 py-0.5 border border-green-600 text-green-200 hover:border-[#39ff14] rounded font-bold" aria-label="Vorheriges Körperteil">◀</button>
+<div class="min-w-0">
+<div class="hidden sm:block text-xs font-mono text-green-300 uppercase tracking-wider">ZIEL-TELEMETRIE</div>
+<div class="text-base sm:text-xl font-bold text-[#39ff14] uppercase tracking-wider truncate leading-tight">${part.name}</div>
+</div>
+</div>
+<div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+<div class="font-mono font-bold ${textColor} text-xl sm:text-3xl leading-none">${chance}%</div>
+<button type="button" ${turnLocked ? 'disabled' : ''} onclick="Combat.moveSelection(1)" class="vats-cycle-btn px-2 py-0.5 border border-green-600 text-green-200 hover:border-[#39ff14] rounded font-bold" aria-label="Nächstes Körperteil">▶</button>
+</div>
+</div>
+<div class="w-full h-1.5 sm:h-2 bg-green-950/90 border border-green-700/80 rounded-sm overflow-hidden my-1 sm:my-1.5">
+<div class="h-full ${barColor} transition-all duration-200" style="width: ${chance}%"></div>
+</div>
+<div class="flex flex-wrap items-center gap-x-2.5 sm:gap-x-3 gap-y-0.5 text-xs sm:text-base font-mono text-green-200 min-h-[1.6rem]">
+<span class="${multTone} font-bold whitespace-nowrap">💥 ${multTxt} (${dmgEstTxt})</span>${critEstTxt ? `<span class="text-cyan-300 font-bold whitespace-nowrap">✦ ${critEstTxt}</span>` : ''}
                 ${armorNote}
                 ${bonusBadges}
                 ${isCounterPart ? '<span class="border border-cyan-400 bg-cyan-950/80 text-cyan-200 px-1.5 py-0.5 text-xs sm:text-sm font-bold animate-pulse whitespace-nowrap">🛡️ KONTER! +15% DMG</span>' : ''}
                 ${isCrippled ? '<span class="border border-yellow-400 bg-yellow-950/60 text-yellow-200 px-1.5 py-0.5 text-xs sm:text-sm font-bold whitespace-nowrap">GETROFFEN</span>' : ''}
-            </div>
-            ${formulaBits ? `<div class="text-[11px] sm:text-xs font-mono text-green-300/90 mt-0.5 truncate">${formulaBits}</div>` : ''}
-            <div class="text-xs sm:text-sm font-mono text-green-300 mt-0.5 min-h-[1.25rem] truncate">${part.tag ? part.tag : '\u00a0'}</div>
-            ${(() => {
+</div>${formulaBits ? `<div class="text-[11px] sm:text-xs font-mono text-green-300/90 mt-0.5 truncate">${formulaBits}</div>` : ''}
+<div class="text-xs sm:text-sm font-mono text-green-300 mt-0.5 min-h-[1.25rem] truncate">${part.tag ? part.tag : '\u00a0'}</div>${(() => {
                 const curDist = Math.max(1, Number(Combat.distance || 1));
                 const wCls = window.VatsSystem ? window.VatsSystem.getWeaponClass(wpn) : { isRanged: true };
                 if (curDist > 1 && (!wCls.isRanged || wpn.id === 'fists' || wpn.id === 'rifle_butt')) {
@@ -961,9 +998,8 @@ Object.assign(UI, {
                 const ay = (p3d && Number.isFinite(p3d.ay)) ? p3d.ay : pos.ay;
                 const lineX = pos.bx <= 32 ? 12 : (pos.bx >= 68 ? 88 : pos.bx);
                 return `
-                    <line data-vats-line="${idx}" x1="${ax}" y1="${ay}" x2="${lineX}" y2="${pos.by}" stroke="${isSelected ? '#facc15' : '#39ff14'}" stroke-opacity="${isSelected ? '0.92' : '0.55'}" stroke-width="${isSelected ? '1.1' : '0.7'}" stroke-dasharray="${isSelected ? '0' : '2 1.5'}"/>
-                    <circle data-vats-anchor="${idx}" cx="${ax}" cy="${ay}" r="${isSelected ? '2.4' : '1.7'}" fill="${isSelected ? '#facc15' : '#39ff14'}" stroke="#020802" stroke-width="0.6" class="${isSelected ? 'vats-anchor-selected' : ''}"/>
-                `;
+<line data-vats-line="${idx}" x1="${ax}" y1="${ay}" x2="${lineX}" y2="${pos.by}" stroke="${isSelected ? '#facc15' : '#39ff14'}" stroke-opacity="${isSelected ? '0.92' : '0.55'}" stroke-width="${isSelected ? '1.1' : '0.7'}" stroke-dasharray="${isSelected ? '0' : '2 1.5'}"/>
+<circle data-vats-anchor="${idx}" cx="${ax}" cy="${ay}" r="${isSelected ? '2.4' : '1.7'}" fill="${isSelected ? '#facc15' : '#39ff14'}" stroke="#020802" stroke-width="0.6" class="${isSelected ? 'vats-anchor-selected' : ''}"/>`;
             }).join('');
 
             reticleLayer.innerHTML = `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" class="vats-reticle-svg absolute inset-0 w-full h-full pointer-events-none">${svgLines}</svg>`;
@@ -1039,9 +1075,8 @@ Object.assign(UI, {
             }).join('');
 
             container.innerHTML = `
-                <div class="vats-chip-strip flex flex-wrap gap-1.5 justify-center md:justify-start">${chipsHtml}</div>
-                <div data-vats-inspector="1" class="vats-inspector-card border-2 border-green-600/85 bg-[#020e02]/90 p-2.5 sm:p-3 rounded-sm shadow-[0_0_16px_rgba(0,0,0,0.65)]"></div>
-            `;
+<div class="vats-chip-strip flex flex-wrap gap-1.5 justify-center md:justify-start">${chipsHtml}</div>
+<div data-vats-inspector="1" class="vats-inspector-card border-2 border-green-600/85 bg-[#020e02]/90 p-2.5 sm:p-3 rounded-sm shadow-[0_0_16px_rgba(0,0,0,0.65)]"></div>`;
             this.updateVatsTargetInspector(enemy);
             if (typeof Combat.moveSelection === 'function') Combat.moveSelection(0);
             return;
@@ -1096,32 +1131,28 @@ Object.assign(UI, {
             btn.className = `vats-target-btn relative w-full max-w-lg md:max-w-none mx-auto bg-[#001000]/85 border-2 border-green-800/80 px-3 py-1.5 group transition-all z-[10] shadow-[0_0_10px_rgba(0,0,0,0.5)] shrink-0 ${turnLocked ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer hover:bg-[#002000]/90'}`;
 
             btn.innerHTML = `
-                <div class="vats-target-corner absolute top-0 left-0 w-2.5 h-2.5 border-t-2 border-l-2 ${borderColor} opacity-60 group-hover:opacity-100 transition-all -translate-x-0.5 -translate-y-0.5"></div>
-                <div class="vats-target-corner absolute top-0 right-0 w-2.5 h-2.5 border-t-2 border-r-2 ${borderColor} opacity-60 group-hover:opacity-100 transition-all translate-x-0.5 -translate-y-0.5"></div>
-                <div class="vats-target-corner absolute bottom-0 left-0 w-2.5 h-2.5 border-b-2 border-l-2 ${borderColor} opacity-60 group-hover:opacity-100 transition-all -translate-x-0.5 translate-y-0.5"></div>
-                <div class="vats-target-corner absolute bottom-0 right-0 w-2.5 h-2.5 border-b-2 border-r-2 ${borderColor} opacity-60 group-hover:opacity-100 transition-all translate-x-0.5 translate-y-0.5"></div>
-                <div class="pointer-events-none w-full flex items-center justify-between gap-2 relative z-20">
-                    <div class="flex flex-col text-left min-w-0 flex-1">
-                        <div class="flex items-center gap-2 min-w-0">
-                            <span class="vats-part-name text-base sm:text-lg md:text-xl font-bold text-green-300 uppercase tracking-wider group-hover:text-[#39ff14] transition-colors truncate">${part.name}</span>
-                            ${isCounterPart ? '<span class="text-xs border border-cyan-400 bg-cyan-950/75 text-cyan-200 px-1.5 shrink-0 animate-pulse">🛡️ KONTER!</span>' : ''}
+<div class="vats-target-corner absolute top-0 left-0 w-2.5 h-2.5 border-t-2 border-l-2 ${borderColor} opacity-60 group-hover:opacity-100 transition-all -translate-x-0.5 -translate-y-0.5"></div>
+<div class="vats-target-corner absolute top-0 right-0 w-2.5 h-2.5 border-t-2 border-r-2 ${borderColor} opacity-60 group-hover:opacity-100 transition-all translate-x-0.5 -translate-y-0.5"></div>
+<div class="vats-target-corner absolute bottom-0 left-0 w-2.5 h-2.5 border-b-2 border-l-2 ${borderColor} opacity-60 group-hover:opacity-100 transition-all -translate-x-0.5 translate-y-0.5"></div>
+<div class="vats-target-corner absolute bottom-0 right-0 w-2.5 h-2.5 border-b-2 border-r-2 ${borderColor} opacity-60 group-hover:opacity-100 transition-all translate-x-0.5 translate-y-0.5"></div>
+<div class="pointer-events-none w-full flex items-center justify-between gap-2 relative z-20">
+<div class="flex flex-col text-left min-w-0 flex-1">
+<div class="flex items-center gap-2 min-w-0">
+<span class="vats-part-name text-base sm:text-lg md:text-xl font-bold text-green-300 uppercase tracking-wider group-hover:text-[#39ff14] transition-colors truncate">${part.name}</span>${isCounterPart ? '<span class="text-xs border border-cyan-400 bg-cyan-950/75 text-cyan-200 px-1.5 shrink-0 animate-pulse">🛡️ KONTER!</span>' : ''}
                             ${isCrippled ? '<span class="text-xs border border-yellow-500 text-yellow-300 px-1.5 shrink-0">GETROFFEN</span>' : ''}
-                        </div>
-                        <div class="vats-part-meta flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs sm:text-sm font-mono text-green-200">
-                            <span class="text-yellow-300 font-bold">💥 ${effMult}× (${dmgEstTxt})</span>
-                            ${preview ? `<span class="text-cyan-300 font-bold">${preview.critChance}% KRIT (2×)</span>` : ''}
+</div>
+<div class="vats-part-meta flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs sm:text-sm font-mono text-green-200">
+<span class="text-yellow-300 font-bold">💥 ${effMult}× (${dmgEstTxt})</span>${preview ? `<span class="text-cyan-300 font-bold">${preview.critChance}% KRIT (2×)</span>` : ''}
                             ${armorNote}
                             ${part.tag ? `<span class="opacity-90 truncate">${part.tag}</span>` : ''}
-                        </div>
-                        <div class="w-full h-1.5 bg-green-900/50 mt-1 border border-green-900/80">
-                            <div class="h-full ${barColor}" style="width: ${chance}%"></div>
-                        </div>
-                    </div>
-                    <div class="vats-part-chance font-mono font-bold ${textColor} text-2xl md:text-3xl drop-shadow-[0_0_8px_currentColor] flex items-start shrink-0">
-                        ${chance}<span class="text-sm mt-1 opacity-85">%</span>
-                    </div>
-                </div>
-            `;
+</div>
+<div class="w-full h-1.5 bg-green-900/50 mt-1 border border-green-900/80">
+<div class="h-full ${barColor}" style="width: ${chance}%"></div>
+</div>
+</div>
+<div class="vats-part-chance font-mono font-bold ${textColor} text-2xl md:text-3xl drop-shadow-[0_0_8px_currentColor] flex items-start shrink-0">${chance}<span class="text-sm mt-1 opacity-85">%</span>
+</div>
+</div>`;
             container.appendChild(btn);
         });
         if (typeof Combat.moveSelection === 'function') Combat.moveSelection(0);
@@ -1254,19 +1285,38 @@ Object.assign(UI, {
             setTimeout(() => scopeFrame.classList.remove(cls), 320);
         }
 
+        const isArc = kind === 'blast_arc' || kind === 'emp_arc';
+        const baseKind = kind === 'blast_arc' ? 'blast' : (kind === 'emp_arc' ? 'emp' : (kind || 'gun'));
+        const ox = 12, oy = 84;
+        const dx = fxX - ox, dy = fxY - oy;
+        const angleDeg = Math.atan2(dy, dx) * (180 / Math.PI);
+        const beamLen = Math.max(24, Math.min(115, Math.hypot(dx, dy)));
+
         const fx = document.createElement('div');
-        fx.className = `vats-vfx vats-vfx-${kind || 'gun'} vats-vfx-${outcome}`;
+        fx.className = `vats-vfx vats-vfx-${baseKind}${isArc ? ' vats-vfx-arc' : ''} vats-vfx-${outcome}`;
         fx.style.setProperty('--vats-tx', `${fxX}%`);
         fx.style.setProperty('--vats-ty', `${fxY}%`);
-        fx.innerHTML = `
-            <span class="vats-vfx-beam"></span>
-            <span class="vats-vfx-burst" style="left:${fxX}%;top:${fxY}%;"></span>
-        `;
+        if (isArc) {
+            const arcColor = baseKind === 'emp' ? '#22d3ee' : '#facc15';
+            const ctrlY = Math.max(4, Math.min(oy, fxY) - 42);
+            fx.innerHTML = `
+<svg class="vats-vfx-arc-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+<path class="vats-vfx-arc-path" d="M ${ox} ${oy} Q ${(ox + fxX) * 0.5} ${ctrlY} ${fxX} ${fxY}" fill="none" stroke="${arcColor}" stroke-width="1.6" stroke-dasharray="3 2" />
+</svg>
+<span class="vats-vfx-burst" style="left:${fxX}%;top:${fxY}%;"></span>`;
+        } else {
+            const beamStyle = baseKind === 'melee'
+                ? ''
+                : ` style="left:${ox}%;top:${oy}%;width:${beamLen.toFixed(1)}%;--vats-ang:${angleDeg.toFixed(1)}deg;"`;
+            fx.innerHTML = `
+<span class="vats-vfx-beam"${beamStyle}></span>
+<span class="vats-vfx-burst" style="left:${fxX}%;top:${fxY}%;"></span>`;
+        }
         vfxLayer.appendChild(fx);
-        setTimeout(() => fx.remove(), 380);
+        setTimeout(() => fx.remove(), isArc ? 480 : 380);
         if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.triggerVatsHit === 'function') {
             const p = (typeof Combat !== 'undefined' && Combat.bodyParts) ? Combat.bodyParts[Number(partIndex) || 0] : null;
-            window.World3D.triggerVatsHit(kind, outcome, p ? p.key : 'torso');
+            window.World3D.triggerVatsHit(baseKind, outcome, p ? p.key : 'torso');
         }
     }
 });

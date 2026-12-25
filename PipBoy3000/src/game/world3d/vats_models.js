@@ -349,16 +349,19 @@ export function buildVatsEnemyModel(enemy) {
         }
     } else {
         const isDeath = arch === 'deathclaw';
-        const isMutant = arch === 'superMutant';
+        const isRust = arch === 'rustMutant';
+        const isMutant = arch === 'superMutant' || isRust;
         const isGhoul = arch === 'ghoul';
         const isGunner = arch === 'gunner';
 
         const skinCol = isDeath ? 0x7f1d1d
+            : (isRust ? 0x556b2f
             : (isMutant ? 0x4d7c0f
-            : (isGhoul ? 0x92400e : (isGunner ? 0x365314 : 0x57534e)));
+            : (isGhoul ? 0x92400e : (isGunner ? 0x365314 : 0x57534e))));
         const armorCol = isDeath ? 0x450a0a
+            : (isRust ? 0x9a3412
             : (isMutant ? 0x3f3f46
-            : (isGunner ? 0x334155 : 0x713f12));
+            : (isGunner ? 0x334155 : 0x713f12)));
         const s = isDeath ? 1.20 : (isMutant ? 1.15 : 1.0);
 
         place('torso', new THREE.CylinderGeometry(0.29 * s, 0.23 * s, 0.62 * s, 10), 0, 0.08, 0, skinCol, 0x052e16, 0.2, { scale: [1.08, 1, 0.72] });

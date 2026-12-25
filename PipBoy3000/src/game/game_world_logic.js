@@ -795,8 +795,12 @@ Object.assign(Game, {
         
         this.state.hp = Math.min(effectiveMax, this.state.hp + healAmount);
         const healed = Math.floor(this.state.hp - oldHp);
+        const prevMins = Number(this.state.worldMinutes) || 480;
+        const nextTotal = prevMins + 480;
+        this.state.worldMinutes = nextTotal % 1440;
+        this.state.daysSurvived = Math.max(1, Number(this.state.daysSurvived) || 1) + 1;
 
-        UI.log(`Geschlafen (Lager Stufe ${lvl}).`, "text-blue-300");
+        UI.log(`Geschlafen (Lager Stufe ${lvl} · Tag ${this.state.daysSurvived}).`, "text-blue-300");
         const radNote = cleansed > 0 ? `+${dosis} RADS / -${cleansed} RAD-Wäscher` : `+${dosis} RADS`;
         UI.log(`Regeneration: ${healPct}% (+${healed} TP) / ${radNote}`, "text-green-400 font-bold");
 
@@ -848,7 +852,9 @@ Object.assign(Game, {
         reduction += schutz / 100;
         reduction = Math.min(0.90, reduction);
 
-        const scaledAmount = this.state.hardcoreMode ? amount * 1.35 : amount;
+        const hcRadMult = this.state.hardcoreMode ? 1.35 : 1;
+        const seasonRadMult = (typeof window !== 'undefined' && window.SeasonModifiers) ? window.SeasonModifiers.getRadMult(this.state) : 1;
+        const scaledAmount = amount * hcRadMult * seasonRadMult;
         const rest = scaledAmount * (1 - reduction);
         const ganz = Math.floor(rest);
 
@@ -1860,7 +1866,9 @@ window.CityReputation = {
 
     getShopFactor: function(state, cityId) {
         const cid = cityId || (state && state.currentCityId) || 'rusty_springs';
-        return this.getRank(state, cid).shopFactor;
+        const base = this.getRank(state, cid).shopFactor;
+        const ctrl = this.getControlTier(this.getFactionControl(state, cid));
+        return ctrl.extraDiscount < 1 ? Number((base * ctrl.extraDiscount).toFixed(2)) : base;
     },
 
     getServiceDiscount: function(state, cityId) {
@@ -2055,6 +2063,217 @@ window.CityReputation = {
             UI.log(`🏆 Ehrenbürger-Truhe (${this.NAMES[cityId] || cityId}): ${g.label}!`, 'text-yellow-300 font-bold');
         }
         if (typeof Game !== 'undefined' && typeof Game.saveGame === 'function') Game.saveGame();
+        return true;
+    },
+
+    DEFAULT_CONTROL: 25,
+
+    FACTION_ELITE_STOCK: {
+        rusty_springs: [
+            { id: 'carbine_10mm', qty: 1, label: '10mm Karabiner' },
+            { id: 'riot_shotgun', qty: 1, label: 'Riot-Schrotflinte' }
+        ],
+        new_arroyo: [
+            { id: 'super_stimpack', qty: 2, label: 'Super-Stimpack' },
+            { id: 'combat_armor', qty: 1, label: 'Kampfrüstung' }
+        ],
+        steel_citadel: [
+            { id: 'metal_armor', qty: 1, label: 'Metallrüstung' },
+            { id: 'plasma_rifle', qty: 1, label: 'Plasmagewehr' }
+        ]
+    },
+
+    getFactionControl: function(state, cityId) {
+        const cid = this.FACTIONS[cityId] ? cityId : 'rusty_springs';
+        const map = state && state.factionControl && typeof state.factionControl === 'object' ? state.factionControl : null;
+        if (!map || !Number.isFinite(map[cid])) return this.DEFAULT_CONTROL;
+        return Math.max(0, Math.min(100, Math.round(map[cid])));
+    },
+
+    getControlTier: function(val) {
+        const v = Number(val) || 0;
+        if (v >= 75) return { id: 'stronghold', label: 'HOCHBURG', color: 'text-yellow-300', extraDiscount: 0.90, eliteShop: true, safetyPct: 25 };
+        if (v >= 50) return { id: 'secured', label: 'GESICHERT', color: 'text-cyan-300', extraDiscount: 0.90, eliteShop: false, safetyPct: 15 };
+        return { id: 'contested', label: 'UMKÄMPFT', color: 'text-green-400', extraDiscount: 1.0, eliteShop: false, safetyPct: 0 };
+    },
+
+    addControl: function(state, cityId, delta, reason) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return 0;
+        if (!state || !delta) return 0;
+        const cid = this.FACTIONS[cityId] ? cityId : 'rusty_springs';
+        if (!state.factionControl || typeof state.factionControl !== 'object') state.factionControl = {};
+        const before = this.getFactionControl(state, cid);
+        const beforeTier = this.getControlTier(before);
+        const nextVal = Math.max(0, Math.min(100, before + Math.round(Number(delta))));
+        state.factionControl[cid] = nextVal;
+        const afterTier = this.getControlTier(nextVal);
+        const fName = this.getFactionProfile(cid).name;
+        if (typeof UI !== 'undefined' && UI.log) {
+            if (afterTier.id !== beforeTier.id && nextVal > before) {
+                UI.log(`⚑ ${fName} erreicht Sektor-Kontrolle „${afterTier.label}“ (${nextVal}%)${afterTier.eliteShop ? ' — Fraktions-Eliteware beim Händler!' : ' — -10% Extra-Rabatt!'}`, 'text-yellow-300 font-bold');
+            } else if (reason) {
+                UI.log(`⚑ ${fName}: ${delta >= 0 ? '+' : ''}${Math.round(delta)}% Sektor-Kontrolle (${nextVal}% · ${reason})`, 'text-cyan-300');
+            }
+        }
+        return nextVal;
+    },
+
+    ensureEliteStock: function(state, cityId) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return [];
+        const cid = this.FACTIONS[cityId] ? cityId : ((state && state.currentCityId) || 'rusty_springs');
+        if (!state || !state.shop || !state.shop.stock) return [];
+        if (this.getFactionControl(state, cid) < 75) return [];
+        if (!state.shop._eliteUnlocked || typeof state.shop._eliteUnlocked !== 'object') state.shop._eliteUnlocked = {};
+        const offers = this.FACTION_ELITE_STOCK[cid] || [];
+        if (!state.shop._eliteUnlocked[cid]) {
+            offers.forEach(o => {
+                state.shop.stock[o.id] = Math.max(Number(state.shop.stock[o.id] || 0), o.qty);
+            });
+            state.shop._eliteUnlocked[cid] = true;
+        }
+        return offers;
+    },
+
+    _buildFactionOps: function(cityId, seq = 1) {
+        const cid = this.FACTIONS[cityId] ? cityId : 'rusty_springs';
+        const smuggleMap = {
+            rusty_springs: { target: 'nuka_cola', label: 'Nuka-Cola', max: 3 },
+            new_arroyo: { target: 'stimpack', label: 'Stimpacks', max: 2 },
+            steel_citadel: { target: 'duct_tape', label: 'Klebeband', max: 3 }
+        };
+        const sm = smuggleMap[cid] || smuggleMap.rusty_springs;
+        return [
+            {
+                id: `fop_${cid}_escort_${seq}`,
+                cityId: cid,
+                kind: 'escort',
+                title: 'ESKORTE: Karawanen-Korridor sichern',
+                desc: 'Gewinne 2 Kämpfe oder durchquere Sektoren zur Wegesicherung.',
+                max: 2,
+                progress: 0,
+                status: 'open',
+                reward: { caps: 110, xp: 90, rep: 12, control: 18 }
+            },
+            {
+                id: `fop_${cid}_smuggle_${seq}`,
+                cityId: cid,
+                kind: 'smuggle',
+                target: sm.target,
+                title: `SCHMUGGEL: ${sm.max}× ${sm.label} liefern`,
+                desc: `Bringe diskret ${sm.max}× ${sm.label} zum Fraktions-Umschlagplatz.`,
+                max: sm.max,
+                progress: 0,
+                status: 'open',
+                reward: { caps: 125, xp: 95, rep: 15, control: 18 }
+            },
+            {
+                id: `fop_${cid}_sabotage_${seq}`,
+                cityId: cid,
+                kind: 'sabotage',
+                title: 'SABOTAGE: Ödland-Störaktion',
+                desc: 'Plündere 2 Kisten/Relais oder schalte 2 Feinde in Umland-Sektoren aus.',
+                max: 2,
+                progress: 0,
+                status: 'open',
+                reward: { caps: 135, xp: 110, rep: 15, control: 20 }
+            }
+        ];
+    },
+
+    getFactionOps: function(state, cityId) {
+        const s = state || (typeof Game !== 'undefined' ? Game.state : null);
+        const cid = this.FACTIONS[cityId] ? cityId : ((s && s.currentCityId) || 'rusty_springs');
+        const map = s && s.factionOps && typeof s.factionOps === 'object' ? s.factionOps : null;
+        if (map && Array.isArray(map[cid]) && map[cid].length > 0) return map[cid];
+        return this._buildFactionOps(cid, 1);
+    },
+
+    ensureFactionOps: function(state, cityId) {
+        const s = state || (typeof Game !== 'undefined' ? Game.state : null);
+        if (!s) return [];
+        const cid = this.FACTIONS[cityId] ? cityId : (s.currentCityId || 'rusty_springs');
+        if (!s.factionOps || typeof s.factionOps !== 'object') s.factionOps = {};
+        if (!Array.isArray(s.factionOps[cid]) || s.factionOps[cid].length === 0) {
+            s.factionOps[cid] = this._buildFactionOps(cid, 1);
+        }
+        return s.factionOps[cid];
+    },
+
+    getFactionOpProgress: function(op, state) {
+        const s = state || (typeof Game !== 'undefined' ? Game.state : null);
+        if (!op || !s) return 0;
+        if (op.kind === 'smuggle' && op.target) {
+            const count = (s.inventory || []).filter(i => i && i.id === op.target).reduce((sum, i) => sum + (Number(i.count) || 0), 0);
+            return Math.min(op.max, count);
+        }
+        return Math.min(op.max, Number(op.progress) || 0);
+    },
+
+    acceptFactionOp: function(cityId, opId) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return false;
+        const s = typeof Game !== 'undefined' ? Game.state : null;
+        if (!s) return false;
+        const ops = this.ensureFactionOps(s, cityId);
+        const op = ops.find(x => x.id === opId);
+        if (!op || op.status !== 'open') return false;
+        op.status = 'active';
+        if (typeof UI !== 'undefined' && UI.log) UI.log(`⚑ Fraktions-Auftrag angenommen: ${op.title}`, 'text-cyan-300 font-bold');
+        if (typeof Game.saveGame === 'function') Game.saveGame();
+        return true;
+    },
+
+    onFactionOpProgress: function(kind, amount = 1, state) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return false;
+        const s = state || (typeof Game !== 'undefined' ? Game.state : null);
+        if (!s || !s.factionOps || typeof s.factionOps !== 'object') return false;
+        let changed = false;
+        Object.values(s.factionOps).forEach(list => {
+            if (!Array.isArray(list)) return;
+            list.forEach(op => {
+                if (!op || op.status !== 'active' || op.kind !== kind) return;
+                if ((op.progress || 0) < op.max) {
+                    op.progress = Math.min(op.max, (Number(op.progress) || 0) + Math.max(1, Number(amount) || 1));
+                    changed = true;
+                    if (op.progress >= op.max && typeof UI !== 'undefined' && UI.log) {
+                        UI.log(`⚑ Fraktions-Auftrag bereit zur Abgabe: ${op.title}`, 'text-yellow-300 font-bold');
+                    }
+                }
+            });
+        });
+        if (changed && typeof Game !== 'undefined' && typeof Game.saveGame === 'function') Game.saveGame();
+        return changed;
+    },
+
+    claimFactionOp: function(cityId, opId) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return false;
+        const s = typeof Game !== 'undefined' ? Game.state : null;
+        if (!s) return false;
+        const cid = this.FACTIONS[cityId] ? cityId : (s.currentCityId || 'rusty_springs');
+        const ops = this.ensureFactionOps(s, cid);
+        const idx = ops.findIndex(x => x.id === opId);
+        if (idx < 0) return false;
+        const op = ops[idx];
+        if (op.status !== 'active' || this.getFactionOpProgress(op, s) < op.max) return false;
+        if (op.kind === 'smuggle' && op.target) {
+            if (typeof Game.removeFromInventory !== 'function' || !Game.removeFromInventory(op.target, op.max)) {
+                if (typeof UI !== 'undefined' && UI.error) UI.error('Schmuggelware fehlt im Inventar!');
+                return false;
+            }
+        }
+        const r = op.reward || {};
+        if (r.caps) s.caps = (s.caps || 0) + r.caps;
+        if (r.xp && typeof Game.gainExp === 'function') Game.gainExp(r.xp);
+        if (r.rep) this.add(s, cid, r.rep, 'Fraktions-Operation');
+        if (r.control) this.addControl(s, cid, r.control, op.kind.toUpperCase());
+        const nextSeq = (Number(s._factionOpSeq) || 1) + 1;
+        s._factionOpSeq = nextSeq;
+        const fresh = this._buildFactionOps(cid, nextSeq).find(x => x.kind === op.kind);
+        if (fresh) ops[idx] = fresh;
+        if (typeof UI !== 'undefined' && UI.log) {
+            UI.log(`✔ Fraktions-Auftrag abgeschlossen (+${r.caps || 0} KK, +${r.control || 0}% Kontrolle)!`, 'text-[#39ff14] font-bold');
+            if (typeof UI.update === 'function') UI.update();
+        }
+        if (typeof Game.saveGame === 'function') Game.saveGame();
         return true;
     }
 };
@@ -2524,5 +2743,198 @@ window.SectorEvents = {
         return def;
     }
 };
+
+window.StoryCampaign = {
+    CHAPTERS: [
+        { id: 'act1', num: 1, label: '1·Vault', title: 'Akt 1: Aufbruch aus Vault 101', quests: ['q_start', 'q_explore', 'q_backpack'] },
+        { id: 'act2', num: 2, label: '2·Städte', title: 'Akt 2: Funk & Drei Städte', quests: ['q_visit_arroyo', 'q_visit_citadel', 'q_radio_silence', 'q_ghost_machine'] },
+        { id: 'act3', num: 3, label: '3·Nebel', title: 'Akt 3: Tiefen & Geisterstadt', quests: ['q_dungeon_dive', 'q_ghost_signal'] },
+        { id: 'act4', num: 4, label: '4·Pakt', title: 'Akt 4: Akte Vault 101 & Drei-Städte-Pakt', quests: ['q_story_vault_archive', 'q_story_tri_city_accord'] },
+        { id: 'act5', num: 5, label: '5·Overlord', title: 'Akt 5: Finale im Overlord-Bunker', quests: ['q_overlord_breach'] }
+    ],
+    ENDINGS: {
+        republic: {
+            id: 'republic',
+            icon: '🕊️',
+            title: 'ENDE A · DIE NEUE REPUBLIK',
+            subtitle: 'Energie für alle drei Siedlungen',
+            summary: 'Du drosselst den Overlord-Reaktor und speist Rusty Springs, Oase Neu-Arroyo und die Stahl-Zitadelle mit sauberer Energie. Karawanen verbinden das Ödland unter einer gemeinsamen Charta.',
+            rewardText: '+500 KK · +1× Nuka-Cola Quantum · +25 Ruf in allen 3 Städten'
+        },
+        citadel: {
+            id: 'citadel',
+            icon: '⚙️',
+            title: 'ENDE B · STÄHLERNE KONTROLLE',
+            subtitle: 'Unbezwingbare Bastion-Doktrin',
+            summary: 'Du übernimmst die Sicherheitsprotokolle des Overlord-Kerns und schmiedest mit der Stahl-Zitadelle eine gepanzerte Schutzmacht über dem Ödland.',
+            rewardText: '+1× Exoskelett-Modul · +1× Kryo-Spule · +1× Legendäres Modul'
+        },
+        chaos: {
+            id: 'chaos',
+            icon: '☢️',
+            title: 'ENDE C · ENTFESSELTES ÖDLAND',
+            subtitle: 'Zentralkern überladen & zerstört',
+            summary: 'Du sprengst die Vorkriegskontrolle für immer, entkommst im letzten Moment aus der Notschleuse und schenkst dem Ödland seine wilde Freiheit zurück.',
+            rewardText: '+1000 KK · +2× Legendäres Modul · +1× Stealth Boy'
+        }
+    },
+    getProgress: function(state) {
+        const s = state || (typeof Game !== 'undefined' ? Game.state : null);
+        const done = (s && Array.isArray(s.completedQuests)) ? s.completedQuests : [];
+        const active = (s && Array.isArray(s.activeQuests)) ? s.activeQuests : [];
+        const chapters = this.CHAPTERS.map(ch => {
+            const total = ch.quests.length;
+            const completedCount = ch.quests.filter(qid => done.includes(qid)).length;
+            const hasActive = ch.quests.some(qid => active.some(aq => aq && aq.id === qid));
+            return {
+                ...ch,
+                total,
+                completedCount,
+                done: completedCount >= total,
+                active: completedCount < total && hasActive
+            };
+        });
+        const storyOrder = this.CHAPTERS.flatMap(c => c.quests);
+        const activeStoryId = storyOrder.find(qid => active.some(aq => aq && aq.id === qid)) || null;
+        return {
+            chapters,
+            doneChapters: chapters.filter(c => c.done).length,
+            totalChapters: chapters.length,
+            activeStoryId,
+            isOverlordUnlocked: this.isOverlordUnlocked(s),
+            campaignCompleted: Boolean(s && s.campaignCompleted),
+            ending: (s && s.campaignEnding && this.ENDINGS[s.campaignEnding]) ? this.ENDINGS[s.campaignEnding] : null
+        };
+    },
+    isOverlordUnlocked: function(state) {
+        const s = state || (typeof Game !== 'undefined' ? Game.state : null);
+        if (!s) return false;
+        const done = Array.isArray(s.completedQuests) ? s.completedQuests : [];
+        const active = Array.isArray(s.activeQuests) ? s.activeQuests : [];
+        return done.includes('q_story_tri_city_accord')
+            || active.some(q => q && q.id === 'q_overlord_breach')
+            || done.includes('q_overlord_breach')
+            || Boolean(s.campaignCompleted)
+            || Number(s.lvl || 1) >= 10;
+    },
+    accessVaultStoryArchive: function(game) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return false;
+        const g = game || (typeof Game !== 'undefined' ? Game : null);
+        if (!g || !g.state) return false;
+        const firstTime = !g.state._vaultArchiveRead;
+        g.state._vaultArchiveRead = true;
+        const ov = (typeof WorldGen !== 'undefined' && WorldGen.locations && WorldGen.locations.overlord) ? WorldGen.locations.overlord : { x: 8, y: 8 };
+        if (typeof g.addNotebookNote === 'function') {
+            g.addNotebookNote({
+                id: 'story_vault_dossier',
+                title: 'EVAK-Akte: Projekt OVERLORD',
+                text: `Aufseher-Protokoll entschlüsselt: Rusty Springs, Oase Neu-Arroyo, die Stahl-Zitadelle und das Geisterstadt-Relais bildeten das Vorkriegs-Versorgungsnetz für den geheimen Overlord-Bunker in Sektor [${ov.x}, ${ov.y}].`,
+                sectorX: ov.x,
+                sectorY: ov.y,
+                source: 'Vault 101 Aufseher-Archiv',
+                category: 'story'
+            });
+        }
+        if (typeof g.updateQuestProgress === 'function') {
+            g.updateQuestProgress('story_step', 'vault_archive', 1);
+        }
+        if (typeof g.saveGame === 'function') g.saveGame(true);
+        if (typeof UI !== 'undefined' && typeof UI.showInfoDialog === 'function') {
+            UI.showInfoDialog(
+                'AUFSEHER-ARCHIV: PROJEKT OVERLORD',
+                `${firstTime ? '🔓 EVAK-Protokoll entschlüsselt! ' : ''}Rusty Springs, Oase Neu-Arroyo, die Stahl-Zitadelle und die Geisterstadt waren einst Relaisknoten für den zentralen Overlord-Bunker (Sektor [${ov.x}, ${ov.y}]). Verbinde ihre Signale, um die Bunker-Schleuse zu öffnen!`
+            );
+        }
+        return true;
+    },
+    onEnterOverlordTile: function(game) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return false;
+        const g = game || (typeof Game !== 'undefined' ? Game : null);
+        if (!g || !g.state) return false;
+        if (!this.isOverlordUnlocked(g.state)) {
+            const prog = this.getProgress(g.state);
+            const activeDef = prog.activeStoryId && Array.isArray(g.questDefs)
+                ? g.questDefs.find(q => q && q.id === prog.activeStoryId)
+                : null;
+            const hint = activeDef ? `Aktuelle Hauptmission: „${activeDef.title}“.` : 'Schließe zuerst den „Pakt der Drei Städte“ ab (oder erreiche Stufe 10).';
+            if (typeof UI !== 'undefined' && typeof UI.showInfoDialog === 'function') {
+                UI.showInfoDialog('OVERLORD-BUNKER VERSIEGELT', `Die meterdicke Vorkriegs-Panzertür verweigert den Zutritt. ${hint}`);
+            } else if (typeof UI !== 'undefined' && UI.log) {
+                UI.log(`🔒 Overlord-Bunker versiegelt! ${hint}`, 'text-yellow-300');
+            }
+            return false;
+        }
+        if (typeof UI !== 'undefined' && typeof UI.showOverlordEntrance === 'function') {
+            UI.showOverlordEntrance();
+            return true;
+        }
+        if (typeof g.enterDungeon === 'function') {
+            g.enterDungeon('overlord', 1, 1);
+            return true;
+        }
+        return false;
+    },
+    onOverlordVaultOpened: function(game, capsReward = 300) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return false;
+        const g = game || (typeof Game !== 'undefined' ? Game : null);
+        if (!g || !g.state) return false;
+        g.state._overlordVaultPending = true;
+        g.state._overlordLastCaps = capsReward;
+        if (typeof g.saveGame === 'function') g.saveGame(true);
+        if (typeof UI !== 'undefined' && typeof UI.showOverlordEndingChoice === 'function' && typeof document !== 'undefined' && document.body) {
+            UI.showOverlordEndingChoice();
+            return true;
+        }
+        return this.chooseEnding(g, 'republic');
+    },
+    chooseEnding: function(game, endingId = 'republic') {
+        if (window.CoopWalkActionGuard?.isBlocked()) return null;
+        const g = game || (typeof Game !== 'undefined' ? Game : null);
+        if (!g || !g.state) return null;
+        const ed = this.ENDINGS[endingId] || this.ENDINGS.republic;
+        const s = g.state;
+        s._overlordVaultPending = false;
+        s.campaignCompleted = true;
+        s.campaignEnding = ed.id;
+        s.overlordClearedCount = (Number(s.overlordClearedCount) || 0) + 1;
+        if (!s.unlockedEndings || typeof s.unlockedEndings !== 'object') s.unlockedEndings = {};
+        s.unlockedEndings[ed.id] = true;
+
+        if (ed.id === 'republic') {
+            s.caps = (Number(s.caps) || 0) + 500;
+            if (typeof g.addToInventory === 'function') g.addToInventory('nuka_quantum', 1);
+            if (window.CityReputation && typeof window.CityReputation.add === 'function') {
+                ['rusty_springs', 'new_arroyo', 'steel_citadel'].forEach(cid => window.CityReputation.add(s, cid, 25, 'Neue Republik'));
+            }
+        } else if (ed.id === 'citadel') {
+            if (typeof g.addToInventory === 'function') {
+                g.addToInventory('armor_mod_exo_pack', 1);
+                g.addToInventory('mod_cryo_coil', 1);
+                g.addToInventory('legendary_part', 1);
+            }
+        } else {
+            s.caps = (Number(s.caps) || 0) + 1000;
+            if (typeof g.addToInventory === 'function') {
+                g.addToInventory('legendary_part', 2);
+                g.addToInventory('stealth_boy', 1);
+            }
+        }
+
+        if (window.WastelandChronicle) {
+            window.WastelandChronicle.record(s, ed.icon, `Kampagnen-Finale: ${ed.title}`);
+        }
+        if (typeof g.updateQuestProgress === 'function') {
+            g.updateQuestProgress('overlord_clear', 'overlord', 1);
+        }
+        if (typeof g.saveGame === 'function') g.saveGame(true);
+        if (typeof UI !== 'undefined' && typeof UI.showOverlordEpilogue === 'function' && typeof document !== 'undefined' && document.body) {
+            UI.showOverlordEpilogue(ed);
+        } else if (typeof UI !== 'undefined' && UI.log) {
+            UI.log(`${ed.icon} ${ed.title} abgeschlossen!`, 'text-yellow-300 font-bold');
+        }
+        return ed;
+    }
+};
+
 
 

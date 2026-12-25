@@ -477,6 +477,13 @@ Object.assign(window.GameData.items, {
         def: 7, cost: 760, isUnique: true, isLegendary: true,
         bonus: { PER: 2, RAD_RESIST: 15, LUC: 1 },
         desc: "Unikat-Taktikhelm aus der Geisterstadt: +7 DEF, +2 PER, +15 RAD-Resistenz & +1 LUC."
+    },
+    unique_overlord_gauss: {
+        name: "Overlord-Gaußgewehr ★", type: "weapon", slot: "weapon",
+        baseDmg: 68, usesAmmo: true, ammoType: "ammo_cell", ammoCost: 2, cost: 2600,
+        isUnique: true, isLegendary: true,
+        uniqueArmorPierce: 0.35, uniqueCritBonus: 15, uniqueHitBonus: 10,
+        desc: "Endgame-Unikat aus dem Overlord-Bunker: +35% Rüstungsdurchschlag, +15% Krit & +10% V.A.T.S.-Treffer."
     }
 });
 

@@ -164,6 +164,16 @@ export function createUpdateUI({document, window, fetcher = window?.fetch?.bind(
   // Schleife, wenn Pages oder ein Proxy noch die alte Fassung liefert.
   function neuLaden(zielBuild) {
     if (!BUILD_MUSTER.test(zielBuild)) return false;
+    try {
+      const sw = window?.navigator?.serviceWorker;
+      if (sw && typeof sw.getRegistration === 'function') {
+        Promise.resolve(sw.getRegistration()).then(reg => {
+          if (reg && reg.waiting && typeof reg.waiting.postMessage === 'function') {
+            reg.waiting.postMessage({type: 'SKIP_WAITING'});
+          }
+        }).catch(() => {});
+      }
+    } catch { /* Service Worker optional */ }
     const adresse = new URL(window.location.href);
     adresse.searchParams.set('_pb_auf', zielBuild);
     adresse.searchParams.set('_pb_von', build);
@@ -205,6 +215,14 @@ export function createUpdateUI({document, window, fetcher = window?.fetch?.bind(
         return false;
       }
       if (ergebnis.art === 'veraltet') {
+        try {
+          const sw = window?.navigator?.serviceWorker;
+          if (sw && typeof sw.getRegistration === 'function') {
+            Promise.resolve(sw.getRegistration()).then(reg => {
+              if (reg && typeof reg.update === 'function') reg.update().catch(() => {});
+            }).catch(() => {});
+          }
+        } catch { /* Service Worker optional */ }
         const blocker = updateBlockers();
         zustand = {art: 'veraltet', build: ergebnis.build, blocker};
         ziel = ergebnis.build;

@@ -516,10 +516,16 @@ const Network = window.Network = {
             xp: gameState.xp + (gameState.lvl * 1000),
             bossesKilled: chron ? chron.bossesKilled : Number((gameState.statsLog && gameState.statsLog.bossesKilled) || 0),
             dungeonsCleared: chron ? chron.dungeonsCleared : Number((gameState.statsLog && gameState.statsLog.dungeonsCleared) || 0),
+            daysSurvived: chron ? chron.daysSurvived : Math.max(1, Number(gameState.daysSurvived || 1)),
+            exploredCount: chron ? chron.exploredCount : (gameState.explored ? Object.keys(gameState.explored).length : 0),
             badgesCount: chron ? chron.badgesUnlocked : 0,
             badgesTotal: chron ? chron.badgesTotal : 12,
             seal: chron ? chron.seal.label : '☢️ ÖDLAND',
             hardcoreMode: Boolean(gameState.hardcoreMode),
+            seasonModifier: chron && chron.season ? chron.season.modifierId : (gameState.seasonModifier || null),
+            seasonKey: chron && chron.season ? chron.season.seasonKey : (gameState.seasonKey || ''),
+            seasonTrophy: chron && chron.season ? chron.season.trophyLabel : '',
+            seasonTrophyUnlocked: Boolean(chron && chron.season && chron.season.trophyUnlocked),
             status: 'alive',
             owner: this.myId,
             timestamp: Date.now()
@@ -550,10 +556,16 @@ const Network = window.Network = {
             xp: gameState.xp + (gameState.lvl * 1000),
             bossesKilled: chron ? chron.bossesKilled : Number((gameState.statsLog && gameState.statsLog.bossesKilled) || 0),
             dungeonsCleared: chron ? chron.dungeonsCleared : Number((gameState.statsLog && gameState.statsLog.dungeonsCleared) || 0),
+            daysSurvived: chron ? chron.daysSurvived : Math.max(1, Number(gameState.daysSurvived || 1)),
+            exploredCount: chron ? chron.exploredCount : (gameState.explored ? Object.keys(gameState.explored).length : 0),
             badgesCount: chron ? chron.badgesUnlocked : 0,
             badgesTotal: chron ? chron.badgesTotal : 12,
             seal: chron ? chron.seal.label : '☢️ ÖDLAND',
             hardcoreMode: Boolean(gameState.hardcoreMode),
+            seasonModifier: chron && chron.season ? chron.season.modifierId : (gameState.seasonModifier || null),
+            seasonKey: chron && chron.season ? chron.season.seasonKey : (gameState.seasonKey || ''),
+            seasonTrophy: chron && chron.season ? chron.season.trophyLabel : '',
+            seasonTrophyUnlocked: Boolean(chron && chron.season && chron.season.trophyUnlocked),
             deathCause: String(gameState.deathCause || 'Ödland-Tod').slice(0, 80),
             status: 'dead', 
             owner: this.myId,
@@ -563,8 +575,11 @@ const Network = window.Network = {
         // 1. In die Legendenliste als Toter eintragen
         this.db.ref(`leaderboard/${deadSafeName}`).set(entry).catch(e => console.error(e));
         
-        // 2. Den originalen Namen aus dem Leaderboard löschen, um ihn für neue Chars freizugeben!
+        // 2. Den originalen Namen aus dem Leaderboard und Sozialverzeichnis freigeben!
         this.db.ref(`leaderboard/${safeName}`).remove().catch(e => console.error(e));
+        if (typeof window !== 'undefined' && window.Social && typeof window.Social.freigebenName === 'function' && gameState.playerName) {
+            window.Social.freigebenName(gameState.playerName, gameState.saveSlot).catch(() => {});
+        }
     },
 
     getHighscores: async function() {
@@ -714,6 +729,9 @@ const Network = window.Network = {
                     const ts = Date.now();
                     await this.db.ref(`leaderboard/${safeName}_RIP_${ts}`).set({...entry, status: 'dead', deathTime: ts});
                     await lbRef.remove();
+                }
+                if (typeof window !== 'undefined' && window.Social && typeof window.Social.freigebenName === 'function') {
+                    await window.Social.freigebenName(save.playerName, slotIndex).catch(() => {});
                 }
             }
         })();

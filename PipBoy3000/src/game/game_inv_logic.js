@@ -124,8 +124,156 @@ window.FlashlightSystem = {
         s.flashlightLevel = check.next.level;
         if (typeof UI !== 'undefined' && UI.log) {
             UI.log(`🔦 Taschenlampe auf Stufe ${check.next.level}/4 aufgerüstet: ${check.next.name}!`, 'text-[#39ff14] font-bold');
+            if (check.next.level === 3) {
+                UI.log('🔮 UV-/Scanner-Modus freigeschaltet! Deckt Verstecke & Fallen in der Schnellleiste auf.', 'text-purple-300 font-bold');
+            }
         }
+        if (typeof UI !== 'undefined' && typeof UI.updateQuickbar === 'function') UI.updateQuickbar();
         if (g && typeof g.saveGame === 'function') g.saveGame();
+        return true;
+    },
+    isUvUnlocked: function(state) {
+        return this.getLevel(state) >= 3;
+    },
+    isUvActive: function(state) {
+        const s = state || (typeof Game !== 'undefined' ? Game.state : null);
+        return this.isUvUnlocked(s) && Boolean(s && s.uvScannerOn);
+    },
+    getUvRadius: function(state) {
+        const lvl = this.getLevel(state);
+        return lvl >= 4 ? 7 : (lvl >= 3 ? 5 : 0);
+    },
+    scanHiddenNear: function(state) {
+        const s = state || (typeof Game !== 'undefined' ? Game.state : null);
+        const radius = this.getUvRadius(s);
+        const res = { radius, hiddenItems: [], caches: [], traps: [], puzzles: [] };
+        if (!s || !s.player || radius <= 0) return res;
+        const px = Number(s.player.x) || 0;
+        const py = Number(s.player.y) || 0;
+        if (s.hiddenItems && typeof s.hiddenItems === 'object') {
+            for (const [key, itemId] of Object.entries(s.hiddenItems)) {
+                const parts = key.split(',');
+                const x = Number(parts[0]), y = Number(parts[1]);
+                if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+                if (Math.hypot(x - px, y - py) <= radius) res.hiddenItems.push({ x, y, itemId, key });
+            }
+        }
+        const evs = (typeof window !== 'undefined' && window.TerrainSystem && typeof window.TerrainSystem.getSectorEvents === 'function')
+            ? window.TerrainSystem.getSectorEvents(s)
+            : (Array.isArray(s.sectorEvents) ? s.sectorEvents : []);
+        for (const ev of evs) {
+            if (!ev || ev.triggered) continue;
+            if (Math.hypot((ev.x || 0) - px, (ev.y || 0) - py) > radius) continue;
+            if (ev.type === 'buried_cache') res.caches.push({ x: ev.x, y: ev.y, type: ev.type });
+            else if (ev.type === 'toxic_barrel') res.traps.push({ x: ev.x, y: ev.y, type: ev.type });
+            else if (['power_generator','energy_cache','sluice_valve','sluice_depot','signal_relay','signal_cache'].includes(ev.type)) {
+                if (ev.type === 'signal_cache' && s.uvScannerOn) { ev.hidden = false; ev.revealedByUv = true; }
+                res.puzzles.push({ x: ev.x, y: ev.y, type: ev.type });
+            }
+        }
+        return res;
+    },
+    toggleUvScanner: function(state, gameObj) {
+        const s = state || (typeof Game !== 'undefined' ? Game.state : null);
+        const g = gameObj || (typeof Game !== 'undefined' ? Game : null);
+        if (!s) return false;
+        if (!this.isUvUnlocked(s)) {
+            if (typeof UI !== 'undefined' && UI.showToast) UI.showToast('🔮 UV-Scanner ab Lampe Stufe 3!');
+            return false;
+        }
+        s.uvScannerOn = !Boolean(s.uvScannerOn);
+        const scan = s.uvScannerOn ? this.scanHiddenNear(s) : null;
+        if (typeof UI !== 'undefined') {
+            const n = scan ? (scan.hiddenItems.length + scan.caches.length + scan.traps.length + scan.puzzles.length) : 0;
+            const msg = s.uvScannerOn ? `🔮 UV-Scanner EIN (${scan.radius}F${n > 0 ? ` · ${n} Funde` : ''})` : '🔦 UV-Scanner AUS';
+            if (UI.log) UI.log(msg, s.uvScannerOn ? 'text-purple-300 font-bold' : 'text-green-400');
+            if (UI.showToast) UI.showToast(msg);
+            if (typeof UI.updateQuickbar === 'function') UI.updateQuickbar();
+        }
+        if (g && g.draw) g.draw();
+        if (g && g.saveGame) g.saveGame();
+        return s.uvScannerOn;
+    }
+};
+
+window.SpecialAmmo = {
+    TYPES: {
+        ap: { id: 'ap', name: 'Panzerbrechend (AP)', shortLabel: 'AP', icon: '🔩', batch: 10, minLvl: 2, unlockedByDefault: true, req: { junk_metal: 2, gunpowder: 1, screws: 1 }, armorBypass: 0.65, dmgMult: 1.15, desc: 'Ignoriert 65 % Rüstung (+15 % DMG).' },
+        emp: { id: 'emp', name: 'EMP-Ladung', shortLabel: 'EMP', icon: '⚡', batch: 8, minLvl: 3, unlockedByDefault: false, req: { circuit: 1, copper: 1, ammo_cell: 4 }, robotMult: 1.50, stunChance: 0.45, desc: '+50 % vs Robotik & 45 % Betäubung.' },
+        incendiary: { id: 'incendiary', name: 'Brand-Geschosse', shortLabel: 'BRAND', icon: '🔥', batch: 8, minLvl: 3, unlockedByDefault: false, req: { gunpowder: 2, oil: 1, adhesive: 1 }, dmgMult: 1.18, burnDmg: 10, burnTurns: 2, desc: '+18 % DMG & 2×10 Brandschaden.' }
+    },
+    isUnlocked: function(s, k) {
+        const sp = this.TYPES[k];
+        if (!sp) return false;
+        if (sp.unlockedByDefault) return true;
+        s = s || (typeof Game !== 'undefined' ? Game.state : null);
+        return Boolean(s && Array.isArray(s.unlockedSpecialAmmo) && s.unlockedSpecialAmmo.includes(k));
+    },
+    unlockBlueprint: function(s, k, src = 'Welt-Fund') {
+        s = s || (typeof Game !== 'undefined' ? Game.state : null);
+        const sp = this.TYPES[k];
+        if (!s || !sp) return { unlockedNow: false, spec: null };
+        if (!Array.isArray(s.unlockedSpecialAmmo)) s.unlockedSpecialAmmo = [];
+        if (sp.unlockedByDefault || s.unlockedSpecialAmmo.includes(k)) return { unlockedNow: false, spec: sp };
+        s.unlockedSpecialAmmo.push(k);
+        if (typeof UI !== 'undefined') {
+            if (UI.log) UI.log(`📜 BAUPLAN (${src}): ${sp.icon} ${sp.name} freigeschaltet!`, 'text-amber-300 font-bold');
+            if (UI.showToast) UI.showToast(`📜 Bauplan: ${sp.name}`);
+        }
+        return { unlockedNow: true, spec: sp };
+    },
+    getNextLocked: function(s) { return ['emp', 'incendiary'].find(k => !this.isUnlocked(s, k)) || null; },
+    getCount: function(s, k) {
+        s = s || (typeof Game !== 'undefined' ? Game.state : null);
+        return (s && s.specialAmmo) ? Math.max(0, Math.floor(Number(s.specialAmmo[k]) || 0)) : 0;
+    },
+    getActive: function(s) {
+        s = s || (typeof Game !== 'undefined' ? Game.state : null);
+        return (s && s.activeSpecialAmmo && this.TYPES[s.activeSpecialAmmo] && this.getCount(s, s.activeSpecialAmmo) > 0) ? s.activeSpecialAmmo : null;
+    },
+    setActive: function(s, k) {
+        s = s || (typeof Game !== 'undefined' ? Game.state : null);
+        if (!s) return null;
+        s.activeSpecialAmmo = (k && this.TYPES[k] && this.getCount(s, k) > 0) ? k : null;
+        return s.activeSpecialAmmo;
+    },
+    canCraft: function(s, k, g) {
+        s = s || (typeof Game !== 'undefined' ? Game.state : null);
+        g = g || (typeof Game !== 'undefined' ? Game : null);
+        const sp = this.TYPES[k];
+        if (!s || !sp) return { ok: false, reason: 'invalid', missing: [] };
+        if (!this.isUnlocked(s, k)) return { ok: false, reason: 'blueprint', spec: sp, missing: [] };
+        if (Number(s.lvl || 1) < (sp.minLvl || 1)) return { ok: false, reason: 'level', spec: sp, minLvl: sp.minLvl, missing: [] };
+        const inv = Array.isArray(s.inventory) ? s.inventory : [];
+        const missing = Object.entries(sp.req || {}).reduce((acc, [id, need]) => {
+            const have = inv.filter(it => it && it.id === id).reduce((a, it) => a + (Number(it.count) || 0), 0);
+            if (have < need) acc.push({ id, name: g?.items?.[id]?.name || id, have, need });
+            return acc;
+        }, []);
+        return { ok: missing.length === 0, reason: missing.length ? 'materials' : 'ready', spec: sp, missing };
+    },
+    craft: function(s, k, g) {
+        s = s || (typeof Game !== 'undefined' ? Game.state : null);
+        g = g || (typeof Game !== 'undefined' ? Game : null);
+        const chk = this.canCraft(s, k, g);
+        if (!chk.ok || !chk.spec) return false;
+        for (const [id, n] of Object.entries(chk.spec.req || {})) if (g && g.removeFromInventory) g.removeFromInventory(id, n);
+        if (!s.specialAmmo || typeof s.specialAmmo !== 'object') s.specialAmmo = {};
+        s.specialAmmo[k] = this.getCount(s, k) + chk.spec.batch;
+        if (!s.activeSpecialAmmo) s.activeSpecialAmmo = k;
+        if (typeof UI !== 'undefined') {
+            if (UI.log) UI.log(`${chk.spec.icon} +${chk.spec.batch}× ${chk.spec.name} (${s.specialAmmo[k]})`, 'text-[#39ff14] font-bold');
+            if (UI.showToast) UI.showToast(`${chk.spec.icon} +${chk.spec.batch}× ${chk.spec.shortLabel}`);
+        }
+        if (g && g.saveGame) g.saveGame();
+        return true;
+    },
+    consume: function(s, k) {
+        s = s || (typeof Game !== 'undefined' ? Game.state : null);
+        const cur = this.getCount(s, k);
+        if (!s || !k || !this.TYPES[k] || cur <= 0) { if (s && s.activeSpecialAmmo === k) s.activeSpecialAmmo = null; return false; }
+        s.specialAmmo[k] = cur - 1;
+        if (s.specialAmmo[k] <= 0 && s.activeSpecialAmmo === k) s.activeSpecialAmmo = null;
         return true;
     }
 };
@@ -141,7 +289,7 @@ window.WeaponMods = {
         if ([
             'laser_pistol', 'laser_rifle', 'plasma_pistol', 'plasma_rifle',
             'alien_blaster', 'unique_reaktor_plasma',
-            'laser_scatter', 'cryo_pistol', 'plasma_caster', 'gatling_laser', 'gauss_rifle'
+            'laser_scatter', 'cryo_pistol', 'plasma_caster', 'gatling_laser', 'gauss_rifle', 'unique_overlord_gauss'
         ].includes(weaponId)) {
             return 'energy';
         }
@@ -1048,6 +1196,22 @@ Object.assign(Game, {
         return ok;
     },
 
+    craftSpecialAmmo: function(kind) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return;
+        if (!this.state || !window.SpecialAmmo) return false;
+        const ok = window.SpecialAmmo.craft(this.state, kind, this);
+        if (ok && typeof UI !== 'undefined' && typeof UI.renderCrafting === 'function' && this.state.view === 'crafting') {
+            UI.renderCrafting('create');
+        }
+        return ok;
+    },
+
+    toggleUvScanner: function() {
+        if (window.CoopWalkActionGuard?.isBlocked()) return;
+        if (!this.state || !window.FlashlightSystem) return false;
+        return window.FlashlightSystem.toggleUvScanner(this.state, this);
+    },
+
     _getItemKnowKey: function(itemOrId, propsArg) {
         if (!itemOrId) return '';
         const id = typeof itemOrId === 'string' ? itemOrId : itemOrId.id;
@@ -1670,6 +1834,8 @@ Object.assign(Game, {
         if(itemDef.raw) {
             let healAmt = itemDef.raw.heal || 0;
             if (this.state && this.state.hardcoreMode && healAmt > 0) healAmt = Math.max(1, Math.floor(healAmt * 0.75));
+            const seasonHealMult = (typeof window !== 'undefined' && window.SeasonModifiers) ? window.SeasonModifiers.getHealMult(this.state) : 1;
+            if (seasonHealMult !== 1 && healAmt > 0) healAmt = Math.max(1, Math.floor(healAmt * seasonHealMult));
             const ironBellyLvl = typeof this.getPerkLevel === 'function' ? this.getPerkLevel('iron_belly') : 0;
             const rawRadAmt = itemDef.raw.rad || 0;
             const radAmt = (rawRadAmt > 0 && ironBellyLvl > 0)
@@ -1697,6 +1863,8 @@ Object.assign(Game, {
             const effectiveMax = this.state.maxHp - (this.state.rads || 0);
             let colaHeal = itemDef.val || 15;
             if (this.state && this.state.hardcoreMode) colaHeal = Math.max(1, Math.floor(colaHeal * 0.75));
+            const seasonHealMult = (typeof window !== 'undefined' && window.SeasonModifiers) ? window.SeasonModifiers.getHealMult(this.state) : 1;
+            if (seasonHealMult !== 1 && colaHeal > 0) colaHeal = Math.max(1, Math.floor(colaHeal * seasonHealMult));
             this.state.hp = Math.min(this.state.hp + colaHeal, effectiveMax);
             this.state.caps += 1;
             const ironBellyLvl = typeof this.getPerkLevel === 'function' ? this.getPerkLevel('iron_belly') : 0;
@@ -1745,6 +1913,10 @@ Object.assign(Game, {
                 if (this.state && this.state.hardcoreMode && healAmt > 0) {
                     healAmt = Math.max(1, Math.floor(healAmt * 0.75));
                 }
+                const seasonHealMult = (typeof window !== 'undefined' && window.SeasonModifiers) ? window.SeasonModifiers.getHealMult(this.state) : 1;
+                if (seasonHealMult !== 1 && healAmt > 0) {
+                    healAmt = Math.max(1, Math.floor(healAmt * seasonHealMult));
+                }
 
                 const effectiveMax = this.state.maxHp - (this.state.rads || 0);
                 
@@ -1787,6 +1959,12 @@ Object.assign(Game, {
             const validSlots = ['weapon', 'body', 'head', 'legs', 'feet', 'arms'];
             if(validSlots.includes(itemDef.type)) {
                 const slot = itemDef.slot || itemDef.type;
+                if (slot === 'weapon' && typeof window !== 'undefined' && window.SeasonModifiers && !window.SeasonModifiers.isWeaponAllowed(this.state, invItem.id)) {
+                    if (typeof UI !== 'undefined' && UI.log) {
+                        UI.log('🔧 Modifikator „Nur Rohrwaffen“ aktiv: Nur Fäuste & Rohrwaffen erlaubt!', 'text-amber-400 font-bold');
+                    }
+                    return;
+                }
                 let oldEquip = this.state.equip[slot];
                 
                 if(oldEquip && oldEquip.id !== "fists" && oldEquip.id !== "vault_suit") {
@@ -1844,6 +2022,7 @@ Object.assign(Game, {
         this.state.inventory.forEach((item, idx) => {
             const def = this.items[item.id];
             if (!def) return;
+            if (typeof window !== 'undefined' && window.SeasonModifiers && !window.SeasonModifiers.isWeaponAllowed(this.state, item.id)) return;
 
             const type = def.type ? def.type.toLowerCase() : '';
             const isWeaponType = type === 'weapon' || type === 'melee' || type === 'weapon_melee' || type.includes('weapon');
@@ -2183,6 +2362,136 @@ window.EquipLoadouts = {
 };
 
 // ============================================================================
+// Monat 9: Seasons & Freiwillige Ödland-Modifikatoren
+// ============================================================================
+window.SeasonModifiers = {
+    PIPE_WEAPON_IDS: new Set(['fists', 'pipe_pistol', 'pipe_rifle', 'pipe_revolver', 'pipe_sniper', 'pipe_wrench']),
+    MODIFIERS: {
+        rad_winter: {
+            id: 'rad_winter',
+            icon: '❄️',
+            label: 'Radioaktiver Winter',
+            shortDesc: '+30% XP · häufigere RAD-Stürme · +40% RAD · -1 Sicht im Freien',
+            xpBonusPct: 30,
+            radMult: 1.4,
+            losMod: -1,
+            trophyLabel: '❄️ WINTER-TROPHÄE',
+            cls: 'border-cyan-400 text-cyan-200 bg-cyan-950/45'
+        },
+        pipe_only: {
+            id: 'pipe_only',
+            icon: '🔧',
+            label: 'Nur Rohrwaffen',
+            shortDesc: '+25% XP · +25% Rohrwaffen-DMG · nur Fäuste & Rohrwaffen erlaubt',
+            xpBonusPct: 25,
+            pipeDmgMult: 1.25,
+            pipeOnly: true,
+            trophyLabel: '🔧 ROHR-MEISTER',
+            cls: 'border-amber-400 text-amber-200 bg-amber-950/45'
+        },
+        iron_scavenger: {
+            id: 'iron_scavenger',
+            icon: '🦴',
+            label: 'Eiserner Plünderer',
+            shortDesc: '+20% XP · +15% Plünder-Beute · -20% Heilung durch Nahrung/Chems',
+            xpBonusPct: 20,
+            healMult: 0.8,
+            lootMult: 1.15,
+            trophyLabel: '🦴 PLÜNDERER-KRONE',
+            cls: 'border-lime-400 text-lime-200 bg-lime-950/45'
+        }
+    },
+
+    getCurrentSeasonKey: function(date) {
+        const d = date instanceof Date ? date : new Date();
+        const yyyy = d.getUTCFullYear();
+        const mm = String(d.getUTCMonth() + 1).padStart(2, '0');
+        return `${yyyy}-${mm}`;
+    },
+
+    normalizeId: function(id) {
+        const key = String(id || '').trim();
+        return this.MODIFIERS[key] ? key : null;
+    },
+
+    getModifier: function(idOrState) {
+        const raw = (idOrState && typeof idOrState === 'object') ? idOrState.seasonModifier : idOrState;
+        const key = this.normalizeId(raw);
+        return key ? this.MODIFIERS[key] : null;
+    },
+
+    isWeaponAllowed: function(state, itemId) {
+        const mod = this.getModifier(state);
+        if (!mod || !mod.pipeOnly) return true;
+        const id = String(itemId || '').trim().toLowerCase();
+        if (!id) return true;
+        return this.PIPE_WEAPON_IDS.has(id);
+    },
+
+    getXpBonusMult: function(state) {
+        const mod = this.getModifier(state);
+        return mod ? (1 + (Number(mod.xpBonusPct || 0) / 100)) : 1;
+    },
+
+    getRadMult: function(state) {
+        const mod = this.getModifier(state);
+        return (mod && Number.isFinite(mod.radMult)) ? mod.radMult : 1;
+    },
+
+    getHealMult: function(state) {
+        const mod = this.getModifier(state);
+        return (mod && Number.isFinite(mod.healMult)) ? mod.healMult : 1;
+    },
+
+    getLootMult: function(state) {
+        const mod = this.getModifier(state);
+        return (mod && Number.isFinite(mod.lootMult)) ? mod.lootMult : 1;
+    },
+
+    getPipeDmgMult: function(state, weaponId) {
+        const mod = this.getModifier(state);
+        if (!mod || !mod.pipeOnly) return 1;
+        const id = String(weaponId || '').trim().toLowerCase();
+        return this.PIPE_WEAPON_IDS.has(id) ? (mod.pipeDmgMult || 1.25) : 1;
+    },
+
+    getSeasonSummary: function(state) {
+        const s = state || (typeof Game !== 'undefined' ? Game.state : null);
+        const mod = this.getModifier(s);
+        const seasonKey = (s && s.seasonKey) ? String(s.seasonKey) : this.getCurrentSeasonKey();
+        if (!mod) {
+            return {
+                active: false,
+                seasonKey,
+                modifierId: null,
+                icon: '',
+                label: 'Kein Modifikator',
+                shortDesc: 'Standard-Ödland-Regeln',
+                xpBonusPct: 0,
+                trophyLabel: '',
+                trophyUnlocked: false,
+                cls: 'border-green-900/60 text-green-600 bg-green-950/15'
+            };
+        }
+        const lvl = Number((s && s.lvl) || 1);
+        const bossesKilled = Number((s && s.statsLog && s.statsLog.bossesKilled) || 0);
+        const trophyUnlocked = lvl >= 5 || bossesKilled >= 1;
+        return {
+            active: true,
+            seasonKey,
+            modifierId: mod.id,
+            icon: mod.icon,
+            label: `${mod.icon} ${mod.label}`,
+            shortDesc: mod.shortDesc,
+            xpBonusPct: mod.xpBonusPct || 0,
+            trophyLabel: mod.trophyLabel,
+            trophyUnlocked,
+            cls: mod.cls
+        };
+    }
+};
+
+// ============================================================================
 // Welle 5: Ödland-Chronik, 12 Langzeit-Abzeichen & Hardcore-Siegel
 // ============================================================================
 window.WastelandChronicle = {
@@ -2297,12 +2606,51 @@ window.WastelandChronicle = {
         };
     },
 
+    getDaysSurvived: function(state) {
+        const s = state || (typeof Game !== 'undefined' ? Game.state : null);
+        return Math.max(1, Math.floor(Number((s && s.daysSurvived) || 1)));
+    },
+
+    formatRunCard: function(state) {
+        const s = state || (typeof Game !== 'undefined' ? Game.state : null);
+        const sum = this.getSummary(s);
+        const name = String((s && s.playerName) || 'SURVIVOR').trim() || 'SURVIVOR';
+        const lvl = Math.max(1, Number((s && s.lvl) || 1));
+        const seasonPart = sum.season && sum.season.active
+            ? ` · ${sum.season.trophyUnlocked ? `🏅 ${sum.season.trophyLabel}` : sum.season.label} (${sum.season.seasonKey})`
+            : '';
+        const hcPart = sum.hardcoreMode ? ' · 💀 HART' : '';
+        const endingPart = sum.campaignEndingLabel ? ` · ${sum.campaignEndingLabel}` : '';
+        const summaryLine = `📜 ${name} (Lvl ${lvl}${hcPart}) — 👹 ${sum.bossesKilled} Bosse · 🗺️ ${sum.exploredCount}/100 Sek. · ☀️ ${sum.daysSurvived} Tage${seasonPart}${endingPart}`;
+        return {
+            playerName: name,
+            lvl,
+            bossesKilled: sum.bossesKilled,
+            exploredCount: sum.exploredCount,
+            daysSurvived: sum.daysSurvived,
+            dungeonsCleared: sum.dungeonsCleared,
+            kills: sum.kills,
+            sealLabel: sum.seal ? sum.seal.label : '☢️ ÖDLAND',
+            season: sum.season,
+            campaignEnding: sum.campaignEnding,
+            campaignEndingLabel: sum.campaignEndingLabel,
+            summaryLine
+        };
+    },
+
     getSummary: function(state) {
         const s = state || (typeof Game !== 'undefined' ? Game.state : null);
         const log = (s && s.statsLog) ? s.statsLog : {};
         const badges = this.getBadges(s);
         const seal = this.getHardcoreSeal(s);
         const hardcoreBadge = this.getHardcoreBadge(s);
+        const daysSurvived = this.getDaysSurvived(s);
+        const season = (typeof window !== 'undefined' && window.SeasonModifiers)
+            ? window.SeasonModifiers.getSeasonSummary(s)
+            : { active: false, seasonKey: '', modifierId: null, trophyLabel: '', trophyUnlocked: false };
+        const endMap = { republic: '🕊️ NEUE REPUBLIK', citadel: '⚙️ STAHL-DOKTRIN', chaos: '☢️ ENTFESSELTES ÖDLAND' };
+        const campaignEnding = (s && s.campaignEnding) ? String(s.campaignEnding) : '';
+        const campaignEndingLabel = campaignEnding ? (endMap[campaignEnding] || '👑 FINALE') : '';
         return {
             badges,
             badgesUnlocked: badges.filter(b => b.ok).length,
@@ -2310,6 +2658,11 @@ window.WastelandChronicle = {
             seal,
             hardcoreMode: Boolean(s && s.hardcoreMode),
             hardcoreBadge,
+            daysSurvived,
+            season,
+            campaignCompleted: Boolean(s && s.campaignCompleted),
+            campaignEnding,
+            campaignEndingLabel,
             kills: Number((s && s.kills) || 0),
             bossesKilled: Number(log.bossesKilled || 0),
             apexKilled: Number(log.apexKilled || 0),

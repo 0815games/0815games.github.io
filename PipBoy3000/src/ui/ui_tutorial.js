@@ -264,19 +264,7 @@ const TUTORIAL = {
     el.hidden = true;
     el.setAttribute('role', 'status');
     el.setAttribute('aria-live', 'polite');
-    el.innerHTML = `
-      <div class="tut-kopf">
-        <span class="tut-schritt" data-tut-schritt>1/${SCHRITTE.length}</span>
-        <span class="tut-titel" data-tut-titel></span>
-        <button type="button" class="tut-zu" data-tut-ueberspringen title="Tutorial pausieren" aria-label="Tutorial pausieren">✕</button>
-      </div>
-      <div class="tut-balken"><div class="tut-balken-innen" data-tut-balken></div></div>
-      <div class="tut-text" data-tut-text></div>
-      <div class="tut-extra" data-tut-extra hidden></div>
-      <div class="tut-fuss">
-        <span class="tut-warten" data-tut-warten hidden>WARTE AUF DICH...</span>
-        <button type="button" class="action-button tut-weiter" data-tut-weiter></button>
-      </div>`;
+    el.innerHTML = `<div class="tut-kopf"><span class="tut-schritt" data-tut-schritt>1/${SCHRITTE.length}</span><span class="tut-titel" data-tut-titel></span><button type="button" class="tut-zu" data-tut-ueberspringen title="Tutorial pausieren" aria-label="Tutorial pausieren">✕</button></div><div class="tut-balken"><div class="tut-balken-innen" data-tut-balken></div></div><div class="tut-text" data-tut-text></div><div class="tut-extra" data-tut-extra hidden></div><div class="tut-fuss"><span class="tut-warten" data-tut-warten hidden>WARTE AUF DICH...</span><button type="button" class="action-button tut-weiter" data-tut-weiter></button></div>`;
     (document.getElementById('main-content') || document.body).appendChild(el);
     el.querySelector('[data-tut-weiter]').onclick = () => this.weiter();
     el.querySelector('[data-tut-ueberspringen]').onclick = () => this.pausieren();

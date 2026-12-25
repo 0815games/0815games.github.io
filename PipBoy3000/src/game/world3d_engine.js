@@ -24,11 +24,13 @@ import {
 } from './world3d/scenes_diorama.js';
 import {
     PerfQualityMonitor,
+    FxMeshPool,
     collectSharedAssetSet
 } from './world3d/perf_manager.js';
 import {
     WATER_SHADER_TIME,
-    getPbrSurfaceMaps
+    getPbrSurfaceMaps,
+    getContactShadowCacheAssets
 } from './world3d/gfx_pipeline.js';
 import {
     CAMERA_PRESETS,
@@ -54,7 +56,12 @@ class World3DController {
         this.rockHighMesh = null;
         this.waterMesh = null;
         this.dynamicGroup = null;
+        this.radCloudGroup = null;
         this.fxGroup = null;
+        this._lastRadCloudSig = '';
+        this._atmosColors = null;
+        this._playerMotion = { speed: 0, lastMovingMs: 0 };
+        this.fxPool = new FxMeshPool({ maxPerKind: 24 });
         this.ambientLight = null;
         this.sunLight = null;
         this.rimLight = null;
@@ -292,10 +299,17 @@ class World3DController {
     }
 
     _getSharedAssetSet() {
-        if (this._sharedAssetSet) return this._sharedAssetSet;
-        let pbrMaps = null;
-        try { pbrMaps = getPbrSurfaceMaps(); } catch (_) {}
-        this._sharedAssetSet = collectSharedAssetSet(this._sharedGeo, this._sharedMat, pbrMaps, null);
+        if (!this._sharedAssetSet) {
+            let pbrMaps = null;
+            try { pbrMaps = getPbrSurfaceMaps(); } catch (_) {}
+            this._sharedAssetSet = collectSharedAssetSet(this._sharedGeo, this._sharedMat, pbrMaps, null);
+        }
+        try {
+            const shadowAssets = getContactShadowCacheAssets();
+            for (let i = 0; i < shadowAssets.length; i++) {
+                if (shadowAssets[i]) this._sharedAssetSet.add(shadowAssets[i]);
+            }
+        } catch (_) {}
         return this._sharedAssetSet;
     }
 
@@ -449,6 +463,7 @@ class World3DController {
         if (!this.perfMonitor) return null;
         return {
             ...this.perfMonitor.getStats(),
+            fxPool: this.fxPool ? this.fxPool.getStats() : null,
             warmed: Boolean(this._warmed),
             warmupMs: this._warmupMs || 0
         };

@@ -3,7 +3,7 @@
 Erzeugt von `node tools/balance.mjs --write`. Nicht von Hand ändern —
 die Zahlen kommen aus dem gebauten Bündel und dem Quelltext.
 
-Stand: Version 15.61
+Stand: Version 15.74
 
 ## 1. Waffen
 
@@ -11,6 +11,7 @@ Stand: Version 15.61
 |---|---:|---:|---|---:|---:|---:|---:|
 | Alien Blaster | 80 | 80 | — | 1 | 0.00 KK | 3000 | 37.50 |
 | Gauss-Gewehr | 68 | 68 | Energiezellen | 2 | 8.00 KK | 2650 | 38.97 |
+| Overlord-Gaußgewehr ★ | 68 | 68 | Energiezellen | 2 | 8.00 KK | 2600 | 38.24 |
 | Gatling-Laser | 62 | 62 | Energiezellen | 3 | 12.00 KK | 2400 | 38.71 |
 | Plasmakanone | 58 | 58 | Energiezellen | 3 | 12.00 KK | 2200 | 37.93 |
 | Grüner Zorn ★ | 56 | 56 | Energiezellen | 2 | 8.00 KK | 2100 | 37.50 |
@@ -61,12 +62,12 @@ Stand: Version 15.61
 | Nudelholz | 3 | 3 | — | 1 | 0.00 KK | 5 | 1.67 |
 | Fäuste | 2 | 2 | — | 1 | 0.00 KK | 0 | 0.00 |
 
-Katalog- und Kampfwert stimmen bei 51 von 51 Waffen überein.
+Katalog- und Kampfwert stimmen bei 52 von 52 Waffen überein.
 
 Günstigste Leistung: **Nudelholz** (1.67 KK pro Schadenspunkt).
 Teuerste Leistung: **Gauss-Gewehr** (38.97 KK pro Schadenspunkt).
 
-Preis gegen Schaden: Steigung 36.43 KK pro Schadenspunkt, Korrelation r = 0.92.
+Preis gegen Schaden: Steigung 37.46 KK pro Schadenspunkt, Korrelation r = 0.93.
 Der Preis folgt dem Schaden fast linear — es gibt keine Waffe, die ihr Geld nicht wert ist.
 
 ## 2. Rüstung
@@ -157,13 +158,13 @@ Alle 17 Perks werden im Code gelesen.
 
 | Wert | gelesen an | Anzahl | Boni aus Rüstung |
 |---|---|---:|---:|
-| STR | `src/game/game_combat.js:1091`<br>`src/ui/ui_desktop_dock.js:290`<br>`src/ui/ui_render_views.js:400`<br>`src/ui/ui_view_combat.js:787`<br>`src/ui/ui_view_town.js:1839` | 5 | 19 |
-| PER | `src/data/data_minigames.js:222`<br>`src/data/data_minigames.js:423`<br>`src/data/data_minigames.js:883`<br>`src/game/game_combat.js:961`<br>`src/game/game_combat.js:1320`<br>`src/ui/ui_view_combat.js:274` | 6 | 16 |
-| END | `src/game/game_core.js:285`<br>`src/game/game_world_logic.js:838`<br>`src/ui/ui_render_views.js:403` | 3 | 76 |
-| CHA | `src/game/game_world_logic.js:929`<br>`src/game/world_air.js:473`<br>`src/ui/ui_render_views.js:404` | 3 | 3 |
-| INT | `src/data/data_minigames.js:106`<br>`src/data/data_minigames.js:528`<br>`src/data/data_minigames.js:703`<br>`src/game/game_core.js:476`<br>`src/game/game_inv_logic.js:1476`<br>`src/ui/ui_render_views.js:401` | 6 | 8 |
-| AGI | `src/data/data_minigames.js:422`<br>`src/game/game_combat.js:1507`<br>`src/game/game_combat.js:1848`<br>`src/ui/ui_render_views.js:402`<br>`src/ui/ui_view_town.js:1840` | 5 | 2 |
-| LUC | `src/data/data_minigames.js:349`<br>`src/data/data_minigames.js:884`<br>`src/game/game_combat.js:1809`<br>`src/game/game_core.js:291`<br>`src/ui/ui_render_minigames.js:370` | 5 | 2 |
+| STR | `src/game/game_combat.js:1199`<br>`src/ui/ui_desktop_dock.js:265`<br>`src/ui/ui_render_views.js:402`<br>`src/ui/ui_view_combat.js:824`<br>`src/ui/ui_view_town.js:1490` | 5 | 19 |
+| PER | `src/data/data_minigames.js:222`<br>`src/data/data_minigames.js:423`<br>`src/data/data_minigames.js:883`<br>`src/game/game_combat.js:348`<br>`src/game/game_combat.js:1056`<br>`src/game/game_combat.js:1473`<br>`src/ui/ui_view_combat.js:275` | 7 | 16 |
+| END | `src/game/game_core.js:285`<br>`src/game/game_world_logic.js:842`<br>`src/ui/ui_render_views.js:405` | 3 | 76 |
+| CHA | `src/game/game_world_logic.js:935`<br>`src/game/world_air.js:649`<br>`src/ui/ui_render_views.js:406` | 3 | 3 |
+| INT | `src/data/data_minigames.js:106`<br>`src/data/data_minigames.js:528`<br>`src/data/data_minigames.js:703`<br>`src/game/game_core.js:476`<br>`src/game/game_inv_logic.js:1640`<br>`src/ui/ui_render_views.js:403` | 6 | 8 |
+| AGI | `src/data/data_minigames.js:422`<br>`src/game/game_combat.js:1711`<br>`src/game/game_combat.js:2071`<br>`src/ui/ui_render_views.js:404`<br>`src/ui/ui_view_town.js:1491` | 5 | 2 |
+| LUC | `src/data/data_minigames.js:349`<br>`src/data/data_minigames.js:884`<br>`src/game/game_combat.js:2032`<br>`src/game/game_core.js:291`<br>`src/ui/ui_render_minigames.js:364` | 5 | 2 |
 
 ## 5. Verbrauchsgüter
 
@@ -227,7 +228,7 @@ Roh essen heilt weniger und verstrahlt mehr — das ist die Entscheidung zwische
 | hacking | `src/game/game_map.js`<br>`src/ui/ui_render_minigames.js` |
 | lockpicking | `src/game/game_map.js`<br>`src/ui/ui_render_minigames.js` |
 | memory | `src/game/game_map.js`<br>`src/ui/ui_render_minigames.js` |
-| defusal | `src/game/game_world_logic.js`<br>`src/ui/ui_view_town.js`<br>`src/game/game_map.js`<br>`src/ui/ui_render_minigames.js` |
+| defusal | `src/game/game_world_logic.js`<br>`src/game/game_map.js`<br>`src/ui/ui_render_minigames.js` |
 | dice | `src/game/game_combat.js`<br>`src/ui/ui_render_minigames.js` |
 
 ## 7. Monster gegen Waffen
@@ -248,6 +249,7 @@ Treffer bis zum Kill bei 50 % Trefferchance (die Grundchance liegt bei 50 + PER�
 | Protectron | 110 | 18 | 90-140 | 110 | 28 | 20 | 12 | 6 | 4 |
 | Rad-Skorpion | 120 | 25 | 100-150 | 120 | 30 | 20 | 12 | 6 | 4 |
 | Nachtpirscher | 135 | 28 | 140-210 | 136 | 34 | 24 | 14 | 6 | 4 |
+| Rost-Mutant | 155 | 27 | 145-215 | 156 | 40 | 26 | 16 | 8 | 4 |
 | Schlinger | 160 | 26 | 145-210 | 160 | 40 | 28 | 16 | 8 | 4 |
 | Ödland-Söldner | 165 | 34 | 180-260 | 166 | 42 | 28 | 18 | 8 | 6 |
 | Zentaur | 175 | 32 | 170-250 | 176 | 44 | 30 | 18 | 8 | 6 |
@@ -264,7 +266,9 @@ Wandernde RAD-Wolken: 4 RAD je Feld, ein Wolkenzug alle
 | Biom | Wolken je Sektor |
 |---|---:|
 | desert | 5 |
+| glassed_crater | 4 |
 | swamp | 3 |
+| flooded_valley | 2 |
 | forest | 2 |
 | jungle | 2 |
 | wasteland | 1 |
@@ -276,17 +280,17 @@ kommt mit rund 16 RAD durch - etwa ein halbes RadAway.
 
 ## 9. Wirtschaft
 
-- Waffenpreise: 0 bis 3000 KK (Median 350)
+- Waffenpreise: 0 bis 3000 KK (Median 420)
 - Startkapital: 50 KK (Harter Ödland-Modus: 25 KK)
 - Höchste Beute pro Kampf: 85 KK
-- Durchschnittliche Munitionskosten pro Schuss (Fernkampf): 5.86 KK
+- Durchschnittliche Munitionskosten pro Schuss (Fernkampf): 5.93 KK
 - Kämpfe bis zur teuersten Waffe (nur Beute, ohne Verkäufe): **36**
 - Händlerbudget skaliert mit Spieler-Level (700–1500 KK auf Stufe 1 bis zu ~5100 KK im Endgame)
 
 ## 10. Fazit
 
-Das Spiel hat 51 Waffen, 48 Rüstungsteile, 17 Perks,
-25 Verbrauchsgüter und 19 Monster.
+Das Spiel hat 52 Waffen, 48 Rüstungsteile, 17 Perks,
+25 Verbrauchsgüter und 20 Monster.
 
 - ✓ Rüstung mindert Schaden
 - ✓ Buffs wirken

@@ -1,5 +1,34 @@
 // [TIMESTAMP] 2026-01-18 16:00:00 - ui_view_town.js - Camp Kit is now permanent (No Buy/Sell/Scrap)
 
+const _townDiv = (cls, html = '') => {
+    const d = document.createElement('div');
+    if (cls) d.className = cls;
+    if (html) d.innerHTML = html;
+    return d;
+};
+const _townBtn = (label, cls, fn) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = cls;
+    b.textContent = label;
+    if (fn) b.onclick = fn;
+    return b;
+};
+const _townCard = (conf, isGhost = false) => {
+    const full = isGhost ? conf.full : conf.type === 'trader';
+    const card = _townDiv(`pip-card cursor-pointer relative overflow-hidden group p-4 flex items-center gap-4 text-left min-h-[104px] ${isGhost ? 'border-purple-700/70 hover:border-purple-400' : ''} ${full ? (isGhost ? 'md:col-span-2' : 'md:col-span-2 min-h-[116px]') : ''}`);
+    card.setAttribute('role', 'button');
+    card.tabIndex = 0;
+    card.onclick = conf.onClick;
+    card.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); conf.onClick?.(); } };
+    const sz = !isGhost && conf.type === 'trader' ? 'w-16 h-16' : 'w-14 h-14';
+    const ico = conf.img
+        ? `<img src="${conf.img}" alt="" class="${sz} object-contain flex-shrink-0 z-10 relative artwork-soft">`
+        : `<div class="icon flex-shrink-0 text-4xl z-10 relative">${conf.icon}</div>`;
+    card.innerHTML = `${ico}<div class="flex flex-col z-10 relative min-w-0 pr-6"><span class="text-2xl font-bold ${isGhost ? 'text-purple-300' : 'text-yellow-400'} group-hover:text-[#39ff14] tracking-wider font-vt323 uppercase transition-colors">${conf.label}</span><span class="text-xs ${isGhost ? 'text-green-400/85' : 'text-green-400/80'} font-mono uppercase tracking-widest mt-1">${conf.sub}</span></div><div class="absolute right-4 text-2xl ${isGhost ? 'text-purple-500' : 'text-green-600'} group-hover:text-[#39ff14] group-hover:translate-x-1 transition-all">▶</div>`;
+    return card;
+};
+
 Object.assign(UI, {
     
     // Default Shop Menge & Modus
@@ -7,63 +36,36 @@ Object.assign(UI, {
     shopMode: 'buy',
 
     mountTown3dStage: function(wrapper, subView = 'city', cityId = null) {
-        if (!wrapper || typeof document === 'undefined') return null;
-        if (typeof window === 'undefined' || !window.World3D || typeof window.World3D.ensureReadyForScene !== 'function' || !window.World3D.isEnabled()) {
-            return null;
-        }
-        const cid = cityId || (Game?.state && Game.state.currentCityId) || 'rusty_springs';
-        const stageEl = document.createElement('div');
+        if (!wrapper || typeof document === 'undefined' || !window.World3D?.ensureReadyForScene || !window.World3D.isEnabled()) return null;
+        const cid = cityId || Game?.state?.currentCityId || 'rusty_springs';
+        const stageEl = _townDiv('hidden relative w-full h-32 sm:h-40 border border-green-700/80 bg-[#020a02] rounded overflow-hidden shrink-0 mb-2');
         stageEl.id = 'town-3d-stage';
-        stageEl.className = 'hidden relative w-full h-32 sm:h-40 border border-green-700/80 bg-[#020a02] rounded overflow-hidden shrink-0 mb-2';
         const header = wrapper.querySelector('.pip-header');
-        if (header && header.nextSibling) wrapper.insertBefore(stageEl, header.nextSibling);
+        if (header?.nextSibling) wrapper.insertBefore(stageEl, header.nextSibling);
         else wrapper.appendChild(stageEl);
-        const kind = subView === 'ghost_city' ? 'ghost_city' : 'town';
-        window.World3D.ensureReadyForScene(stageEl, kind, { cityId: cid, subView });
+        window.World3D.ensureReadyForScene(stageEl, subView === 'ghost_city' ? 'ghost_city' : 'town', { cityId: cid, subView });
         return stageEl;
     },
 
     openTownBuildingAction: function(action, cityId = null) {
         if (!action || typeof Game === 'undefined' || !Game.state) return false;
         const cid = cityId || Game.state.currentCityId || 'rusty_springs';
-        if (window.PipAudio && typeof window.PipAudio.play === 'function') window.PipAudio.play('click');
-        switch (action) {
-            case 'shop':
-                if (typeof this.renderShop === 'function') { this.renderShop(); return true; }
-                break;
-            case 'clinic':
-                if (typeof this.renderClinic === 'function') { this.renderClinic(); return true; }
-                break;
-            case 'crafting':
-                if (typeof this.renderCrafting === 'function') { this.renderCrafting(); return true; }
-                break;
-            case 'bounties':
-                if (typeof this.renderBountyBoard === 'function') { this.renderBountyBoard(); return true; }
-                break;
-            case 'companions':
-                if (typeof this.renderCompanions === 'function') { this.renderCompanions(); return true; }
-                break;
-            case 'caravan_travel':
-                if (typeof this.renderCaravanTravel === 'function') { this.renderCaravanTravel(cid); return true; }
-                break;
-            case 'citadel_arena':
-                if (typeof this.renderCitadelArena === 'function') { this.renderCitadelArena(); return true; }
-                break;
-            case 'town_square':
-                if (typeof this.renderTownSquare === 'function') { this.renderTownSquare(cid); return true; }
-                break;
-            case 'ghost_boss':
-                if (typeof window !== 'undefined' && window.World3D && window.World3D.isEnabled?.() && typeof window.World3D.syncScene === 'function') {
-                    window.World3D.syncScene('town', { cityId: 'ghost_city', subView: 'ghost_boss' });
-                }
-                if (typeof Game.startGhostCityBoss === 'function') { Game.startGhostCityBoss(); return true; }
-                break;
-            case 'ghost_scavenge':
-                if (typeof window !== 'undefined' && window.World3D && window.World3D.isEnabled?.() && typeof window.World3D.syncScene === 'function') {
-                    window.World3D.syncScene('town', { cityId: 'ghost_city', subView: 'ghost_scavenge' });
-                }
-                if (typeof Game.lootGhostCityLocker === 'function') { Game.lootGhostCityLocker(); return true; }
-                break;
+        window.PipAudio?.play?.('click');
+        const uiMap = {
+            shop: ['renderShop'], clinic: ['renderClinic'], crafting: ['renderCrafting'],
+            bounties: ['renderBountyBoard'], companions: ['renderCompanions'],
+            caravan_travel: ['renderCaravanTravel', cid], citadel_arena: ['renderCitadelArena'],
+            town_square: ['renderTownSquare', cid]
+        };
+        if (uiMap[action]) {
+            const [fn, arg] = uiMap[action];
+            if (typeof this[fn] === 'function') { this[fn](arg); return true; }
+            return false;
+        }
+        const ghostMap = { ghost_boss: 'startGhostCityBoss', ghost_scavenge: 'lootGhostCityLocker' };
+        if (ghostMap[action]) {
+            if (window.World3D?.isEnabled?.()) window.World3D.syncScene?.('town', { cityId: 'ghost_city', subView: action });
+            if (typeof Game[ghostMap[action]] === 'function') { Game[ghostMap[action]](); return true; }
         }
         return false;
     },
@@ -98,58 +100,51 @@ Object.assign(UI, {
         wrapper.className = "pip-window relative";
 
         wrapper.innerHTML = `
-            <div class="pip-header flex items-center justify-between gap-2">
-                <div class="min-w-0">
-                    <h2 class="pip-title truncate">${clinicMeta.title}</h2>
-                    <div class="text-[11px] text-green-500 tracking-widest uppercase truncate">${clinicMeta.sub}</div>
-                </div>
-                <button type="button" class="action-button pip-back-btn" onclick="UI.backFromCityService()">ZURÜCK</button>
-            </div>
-            
-            <div class="flex-1 overflow-y-auto custom-scroll flex flex-col items-center justify-center gap-3.5 text-center pb-4">
-                <img id="clinic-2d-art" src="assets/town-clinic.jpg" alt="Klinik" class="w-24 h-24 object-contain artwork-soft">
-                
-                <div class="pip-subpanel p-4 w-full max-w-md border-2 border-green-700">
-                    <div class="text-yellow-400 mb-2 font-bold border-b border-green-800 pb-1 tracking-widest text-sm">PATIENTEN STATUS</div>
-                    <div class="flex justify-between text-lg font-mono mb-1">
-                        <span class="text-green-400">GESUNDHEIT:</span> 
-                        <span class="${Game.state.hp < Game.state.maxHp ? 'text-red-400 blink-red font-bold' : 'text-[#39ff14] font-bold'}">${Math.floor(Game.state.hp)} / ${Game.state.maxHp}</span>
-                    </div>
-                    <div class="flex justify-between text-lg font-mono">
-                        <span class="text-green-400">STRAHLUNG:</span> 
-                        <span class="${Game.state.rads > 0 ? 'text-yellow-400 animate-pulse font-bold' : 'text-[#39ff14] font-bold'}">${Math.floor(Game.state.rads)} RADS</span>
-                    </div>
-                </div>
+<div class="pip-header flex items-center justify-between gap-2">
+<div class="min-w-0">
+<h2 class="pip-title truncate">${clinicMeta.title}</h2>
+<div class="text-[11px] text-green-500 tracking-widest uppercase truncate">${clinicMeta.sub}</div>
+</div>
+<button type="button" class="action-button pip-back-btn" onclick="UI.backFromCityService()">ZURÜCK</button>
+</div>
+<div class="flex-1 overflow-y-auto custom-scroll flex flex-col items-center justify-center gap-3.5 text-center pb-4">
+<img id="clinic-2d-art" src="assets/town-clinic.jpg" alt="Klinik" class="w-24 h-24 object-contain artwork-soft">
+<div class="pip-subpanel p-4 w-full max-w-md border-2 border-green-700">
+<div class="text-yellow-400 mb-2 font-bold border-b border-green-800 pb-1 tracking-widest text-sm">PATIENTEN STATUS</div>
+<div class="flex justify-between text-lg font-mono mb-1">
+<span class="text-green-400">GESUNDHEIT:</span> 
+<span class="${Game.state.hp < Game.state.maxHp ? 'text-red-400 blink-red font-bold' : 'text-[#39ff14] font-bold'}">${Math.floor(Game.state.hp)} / ${Game.state.maxHp}</span>
+</div>
+<div class="flex justify-between text-lg font-mono">
+<span class="text-green-400">STRAHLUNG:</span> 
+<span class="${Game.state.rads > 0 ? 'text-yellow-400 animate-pulse font-bold' : 'text-[#39ff14] font-bold'}">${Math.floor(Game.state.rads)} RADS</span>
+</div>
+</div>
 
-                <div class="text-green-300/85 italic text-sm max-w-md leading-relaxed border-l-2 border-green-700 pl-3 text-left">
-                    "Ich kann Sie wieder zusammenflicken. Entfernt Strahlung und heilt alle Verletzungen. Kostet aber ein bisschen was für die... Materialien."
-                </div>
+<div class="text-green-300/85 italic text-sm max-w-md leading-relaxed border-l-2 border-green-700 pl-3 text-left">"Ich kann Sie wieder zusammenflicken. Entfernt Strahlung und heilt alle Verletzungen. Kostet aber ein bisschen was für die... Materialien."
+</div>
 
-                <button type="button" onclick="Game.heal()" class="action-button w-full max-w-md py-3 text-xl border-2 border-[#39ff14] text-[#39ff14] font-bold" ${Game.state.caps < clinicCost ? 'disabled' : ''}>
-                    KOMPLETTBEHANDLUNG (${clinicCost} KK${Game.state.hardcoreMode ? ' · HARTER MODUS' : ''})
-                </button>
+<button type="button" onclick="Game.heal()" class="action-button w-full max-w-md py-3 text-xl border-2 border-[#39ff14] text-[#39ff14] font-bold" ${Game.state.caps < clinicCost ? 'disabled' : ''}>KOMPLETTBEHANDLUNG (${clinicCost} KK${Game.state.hardcoreMode ? ' · HARTER MODUS' : ''})
+</button>
 
-                <div class="w-full max-w-md border border-cyan-800/80 bg-[#021010]/80 p-3 text-left space-y-2">
-                    <div class="flex items-center justify-between gap-2">
-                        <span class="text-xs font-bold text-cyan-300 tracking-widest uppercase">🧬 NEURAL-RESPEC (NEUVERTEILUNG)</span>
-                        <span class="text-xs font-mono text-yellow-300">${respecCost} KK</span>
-                    </div>
-                    <div class="text-[11px] font-mono text-green-300/85 leading-snug">
-                        Setzt alle vergebenen <b class="text-[#39ff14]">S.P.E.C.I.A.L.-Attribute</b> &amp; <b class="text-yellow-300">Perks</b> komplett zurück, damit du deinen Build neu ausrichten kannst.
-                    </div>
-                    <button type="button" id="btn-clinic-respec-open" class="action-button w-full py-2 text-sm border-cyan-500 text-cyan-300 font-bold" ${Game.state.caps < respecCost ? 'disabled' : ''}>
-                        🧬 S.P.E.C.I.A.L. &amp; PERKS NEU VERTEILEN (${respecCost} KK)
-                    </button>
-                    <div id="clinic-respec-confirm" class="hidden border border-yellow-500/80 bg-black/80 p-2.5 space-y-2">
-                        <div class="text-xs font-mono text-yellow-300">Alle S.P.E.C.I.A.L.-Punkte (Basis auf 1) &amp; Perks für <b>${respecCost} KK</b> zurücksetzen?</div>
-                        <div class="flex gap-2">
-                            <button type="button" id="btn-clinic-respec-confirm" class="action-button flex-1 py-1.5 text-xs border-yellow-400 text-yellow-300 font-bold">✓ BESTÄTIGEN</button>
-                            <button type="button" id="btn-clinic-respec-cancel" class="action-button flex-1 py-1.5 text-xs border-green-800 text-green-400">ABBRECHEN</button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        `;
+<div class="w-full max-w-md border border-cyan-800/80 bg-[#021010]/80 p-3 text-left space-y-2">
+<div class="flex items-center justify-between gap-2">
+<span class="text-xs font-bold text-cyan-300 tracking-widest uppercase">🧬 NEURAL-RESPEC (NEUVERTEILUNG)</span>
+<span class="text-xs font-mono text-yellow-300">${respecCost} KK</span>
+</div>
+<div class="text-[11px] font-mono text-green-300/85 leading-snug">Setzt alle vergebenen <b class="text-[#39ff14]">S.P.E.C.I.A.L.-Attribute</b> &amp; <b class="text-yellow-300">Perks</b> komplett zurück, damit du deinen Build neu ausrichten kannst.
+</div>
+<button type="button" id="btn-clinic-respec-open" class="action-button w-full py-2 text-sm border-cyan-500 text-cyan-300 font-bold" ${Game.state.caps < respecCost ? 'disabled' : ''}>🧬 S.P.E.C.I.A.L. &amp; PERKS NEU VERTEILEN (${respecCost} KK)
+</button>
+<div id="clinic-respec-confirm" class="hidden border border-yellow-500/80 bg-black/80 p-2.5 space-y-2">
+<div class="text-xs font-mono text-yellow-300">Alle S.P.E.C.I.A.L.-Punkte (Basis auf 1) &amp; Perks für <b>${respecCost} KK</b> zurücksetzen?</div>
+<div class="flex gap-2">
+<button type="button" id="btn-clinic-respec-confirm" class="action-button flex-1 py-1.5 text-xs border-yellow-400 text-yellow-300 font-bold">✓ BESTÄTIGEN</button>
+<button type="button" id="btn-clinic-respec-cancel" class="action-button flex-1 py-1.5 text-xs border-green-800 text-green-400">ABBRECHEN</button>
+</div>
+</div>
+</div>
+</div>`;
         view.appendChild(wrapper);
         const clinicStage = this.mountTown3dStage(wrapper, 'clinic', cid);
         if (clinicStage) {
@@ -220,20 +215,18 @@ Object.assign(UI, {
         const header = document.createElement('div');
         header.className = "pip-header flex items-center justify-between gap-2";
         header.innerHTML = `
-            <div class="flex items-center gap-2.5 min-w-0">
-                <img src="${tab === 'mod' ? 'assets/town-modbench.jpg' : 'assets/town-workbench.jpg'}" alt="" class="w-9 h-9 object-contain shrink-0 artwork-soft">
-                <div class="min-w-0">
-                    <h2 class="pip-title truncate">${tab === 'mod' ? 'WAFFEN-WERKBANK' : 'WERKBANK'}</h2>
-                    <div class="text-[11px] text-green-500 tracking-widest uppercase truncate">${headerSub}</div>
-                </div>
-            </div>
-            <div class="flex items-center gap-1.5 shrink-0">
-                <button type="button" id="workbench-tutorial-toggle" class="action-button pip-header-btn text-xs font-bold ${showTutorial ? 'border-yellow-400 text-yellow-300 bg-yellow-950/30' : 'border-cyan-700 text-cyan-300'}">
-                    ${showTutorial ? '✕ ANLEITUNG' : '❓ TUTORIAL'}
-                </button>
-                <button type="button" class="action-button pip-back-btn" onclick="UI.backFromCityService()">ZURÜCK</button>
-            </div>
-        `;
+<div class="flex items-center gap-2.5 min-w-0">
+<img src="${tab === 'mod' ? 'assets/town-modbench.jpg' : 'assets/town-workbench.jpg'}" alt="" class="w-9 h-9 object-contain shrink-0 artwork-soft">
+<div class="min-w-0">
+<h2 class="pip-title truncate">${tab === 'mod' ? 'WAFFEN-WERKBANK' : 'WERKBANK'}</h2>
+<div class="text-[11px] text-green-500 tracking-widest uppercase truncate">${headerSub}</div>
+</div>
+</div>
+<div class="flex items-center gap-1.5 shrink-0">
+<button type="button" id="workbench-tutorial-toggle" class="action-button pip-header-btn text-xs font-bold ${showTutorial ? 'border-yellow-400 text-yellow-300 bg-yellow-950/30' : 'border-cyan-700 text-cyan-300'}">${showTutorial ? '✕ ANLEITUNG' : '❓ TUTORIAL'}
+</button>
+<button type="button" class="action-button pip-back-btn" onclick="UI.backFromCityService()">ZURÜCK</button>
+</div>`;
         wrapper.appendChild(header);
         header.querySelector('#workbench-tutorial-toggle').onclick = () => {
             if (!Game.state) return;
@@ -250,10 +243,9 @@ Object.assign(UI, {
         const tabsDiv = document.createElement('div');
         tabsDiv.className = "flex w-full border-b-2 border-green-800 bg-black shrink-0 mb-2";
         tabsDiv.innerHTML = `
-            <button type="button" data-craft-tab="create" class="flex-1 py-1.5 uppercase font-vt323 text-xl tracking-widest ${getTabClass('create')}">HERSTELLEN</button>
-            <button type="button" data-craft-tab="mod" class="flex-1 py-1.5 uppercase font-vt323 text-xl tracking-widest ${getTabClass('mod')}">MODDEN</button>
-            <button type="button" data-craft-tab="scrap" class="flex-1 py-1.5 uppercase font-vt323 text-xl tracking-widest ${getTabClass('scrap')}">ZERLEGEN</button>
-        `;
+<button type="button" data-craft-tab="create" class="flex-1 py-1.5 uppercase font-vt323 text-xl tracking-widest ${getTabClass('create')}">HERSTELLEN</button>
+<button type="button" data-craft-tab="mod" class="flex-1 py-1.5 uppercase font-vt323 text-xl tracking-widest ${getTabClass('mod')}">MODDEN</button>
+<button type="button" data-craft-tab="scrap" class="flex-1 py-1.5 uppercase font-vt323 text-xl tracking-widest ${getTabClass('scrap')}">ZERLEGEN</button>`;
         tabsDiv.querySelectorAll('[data-craft-tab]').forEach(btn => {
             btn.onclick = () => {
                 if (Game.state) Game.state._workbenchTutManual = undefined;
@@ -275,13 +267,12 @@ Object.assign(UI, {
             cBar.id = 'crafting-3d-item-bar';
             cBar.className = 'w-full mb-3 p-2 border border-green-700/80 bg-[#020c03] rounded flex items-center gap-3';
             cBar.innerHTML = `
-                <div id="crafting-3d-item-stage" class="w-28 h-24 shrink-0 border border-green-800/80 bg-black rounded overflow-hidden"></div>
-                <div class="flex-1 min-w-0">
-                    <div class="text-[10px] font-mono text-cyan-400 tracking-widest uppercase">🔮 3D-WERKBANK-MODELL</div>
-                    <div id="crafting-3d-item-title" class="text-lg font-vt323 font-bold text-[#39ff14] truncate">BAUPLAN / AUSSTATTUNG WÄHLEN</div>
-                    <div id="crafting-3d-item-meta" class="text-xs font-mono text-green-400/85 truncate">Überfahre ein Rezept oder Objekt für Live-3D</div>
-                </div>
-            `;
+<div id="crafting-3d-item-stage" class="w-28 h-24 shrink-0 border border-green-800/80 bg-black rounded overflow-hidden"></div>
+<div class="flex-1 min-w-0">
+<div class="text-[10px] font-mono text-cyan-400 tracking-widest uppercase">🔮 3D-WERKBANK-MODELL</div>
+<div id="crafting-3d-item-title" class="text-lg font-vt323 font-bold text-[#39ff14] truncate">BAUPLAN / AUSSTATTUNG WÄHLEN</div>
+<div id="crafting-3d-item-meta" class="text-xs font-mono text-green-400/85 truncate">Überfahre ein Rezept oder Objekt für Live-3D</div>
+</div>`;
             wrapper.insertBefore(cBar, listContent);
         }
 
@@ -318,37 +309,20 @@ Object.assign(UI, {
             const tutCard = document.createElement('section');
             tutCard.id = 'workbench-tutorial-panel';
             tutCard.className = 'border-2 border-cyan-500/80 bg-[#01100e] p-3 mb-2 space-y-2 text-xs font-mono';
+            const tutStep = (done, title, body, extra = '') => `<div class="flex items-start justify-between gap-2 border border-green-900/70 bg-black/50 p-2"><div class="flex items-start gap-2"><span class="${done ? 'text-[#39ff14]' : 'text-yellow-400'} font-bold shrink-0">${done ? '✔' : '○'}</span><div><span class="text-yellow-300 font-bold">${title}</span> ${body}</div></div>${extra}</div>`;
             tutCard.innerHTML = `
-                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-cyan-900 pb-1.5">
-                    <div class="font-bold text-cyan-300 text-sm tracking-wider uppercase">🔧 WERKBANK- &amp; MODDING-TUTORIAL</div>
-                    <span class="text-[11px] bg-cyan-950 border border-cyan-700 text-yellow-300 px-2 py-0.5">${doneTotal}/4 SCHRITTE</span>
-                </div>
-                <div class="space-y-1.5 leading-relaxed text-green-200/90">
-                    <div class="flex items-start gap-2 border border-green-900/70 bg-black/50 p-2">
-                        <span class="${step1Done ? 'text-[#39ff14]' : 'text-yellow-400'} font-bold shrink-0">${step1Done ? '✔' : '○'}</span>
-                        <div><span class="text-yellow-300 font-bold">1. Ausrüstung bereitlegen:</span> Rüste eine Waffe (keine Fäuste) oder Rüstung/Rucksack aus bzw. trage sie im Rucksack. Jede Karte zeigt ihre Kategorie (<span class="text-cyan-300">BALLISTIK / ENERGIE / NAHKAMPF / RÜSTUNG / RUCKSACK</span>).</div>
-                    </div>
-                    <div class="flex items-start justify-between gap-2 border border-green-900/70 bg-black/50 p-2">
-                        <div class="flex items-start gap-2">
-                            <span class="${step2Done ? 'text-[#39ff14]' : 'text-yellow-400'} font-bold shrink-0">${step2Done ? '✔' : '○'}</span>
-                            <div><span class="text-yellow-300 font-bold">2. Mod-Teile beschaffen:</span> Stelle Mods im Reiter <span class="text-[#39ff14] font-bold">HERSTELLEN</span> selbst her, kaufe sie bei <span class="text-cyan-300">Fahrenden Karawanen (N)</span> oder plündere sie von <span class="text-red-300">Dungeon-Ebene-3-Bossen</span>.</div>
-                        </div>
-                        ${tab !== 'create' ? `<button type="button" class="action-button text-[11px] px-2 py-1 shrink-0" onclick="if(Game.state)Game.state._workbenchTutManual=undefined; UI.renderCrafting('create')">→ HERSTELLEN</button>` : ''}
-                    </div>
-                    <div class="flex items-start gap-2 border border-green-900/70 bg-black/50 p-2">
-                        <span class="${step3Done ? 'text-[#39ff14]' : 'text-yellow-400'} font-bold shrink-0">${step3Done ? '✔' : '○'}</span>
-                        <div><span class="text-yellow-300 font-bold">3. Einbauen, Aufrüsten &amp; Set-Synergie:</span> Waffen tragen bis zu <span class="text-[#39ff14]">4 Mods</span> (je 1× pro Slot: Lauf, Visier, Magazin, Verschluss/Spule, Klinge, Griff). Ab <span class="text-cyan-300">2 Mods = ABGESTIMMT</span>, ab <span class="text-cyan-300">3 Mods = FEINABGESTIMMT</span>, ab <span class="text-cyan-300">4 Mods = MEISTERWERK (+15% DMG, +5% Treffer)</span>. Rüstung &amp; Rucksäcke tragen <span class="text-cyan-300">3 Mods</span>. Zusätzlich kannst du jede Waffe, Rüstung &amp; jeden Rucksack von <span class="text-yellow-300">+0 bis +5</span> aufrüsten! <span class="text-yellow-200">Mod-Ausbau ist 100 % verlustfrei!</span></div>
-                    </div>
-                    <div class="flex items-start gap-2 border border-yellow-900/70 bg-black/50 p-2">
-                        <span class="${step4Done ? 'text-[#39ff14]' : 'text-yellow-400'} font-bold shrink-0">${step4Done ? '✔' : '○'}</span>
-                        <div><span class="text-yellow-300 font-bold">4. Legendäre Veredelung (★):</span> Mit <span class="text-yellow-300">1× Legendäres Modul</span> (vorhanden: ${legModCount}) + <span class="text-yellow-300">200 KK</span> prägst du im Abschnitt unten einen dauerhaften Legendär-Affix auf — vorhandene Mods bleiben erhalten!</div>
-                    </div>
-                </div>
-                <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-cyan-900/70">
-                    ${tab !== 'mod' ? `<button type="button" class="action-button text-[11px] px-2.5 py-1 border-cyan-500 text-cyan-300" onclick="if(Game.state)Game.state._workbenchTutManual=true; UI.renderCrafting('mod')">→ ZUM MODDEN-REITER</button>` : '<span class="text-[11px] text-cyan-400/90">Tipp: Über ❓ TUTORIAL im Kopf jederzeit wieder aufrufbar.</span>'}
-                    <button type="button" id="workbench-tutorial-dismiss" class="action-button text-[11px] px-2.5 py-1 border-green-600 text-green-300">VERSTANDEN / AUSBLENDEN</button>
-                </div>
-            `;
+<div class="flex flex-wrap items-center justify-between gap-2 border-b border-cyan-900 pb-1.5">
+<div class="font-bold text-cyan-300 text-sm tracking-wider uppercase">🔧 WERKBANK- &amp; MODDING-TUTORIAL</div>
+<span class="text-[11px] bg-cyan-950 border border-cyan-700 text-yellow-300 px-2 py-0.5">${doneTotal}/4 SCHRITTE</span>
+</div>
+<div class="space-y-1.5 leading-relaxed text-green-200/90">${tutStep(step1Done, '1. Ausrüstung bereitlegen:', 'Waffe (keine Fäuste) oder Rüstung/Rucksack ausrüsten bzw. mitführen (<span class="text-cyan-300">BALLISTIK / ENERGIE / NAHKAMPF / RÜSTUNG / RUCKSACK</span>).')}
+                    ${tutStep(step2Done, '2. Mod-Teile beschaffen:', 'Mods unter <span class="text-[#39ff14] font-bold">HERSTELLEN</span> fertigen, bei <span class="text-cyan-300">Karawanen (N)</span> kaufen oder von <span class="text-red-300">Dungeon-Bossen</span> plündern.', tab !== 'create' ? `<button type="button" class="action-button text-[11px] px-2 py-1 shrink-0" onclick="if(Game.state)Game.state._workbenchTutManual=undefined; UI.renderCrafting('create')">→ HERSTELLEN</button>` : '')}
+                    ${tutStep(step3Done, '3. Einbauen, Aufrüsten &amp; Set-Synergie:', 'Waffen: bis <span class="text-[#39ff14]">4 Mods</span> (ab 2/3/4 = <span class="text-cyan-300">ABGESTIMMT / FEINABGESTIMMT / MEISTERWERK</span>); Rüstung: <span class="text-cyan-300">3 Mods</span>; Upgrades <span class="text-yellow-300">+0..+5</span>. <span class="text-yellow-200">Ausbau 100 % verlustfrei!</span>')}
+                    ${tutStep(step4Done, '4. Legendäre Veredelung (★):', `Mit <span class="text-yellow-300">1× Legendäres Modul</span> (${legModCount}) + <span class="text-yellow-300">200 KK</span> prägst du einen dauerhaften Affix auf.`)}
+</div>
+<div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-cyan-900/70">${tab !== 'mod' ? `<button type="button" class="action-button text-[11px] px-2.5 py-1 border-cyan-500 text-cyan-300" onclick="if(Game.state)Game.state._workbenchTutManual=true; UI.renderCrafting('mod')">→ ZUM MODDEN-REITER</button>` : '<span class="text-[11px] text-cyan-400/90">Über ❓ TUTORIAL jederzeit aufrufbar.</span>'}
+<button type="button" id="workbench-tutorial-dismiss" class="action-button text-[11px] px-2.5 py-1 border-green-600 text-green-300">VERSTANDEN / AUSBLENDEN</button>
+</div>`;
             listContent.appendChild(tutCard);
             tutCard.querySelector('#workbench-tutorial-dismiss').onclick = () => {
                 if (Game.state) {
@@ -387,22 +361,48 @@ Object.assign(UI, {
                     }).join(' ')
                     : '';
                 flCard.innerHTML = `
-                    <div class="min-w-0 flex-1 space-y-1">
-                        <div class="flex flex-wrap items-center gap-2">
-                            <span class="font-bold text-yellow-300 text-base tracking-wider">🔦 PIP-BOY LAMPE · STUFE ${flSpec.level}/4</span>
-                            <span class="text-[11px] font-mono px-1.5 py-0.5 border border-yellow-600/70 bg-black/70 text-yellow-200">${flSpec.name}</span>
-                            <span class="text-[11px] font-mono text-cyan-300">🌙 Nacht &amp; Dungeon: ${Math.round(flSpec.beamDist)} Felder</span>
-                        </div>
-                        <div class="text-xs text-green-300/90 font-mono">${flNext ? `Nächste Stufe (${flNext.level}/4 · <b>${flNext.name}</b>): ${Math.round(flNext.beamDist)} Felder Nacht-/Dungeon-Lichtkegel${flNext.minLvl > 1 ? ` · ab Lvl ${flNext.minLvl}` : ''}` : '✨ Maximalstufe erreicht — voller Nacht- & Dungeon-Lichtkegel!'}</div>
-                        ${reqBadges ? `<div class="flex flex-wrap gap-1 pt-0.5">${reqBadges}</div>` : ''}
-                    </div>
-                    <div class="shrink-0">
-                        ${flNext
+<div class="min-w-0 flex-1 space-y-1">
+<div class="flex flex-wrap items-center gap-2">
+<span class="font-bold text-yellow-300 text-base tracking-wider">🔦 PIP-BOY LAMPE · STUFE ${flSpec.level}/4</span>
+<span class="text-[11px] font-mono px-1.5 py-0.5 border border-yellow-600/70 bg-black/70 text-yellow-200">${flSpec.name}</span>
+<span class="text-[11px] font-mono text-cyan-300">🌙 Nacht &amp; Dungeon: ${Math.round(flSpec.beamDist)} Felder</span>
+</div>
+<div class="text-xs text-green-300/90 font-mono">${flNext ? `Nächste Stufe (${flNext.level}/4 · <b>${flNext.name}</b>): ${Math.round(flNext.beamDist)} Felder Nacht-/Dungeon-Lichtkegel${flNext.minLvl > 1 ? ` · ab Lvl ${flNext.minLvl}` : ''}` : '✨ Maximalstufe erreicht — voller Nacht- & Dungeon-Lichtkegel!'}</div>${reqBadges ? `<div class="flex flex-wrap gap-1 pt-0.5">${reqBadges}</div>` : ''}
+</div>
+<div class="shrink-0">${flNext
                             ? `<button type="button" id="btn-upgrade-flashlight" ${flCheck.ok ? '' : 'disabled'} onclick="Game.upgradeFlashlight()" class="action-button px-3 py-1.5 text-xs font-bold border-2 ${flCheck.ok ? 'border-yellow-400 text-yellow-200 bg-yellow-950/60 hover:bg-yellow-400 hover:text-black' : 'border-green-900 text-green-700 opacity-60 cursor-not-allowed'}">🔦 AUFRÜSTEN (${flSpec.level}→${flNext.level})</button>`
                             : `<span class="px-2.5 py-1 text-xs font-mono font-bold border border-[#39ff14] text-[#39ff14] bg-green-950/50">✓ MAX</span>`}
-                    </div>
-                `;
+</div>`;
                 listContent.appendChild(flCard);
+            }
+
+            if (typeof window !== 'undefined' && window.SpecialAmmo && Game && Game.state) {
+                const saCard = document.createElement('div');
+                saCard.id = 'workbench-special-ammo-card';
+                saCard.className = 'border-2 border-amber-500/70 bg-[#0d0802] p-3 rounded space-y-2';
+                const rowsHtml = ['ap', 'emp', 'incendiary'].map(k => {
+                    const spec = window.SpecialAmmo.TYPES[k];
+                    const unlocked = window.SpecialAmmo.isUnlocked(Game.state, k);
+                    const count = window.SpecialAmmo.getCount(Game.state, k);
+                    const chk = window.SpecialAmmo.canCraft(Game.state, k, Game);
+                    const reqHtml = Object.entries(spec.req).map(([mId, need]) => {
+                        const have = (Game.state.inventory || []).filter(i => i && i.id === mId).reduce((s, i) => s + (Number(i.count) || 0), 0);
+                        const nm = (Game.items && Game.items[mId] && Game.items[mId].name) || mId;
+                        return `<span class="${have >= need ? 'text-[#39ff14]' : 'text-red-400'}">${need}× ${nm} (${have}/${need})</span>`;
+                    }).join(' · ');
+                    const rightHtml = !unlocked
+                        ? `<span class="px-2 py-1 text-[11px] font-mono border border-amber-700/70 text-amber-300 bg-black/70">🔒 BAUPLAN-JAGD (Tresor/Versteck)</span>`
+                        : `<button type="button" data-craft-special="${k}" ${chk.ok ? '' : 'disabled'} onclick="Game.craftSpecialAmmo('${k}')" class="action-button px-2.5 py-1 text-xs font-bold border ${chk.ok ? 'border-amber-400 text-amber-200 bg-amber-950/60 hover:bg-amber-400 hover:text-black' : 'border-green-900 text-green-700 opacity-60 cursor-not-allowed'}">+${spec.batch} FERTIGEN</button>`;
+                    return `<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border border-amber-900/60 bg-black/60 px-2.5 py-2">
+<div class="min-w-0">
+<div class="text-xs font-bold text-amber-200">${spec.icon} ${spec.name} <span class="text-[#39ff14] font-mono">(Bestand: ${count})</span></div>
+<div class="text-[11px] text-green-300/90 font-mono">${spec.desc} · ${reqHtml}</div>
+</div>
+<div class="shrink-0">${rightHtml}</div>
+</div>`;
+                }).join('');
+                saCard.innerHTML = `<div class="text-xs font-bold tracking-widest uppercase text-amber-300">🎯 SPEZIAL-MUNITION (HANDWERK 2.0 · WERKSTATT)</div>${rowsHtml}`;
+                listContent.appendChild(saCard);
             }
 
             const recipes = Game.recipes || [];
@@ -502,15 +502,13 @@ Object.assign(UI, {
                 div.className = `border ${canCraft ? 'border-green-600 bg-[#020d02]' : 'border-green-900/50 bg-[#010601] opacity-60'} p-3 flex justify-between items-center gap-3`;
                 div.onmouseenter = () => UI.previewCraftingItem3d(craftDef, null, craftMeta);
                 div.innerHTML = `
-                    <div class="min-w-0">
-                        <div class="flex items-center gap-2 flex-wrap">
-                            ${UI.itemSymbol(outId, outItem.type, 'mittel')}
-                            <div class="font-bold ${canCraft ? 'text-yellow-400' : 'text-green-700'} text-lg truncate">${countLabel}${outItem.name}${metaHtml}</div>
-                        </div>
-                        <div class="grid grid-cols-2 gap-x-4 mt-1 border-l-2 border-green-800 pl-2">${reqHtml}</div>
-                    </div>
-                    <button type="button" class="action-button text-sm px-4 py-2 font-bold shrink-0" onclick="Game.craftItem('${recipe.id}')" ${canCraft ? '' : 'disabled'}>FERTIGEN</button>
-                `;
+<div class="min-w-0">
+<div class="flex items-center gap-2 flex-wrap">${UI.itemSymbol(outId, outItem.type, 'mittel')}
+<div class="font-bold ${canCraft ? 'text-yellow-400' : 'text-green-700'} text-lg truncate">${countLabel}${outItem.name}${metaHtml}</div>
+</div>
+<div class="grid grid-cols-2 gap-x-4 mt-1 border-l-2 border-green-800 pl-2">${reqHtml}</div>
+</div>
+<button type="button" class="action-button text-sm px-4 py-2 font-bold shrink-0" onclick="Game.craftItem('${recipe.id}')" ${canCraft ? '' : 'disabled'}>FERTIGEN</button>`;
                 listContent.appendChild(div);
             });
             if (firstCraftPreview && typeof UI.previewCraftingItem3d === 'function') {
@@ -558,8 +556,8 @@ Object.assign(UI, {
                 const curSummary = lvl > 0 ? window.EquipmentUpgrade.getBonusSummary(item, lvl) : 'Basisstufe +0';
                 if (lvl >= maxLvl) {
                     return `<div class="border border-yellow-600/70 bg-yellow-950/20 px-2 py-1.5 text-xs flex items-center justify-between gap-2">
-                        <span class="text-yellow-300 font-bold">⬆️ UPGRADE +5/${maxLvl} (MAX) · ${curSummary}</span>
-                    </div>`;
+<span class="text-yellow-300 font-bold">⬆️ UPGRADE +5/${maxLvl} (MAX) · ${curSummary}</span>
+</div>`;
                 }
                 const check = window.EquipmentUpgrade.canAfford(item, Game.state);
                 const tier = check.tier || window.EquipmentUpgrade.getCost(lvl + 1);
@@ -573,243 +571,92 @@ Object.assign(UI, {
                 ].join(' · ') : '';
                 const nextSummary = window.EquipmentUpgrade.getBonusSummary(item, lvl + 1);
                 return `<div class="border border-cyan-800/70 bg-[#021210] px-2 py-1.5 text-xs flex flex-wrap items-center justify-between gap-2">
-                    <div class="min-w-0">
-                        <div class="text-cyan-300 font-bold">⬆️ UPGRADE +${lvl} → +${lvl + 1} <span class="text-[#39ff14] font-normal">(${nextSummary})</span></div>
-                        <div class="text-[10px] font-mono text-green-400/90">${reqText}</div>
-                    </div>
-                    <button type="button" class="action-button px-2.5 py-1 text-xs font-bold border-cyan-400 text-cyan-300 shrink-0" ${check.ok ? '' : 'disabled'}
+<div class="min-w-0">
+<div class="text-cyan-300 font-bold">⬆️ UPGRADE +${lvl} → +${lvl + 1} <span class="text-[#39ff14] font-normal">(${nextSummary})</span></div>
+<div class="text-[10px] font-mono text-green-400/90">${reqText}</div>
+</div>
+<button type="button" class="action-button px-2.5 py-1 text-xs font-bold border-cyan-400 text-cyan-300 shrink-0" ${check.ok ? '' : 'disabled'}
                         onclick="window.EquipmentUpgrade.upgrade('${targetType}', ${targetArg}); UI.renderCrafting('mod');">AUFRÜSTEN +${lvl + 1}</button>
-                </div>`;
+</div>`;
             };
 
-            const wMaxMods = (window.WeaponMods && window.WeaponMods.MAX_MODS) || 4;
-            const wSecTitle = document.createElement('div');
-            wSecTitle.className = 'text-xs text-yellow-400 font-bold tracking-widest uppercase border-b border-green-900 pb-1';
-            wSecTitle.textContent = `🔫 WAFFEN-MODDING & UPGRADES (bis ${wMaxMods} Mods · +0..+5)`;
-            listContent.appendChild(wSecTitle);
-
             let firstModPreview = null;
-            if (weapons.length === 0) {
-                const emptyW = document.createElement('div');
-                emptyW.className = 'text-center text-green-700 p-3 border border-green-900 bg-[#020a02] text-xs';
-                emptyW.textContent = 'Keine moddbare Waffe ausgerüstet oder im Rucksack (Fäuste sind nicht moddbar).';
-                listContent.appendChild(emptyW);
-            } else {
-                weapons.forEach(entry => {
-                    const w = entry.item;
-                    const def = Game.items[w.id] || {};
-                    const stats = (typeof Combat !== 'undefined' && Combat.getWeaponStats) ? Combat.getWeaponStats(w) : { dmg: def.baseDmg || 2 };
-                    const wName = (w.props && w.props.name) || w.name || def.name || w.id;
-                    const upgLvl = window.EquipmentUpgrade ? window.EquipmentUpgrade.getLevel(w) : 0;
-                    const installed = w.mods && typeof w.mods === 'object' ? Object.entries(w.mods).filter(([, v]) => !!v) : [];
-
-                    const card = document.createElement('div');
-                    card.className = "border-2 border-green-700 bg-[#020d02] p-3 space-y-2";
-                    const wMeta = `DMG ${stats.dmg || def.baseDmg || 2} · Mods ${installed.length}/${wMaxMods}`;
-                    if (!firstModPreview) firstModPreview = { def: { ...def, id: w.id }, item: w, meta: wMeta };
-                    card.onmouseenter = () => UI.previewCraftingItem3d({ ...def, id: w.id }, w, wMeta);
-
-                    const installedHtml = installed.length === 0
-                        ? `<div class="text-xs text-green-700 italic">Noch keine Mods verbaut (0/${wMaxMods} Slots belegt)</div>`
-                        : installed.map(([slot, mId]) => {
-                            const mDef = Game.items[mId] || { name: mId };
-                            const slotName = (window.WeaponMods && window.WeaponMods.SLOT_LABELS[slot]) || slot;
-                            return `<div class="flex items-center justify-between gap-2 bg-black/60 border border-green-800 px-2 py-1 text-xs">
-                                <div class="min-w-0">
-                                    <div class="text-[#39ff14] font-bold truncate">[${slotName}] ${mDef.name}</div>
-                                    ${mDef.vatsAbility ? `<div class="text-[10px] text-yellow-400/90 truncate">V.A.T.S.: ${mDef.vatsAbility}</div>` : ''}
-                                </div>
-                                <button type="button" class="text-red-400 hover:text-red-300 border border-red-800 px-2 py-0.5 shrink-0 font-bold"
-                                    onclick="window.WeaponMods.removeMod('${entry.targetType}', ${entry.targetIndex}, '${slot}'); UI.renderCrafting('mod');">AUSBAUEN</button>
-                            </div>`;
-                        }).join('');
-
-                    const wCatRaw = (window.WeaponMods && window.WeaponMods.getWeaponCategory) ? window.WeaponMods.getWeaponCategory(w.id) : null;
-                    const wCatLabel = wCatRaw === 'energy' ? 'ENERGIE' : (wCatRaw === 'melee' ? 'NAHKAMPF' : 'BALLISTIK');
-                    const compatibleMods = modsInInv.filter(m => window.WeaponMods && window.WeaponMods.isCompatible(w, m.def));
-                    const availHtml = compatibleMods.length === 0
-                        ? `<div class="text-xs text-green-700">${modsInInv.length === 0
-                            ? 'Keine Waffen-Mods im Rucksack — fertige welche unter HERSTELLEN oder kaufe sie bei Karawanen (N).'
-                            : `Kein Mod im Rucksack passt zu ${wCatLabel} (z. B. Klinge = Nahkampf, Spule = Energie, Verschluss = Ballistik).`}</div>`
-                        : compatibleMods.map(m => {
-                            const hasInSlot = w.mods && w.mods[m.def.modSlot];
-                            const fullSlots = !hasInSlot && installed.length >= wMaxMods;
-                            const label = hasInSlot ? 'ERSETZEN' : 'EINBAUEN';
-                            return `<div class="flex items-center justify-between gap-2 bg-[#011401] border border-green-700/70 px-2 py-1.5 text-xs">
-                                <div class="flex items-center gap-2 min-w-0">
-                                    ${UI.itemSymbol(m.item.id, 'weapon_mod', 'klein')}
-                                    <div class="min-w-0">
-                                        <div class="text-yellow-300 font-bold truncate">${m.def.name} (x${m.item.count})</div>
-                                        <div class="text-[10px] text-green-400/80 truncate">${m.def.vatsAbility ? 'V.A.T.S.: ' + m.def.vatsAbility : m.def.desc}</div>
-                                    </div>
-                                </div>
-                                <button type="button" class="action-button px-2.5 py-1 text-xs font-bold shrink-0" ${fullSlots ? 'disabled' : ''}
-                                    onclick="window.WeaponMods.installMod('${entry.targetType}', ${entry.targetIndex}, ${m.idx}); UI.renderCrafting('mod');">${label}</button>
-                            </div>`;
-                        }).join('');
-
-                    card.innerHTML = `
-                        <div class="flex items-center justify-between gap-2 border-b border-green-900 pb-2">
-                            <div class="flex items-center gap-2 min-w-0">
-                                ${UI.itemSymbol(w.id, 'weapon', 'mittel')}
-                                <div class="min-w-0">
-                                    <div class="font-bold text-lg text-yellow-400 truncate">${wName} ${entry.equipped ? '<span class="text-xs text-[#39ff14]">[AUSGERÜSTET]</span>' : ''}</div>
-                                    <div class="text-xs text-green-400 font-mono">DMG: <span class="text-[#39ff14] font-bold">${stats.dmg}</span> | STUFE: <span class="text-cyan-300">+${upgLvl}</span> | MODS: ${installed.length}/${wMaxMods} | <span class="text-cyan-300">${wCatLabel}</span></div>
-                                    ${w.props && w.props.modSynergy ? `<div class="text-[10px] text-cyan-300 font-mono">★ SYNERGIE: ${w.props.modSynergy}</div>` : ''}
-                                    ${w.props && w.props.legendaryLabel ? `<div class="text-[10px] text-yellow-300 font-mono">🌟 ${w.props.legendaryLabel}: ${w.props.legendaryDesc || ''}</div>` : ''}
-                                </div>
-                            </div>
-                        </div>
-                        ${buildUpgradeBox(w, entry.targetType, entry.targetIndex)}
-                        <div class="space-y-1">${installedHtml}</div>
-                        <div class="pt-1 border-t border-green-900/60 space-y-1">${availHtml}</div>
-                    `;
-                    listContent.appendChild(card);
-                });
-            }
+            const modRow = (borderCls, leftHtml, btnHtml) => `<div class="flex items-center justify-between gap-2 ${borderCls} px-2 py-1 text-xs">${leftHtml}${btnHtml}</div>`;
+            const renderModCard = (entry, isWpn) => {
+                const it = entry.item, def = Game.items[it.id] || {};
+                const modApi = isWpn ? window.WeaponMods : window.ArmorMods;
+                const maxM = (modApi && modApi.MAX_MODS) || (isWpn ? 4 : 3);
+                const installed = it.mods && typeof it.mods === 'object' ? Object.entries(it.mods).filter(([, v]) => !!v) : [];
+                const nm = (it.props && it.props.name) || it.name || def.name || it.id;
+                const upgLvl = window.EquipmentUpgrade ? window.EquipmentUpgrade.getLevel(it) : 0;
+                const targetArg = entry.targetType === 'equip' ? (isWpn ? 0 : `'${entry.targetIndex}'`) : entry.targetIndex;
+                const statVal = isWpn
+                    ? (((typeof Combat !== 'undefined' && Combat.getWeaponStats) ? Combat.getWeaponStats(it).dmg : 0) || def.baseDmg || 2)
+                    : ((typeof it.def === 'number' ? it.def : (def.def || 0)) + ((it.props && it.props.modDef) || 0) + ((it.props && it.props.upgradeDef) || 0) + ((it.props && it.props.legendaryDef) || 0));
+                const statLbl = isWpn ? 'DMG' : 'DEF';
+                const catLabel = isWpn
+                    ? ((modApi && modApi.getWeaponCategory && modApi.getWeaponCategory(it.id)) === 'energy' ? 'ENERGIE' : (modApi?.getWeaponCategory?.(it.id) === 'melee' ? 'NAHKAMPF' : 'BALLISTIK'))
+                    : (entry.slot === 'back' ? 'RUCKSACK' : 'RÜSTUNG');
+                const meta = `${statLbl} ${statVal} · Mods ${installed.length}/${maxM}`;
+                if (!firstModPreview) firstModPreview = { def: { ...def, id: it.id }, item: it, meta };
+                const card = document.createElement('div');
+                card.className = `border-2 ${isWpn ? 'border-green-700' : 'border-cyan-800/80'} bg-[#020d02] p-3 space-y-2`;
+                card.onmouseenter = () => UI.previewCraftingItem3d({ ...def, id: it.id }, it, meta);
+                const apiName = isWpn ? 'WeaponMods' : 'ArmorMods';
+                const installedHtml = !installed.length
+                    ? `<div class="text-xs text-green-700 italic">Noch keine ${isWpn ? '' : 'Rüstungs-'}Mods verbaut (0/${maxM})</div>`
+                    : installed.map(([slot, mId]) => {
+                        const mDef = Game.items[mId] || { name: mId };
+                        const sLbl = (modApi && modApi.SLOT_LABELS[slot]) || slot;
+                        const sub = isWpn ? (mDef.vatsAbility ? `<div class="text-[10px] text-yellow-400/90 truncate">V.A.T.S.: ${mDef.vatsAbility}</div>` : '') : `<div class="text-[10px] text-cyan-300/90 truncate">${mDef.desc || ''}</div>`;
+                        return modRow(`bg-black/60 border ${isWpn ? 'border-green-800' : 'border-cyan-900'}`, `<div class="min-w-0"><div class="text-[#39ff14] font-bold truncate">[${sLbl}] ${mDef.name}</div>${sub}</div>`, `<button type="button" class="text-red-400 hover:text-red-300 border border-red-800 px-2 py-0.5 shrink-0 font-bold" onclick="window.${apiName}.removeMod('${entry.targetType}',${targetArg},'${slot}');UI.renderCrafting('mod')">AUSBAUEN</button>`);
+                    }).join('');
+                const pool = isWpn ? modsInInv : armorModsInInv;
+                const compat = pool.filter(m => modApi && modApi.isCompatible(it, m.def));
+                const availHtml = !compat.length
+                    ? `<div class="text-xs text-green-700">${!isWpn ? 'Keine passenden Rüstungs-Mods im Rucksack (Tab HERSTELLEN).' : (pool.length === 0 ? 'Keine Waffen-Mods im Rucksack — fertige welche unter HERSTELLEN oder kaufe sie bei Karawanen (N).' : `Kein Mod im Rucksack passt zu ${catLabel} (z. B. Klinge = Nahkampf, Spule = Energie, Verschluss = Ballistik).`)}</div>`
+                    : compat.map(m => {
+                        const hasInSlot = it.mods && it.mods[m.def.modSlot], full = !hasInSlot && installed.length >= maxM;
+                        const lbl = hasInSlot ? 'ERSETZEN' : (isWpn ? 'EINBAUEN' : 'MONTIEREN');
+                        const sub = isWpn && m.def.vatsAbility ? 'V.A.T.S.: ' + m.def.vatsAbility : m.def.desc;
+                        return modRow(`bg-[#011401] border ${isWpn ? 'border-green-700/70' : 'border-cyan-700/70'} py-1.5`, `<div class="flex items-center gap-2 min-w-0">${UI.itemSymbol(m.item.id, isWpn ? 'weapon_mod' : 'armor_mod', 'klein')}<div class="min-w-0"><div class="text-yellow-300 font-bold truncate">${m.def.name} (x${m.item.count})</div><div class="text-[10px] text-green-400/80 truncate">${sub}</div></div></div>`, `<button type="button" class="action-button px-2.5 py-1 text-xs font-bold shrink-0" ${full ? 'disabled' : ''} onclick="window.${apiName}.installMod('${entry.targetType}',${targetArg},${m.idx});UI.renderCrafting('mod')">${lbl}</button>`);
+                    }).join('');
+                card.innerHTML = `<div class="flex items-center justify-between gap-2 border-b border-green-900 pb-2"><div class="flex items-center gap-2 min-w-0">${UI.itemSymbol(it.id, isWpn ? 'weapon' : entry.slot, 'mittel')}<div class="min-w-0"><div class="font-bold text-lg ${isWpn ? 'text-yellow-400' : 'text-cyan-300'} truncate">${nm} ${entry.equipped ? '<span class="text-xs text-[#39ff14]">[AUSGERÜSTET]</span>' : ''}</div><div class="text-xs text-green-400 font-mono">${statLbl}: <span class="text-[#39ff14] font-bold">${statVal}</span> | STUFE: <span class="text-cyan-300">+${upgLvl}</span> | MODS: ${installed.length}/${maxM} | <span class="text-cyan-300">${catLabel}</span></div>${isWpn && it.props?.modSynergy ? `<div class="text-[10px] text-cyan-300 font-mono">★ SYNERGIE: ${it.props.modSynergy}</div>` : ''}${it.props?.legendaryLabel ? `<div class="text-[10px] text-yellow-300 font-mono">🌟 ${it.props.legendaryLabel}: ${it.props.legendaryDesc || ''}</div>` : ''}</div></div></div>${buildUpgradeBox(it, entry.targetType, targetArg)}<div class="space-y-1">${installedHtml}</div><div class="pt-1 border-t border-green-900/60 space-y-1">${availHtml}</div>`;
+                listContent.appendChild(card);
+            };
+            const wMaxMods = (window.WeaponMods && window.WeaponMods.MAX_MODS) || 4;
+            listContent.insertAdjacentHTML('beforeend', `<div class="text-xs text-yellow-400 font-bold tracking-widest uppercase border-b border-green-900 pb-1">🔫 WAFFEN-MODDING & UPGRADES (bis ${wMaxMods} Mods · +0..+5)</div>`);
+            if (!weapons.length) listContent.insertAdjacentHTML('beforeend', '<div class="text-center text-green-700 p-3 border border-green-900 bg-[#020a02] text-xs">Keine moddbare Waffe ausgerüstet oder im Rucksack (Fäuste sind nicht moddbar).</div>');
+            else weapons.forEach(entry => renderModCard(entry, true));
 
             const aMaxMods = (window.ArmorMods && window.ArmorMods.MAX_MODS) || 3;
-            const aSecTitle = document.createElement('div');
-            aSecTitle.className = 'text-xs text-cyan-300 font-bold tracking-widest uppercase border-b border-green-900 pt-3 pb-1';
-            aSecTitle.textContent = `🛡️ RÜSTUNGS- & RUCKSACK-MODDING & UPGRADES (bis ${aMaxMods} Mods · +0..+5)`;
-            listContent.appendChild(aSecTitle);
-
-            if (armors.length === 0) {
-                const emptyA = document.createElement('div');
-                emptyA.className = 'text-center text-green-700 p-3 border border-green-900 bg-[#020a02] text-xs';
-                emptyA.textContent = 'Keine Rüstung oder Rucksack vorhanden.';
-                listContent.appendChild(emptyA);
-            } else {
-                armors.forEach(entry => {
-                    const a = entry.item;
-                    const def = Game.items[a.id] || {};
-                    const aName = (a.props && a.props.name) || a.name || def.name || a.id;
-                    const upgLvl = window.EquipmentUpgrade ? window.EquipmentUpgrade.getLevel(a) : 0;
-                    const installed = a.mods && typeof a.mods === 'object' ? Object.entries(a.mods).filter(([, v]) => !!v) : [];
-                    const totalDef = (typeof a.def === 'number' ? a.def : (def.def || 0)) + ((a.props && a.props.modDef) || 0) + ((a.props && a.props.upgradeDef) || 0) + ((a.props && a.props.legendaryDef) || 0);
-                    const targetArg = entry.targetType === 'equip' ? `'${entry.targetIndex}'` : entry.targetIndex;
-
-                    const card = document.createElement('div');
-                    card.className = 'border-2 border-cyan-800/80 bg-[#020d02] p-3 space-y-2';
-                    const aMeta = `DEF ${totalDef} · Mods ${installed.length}/${aMaxMods}`;
-                    if (!firstModPreview) firstModPreview = { def: { ...def, id: a.id }, item: a, meta: aMeta };
-                    card.onmouseenter = () => UI.previewCraftingItem3d({ ...def, id: a.id }, a, aMeta);
-
-                    const installedHtml = installed.length === 0
-                        ? `<div class="text-xs text-green-700 italic">Noch keine Rüstungs-Mods verbaut (0/${aMaxMods})</div>`
-                        : installed.map(([slot, mId]) => {
-                            const mDef = Game.items[mId] || { name: mId };
-                            const slotName = (window.ArmorMods && window.ArmorMods.SLOT_LABELS[slot]) || slot;
-                            return `<div class="flex items-center justify-between gap-2 bg-black/60 border border-cyan-900 px-2 py-1 text-xs">
-                                <div class="min-w-0">
-                                    <div class="text-[#39ff14] font-bold truncate">[${slotName}] ${mDef.name}</div>
-                                    <div class="text-[10px] text-cyan-300/90 truncate">${mDef.desc || ''}</div>
-                                </div>
-                                <button type="button" class="text-red-400 hover:text-red-300 border border-red-800 px-2 py-0.5 shrink-0 font-bold"
-                                    onclick="window.ArmorMods.removeMod('${entry.targetType}', ${targetArg}, '${slot}'); UI.renderCrafting('mod');">AUSBAUEN</button>
-                            </div>`;
-                        }).join('');
-
-                    const compatibleAMods = armorModsInInv.filter(m => window.ArmorMods && window.ArmorMods.isCompatible(a, m.def));
-                    const availAHtml = compatibleAMods.length === 0
-                        ? '<div class="text-xs text-green-800">Keine passenden Rüstungs-Mods im Rucksack (Tab HERSTELLEN).</div>'
-                        : compatibleAMods.map(m => {
-                            const hasInSlot = a.mods && a.mods[m.def.modSlot];
-                            const fullSlots = !hasInSlot && installed.length >= aMaxMods;
-                            const label = hasInSlot ? 'ERSETZEN' : 'MONTIEREN';
-                            return `<div class="flex items-center justify-between gap-2 bg-[#011401] border border-cyan-700/70 px-2 py-1.5 text-xs">
-                                <div class="flex items-center gap-2 min-w-0">
-                                    ${UI.itemSymbol(m.item.id, 'armor_mod', 'klein')}
-                                    <div class="min-w-0">
-                                        <div class="text-yellow-300 font-bold truncate">${m.def.name} (x${m.item.count})</div>
-                                        <div class="text-[10px] text-green-400/80 truncate">${m.def.desc}</div>
-                                    </div>
-                                </div>
-                                <button type="button" class="action-button px-2.5 py-1 text-xs font-bold shrink-0" ${fullSlots ? 'disabled' : ''}
-                                    onclick="window.ArmorMods.installMod('${entry.targetType}', ${targetArg}, ${m.idx}); UI.renderCrafting('mod');">${label}</button>
-                            </div>`;
-                        }).join('');
-
-                    const aCatLabel = entry.slot === 'back' ? 'RUCKSACK' : 'RÜSTUNG';
-                    card.innerHTML = `
-                        <div class="flex items-center justify-between gap-2 border-b border-green-900 pb-2">
-                            <div class="flex items-center gap-2 min-w-0">
-                                ${UI.itemSymbol(a.id, entry.slot, 'mittel')}
-                                <div class="min-w-0">
-                                    <div class="font-bold text-lg text-cyan-300 truncate">${aName} ${entry.equipped ? '<span class="text-xs text-[#39ff14]">[AUSGERÜSTET]</span>' : ''}</div>
-                                    <div class="text-xs text-green-400 font-mono">DEF: <span class="text-[#39ff14] font-bold">${totalDef}</span> | STUFE: <span class="text-cyan-300">+${upgLvl}</span> | MODS: ${installed.length}/${aMaxMods} | <span class="text-cyan-300">${aCatLabel}</span></div>
-                                    ${a.props && a.props.legendaryLabel ? `<div class="text-[10px] text-yellow-300 font-mono">🌟 ${a.props.legendaryLabel}: ${a.props.legendaryDesc || ''}</div>` : ''}
-                                </div>
-                            </div>
-                        </div>
-                        ${buildUpgradeBox(a, entry.targetType, targetArg)}
-                        <div class="space-y-1">${installedHtml}</div>
-                        <div class="pt-1 border-t border-green-900/60 space-y-1">${availAHtml}</div>
-                    `;
-                    listContent.appendChild(card);
-                });
-            }
+            listContent.insertAdjacentHTML('beforeend', `<div class="text-xs text-cyan-300 font-bold tracking-widest uppercase border-b border-green-900 pt-3 pb-1">🛡️ RÜSTUNGS- & RUCKSACK-MODDING & UPGRADES (bis ${aMaxMods} Mods · +0..+5)</div>`);
+            if (!armors.length) listContent.insertAdjacentHTML('beforeend', '<div class="text-center text-green-700 p-3 border border-green-900 bg-[#020a02] text-xs">Keine Rüstung oder Rucksack vorhanden.</div>');
+            else armors.forEach(entry => renderModCard(entry, false));
 
             if (window.LegendaryForge) {
                 const modCount = window.LegendaryForge.getModuleCount(Game.state);
                 const canAffordForge = modCount >= 1 && (Game.state.caps || 0) >= window.LegendaryForge.CAPS_COST;
-                const fTitle = document.createElement('div');
-                fTitle.className = 'text-xs text-yellow-300 font-bold tracking-widest uppercase border-b border-yellow-800 pt-3 pb-1';
-                fTitle.textContent = `🌟 LEGENDÄRE VEREDELUNG (1× Legendäres Modul [vorhanden: ${modCount}] + ${window.LegendaryForge.CAPS_COST} KK)`;
-                listContent.appendChild(fTitle);
-
+                listContent.insertAdjacentHTML('beforeend', `<div class="text-xs text-yellow-300 font-bold tracking-widest uppercase border-b border-yellow-800 pt-3 pb-1">🌟 LEGENDÄRE VEREDELUNG (1× Legendäres Modul [vorhanden: ${modCount}] + ${window.LegendaryForge.CAPS_COST} KK)</div>`);
                 const forgeBox = document.createElement('div');
                 forgeBox.id = 'legendary-forge-panel';
                 forgeBox.className = 'border border-yellow-700/80 bg-[#0d0901] p-3 space-y-1.5';
-                const forgeRows = [
-                    ...weapons.map(entry => {
-                        const w = entry.item;
-                        const def = Game.items[w.id] || {};
-                        const nm = (w.props && w.props.name) || w.name || def.name || w.id;
-                        const hasAffix = Boolean(w.props && w.props.legendaryAffix);
-                        return `<div class="flex items-center justify-between gap-2 text-xs bg-black/60 border border-yellow-900/60 px-2 py-1.5">
-                            <div class="min-w-0">
-                                <div class="text-yellow-300 font-bold truncate">⚔️ ${nm}</div>
-                                <div class="text-[10px] text-green-400/80 truncate">${hasAffix ? `${w.props.legendaryLabel} (${w.props.legendaryDesc})` : 'Noch nicht veredelt — verleiht zufälligen Legendär-Affix'}</div>
-                            </div>
-                            <button type="button" class="action-button px-2.5 py-1 text-xs font-bold border-yellow-500 text-yellow-300 shrink-0" ${canAffordForge ? '' : 'disabled'}
-                                onclick="window.LegendaryForge.forgeWeapon('${entry.targetType}', ${entry.targetIndex}); UI.renderCrafting('mod');">${hasAffix ? 'NEU ROLLEN ★' : 'VEREDELN ★'}</button>
-                        </div>`;
-                    }),
-                    ...armors.map(entry => {
-                        const a = entry.item;
-                        const def = Game.items[a.id] || {};
-                        const nm = (a.props && a.props.name) || a.name || def.name || a.id;
-                        const hasAffix = Boolean(a.props && a.props.legendaryAffix);
-                        const targetArg = entry.targetType === 'equip' ? `'${entry.targetIndex}'` : entry.targetIndex;
-                        return `<div class="flex items-center justify-between gap-2 text-xs bg-black/60 border border-yellow-900/60 px-2 py-1.5">
-                            <div class="min-w-0">
-                                <div class="text-cyan-300 font-bold truncate">🛡️ ${nm}</div>
-                                <div class="text-[10px] text-green-400/80 truncate">${hasAffix ? `${a.props.legendaryLabel} (${a.props.legendaryDesc})` : 'Noch nicht veredelt — verleiht Legendär-Schutzbonus'}</div>
-                            </div>
-                            <button type="button" class="action-button px-2.5 py-1 text-xs font-bold border-yellow-500 text-yellow-300 shrink-0" ${canAffordForge ? '' : 'disabled'}
-                                onclick="window.LegendaryForge.forgeArmor('${entry.targetType}', ${targetArg}); UI.renderCrafting('mod');">${hasAffix ? 'NEU ROLLEN ★' : 'VEREDELN ★'}</button>
-                        </div>`;
-                    })
-                ];
-                forgeBox.innerHTML = forgeRows.length > 0
-                    ? forgeRows.join('')
-                    : '<div class="text-xs text-yellow-600">Keine veredelbare Waffe oder Rüstung vorhanden.</div>';
+                const forgeRow = (entry, isWpn) => {
+                    const it = entry.item, def = Game.items[it.id] || {}, nm = it.props?.name || it.name || def.name || it.id, hasAffix = Boolean(it.props?.legendaryAffix);
+                    const tArg = isWpn ? entry.targetIndex : (entry.targetType === 'equip' ? `'${entry.targetIndex}'` : entry.targetIndex);
+                    const sub = hasAffix ? `${it.props.legendaryLabel} (${it.props.legendaryDesc})` : (isWpn ? 'Noch nicht veredelt — verleiht zufälligen Legendär-Affix' : 'Noch nicht veredelt — verleiht Legendär-Schutzbonus');
+                    return modRow('bg-black/60 border border-yellow-900/60 py-1.5', `<div class="min-w-0"><div class="${isWpn ? 'text-yellow-300' : 'text-cyan-300'} font-bold truncate">${isWpn ? '⚔️' : '🛡️'} ${nm}</div><div class="text-[10px] text-green-400/80 truncate">${sub}</div></div>`, `<button type="button" class="action-button px-2.5 py-1 text-xs font-bold border-yellow-500 text-yellow-300 shrink-0" ${canAffordForge ? '' : 'disabled'} onclick="window.LegendaryForge.${isWpn ? 'forgeWeapon' : 'forgeArmor'}('${entry.targetType}',${tArg});UI.renderCrafting('mod')">${hasAffix ? 'NEU ROLLEN ★' : 'VEREDELN ★'}</button>`);
+                };
+                const forgeRows = [...weapons.map(e => forgeRow(e, true)), ...armors.map(e => forgeRow(e, false))];
+                forgeBox.innerHTML = forgeRows.length ? forgeRows.join('') : '<div class="text-xs text-yellow-600">Keine veredelbare Waffe oder Rüstung vorhanden.</div>';
                 listContent.appendChild(forgeBox);
             }
 
             if (modsInInv.length > 0 || armorModsInInv.length > 0) {
                 const spareBox = document.createElement('div');
                 spareBox.className = 'border border-green-900 bg-[#010901] p-3 mt-3 space-y-1.5';
-                spareBox.innerHTML = `<div class="text-xs text-yellow-400 font-bold uppercase tracking-wider">Übrige Mods im Rucksack zerlegen</div>` +
-                    modsInInv.map(m => `<div class="flex items-center justify-between gap-2 text-xs bg-black/50 border border-green-900/60 px-2 py-1">
-                        <span class="text-green-300 truncate">${m.def.name} (x${m.item.count})</span>
-                        <button type="button" class="text-yellow-400 border border-yellow-700 px-2 py-0.5 shrink-0 font-bold" onclick="window.WeaponMods.scrapMod(${m.idx}); UI.renderCrafting('mod');">ZERLEGEN</button>
-                    </div>`).join('') +
-                    armorModsInInv.map(m => `<div class="flex items-center justify-between gap-2 text-xs bg-black/50 border border-cyan-900/60 px-2 py-1">
-                        <span class="text-cyan-300 truncate">${m.def.name} (x${m.item.count})</span>
-                        <button type="button" class="text-yellow-400 border border-yellow-700 px-2 py-0.5 shrink-0 font-bold" onclick="window.ArmorMods.scrapMod(${m.idx}); UI.renderCrafting('mod');">ZERLEGEN</button>
-                    </div>`).join('');
+                const spareRow = (m, isWpn) => modRow(`bg-black/50 border ${isWpn ? 'border-green-900/60' : 'border-cyan-900/60'}`, `<span class="${isWpn ? 'text-green-300' : 'text-cyan-300'} truncate">${m.def.name} (x${m.item.count})</span>`, `<button type="button" class="text-yellow-400 border border-yellow-700 px-2 py-0.5 shrink-0 font-bold" onclick="window.${isWpn ? 'WeaponMods' : 'ArmorMods'}.scrapMod(${m.idx});UI.renderCrafting('mod')">ZERLEGEN</button>`);
+                spareBox.innerHTML = `<div class="text-xs text-yellow-400 font-bold uppercase tracking-wider">Übrige Mods im Rucksack zerlegen</div>` + modsInInv.map(m => spareRow(m, true)).join('') + armorModsInInv.map(m => spareRow(m, false)).join('');
                 listContent.appendChild(spareBox);
             }
             if (firstModPreview && typeof UI.previewCraftingItem3d === 'function') {
@@ -854,12 +701,10 @@ Object.assign(UI, {
                     const div = document.createElement('div');
                     div.className = `flex justify-between items-center p-3 border ${isLeg ? 'border-yellow-500 bg-yellow-950/15' : 'border-green-700 bg-[#020d02]'} gap-3`;
                     div.innerHTML = `
-                        <div class="min-w-0 flex-1">
-                            ${UI.itemReihe(entry.item, entry.def, isLeg ? 'text-yellow-300' : 'text-yellow-400', 'mittel')}
-                            <div class="flex flex-wrap gap-1 mt-1">${bonusBadges}</div>
-                        </div>
-                        <button type="button" class="action-button px-3 py-1 text-sm font-bold border-yellow-500 text-yellow-400 shrink-0" onclick="Game.scrapItem(${entry.idx})">ZERLEGEN</button>
-                    `;
+<div class="min-w-0 flex-1">${UI.itemReihe(entry.item, entry.def, isLeg ? 'text-yellow-300' : 'text-yellow-400', 'mittel')}
+<div class="flex flex-wrap gap-1 mt-1">${bonusBadges}</div>
+</div>
+<button type="button" class="action-button px-3 py-1 text-sm font-bold border-yellow-500 text-yellow-400 shrink-0" onclick="Game.scrapItem(${entry.idx})">ZERLEGEN</button>`;
                     listContent.appendChild(div);
                 });
             }
@@ -879,67 +724,26 @@ Object.assign(UI, {
         Game.state.currentCityId = cid;
 
         const cityData = {
-            'rusty_springs': {
-                name: "RUSTY SPRINGS",
-                badge: "HANDELSZENTRUM",
-                pop: 142, sec: "HOCH", rad: "NIEDRIG",
-                traderName: "MOIRAS HANDELSPOSTEN",
-                traderSub: "Waffen • Munition • An- & Verkauf",
-                specialty: "Größtes Handelskreuz des Ödlands: breites Waffen-, Munitions- & Schrott-Sortiment plus exklusive Karawanen-Fundbörse (Material-Kiste 1× pro Level).",
-                activities: [
-                    "Moiras Handelsposten: Waffen, Munition & Werkzeuge an-/verkaufen (Ruf senkt Preise um bis zu 25%).",
-                    "Karawanen-Fundbörse: 1× pro Stufe Materialpaket (4× Schrottmetall, 3× Schrauben, 2× Kleber, +25 XP, +8 Ruf) für 30 KK.",
-                    "Klinik, Werkbank (Fertigen/Modden/Zerlegen), Stadtplatz, Schwarzes Brett (+15 Ruf/Auftrag), Begleiter-Treff & Karawanen-Tor."
-                ],
-                flairs: [
-                    "Die Luft riecht nach Rost, Schweiß und Ozon.",
-                    "Ein alter Generator brummt im Takt der Marktrufe.",
-                    "Karawanen-Treiber feilschen lautstark über Munition.",
-                    "Der sicherste Handelsplatz im zentralen Ödland.",
-                    "Metallplatten scheppern, als Schmiede Schrott einschmelzen."
-                ]
+            rusty_springs: {
+                name: "RUSTY SPRINGS", badge: "HANDELSZENTRUM", pop: 142, sec: "HOCH", rad: "NIEDRIG",
+                traderName: "MOIRAS HANDELSPOSTEN", traderSub: "Waffen • Munition • An- & Verkauf",
+                specialty: "Handelskreuz: breites Sortiment + Karawanen-Fundbörse (Materialpaket je Stufe).",
+                activities: ["Moiras Handelsposten (Ruf bis -25% Rabatt).", "Karawanen-Fundbörse: Schrott/Schrauben/Kleber (30 KK).", "Klinik, Werkbank, Stadtplatz, Brett, Begleiter & Karawanen."],
+                flairs: ["Die Luft riecht nach Rost, Schweiß und Ozon.", "Ein Generator brummt im Takt der Marktrufe.", "Karawanen-Treiber feilschen über Munition.", "Der sicherste Handelsplatz im zentralen Ödland."]
             },
-            'new_arroyo': {
-                name: "OASE NEU-ARROYO",
-                badge: "HYDROPONIK-ZUFLUCHT",
-                pop: 96, sec: "MITTEL", rad: "NULL",
-                traderName: "BOTANIK-BASAR",
-                traderSub: "Medizin • Proviant • Vorräte & Tausch",
-                specialty: "Strahlungsfreie Medizin- & Proviant-Oase: günstige Heilquelle (+35 TP & -35 RAD) und Hydroponik-Ernte (gratis Stimpack/RadAway + XP +12 Ruf je Stufe).",
-                activities: [
-                    "Botanik-Basar: Spezialisiert auf Heilmittel, RadAway, Nahrung & saubere Vorräte.",
-                    "Oasen-Heilquelle: Günstige Sofort-Erholung (+35 TP & -35 RAD, Basis 10 KK – halbiert ab Ruf Verbündeter).",
-                    "Hydroponik-Ernte: 1× pro Stufe kostenlos mitarbeiten für +1× Stimpack/RadAway, +25 XP & +12 Ruf.",
-                    "Kräuter-Klinik, Werkbank, Stadtplatz, Schwarzes Brett, Begleiter-Treff & Karawanen-Tor."
-                ],
-                flairs: [
-                    "Kühler Sprühnebel steigt aus den Gewächshaus-Kuppeln.",
-                    "Plätscherndes Wasser übertönt das Heulen des Ödlandwinds.",
-                    "Grüne Farne und saubere Luft geben neue Kraft.",
-                    "Kinder lachen am Brunnen, während Händler Körbe tragen.",
-                    "Ein ruhiges Refugium voller gereinigter Quellen."
-                ]
+            new_arroyo: {
+                name: "OASE NEU-ARROYO", badge: "HYDROPONIK-ZUFLUCHT", pop: 96, sec: "MITTEL", rad: "NULL",
+                traderName: "BOTANIK-BASAR", traderSub: "Medizin • Proviant • Vorräte & Tausch",
+                specialty: "Strahlungsfreie Oase: Heilquelle (+35 TP / -35 RAD) & Hydroponik-Ernte.",
+                activities: ["Botanik-Basar: Heilmittel, RadAway & Proviant.", "Oasen-Heilquelle (+35 TP / -35 RAD, ab 10 KK).", "Hydroponik-Ernte & Schleusen-Ventil je Stufe."],
+                flairs: ["Kühler Sprühnebel steigt aus den Kuppeln.", "Plätscherndes Wasser übertönt den Ödlandwind.", "Grüne Farne und saubere Luft geben Kraft.", "Ein ruhiges Refugium voller gereinigter Quellen."]
             },
-            'steel_citadel': {
-                name: "STAHL-ZITADELLE",
-                badge: "GEPANZERTE BASTION",
-                pop: 215, sec: "SEHR HOCH", rad: "NIEDRIG",
-                traderName: "ZITADELLEN-WAFFENKAMMER",
-                traderSub: "Rüstung • Energie-Munition • Mods & Handel",
-                specialty: "Militärische Hightech-Bastion: Energie-Waffen, Rüstungs-Mods, Taktik-Simulator (+45 XP/Stufe) und Stählerner Ring (Sparring: +65 KK, +45 XP, +15 Ruf).",
-                activities: [
-                    "Zitadellen-Waffenkammer: Fokus auf schwere Rüstung, Energie-Munition & Waffen-/Rüstungs-Mods.",
-                    "Taktik-Simulator: 1× pro Stufe Gefechtsübung für +45 XP & +6 Ruf (Basis 20 KK – mit Ruf rabattiert).",
-                    "Stählerner Ring: 1× pro Stufe 3-Runden-Übungsturnier um +65 KK, +45 XP & +15 Ruf.",
-                    "Zitadellen-Medbay, Panzer-Werkbank, Stadtplatz, Schwarzes Brett, Begleiter-Treff & Karawanen-Tor."
-                ],
-                flairs: [
-                    "Schwere Stiefel hallen über die Stahlstege der Bastion.",
-                    "Eine Radarschüssel surrt über dem Kommandoturm.",
-                    "Funkgeräte knistern mit Meldungen aus allen Sektoren.",
-                    "Techniker schrauben funkensprühend an alten Kampfanzügen.",
-                    "Unter den Panzertoren herrscht eiserne Ordnung."
-                ]
+            steel_citadel: {
+                name: "STAHL-ZITADELLE", badge: "GEPANZERTE BASTION", pop: 215, sec: "SEHR HOCH", rad: "NIEDRIG",
+                traderName: "ZITADELLEN-WAFFENKAMMER", traderSub: "Rüstung • Energie-Munition • Mods & Handel",
+                specialty: "Hightech-Bastion: Energie-Waffen, Taktik-Simulator & Stählerner Ring.",
+                activities: ["Zitadellen-Waffenkammer: Rüstung, Energie & Mods.", "Taktik-Simulator (+45 XP) & Stählerner Ring (+65 KK).", "Medbay, Panzer-Werkbank, Relais, Brett & Karawanen."],
+                flairs: ["Schwere Stiefel hallen über die Stahlstege.", "Eine Radarschüssel surrt über dem Kommandoturm.", "Techniker schrauben funkensprühend an Anzügen.", "Unter den Panzertoren herrscht eiserne Ordnung."]
             }
         };
 
@@ -959,6 +763,8 @@ Object.assign(UI, {
         const repPts = (window.CityReputation && typeof window.CityReputation.get === 'function') ? window.CityReputation.get(Game.state, cid) : 0;
         const repRank = (window.CityReputation && typeof window.CityReputation.getRank === 'function') ? window.CityReputation.getRank(Game.state, cid) : { label: 'FREMDER', color: 'text-green-500', shopFactor: 1, serviceFactor: 1, freeTravel: false };
         const faction = (window.CityReputation && typeof window.CityReputation.getFactionProfile === 'function') ? window.CityReputation.getFactionProfile(cid) : { name: 'Stadt-Fraktion', motto: '' };
+        const ctrlPct = window.CityReputation?.getFactionControl ? window.CityReputation.getFactionControl(Game.state, cid) : 25;
+        const ctrlTier = window.CityReputation?.getControlTier ? window.CityReputation.getControlTier(ctrlPct) : { label: 'UMKÄMPFT', color: 'text-green-400', extraDiscount: 1, eliteShop: false };
         const factionProg = (window.CityReputation && typeof window.CityReputation.getFactionProgress === 'function')
             ? window.CityReputation.getFactionProgress(Game.state, cid)
             : { completedCount: 0, totalCount: 2, activeQuest: null, title: null };
@@ -982,78 +788,75 @@ Object.assign(UI, {
             ? 'assets/town-citadel.jpg'
             : (cid === 'new_arroyo' ? 'assets/town-oasis.jpg' : 'assets/town-rusty.jpg');
         header.innerHTML = `
-            <div class="flex justify-between items-start gap-2">
-                <div class="flex items-center gap-2.5 min-w-0">
-                    <img src="${cityImg}" alt="${data.name}" class="w-12 h-12 object-cover rounded shrink-0 artwork-soft">
-                    <div class="min-w-0">
-                        <div class="text-[10px] font-mono text-cyan-300 tracking-widest uppercase">${data.badge}</div>
-                        <h1 class="pip-title leading-none">${data.name}</h1>
-                        <div class="text-green-500 text-xs italic mt-0.5 font-mono truncate">"${flair}"</div>
-                        <div class="text-[11px] font-mono text-green-300/80 mt-0.5">${timeMood}${weatherMood}</div>
-                    </div>
-                </div>
-                <div class="flex items-start gap-2 shrink-0">
-                    <div class="pip-subpanel px-2.5 py-1 flex flex-col items-end">
-                        <span class="text-[10px] text-green-500 font-bold tracking-widest">VERMÖGEN</span>
-                        <span class="text-xl text-yellow-400 font-bold font-vt323 tracking-wider leading-none">${Game.state.caps} KK</span>
-                    </div>
-                    <button type="button" class="action-button pip-back-btn" onclick="Game.leaveCity()">ZURÜCK</button>
-                </div>
-            </div>
+<div class="flex justify-between items-start gap-2">
+<div class="flex items-center gap-2.5 min-w-0">
+<img src="${cityImg}" alt="${data.name}" class="w-12 h-12 object-cover rounded shrink-0 artwork-soft">
+<div class="min-w-0">
+<div class="text-[10px] font-mono text-cyan-300 tracking-widest uppercase">${data.badge}</div>
+<h1 class="pip-title leading-none">${data.name}</h1>
+<div class="text-green-500 text-xs italic mt-0.5 font-mono truncate">"${flair}"</div>
+<div class="text-[11px] font-mono text-green-300/80 mt-0.5">${timeMood}${weatherMood}</div>
+</div>
+</div>
+<div class="flex items-start gap-2 shrink-0">
+<div class="pip-subpanel px-2.5 py-1 flex flex-col items-end">
+<span class="text-[10px] text-green-500 font-bold tracking-widest">VERMÖGEN</span>
+<span class="text-xl text-yellow-400 font-bold font-vt323 tracking-wider leading-none">${Game.state.caps} KK</span>
+</div>
+<button type="button" class="action-button pip-back-btn" onclick="Game.leaveCity()">ZURÜCK</button>
+</div>
+</div>
 
-            <div class="flex flex-wrap gap-2 mt-2 pt-2 border-t border-green-900/60 text-xs font-mono uppercase tracking-widest">
-                <div class="bg-[#020d02] px-2 py-1 border border-green-800">POP: <span class="text-[#39ff14] font-bold">${data.pop}</span></div>
-                <div class="bg-[#020d02] px-2 py-1 border border-green-800">SEC: <span class="text-[#39ff14] font-bold">${data.sec}</span></div>
-                <div class="bg-[#020d02] px-2 py-1 border border-green-800">RAD: <span class="text-yellow-400 font-bold">${data.rad}</span></div>
-                <div class="bg-[#020d02] px-2 py-1 border border-cyan-800">RUF: <span class="${repRank.color} font-bold">${repRank.label} (${repPts})</span></div>
-                <div class="bg-[#020d02] px-2 py-1 border border-yellow-700/80">FRAKTION: <span class="text-yellow-300 font-bold">${faction.name} · AUSBAU ${cityUpgLvl}/3</span></div>
+<div class="flex flex-wrap gap-2 mt-2 pt-2 border-t border-green-900/60 text-xs font-mono uppercase tracking-widest">
+<div class="bg-[#020d02] px-2 py-1 border border-green-800">POP: <span class="text-[#39ff14] font-bold">${data.pop}</span></div>
+<div class="bg-[#020d02] px-2 py-1 border border-green-800">SEC: <span class="text-[#39ff14] font-bold">${data.sec}</span></div>
+<div class="bg-[#020d02] px-2 py-1 border border-green-800">RAD: <span class="text-yellow-400 font-bold">${data.rad}</span></div>
+<div class="bg-[#020d02] px-2 py-1 border border-cyan-800">RUF: <span class="${repRank.color} font-bold">${repRank.label} (${repPts})</span></div>
+<div class="bg-[#020d02] px-2 py-1 border border-yellow-700/80">FRAKTION: <span class="text-yellow-300 font-bold">${faction.name} · AUSBAU ${cityUpgLvl}/3</span> · KONTROLLE: <span class="${ctrlTier.color} font-bold">${ctrlPct}% (${ctrlTier.label})</span></div>${(window.CoopSession?.getState?.()?.phase === 'active' && typeof window.CoopSession.openTrade === 'function') ? `<button type="button" id="btn-city-coop-trade" class="action-button px-2.5 py-0.5 text-xs border-cyan-400 text-cyan-300 font-bold">🤝 KOOP-HANDEL IN DER STADT</button>` : ''}
                 ${(typeof window !== 'undefined' && window.World3D && typeof window.World3D.isEnabled === 'function' && window.World3D.isEnabled() && window.TownHub) ? `<button type="button" id="btn-enter-3d-town-walk" class="ml-auto action-button px-2.5 py-0.5 text-xs border-[#39ff14] text-[#39ff14] font-bold">🚶 IN 3D-STADT HERUMLAUFEN</button>` : ''}
-            </div>
+</div>
 
-            <div id="city-faction-upgrade-bar" class="mt-2 border border-yellow-700/60 bg-[#0b0902] rounded px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
-                <div>
-                    <span class="text-yellow-300 font-bold">🏙️ STADT-AUSBAU (${faction.name} · Stufe ${cityUpgLvl}/3${factionProg.title ? ` · ★ ${factionProg.title.toUpperCase()}` : ''})</span>
-                    <div class="text-green-300/85 text-[11px]">
-                        Verkaufserlös: <span class="text-[#39ff14] font-bold">+${sellBonusPct}%</span> · 3D-Stadtplatz wächst mit jeder Ausbaustufe.
-                    </div>
-                    <div id="city-faction-quest-status" class="text-[11px] mt-0.5 ${factionProg.title ? 'text-yellow-300 font-bold' : 'text-cyan-300'}">
-                        ${factionProg.activeQuest
+<div id="city-faction-upgrade-bar" class="mt-2 border border-yellow-700/60 bg-[#0b0902] rounded px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+<div>
+<span class="text-yellow-300 font-bold">🏙️ STADT-AUSBAU (${faction.name} · Stufe ${cityUpgLvl}/3${factionProg.title ? ` · ★ ${factionProg.title.toUpperCase()}` : ''})</span>
+<div class="text-green-300/85 text-[11px]">Verkaufserlös: <span class="text-[#39ff14] font-bold">+${sellBonusPct}%</span> · 3D-Stadtplatz wächst mit jeder Ausbaustufe.
+</div>
+<div id="city-faction-quest-status" class="text-[11px] mt-0.5 ${factionProg.title ? 'text-yellow-300 font-bold' : 'text-cyan-300'}">${factionProg.activeQuest
                             ? `📌 Fraktions-Auftrag: ${factionProg.activeQuest.title} (${factionProg.activeQuest.progress || 0}/${factionProg.activeQuest.max || 1})`
                             : (factionProg.completedCount >= factionProg.totalCount
                                 ? `✓ Alle ${factionProg.totalCount} Fraktions-Aufträge erfüllt — Ehrentitel: ${factionProg.title}`
                                 : `⚑ Fraktions-Kette: ${factionProg.completedCount}/${factionProg.totalCount} abgeschlossen (ab Level 5–9 im Quest-Log)`)
                         }
-                    </div>
-                </div>
-                ${cityUpgLvl >= 3
+</div>
+</div>${cityUpgLvl >= 3
                     ? `<span class="px-2.5 py-1 border border-[#39ff14]/70 text-[#39ff14] font-bold">★ VOLL AUSGEBAUT</span>`
-                    : `<button type="button" id="btn-city-upgrade" class="action-button px-3 py-1 text-xs font-bold ${cityUpgCheck.ok ? 'border-yellow-400 text-yellow-300' : 'border-red-900 text-red-400 opacity-80'}">
-                        ${cityUpgCheck.def ? `AUSBAUEN STUFE ${cityUpgCheck.targetLevel}: ${cityUpgCheck.def.title} (${cityUpgCheck.def.caps} KK + ${cityUpgCheck.def.itemCount}× ${cityUpgCheck.def.itemName})` : 'AUSBAUEN'}
-                    </button>`
+                    : `<button type="button" id="btn-city-upgrade" class="action-button px-3 py-1 text-xs font-bold ${cityUpgCheck.ok ? 'border-yellow-400 text-yellow-300' : 'border-red-900 text-red-400 opacity-80'}">${cityUpgCheck.def ? `AUSBAUEN STUFE ${cityUpgCheck.targetLevel}: ${cityUpgCheck.def.title} (${cityUpgCheck.def.caps} KK + ${cityUpgCheck.def.itemCount}× ${cityUpgCheck.def.itemName})` : 'AUSBAUEN'}
+</button>`
                 }
-            </div>
+</div>
 
-            <details id="city-briefing-panel" class="mt-2 border border-cyan-800/70 bg-[#010d0a] rounded px-3 py-2 text-left" ${openBriefingByDefault ? 'open' : ''}>
-                <summary class="cursor-pointer select-none flex items-center justify-between gap-2 text-xs font-mono uppercase tracking-wider text-cyan-300 font-bold">
-                    <span>ⓘ STADT-BRIEFING, BONI & RUF-VORTEILE (${repRank.label}: -${shopDiscountPct}% HANDEL${repRank.freeTravel ? ' · GRATIS-KARAWANE' : ''})</span>
-                    <span class="text-[10px] text-green-500">[AUF-/ZUKLAPPEN]</span>
-                </summary>
-                <div class="mt-2 pt-2 border-t border-cyan-900/50 space-y-2 text-xs font-mono leading-relaxed text-green-200/90">
-                    <div><span class="text-yellow-300 font-bold">★ STADT-SPEZIALITÄT:</span> ${data.specialty}</div>
-                    <div>
-                        <span class="text-cyan-300 font-bold">★ DEIN RUF (${repPts} PKT · ${repRank.label}):</span>
-                        Handelsrabatt <span class="text-[#39ff14] font-bold">-${shopDiscountPct}%</span> · Stadt-Dienste <span class="text-[#39ff14] font-bold">-${svcDiscountPct}%</span> · Karawanen-Schnellreise: <span class="${repRank.freeTravel ? 'text-[#39ff14] font-bold' : 'text-yellow-300'}">${repRank.freeTravel ? 'GRATIS (0 KK)' : 'ab 120 KK je Distanz (gratis ab Verbündeter)'}</span>.
+<details id="city-briefing-panel" class="mt-2 border border-cyan-800/70 bg-[#010d0a] rounded px-3 py-2 text-left" ${openBriefingByDefault ? 'open' : ''}>
+<summary class="cursor-pointer select-none flex items-center justify-between gap-2 text-xs font-mono uppercase tracking-wider text-cyan-300 font-bold">
+<span>ⓘ STADT-BRIEFING, BONI & RUF-VORTEILE (${repRank.label}: -${shopDiscountPct}% HANDEL${repRank.freeTravel ? ' · GRATIS-KARAWANE' : ''})</span>
+<span class="text-[10px] text-green-500">[AUF-/ZUKLAPPEN]</span>
+</summary>
+<div class="mt-2 pt-2 border-t border-cyan-900/50 space-y-2 text-xs font-mono leading-relaxed text-green-200/90">
+<div><span class="text-yellow-300 font-bold">★ STADT-SPEZIALITÄT:</span> ${data.specialty}</div>
+<div>
+<span class="text-cyan-300 font-bold">★ DEIN RUF (${repPts} PKT · ${repRank.label}):</span>Handelsrabatt <span class="text-[#39ff14] font-bold">-${shopDiscountPct}%</span> · Stadt-Dienste <span class="text-[#39ff14] font-bold">-${svcDiscountPct}%</span> · Karawanen-Schnellreise: <span class="${repRank.freeTravel ? 'text-[#39ff14] font-bold' : 'text-yellow-300'}">${repRank.freeTravel ? 'GRATIS (0 KK)' : 'ab 120 KK je Distanz (gratis ab Verbündeter)'}</span>.
                         ${nextThreshold ? `<div class="text-green-400/80 mt-0.5">Nächste Stufe bei ${nextThreshold.need} Pkt (noch ${nextThreshold.need - repPts}): ${nextThreshold.label}. Ruf steigt durch Erstbesuch (+10), Kopfgeld-Aufträge (+15) & Stadt-Aktionen.</div>` : '<div class="text-yellow-300 mt-0.5">Maximaler Ruf in dieser Stadt erreicht!</div>'}
-                    </div>
-                    <div>
-                        <span class="text-[#39ff14] font-bold">★ VERFÜGBARE ORTE & AKTIVITÄTEN:</span>
-                        <ul class="list-disc pl-4 mt-0.5 space-y-0.5 text-green-300/85">
-                            ${(data.activities || []).map(a => `<li>${a}</li>`).join('')}
-                        </ul>
-                    </div>
-                </div>
-            </details>
-        `;
+</div>
+<div>
+<span class="text-[#39ff14] font-bold">★ VERFÜGBARE ORTE & AKTIVITÄTEN:</span>
+<ul class="list-disc pl-4 mt-0.5 space-y-0.5 text-green-300/85">${(data.activities || []).map(a => `<li>${a}</li>`).join('')}
+</ul>
+</div>
+</div>
+</details>`;
+        const cityCoopTradeBtn = header.querySelector('#btn-city-coop-trade');
+        if (cityCoopTradeBtn) {
+            cityCoopTradeBtn.onclick = () => window.CoopSession?.openTrade?.().catch(err => UI.log?.(err?.message || 'Handel fehlgeschlagen.', 'text-red-400'));
+        }
         const walk3dBtn = header.querySelector('#btn-enter-3d-town-walk');
         if (walk3dBtn) {
             walk3dBtn.onclick = () => {
@@ -1077,238 +880,156 @@ Object.assign(UI, {
         }
         wrapper.appendChild(header);
 
-        const grid = document.createElement('div');
-        grid.className = "grid grid-cols-1 md:grid-cols-2 gap-3 content-start pb-4";
+        const grid = _townDiv("grid grid-cols-1 md:grid-cols-2 gap-3 content-start pb-4");
+        const addCard = (conf) => grid.appendChild(_townCard(conf, false));
 
-        const createCard = (conf) => {
-            const card = document.createElement('div');
-            card.setAttribute('role', 'button');
-            card.tabIndex = 0;
-            let baseClass = "pip-card cursor-pointer relative overflow-hidden group p-4 flex items-center gap-4 text-left min-h-[104px]";
-            if (conf.type === 'trader') {
-                baseClass += " md:col-span-2 min-h-[116px]";
-            }
-
-            card.className = baseClass;
-            card.onclick = conf.onClick;
-            card.onkeydown = (e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    if (conf.onClick) conf.onClick();
-                }
-            };
-
-            const iconSize = conf.type === 'trader' ? 'w-16 h-16' : 'w-14 h-14';
-            const iconHtml = conf.img
-                ? `<img src="${conf.img}" alt="" class="${iconSize} object-contain flex-shrink-0 z-10 relative artwork-soft">`
-                : `<div class="icon flex-shrink-0 text-4xl z-10 relative">${conf.icon}</div>`;
-
-            card.innerHTML = `
-                ${iconHtml}
-                <div class="flex flex-col z-10 relative min-w-0 pr-6">
-                    <span class="text-2xl font-bold text-yellow-400 group-hover:text-[#39ff14] tracking-wider font-vt323 uppercase transition-colors">${conf.label}</span>
-                    <span class="text-xs text-green-400/80 font-mono uppercase tracking-widest mt-1">${conf.sub}</span>
-                </div>
-                <div class="absolute right-4 text-2xl text-green-600 group-hover:text-[#39ff14] group-hover:translate-x-1 transition-all">▶</div>
-            `;
-            return card;
-        };
-
-        grid.appendChild(createCard({
+        addCard({
             type: 'trader', img: "assets/town-trader.jpg", label: data.traderName, sub: data.traderSub,
-            onClick: () => { if(UI.renderShop) UI.renderShop(); }
-        }));
+            onClick: () => UI.renderShop?.()
+        });
 
         if (cid === 'rusty_springs') {
             const crateDone = Game.state._rustyCrateLvl === Game.state.lvl;
-            grid.appendChild(createCard({
+            addCard({
                 type: 'salvage_exchange', img: "assets/town-crate.jpg", label: "KARAWANEN-FUNDBÖRSE", sub: crateDone ? "Fracht für diese Stufe gesichert" : "Überraschungskiste: Material & +8 Ruf (30 KK)",
                 onClick: () => {
-                    if (Game.state._rustyCrateLvl === Game.state.lvl) {
-                        if (UI.log) UI.log('Die nächste Karawanen-Fracht trifft erst ab der nächsten Stufe ein.', 'text-yellow-300');
-                        return;
-                    }
-                    if ((Game.state.caps || 0) < 30) {
-                        if (UI.log) UI.log('Eine Karawanen-Fundkiste kostet 30 KK.', 'text-red-400');
-                        return;
-                    }
+                    if (Game.state._rustyCrateLvl === Game.state.lvl) return UI.log?.('Die nächste Karawanen-Fracht trifft erst ab der nächsten Stufe ein.', 'text-yellow-300');
+                    if ((Game.state.caps || 0) < 30) return UI.log?.('Eine Karawanen-Fundkiste kostet 30 KK.', 'text-red-400');
                     Game.state.caps -= 30;
                     Game.state._rustyCrateLvl = Game.state.lvl;
-                    if (typeof Game.safeGiveItem === 'function') {
-                        Game.safeGiveItem('junk_metal', 4);
-                        Game.safeGiveItem('screws', 3);
-                        Game.safeGiveItem('adhesive', 2);
-                    }
-                    if (typeof Game.gainExp === 'function') Game.gainExp(25);
-                    if (window.CityReputation) window.CityReputation.add(Game.state, 'rusty_springs', 8, 'Karawanen-Börse');
-                    if (typeof Game.saveGame === 'function') Game.saveGame();
-                    if (UI.log) UI.log('📦 Karawanen-Fundkiste gesichert: 4× Schrottmetall, 3× Schrauben, 2× Kleber & +25 XP!', 'text-[#39ff14] font-bold');
+                    Game.safeGiveItem?.('junk_metal', 4);
+                    Game.safeGiveItem?.('screws', 3);
+                    Game.safeGiveItem?.('adhesive', 2);
+                    Game.gainExp?.(25);
+                    window.CityReputation?.add(Game.state, 'rusty_springs', 8, 'Karawanen-Börse');
+                    Game.saveGame?.();
+                    UI.log?.('📦 Karawanen-Fundkiste gesichert: 4× Schrottmetall, 3× Schrauben, 2× Kleber & +25 XP!', 'text-[#39ff14] font-bold');
                     UI.renderCity('rusty_springs');
-                    if (typeof UI.update === 'function') UI.update();
+                    UI.update?.();
                 }
-            }));
+            });
         } else if (cid === 'new_arroyo') {
             const springCost = Math.max(1, Math.round(10 * svcFactor));
-            grid.appendChild(createCard({
+            addCard({
                 type: 'spring', img: "assets/town-spring.jpg", label: "OASEN-HEILQUELLE", sub: `Gereinigtes Wasser: +35 TP & -35 RAD (${springCost} KK)`,
                 onClick: () => {
-                    if ((Game.state.caps || 0) < springCost) {
-                        if (UI.log) UI.log(`Die Pflege der Oasen-Filter kostet ${springCost} KK.`, 'text-red-400');
-                        return;
-                    }
+                    if ((Game.state.caps || 0) < springCost) return UI.log?.(`Die Pflege der Oasen-Filter kostet ${springCost} KK.`, 'text-red-400');
                     Game.state.caps -= springCost;
                     Game.state.hp = Math.min(Game.state.maxHp || 100, (Game.state.hp || 0) + 35);
                     Game.state.rads = Math.max(0, (Game.state.rads || 0) - 35);
-                    if (typeof Game.saveGame === 'function') Game.saveGame();
-                    if (UI.log) UI.log('Klares Oasen-Wasser erfrischt dich (+35 TP, -35 RAD).', 'text-cyan-300 font-bold');
+                    Game.saveGame?.();
+                    UI.log?.('Klares Oasen-Wasser erfrischt dich (+35 TP, -35 RAD).', 'text-cyan-300 font-bold');
                     UI.renderCity(cid);
-                    if (typeof UI.update === 'function') UI.update();
+                    UI.update?.();
                 }
-            }));
+            });
             const harvested = Game.state._arroyoHarvestLvl === Game.state.lvl;
-            grid.appendChild(createCard({
+            addCard({
                 type: 'harvest', img: "assets/town-harvest.jpg", label: "HYDROPONIK-ERNTE", sub: harvested ? "Ernte für diese Stufe erledigt" : "Botanikern helfen: +1 Stimpack/RadAway, +25 XP & +12 Ruf",
                 onClick: () => {
-                    if (Game.state._arroyoHarvestLvl === Game.state.lvl) {
-                        if (UI.log) UI.log('Die Beete wachsen nach – ab nächster Stufe gibt es neue Arbeit.', 'text-yellow-300');
-                        return;
-                    }
+                    if (Game.state._arroyoHarvestLvl === Game.state.lvl) return UI.log?.('Die Beete wachsen nach – ab nächster Stufe gibt es neue Arbeit.', 'text-yellow-300');
                     Game.state._arroyoHarvestLvl = Game.state.lvl;
                     const item = Math.random() < 0.5 ? 'stimpack' : 'radaway';
-                    if (typeof Game.safeGiveItem === 'function') Game.safeGiveItem(item, 1);
-                    if (typeof Game.gainExp === 'function') Game.gainExp(25);
-                    if (window.CityReputation) window.CityReputation.add(Game.state, 'new_arroyo', 12, 'Ernte-Hilfe');
-                    if (typeof Game.saveGame === 'function') Game.saveGame();
-                    if (UI.log) UI.log(`Hydroponik-Ernte abgeschlossen: +1× ${item === 'stimpack' ? 'Stimpack' : 'RadAway'}, +25 XP!`, 'text-[#39ff14] font-bold');
+                    Game.safeGiveItem?.(item, 1);
+                    Game.gainExp?.(25);
+                    window.CityReputation?.add(Game.state, 'new_arroyo', 12, 'Ernte-Hilfe');
+                    Game.saveGame?.();
+                    UI.log?.(`Hydroponik-Ernte abgeschlossen: +1× ${item === 'stimpack' ? 'Stimpack' : 'RadAway'}, +25 XP!`, 'text-[#39ff14] font-bold');
                     UI.renderCity(cid);
-                    if (typeof UI.update === 'function') UI.update();
+                    UI.update?.();
                 }
-            }));
+            });
             const valveDone = Game.state._arroyoValveLvl === Game.state.lvl;
-            grid.appendChild(createCard({
+            addCard({
                 type: 'valve', img: "assets/town-valve.jpg", label: "SCHLEUSEN-VENTIL",
                 sub: valveDone ? "Filterdruck für diese Stufe kalibriert" : "Druck-Timing (Defusal): +30 XP, +12 Ruf & +1× RadAway",
                 onClick: () => {
-                    if (Game.state._arroyoValveLvl === Game.state.lvl) {
-                        if (UI.log) UI.log('Die Wasserfilter laufen bereits im grünen Bereich.', 'text-cyan-300');
-                        return;
-                    }
-                    if (typeof UI.startMinigame === 'function') {
-                        UI.startMinigame('defusal', () => {
-                            Game.state._arroyoValveLvl = Game.state.lvl;
-                            if (typeof Game.safeGiveItem === 'function') Game.safeGiveItem('radaway', 1);
-                            if (typeof Game.gainExp === 'function') Game.gainExp(30);
-                            if (window.CityReputation) window.CityReputation.add(Game.state, 'new_arroyo', 12, 'Schleusenwartung');
-                            if (typeof Game.saveGame === 'function') Game.saveGame();
-                            if (UI.log) UI.log('💧 Schleusenventil kalibriert! +1× RadAway, +30 XP & +12 Ruf!', 'text-cyan-300 font-bold');
-                            if (typeof UI.switchView === 'function') UI.switchView('city').then(() => { if (UI.renderCity) UI.renderCity('new_arroyo'); });
-                        }, () => {
-                            if (UI.log) UI.log('💥 Überdruck im Filter! Versuche es später erneut.', 'text-red-400');
-                            if (typeof UI.switchView === 'function') UI.switchView('city').then(() => { if (UI.renderCity) UI.renderCity('new_arroyo'); });
-                        });
-                    }
+                    if (Game.state._arroyoValveLvl === Game.state.lvl) return UI.log?.('Die Wasserfilter laufen bereits im grünen Bereich.', 'text-cyan-300');
+                    UI.startMinigame?.('defusal', () => {
+                        Game.state._arroyoValveLvl = Game.state.lvl;
+                        Game.safeGiveItem?.('radaway', 1);
+                        Game.gainExp?.(30);
+                        window.CityReputation?.add(Game.state, 'new_arroyo', 12, 'Schleusenwartung');
+                        Game.saveGame?.();
+                        UI.log?.('💧 Schleusenventil kalibriert! +1× RadAway, +30 XP & +12 Ruf!', 'text-cyan-300 font-bold');
+                        UI.switchView?.('city').then(() => UI.renderCity?.('new_arroyo'));
+                    }, () => {
+                        UI.log?.('💥 Überdruck im Filter! Versuche es später erneut.', 'text-red-400');
+                        UI.switchView?.('city').then(() => UI.renderCity?.('new_arroyo'));
+                    });
                 }
-            }));
+            });
         } else if (cid === 'steel_citadel') {
             const simCost = Math.max(1, Math.round(20 * svcFactor));
             const lvlTrained = Game.state._citadelTrainedLvl === Game.state.lvl;
-            grid.appendChild(createCard({
+            addCard({
                 type: 'sim', img: "assets/town-simulator.jpg", label: "TAKTIK-SIMULATOR", sub: lvlTrained ? "Übung für diese Stufe absolviert" : `Gefechtstraining: +45 XP (${simCost} KK)`,
                 onClick: () => {
-                    if (Game.state._citadelTrainedLvl === Game.state.lvl) {
-                        if (UI.log) UI.log('Der Simulator bietet erst auf der nächsten Stufe neue Daten.', 'text-yellow-300');
-                        return;
-                    }
-                    if ((Game.state.caps || 0) < simCost) {
-                        if (UI.log) UI.log(`Simulator-Nutzung kostet ${simCost} KK Energiegebühr.`, 'text-red-400');
-                        return;
-                    }
+                    if (Game.state._citadelTrainedLvl === Game.state.lvl) return UI.log?.('Der Simulator bietet erst auf der nächsten Stufe neue Daten.', 'text-yellow-300');
+                    if ((Game.state.caps || 0) < simCost) return UI.log?.(`Simulator-Nutzung kostet ${simCost} KK Energiegebühr.`, 'text-red-400');
                     Game.state.caps -= simCost;
                     Game.state._citadelTrainedLvl = Game.state.lvl;
-                    if (typeof Game.gainExp === 'function') Game.gainExp(45);
-                    if (window.CityReputation) window.CityReputation.add(Game.state, 'steel_citadel', 6, 'Taktik-Übung');
-                    if (typeof Game.saveGame === 'function') Game.saveGame();
-                    if (UI.log) UI.log('Zitadellen-Simulation abgeschlossen! (+45 XP)', 'text-[#39ff14] font-bold');
+                    Game.gainExp?.(45);
+                    window.CityReputation?.add(Game.state, 'steel_citadel', 6, 'Taktik-Übung');
+                    Game.saveGame?.();
+                    UI.log?.('Zitadellen-Simulation abgeschlossen! (+45 XP)', 'text-[#39ff14] font-bold');
                     UI.renderCity(cid);
-                    if (typeof UI.update === 'function') UI.update();
+                    UI.update?.();
                 }
-            }));
+            });
             const arenaDone = Game.state._citadelArenaLvl === Game.state.lvl;
-            grid.appendChild(createCard({
+            addCard({
                 type: 'arena', img: "assets/town-arena.jpg", label: "STÄHLERNER RING", sub: arenaDone ? "Sparring für diese Stufe absolviert" : "Übungsturnier: +65 KK, +45 XP & +15 Ruf",
-                onClick: () => { if (UI.renderCitadelArena) UI.renderCitadelArena(); }
-            }));
+                onClick: () => UI.renderCitadelArena?.()
+            });
             const relayDone = Game.state._citadelRelayLvl === Game.state.lvl;
-            grid.appendChild(createCard({
+            addCard({
                 type: 'relay', img: "assets/town-relay.jpg", label: "RELAIS-VERKABELUNG",
                 sub: relayDone ? "Verteiler für diese Stufe überbrückt" : "Schaltkreis-Puzzle: +45 KK, +35 XP, +10 Ruf & +1× Schaltkreis",
                 onClick: () => {
-                    if (Game.state._citadelRelayLvl === Game.state.lvl) {
-                        if (UI.log) UI.log('Der Energie-Verteiler der Zitadelle steht bereits voll unter Strom.', 'text-yellow-300');
-                        return;
-                    }
-                    if (typeof UI.startMinigame === 'function') {
-                        UI.startMinigame('wiring', () => {
-                            Game.state._citadelRelayLvl = Game.state.lvl;
-                            Game.state.caps = (Game.state.caps || 0) + 45;
-                            if (typeof Game.safeGiveItem === 'function') Game.safeGiveItem('circuit', 1);
-                            if (typeof Game.gainExp === 'function') Game.gainExp(35);
-                            if (window.CityReputation) window.CityReputation.add(Game.state, 'steel_citadel', 10, 'Relais-Wartung');
-                            if (typeof Game.saveGame === 'function') Game.saveGame();
-                            if (UI.log) UI.log('⚡ Zitadellen-Relais überbrückt! +45 KK, +1× Schaltkreis, +35 XP & +10 Ruf!', 'text-[#39ff14] font-bold');
-                            if (typeof UI.switchView === 'function') UI.switchView('city').then(() => { if (UI.renderCity) UI.renderCity('steel_citadel'); });
-                        }, () => {
-                            if (UI.log) UI.log('⚡ Kurzschluss beim Relais-Test! Versuche es erneut.', 'text-red-400');
-                            if (typeof UI.switchView === 'function') UI.switchView('city').then(() => { if (UI.renderCity) UI.renderCity('steel_citadel'); });
-                        }, Math.max(1, Math.min(8, Math.floor((Game.state.lvl || 1) / 3) + 2)));
-                    }
+                    if (Game.state._citadelRelayLvl === Game.state.lvl) return UI.log?.('Der Energie-Verteiler der Zitadelle steht bereits voll unter Strom.', 'text-yellow-300');
+                    UI.startMinigame?.('wiring', () => {
+                        Game.state._citadelRelayLvl = Game.state.lvl;
+                        Game.state.caps = (Game.state.caps || 0) + 45;
+                        Game.safeGiveItem?.('circuit', 1);
+                        Game.gainExp?.(35);
+                        window.CityReputation?.add(Game.state, 'steel_citadel', 10, 'Relais-Wartung');
+                        Game.saveGame?.();
+                        UI.log?.('⚡ Zitadellen-Relais überbrückt! +45 KK, +1× Schaltkreis, +35 XP & +10 Ruf!', 'text-[#39ff14] font-bold');
+                        UI.switchView?.('city').then(() => UI.renderCity?.('steel_citadel'));
+                    }, () => {
+                        UI.log?.('⚡ Kurzschluss beim Relais-Test! Versuche es erneut.', 'text-red-400');
+                        UI.switchView?.('city').then(() => UI.renderCity?.('steel_citadel'));
+                    }, Math.max(1, Math.min(8, Math.floor((Game.state.lvl || 1) / 3) + 2)));
                 }
-            }));
+            });
         }
 
-        grid.appendChild(createCard({
-            type: 'clinic', img: "assets/town-clinic.jpg", label: cid === 'steel_citadel' ? "ZITADELLEN-MEDBAY" : (cid === 'new_arroyo' ? "KRÄUTER-KLINIK" : "KLINIK"), sub: "Dr. Zimmermann · Vollheilung",
-            onClick: () => { if(UI.renderClinic) UI.renderClinic(); }
-        }));
-
-        grid.appendChild(createCard({
-            type: 'craft', img: "assets/town-workbench.jpg", label: cid === 'steel_citadel' ? "PANZER-WERKBANK" : "WERKBANK", sub: "Fertigen • Modden & Veredeln • Zerlegen",
-            onClick: () => { if(UI.renderCrafting) UI.renderCrafting(); }
-        }));
-
-        grid.appendChild(createCard({
-            type: 'square', img: "assets/town-square.jpg", label: "STADTPLATZ & BEWOHNER", sub: "Mit Siedlern reden • Gerüchte & Tipps",
-            onClick: () => { if(UI.renderTownSquare) UI.renderTownSquare(cid); }
-        }));
+        addCard({ type: 'clinic', img: "assets/town-clinic.jpg", label: cid === 'steel_citadel' ? "ZITADELLEN-MEDBAY" : (cid === 'new_arroyo' ? "KRÄUTER-KLINIK" : "KLINIK"), sub: "Dr. Zimmermann · Vollheilung", onClick: () => UI.renderClinic?.() });
+        addCard({ type: 'craft', img: "assets/town-workbench.jpg", label: cid === 'steel_citadel' ? "PANZER-WERKBANK" : "WERKBANK", sub: "Fertigen • Modden & Veredeln • Zerlegen", onClick: () => UI.renderCrafting?.() });
+        addCard({ type: 'square', img: "assets/town-square.jpg", label: "STADTPLATZ & BEWOHNER", sub: "Mit Siedlern reden • Gerüchte & Tipps", onClick: () => UI.renderTownSquare?.(cid) });
 
         if (window.BountyBoard) {
             const readyCount = window.BountyBoard.countClaimable(Game.state);
             const activeCount = window.BountyBoard.getBoard(Game.state).filter(c => c.status === 'active').length;
-            const subText = readyCount > 0
-                ? `★ ${readyCount} BELOHNUNG${readyCount > 1 ? 'EN' : ''} ABHOLBEREIT!`
-                : (activeCount > 0 ? `${activeCount} aktive Aufträge · 3 Aushänge` : '3 wechselnde Kopfgeld-Aufträge');
-            grid.appendChild(createCard({
-                type: 'bounty', img: "assets/town-bounty.jpg", label: "SCHWARZES BRETT", sub: subText,
-                onClick: () => { if(UI.renderBountyBoard) UI.renderBountyBoard(); }
-            }));
+            addCard({
+                type: 'bounty', img: "assets/town-bounty.jpg", label: "SCHWARZES BRETT",
+                sub: readyCount > 0 ? `★ ${readyCount} BELOHNUNG${readyCount > 1 ? 'EN' : ''} ABHOLBEREIT!` : (activeCount > 0 ? `${activeCount} aktive Aufträge · 3 Aushänge` : '3 wechselnde Kopfgeld-Aufträge'),
+                onClick: () => UI.renderBountyBoard?.()
+            });
         }
 
         if (window.CompanionSystem) {
             const activeComp = window.CompanionSystem.getActive(Game.state);
             const unlockedCount = window.CompanionSystem.getUnlocked(Game.state).length;
-            const compSub = activeComp
-                ? `${activeComp.icon} Aktiv: ${activeComp.name}`
-                : (unlockedCount > 0 ? `${unlockedCount} Gefährte(n) bereit` : 'Ödland-Begleiter rekrutieren');
-            grid.appendChild(createCard({
-                type: 'companion', img: "assets/town-companion.jpg", label: "BEGLEITER-TREFF", sub: compSub,
-                onClick: () => { if (UI.renderCompanions) UI.renderCompanions(); }
-            }));
+            addCard({
+                type: 'companion', img: "assets/town-companion.jpg", label: "BEGLEITER-TREFF",
+                sub: activeComp ? `${activeComp.icon} Aktiv: ${activeComp.name}` : (unlockedCount > 0 ? `${unlockedCount} Gefährte(n) bereit` : 'Ödland-Begleiter rekrutieren'),
+                onClick: () => UI.renderCompanions?.()
+            });
         }
 
-        grid.appendChild(createCard({
-            type: 'caravan_gate', img: "assets/town-caravan.jpg", label: "KARAWANEN-TOR", sub: "Schnellreise zwischen besuchten Siedlungen (ab 120 KK · Verbündete gratis)",
-            onClick: () => { if (UI.renderCaravanTravel) UI.renderCaravanTravel(cid); }
-        }));
+        addCard({ type: 'caravan_gate', img: "assets/town-caravan.jpg", label: "KARAWANEN-TOR", sub: "Schnellreise zwischen besuchten Siedlungen (ab 120 KK · Verbündete gratis)", onClick: () => UI.renderCaravanTravel?.(cid) });
 
         wrapper.appendChild(grid);
 
@@ -1344,111 +1065,55 @@ Object.assign(UI, {
         const header = document.createElement('div');
         header.className = "pip-header text-left border-purple-500/70";
         header.innerHTML = `
-            <div class="flex justify-between items-start gap-3">
-                <div class="flex items-center gap-3 min-w-0">
-                    <img src="assets/ghost-town.jpg" alt="Geisterstadt" class="w-16 h-16 object-cover rounded shrink-0 artwork-soft">
-                    <div class="min-w-0">
-                        <div class="text-[10px] font-mono text-purple-300 tracking-widest uppercase">VERSTRAHLTE SPERRZONE // LVL 6–10</div>
-                        <h1 class="pip-title text-purple-300 leading-none">GEISTERSTADT</h1>
-                        <div class="text-green-400/85 text-xs italic mt-1 font-mono">"Grüner Nebel kriecht durch verfallene Banken. Leuchtende Ghule und Mutanten patrouillieren."</div>
-                    </div>
-                </div>
-                <div class="pip-subpanel px-3 py-1.5 flex flex-col items-end shrink-0 border-purple-600/70">
-                    <span class="text-[10px] text-purple-300 font-bold tracking-widest">STRAHLUNG</span>
-                    <span class="text-xl text-red-400 font-bold font-vt323 tracking-wider leading-none">${Math.floor(Game.state.rads || 0)} RAD</span>
-                </div>
-            </div>
-            <details id="ghost-briefing-panel" class="mt-2 border border-purple-600/60 bg-[#0d0414] rounded px-3 py-2 text-left" open>
-                <summary class="cursor-pointer select-none flex items-center justify-between text-xs font-mono uppercase tracking-wider text-purple-300 font-bold">
-                    <span>☢ GEISTERSTADT-LAGEBERICHT &amp; MISSIONEN</span>
-                    <span class="text-[10px] text-purple-400">[AUF-/ZUKLAPPEN]</span>
-                </summary>
-                <div class="mt-2 pt-2 border-t border-purple-800/50 text-xs font-mono space-y-1.5 text-green-200/90">
-                    <div><span class="text-yellow-300 font-bold">★ GEFAHREN &amp; MONSTER:</span> Leuchtende Nebel-Ghule, Verstrahlte Geister-Zentauren, Nebel-Supermutanten, Phantom-Nachtpirscher &amp; Katakomben-Schlinger.</div>
-                    <div><span class="text-purple-300 font-bold">★ GEISTERSTADT-MISSIONEN:</span>
-                        <ul class="list-none pl-1 mt-0.5 space-y-0.5">${questLines}</ul>
-                    </div>
-                </div>
-            </details>
-        `;
+<div class="flex justify-between items-start gap-3">
+<div class="flex items-center gap-3 min-w-0">
+<img src="assets/ghost-town.jpg" alt="Geisterstadt" class="w-16 h-16 object-cover rounded shrink-0 artwork-soft">
+<div class="min-w-0">
+<div class="text-[10px] font-mono text-purple-300 tracking-widest uppercase">VERSTRAHLTE SPERRZONE // LVL 6–10</div>
+<h1 class="pip-title text-purple-300 leading-none">GEISTERSTADT</h1>
+<div class="text-green-400/85 text-xs italic mt-1 font-mono">"Grüner Nebel kriecht durch verfallene Banken. Leuchtende Ghule und Mutanten patrouillieren."</div>
+</div>
+</div>
+<div class="pip-subpanel px-3 py-1.5 flex flex-col items-end shrink-0 border-purple-600/70">
+<span class="text-[10px] text-purple-300 font-bold tracking-widest">STRAHLUNG</span>
+<span class="text-xl text-red-400 font-bold font-vt323 tracking-wider leading-none">${Math.floor(Game.state.rads || 0)} RAD</span>
+</div>
+</div>
+<details id="ghost-briefing-panel" class="mt-2 border border-purple-600/60 bg-[#0d0414] rounded px-3 py-2 text-left" open>
+<summary class="cursor-pointer select-none flex items-center justify-between text-xs font-mono uppercase tracking-wider text-purple-300 font-bold">
+<span>☢ GEISTERSTADT-LAGEBERICHT &amp; MISSIONEN</span>
+<span class="text-[10px] text-purple-400">[AUF-/ZUKLAPPEN]</span>
+</summary>
+<div class="mt-2 pt-2 border-t border-purple-800/50 text-xs font-mono space-y-1.5 text-green-200/90">
+<div><span class="text-yellow-300 font-bold">★ GEFAHREN &amp; MONSTER:</span> Leuchtende Nebel-Ghule, Verstrahlte Geister-Zentauren, Nebel-Supermutanten, Phantom-Nachtpirscher &amp; Katakomben-Schlinger.</div>
+<div><span class="text-purple-300 font-bold">★ GEISTERSTADT-MISSIONEN:</span>
+<ul class="list-none pl-1 mt-0.5 space-y-0.5">${questLines}</ul>
+</div>
+</div>
+</details>`;
         wrapper.appendChild(header);
 
-        const grid = document.createElement('div');
-        grid.className = "flex-1 overflow-y-auto custom-scrollbar grid grid-cols-1 md:grid-cols-2 gap-3 content-start pr-1 min-h-0 mt-2";
-
-        const makeGhostCard = (conf) => {
-            const card = document.createElement('div');
-            card.setAttribute('role', 'button');
-            card.tabIndex = 0;
-            card.className = `pip-card cursor-pointer relative overflow-hidden group p-4 flex items-center gap-4 text-left min-h-[104px] border-purple-700/70 hover:border-purple-400 ${conf.full ? 'md:col-span-2' : ''}`;
-            card.onclick = conf.onClick;
-            card.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); conf.onClick(); } };
-            const iconHtml = conf.img
-                ? `<img src="${conf.img}" alt="" class="w-14 h-14 object-contain flex-shrink-0 z-10 relative artwork-soft">`
-                : `<div class="icon flex-shrink-0 text-4xl z-10 relative">${conf.icon}</div>`;
-            card.innerHTML = `
-                ${iconHtml}
-                <div class="flex flex-col z-10 relative min-w-0 pr-6">
-                    <span class="text-2xl font-bold text-purple-300 group-hover:text-[#39ff14] tracking-wider font-vt323 uppercase transition-colors">${conf.label}</span>
-                    <span class="text-xs text-green-400/85 font-mono uppercase tracking-widest mt-1">${conf.sub}</span>
-                </div>
-                <div class="absolute right-4 text-2xl text-purple-500 group-hover:text-[#39ff14] group-hover:translate-x-1 transition-all">▶</div>
-            `;
-            return card;
-        };
-
-        grid.appendChild(makeGhostCard({
-            full: true, img: "assets/ghost-patrol.jpg", label: "NEBEL-PATROUILLE JAGEN",
-            sub: "Mutanten & Leuchtende Ghule im Ruinennebel stellen (+Nukleares Material & XP)",
-            onClick: () => { if (Game.startGhostCityPatrol) Game.startGhostCityPatrol(); }
-        }));
-
-        grid.appendChild(makeGhostCard({
-            img: "assets/ghost-reactor.jpg", label: "LEUCHTENDES REAKTOR-HERZ",
-            sub: bossDone ? "Aufseher für diese Stufe besiegt" : "Bosskampf: Der Leuchtende Aufseher (+180 KK, Fusionskern & +350 XP)",
-            onClick: () => { if (Game.startGhostCityBoss) Game.startGhostCityBoss(); }
-        }));
-
-        grid.appendChild(makeGhostCard({
-            img: "assets/ghost-terminal.jpg", label: "STIMMEN-TERMINAL HACKEN",
-            sub: termDone ? "Relais für diese Stufe entschlüsselt" : "Hacking-Minispiel: +95 KK, +120 XP, Schaltkreise & Stealth Boy",
-            onClick: () => { if (Game.runGhostCityTerminal) Game.runGhostCityTerminal(); }
-        }));
-
-        grid.appendChild(makeGhostCard({
-            img: "assets/ghost-lockers.jpg", label: "VERGESSENE SCHLIESSFÄCHER",
-            sub: lockDone ? "Schließfächer für diese Stufe geplündert" : "Schlossknacken: +60 KK, RadAway, Nukleares Material & Munition",
-            onClick: () => { if (Game.lootGhostCityLocker) Game.lootGhostCityLocker(); }
-        }));
-
-        grid.appendChild(makeGhostCard({
-            img: "assets/ghost-meds.jpg", label: "RAD-NOTVERSORGUNG",
-            sub: "Schnell-Menü öffnen (RadAway / Stimpacks im Inventar nutzen)",
-            onClick: () => { if (UI.switchView) UI.switchView('inventory'); }
-        }));
+        const grid = _townDiv("flex-1 overflow-y-auto custom-scrollbar grid grid-cols-1 md:grid-cols-2 gap-3 content-start pr-1 min-h-0 mt-2");
+        [
+            { full: true, img: "assets/ghost-patrol.jpg", label: "NEBEL-PATROUILLE JAGEN", sub: "Mutanten & Leuchtende Ghule im Ruinennebel stellen (+Nukleares Material & XP)", onClick: () => Game.startGhostCityPatrol?.() },
+            { img: "assets/ghost-reactor.jpg", label: "LEUCHTENDES REAKTOR-HERZ", sub: bossDone ? "Aufseher für diese Stufe besiegt" : "Bosskampf: Der Leuchtende Aufseher (+180 KK, Fusionskern & +350 XP)", onClick: () => Game.startGhostCityBoss?.() },
+            { img: "assets/ghost-terminal.jpg", label: "STIMMEN-TERMINAL HACKEN", sub: termDone ? "Relais für diese Stufe entschlüsselt" : "Hacking-Minispiel: +95 KK, +120 XP, Schaltkreise & Stealth Boy", onClick: () => Game.runGhostCityTerminal?.() },
+            { img: "assets/ghost-lockers.jpg", label: "VERGESSENE SCHLIESSFÄCHER", sub: lockDone ? "Schließfächer für diese Stufe geplündert" : "Schlossknacken: +60 KK, RadAway, Nukleares Material & Munition", onClick: () => Game.lootGhostCityLocker?.() },
+            { img: "assets/ghost-meds.jpg", label: "RAD-NOTVERSORGUNG", sub: "Schnell-Menü öffnen (RadAway / Stimpacks im Inventar nutzen)", onClick: () => UI.switchView?.('inventory') }
+        ].forEach(c => grid.appendChild(_townCard(c, true)));
 
         wrapper.appendChild(grid);
 
-        const footerActions = document.createElement('div');
-        footerActions.className = "flex flex-wrap gap-2 mt-3 shrink-0";
-        if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.isEnabled === 'function' && window.World3D.isEnabled() && window.TownHub) {
-            const walkGhostBtn = document.createElement('button');
-            walkGhostBtn.type = "button";
-            walkGhostBtn.id = "btn-enter-3d-ghost-walk";
-            walkGhostBtn.className = "action-button flex-1 border-[#39ff14] text-[#39ff14] font-bold";
-            walkGhostBtn.textContent = "🚶 IN 3D-RUINEN HERUMLAUFEN";
-            walkGhostBtn.onclick = () => {
+        const footerActions = _townDiv("flex flex-wrap gap-2 mt-3 shrink-0");
+        if (window.World3D?.isEnabled?.() && window.TownHub) {
+            const walkGhostBtn = _townBtn("🚶 IN 3D-RUINEN HERUMLAUFEN", "action-button flex-1 border-[#39ff14] text-[#39ff14] font-bold", () => {
                 const keepPos = window.TownHub.isActive(Game.state);
                 window.TownHub.enterHub(Game, 'ghost_city', { keepSavedPos: true, keepSectorCache: keepPos, keepPlayerPos: keepPos });
-            };
+            });
+            walkGhostBtn.id = "btn-enter-3d-ghost-walk";
             footerActions.appendChild(walkGhostBtn);
         }
-        const footerBtn = document.createElement('button');
-        footerBtn.type = "button";
-        footerBtn.className = "action-button flex-1 border-purple-500 text-purple-300";
-        footerBtn.textContent = "RUINENZENTRUM VERLASSEN";
-        footerBtn.onclick = () => { if (Game.leaveGhostCity) Game.leaveGhostCity(); else Game.leaveCity(); };
-        footerActions.appendChild(footerBtn);
+        footerActions.appendChild(_townBtn("RUINENZENTRUM VERLASSEN", "action-button flex-1 border-purple-500 text-purple-300", () => (Game.leaveGhostCity ? Game.leaveGhostCity() : Game.leaveCity())));
         wrapper.appendChild(footerActions);
 
         view.appendChild(wrapper);
@@ -1553,11 +1218,10 @@ Object.assign(UI, {
         const wrapper = document.createElement('div');
         wrapper.className = "pip-window relative";
         wrapper.innerHTML = `
-            <div class="pip-header">
-                <h2 class="pip-title">STADTPLATZ & BEWOHNER</h2>
-                <div class="text-xs text-cyan-300 font-mono uppercase tracking-widest">Gespräche • Siedlungs-Ruf • Ortskoordinaten</div>
-            </div>
-        `;
+<div class="pip-header">
+<h2 class="pip-title">STADTPLATZ & BEWOHNER</h2>
+<div class="text-xs text-cyan-300 font-mono uppercase tracking-widest">Gespräche • Siedlungs-Ruf • Ortskoordinaten</div>
+</div>`;
 
         const list = document.createElement('div');
         list.className = "flex-1 overflow-y-auto custom-scroll space-y-3 pr-1 min-h-0";
@@ -1565,26 +1229,22 @@ Object.assign(UI, {
         const repBox = document.createElement('div');
         repBox.className = "border-2 border-cyan-700 bg-[#021010] p-3 space-y-2";
         repBox.innerHTML = `
-            <div class="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                    <div class="text-[10px] font-mono text-cyan-400 tracking-widest uppercase">SIEDLUNGS-ANSEHEN</div>
-                    <div class="text-xl font-vt323 ${repRank.color} font-bold leading-none">${repRank.label} · ${repPts} / 100 RUF</div>
-                </div>
-                <div class="text-[11px] font-mono text-yellow-300">
-                    ${shopDisc > 0 ? `✓ -${shopDisc}% Shop-Rabatt` : 'Ab 25 Ruf: Shop-Rabatt'}
+<div class="flex flex-wrap items-center justify-between gap-2">
+<div>
+<div class="text-[10px] font-mono text-cyan-400 tracking-widest uppercase">SIEDLUNGS-ANSEHEN</div>
+<div class="text-xl font-vt323 ${repRank.color} font-bold leading-none">${repRank.label} · ${repPts} / 100 RUF</div>
+</div>
+<div class="text-[11px] font-mono text-yellow-300">${shopDisc > 0 ? `✓ -${shopDisc}% Shop-Rabatt` : 'Ab 25 Ruf: Shop-Rabatt'}
                     ${repRank.freeTravel ? ' · ✓ Gratis-Karawane' : ''}
-                </div>
-            </div>
-            <div class="w-full h-2 bg-black border border-cyan-900 overflow-hidden">
-                <div class="h-full bg-cyan-400 transition-all" style="width:${repPct}%"></div>
-            </div>
-            <div class="flex flex-wrap gap-2">
-                <button type="button" id="btn-town-donate" class="action-button text-xs px-3 py-1.5 border-yellow-400 text-yellow-300" ${(Game.state.caps || 0) < 20 ? 'disabled' : ''}>
-                    🤝 VORRÄTE SPENDEN (20 KK → +12 RUF)
-                </button>
-                ${repPts >= 100 ? `<button type="button" id="btn-town-honor" class="action-button text-xs px-3 py-1.5 border-[#39ff14] text-[#39ff14] font-bold" ${honorClaimed ? 'disabled' : ''}>${honorClaimed ? '✓ EHREN-TRUHE ABGEHOLT' : '🏆 EHRENBÜRGER-TRUHE ÖFFNEN'}</button>` : ''}
-            </div>
-        `;
+</div>
+</div>
+<div class="w-full h-2 bg-black border border-cyan-900 overflow-hidden">
+<div class="h-full bg-cyan-400 transition-all" style="width:${repPct}%"></div>
+</div>
+<div class="flex flex-wrap gap-2">
+<button type="button" id="btn-town-donate" class="action-button text-xs px-3 py-1.5 border-yellow-400 text-yellow-300" ${(Game.state.caps || 0) < 20 ? 'disabled' : ''}>🤝 VORRÄTE SPENDEN (20 KK → +12 RUF)
+</button>${repPts >= 100 ? `<button type="button" id="btn-town-honor" class="action-button text-xs px-3 py-1.5 border-[#39ff14] text-[#39ff14] font-bold" ${honorClaimed ? 'disabled' : ''}>${honorClaimed ? '✓ EHREN-TRUHE ABGEHOLT' : '🏆 EHRENBÜRGER-TRUHE ÖFFNEN'}</button>` : ''}
+</div>`;
         const donateBtn = repBox.querySelector('#btn-town-donate');
         if (donateBtn) {
             donateBtn.onclick = () => {
@@ -1613,19 +1273,18 @@ Object.assign(UI, {
             const card = document.createElement('div');
             card.className = "border-2 border-green-700 bg-[#020d02] p-3 space-y-2";
             card.innerHTML = `
-                <div class="flex items-start justify-between gap-2 border-b border-green-900 pb-1.5">
-                    <div class="flex items-center gap-2">
-                        <span class="text-2xl">${npc.icon}</span>
-                        <div>
-                            <div class="font-bold text-lg font-vt323 text-yellow-300 leading-none">${npc.name}</div>
-                            <div class="text-[10px] font-mono text-cyan-400 tracking-widest">${npc.role}</div>
-                        </div>
-                    </div>
-                    <button type="button" data-town-note="${npc.id}" class="action-button text-[11px] px-2 py-0.5 border-cyan-600 text-cyan-300" style="min-height: 1.5rem; margin: 0;">📓 NOTIEREN</button>
-                </div>
-                <div class="text-sm italic text-green-200/90">${npc.line}</div>
-                <div class="text-xs font-mono text-green-400 bg-black/50 border border-green-900 px-2 py-1">💡 ${npc.tip}</div>
-                ${npc.gift ? `<div class="flex justify-end"><button type="button" data-gift="${npc.id}" class="action-button text-xs px-3 py-1 font-bold ${claimed ? 'opacity-50' : 'border-yellow-400 text-yellow-300'}" ${claimed ? 'disabled' : ''}>${claimed ? '✓ BEREITS ERHALTEN' : `🎁 ANNEHMEN: ${npc.gift.label}`}</button></div>` : ''}
+<div class="flex items-start justify-between gap-2 border-b border-green-900 pb-1.5">
+<div class="flex items-center gap-2">
+<span class="text-2xl">${npc.icon}</span>
+<div>
+<div class="font-bold text-lg font-vt323 text-yellow-300 leading-none">${npc.name}</div>
+<div class="text-[10px] font-mono text-cyan-400 tracking-widest">${npc.role}</div>
+</div>
+</div>
+<button type="button" data-town-note="${npc.id}" class="action-button text-[11px] px-2 py-0.5 border-cyan-600 text-cyan-300" style="min-height: 1.5rem; margin: 0;">📓 NOTIEREN</button>
+</div>
+<div class="text-sm italic text-green-200/90">${npc.line}</div>
+<div class="text-xs font-mono text-green-400 bg-black/50 border border-green-900 px-2 py-1">💡 ${npc.tip}</div>${npc.gift ? `<div class="flex justify-end"><button type="button" data-gift="${npc.id}" class="action-button text-xs px-3 py-1 font-bold ${claimed ? 'opacity-50' : 'border-yellow-400 text-yellow-300'}" ${claimed ? 'disabled' : ''}>${claimed ? '✓ BEREITS ERHALTEN' : `🎁 ANNEHMEN: ${npc.gift.label}`}</button></div>` : ''}
             `;
             const noteBtn = card.querySelector(`[data-town-note="${npc.id}"]`);
             if (noteBtn) {
@@ -1695,20 +1354,19 @@ Object.assign(UI, {
         const wrapper = document.createElement('div');
         wrapper.className = "pip-window relative";
         wrapper.innerHTML = `
-            <div class="pip-header flex items-center justify-between gap-3">
-                <div class="flex items-center gap-3 min-w-0">
-                    <img src="assets/town-caravan.jpg" alt="" class="w-12 h-12 object-contain shrink-0 artwork-soft">
-                    <div class="min-w-0 text-left">
-                        <h2 class="pip-title leading-none">KARAWANEN-TOR</h2>
-                        <div class="text-xs text-yellow-300 font-mono uppercase tracking-widest mt-1">Schnellreise nur zu besuchten Siedlungen · Preis nach Distanz (Verbündete gratis)</div>
-                    </div>
-                </div>
-                <div class="pip-subpanel px-2.5 py-1 flex flex-col items-end shrink-0">
-                    <span class="text-[10px] text-green-500">KRONKORKEN</span>
-                    <span class="text-xl font-bold text-yellow-400 font-vt323 leading-none">${Game.state.caps || 0} KK</span>
-                </div>
-            </div>
-        `;
+<div class="pip-header flex items-center justify-between gap-3">
+<div class="flex items-center gap-3 min-w-0">
+<img src="assets/town-caravan.jpg" alt="" class="w-12 h-12 object-contain shrink-0 artwork-soft">
+<div class="min-w-0 text-left">
+<h2 class="pip-title leading-none">KARAWANEN-TOR</h2>
+<div class="text-xs text-yellow-300 font-mono uppercase tracking-widest mt-1">Schnellreise nur zu besuchten Siedlungen · Preis nach Distanz (Verbündete gratis)</div>
+</div>
+</div>
+<div class="pip-subpanel px-2.5 py-1 flex flex-col items-end shrink-0">
+<span class="text-[10px] text-green-500">KRONKORKEN</span>
+<span class="text-xl font-bold text-yellow-400 font-vt323 leading-none">${Game.state.caps || 0} KK</span>
+</div>
+</div>`;
 
         const list = document.createElement('div');
         list.className = "flex-1 overflow-y-auto custom-scroll space-y-3 pr-1 min-h-0";
@@ -1734,18 +1392,16 @@ Object.assign(UI, {
                     ? `Sektor [${c.loc ? `${c.loc.x}, ${c.loc.y}` : '—'}] · Route freigeschaltet (${free ? 'Verbündeten-Bonus: Gratis' : `Passage ${cost} KK · gratis ab Ruf Verbündeter`})`
                     : `Sektor [${c.loc ? `${c.loc.x}, ${c.loc.y}` : '—'}] · Route gesperrt — besuche die Stadt zuerst persönlich im Ödland!`);
             card.innerHTML = `
-                <div class="flex items-center gap-3 min-w-0">
-                    <img src="${c.img}" alt="${c.name}" class="w-12 h-12 object-cover rounded shrink-0 artwork-soft ${known ? '' : 'grayscale opacity-65'}">
-                    <div class="min-w-0">
-                        <div class="font-bold text-xl font-vt323 text-yellow-300 leading-none">${c.name}</div>
-                        <div class="text-xs text-green-400/85 mt-1">${c.desc}</div>
-                        <div class="text-[11px] font-mono ${known ? 'text-cyan-300' : 'text-yellow-400/90'} mt-0.5">${statusLine}</div>
-                    </div>
-                </div>
-                <button type="button" class="action-button text-xs px-3 py-2 font-bold shrink-0" ${btnDisabled ? 'disabled' : ''}>
-                    ${btnLabel}
-                </button>
-            `;
+<div class="flex items-center gap-3 min-w-0">
+<img src="${c.img}" alt="${c.name}" class="w-12 h-12 object-cover rounded shrink-0 artwork-soft ${known ? '' : 'grayscale opacity-65'}">
+<div class="min-w-0">
+<div class="font-bold text-xl font-vt323 text-yellow-300 leading-none">${c.name}</div>
+<div class="text-xs text-green-400/85 mt-1">${c.desc}</div>
+<div class="text-[11px] font-mono ${known ? 'text-cyan-300' : 'text-yellow-400/90'} mt-0.5">${statusLine}</div>
+</div>
+</div>
+<button type="button" class="action-button text-xs px-3 py-2 font-bold shrink-0" ${btnDisabled ? 'disabled' : ''}>${btnLabel}
+</button>`;
             const btn = card.querySelector('button');
             if (btn && !btnDisabled) {
                 btn.onclick = () => {
@@ -1801,30 +1457,25 @@ Object.assign(UI, {
         const wrapper = document.createElement('div');
         wrapper.className = "pip-window relative";
         wrapper.innerHTML = `
-            <div class="pip-header">
-                <h2 class="pip-title">STÄHLERNER RING</h2>
-                <div class="text-xs text-yellow-300 font-mono uppercase tracking-widest">Zitadellen-Sparring • Best of 3 (Kein TP-Risiko)</div>
-            </div>
-            <div class="flex-1 flex flex-col items-center justify-center gap-4 text-center p-2">
-                <div class="border-2 border-yellow-500/70 bg-[#020d02] p-4 w-full max-w-md space-y-2">
-                    <div class="text-xs font-mono text-cyan-300 tracking-widest">${done ? 'TURNIER ENDE' : `RUNDE ${round} / 3`}</div>
-                    <div class="text-3xl font-vt323 text-[#39ff14] font-bold">DU ${playerScore} : ${foeScore} PALADIN-INITIAND</div>
-                    <div class="text-sm text-green-200/90 italic border-t border-green-900 pt-2">${lastNote}</div>
-                </div>
-                ${done ? `
-                    <div class="text-lg font-vt323 ${won ? 'text-yellow-300' : 'text-cyan-300'} font-bold">
-                        ${won ? '🏆 SIEGER-PRÄMIE: +65 KK, +45 XP & +15 ZITADELLEN-RUF!' : '🛡 GUTE ÜBUNG: +15 XP & +5 ZITADELLEN-RUF!'}
-                    </div>
-                ` : `
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 w-full max-w-md">
-                        <button type="button" data-move="heavy" class="action-button py-3 border-red-500 text-red-300 font-bold">💥 WUCHT<br><small class="text-[10px] font-normal">schlägt Konter</small></button>
-                        <button type="button" data-move="feint" class="action-button py-3 border-cyan-500 text-cyan-300 font-bold">⚡ FINTE<br><small class="text-[10px] font-normal">schlägt Wucht</small></button>
-                        <button type="button" data-move="guard" class="action-button py-3 border-yellow-500 text-yellow-300 font-bold">🛡️ KONTER<br><small class="text-[10px] font-normal">schlägt Finte</small></button>
-                    </div>
-                `}
-            </div>
-            <button type="button" id="btn-arena-back" class="action-button w-full mt-3 shrink-0">ZURÜCK ZUR ZITADELLE</button>
-        `;
+<div class="pip-header">
+<h2 class="pip-title">STÄHLERNER RING</h2>
+<div class="text-xs text-yellow-300 font-mono uppercase tracking-widest">Zitadellen-Sparring • Best of 3 (Kein TP-Risiko)</div>
+</div>
+<div class="flex-1 flex flex-col items-center justify-center gap-4 text-center p-2">
+<div class="border-2 border-yellow-500/70 bg-[#020d02] p-4 w-full max-w-md space-y-2">
+<div class="text-xs font-mono text-cyan-300 tracking-widest">${done ? 'TURNIER ENDE' : `RUNDE ${round} / 3`}</div>
+<div class="text-3xl font-vt323 text-[#39ff14] font-bold">DU ${playerScore} : ${foeScore} PALADIN-INITIAND</div>
+<div class="text-sm text-green-200/90 italic border-t border-green-900 pt-2">${lastNote}</div>
+</div>${done ? `
+<div class="text-lg font-vt323 ${won ? 'text-yellow-300' : 'text-cyan-300'} font-bold">${won ? '🏆 SIEGER-PRÄMIE: +65 KK, +45 XP & +15 ZITADELLEN-RUF!' : '🛡 GUTE ÜBUNG: +15 XP & +5 ZITADELLEN-RUF!'}
+</div>` : `
+<div class="grid grid-cols-1 sm:grid-cols-3 gap-2 w-full max-w-md">
+<button type="button" data-move="heavy" class="action-button py-3 border-red-500 text-red-300 font-bold">💥 WUCHT<br><small class="text-[10px] font-normal">schlägt Konter</small></button>
+<button type="button" data-move="feint" class="action-button py-3 border-cyan-500 text-cyan-300 font-bold">⚡ FINTE<br><small class="text-[10px] font-normal">schlägt Wucht</small></button>
+<button type="button" data-move="guard" class="action-button py-3 border-yellow-500 text-yellow-300 font-bold">🛡️ KONTER<br><small class="text-[10px] font-normal">schlägt Finte</small></button>
+</div>`}
+</div>
+<button type="button" id="btn-arena-back" class="action-button w-full mt-3 shrink-0">ZURÜCK ZUR ZITADELLE</button>`;
 
         if (!done) {
             const beats = { heavy: 'guard', feint: 'heavy', guard: 'feint' };
@@ -1880,31 +1531,28 @@ Object.assign(UI, {
         const wrapper = document.createElement('div');
         wrapper.className = "pip-window relative";
         wrapper.innerHTML = `
-            <div class="pip-header flex items-center justify-between gap-3">
-                <div>
-                    <h2 class="pip-title leading-none">🐕 BEGLEITER-TREFF</h2>
-                    <div class="text-xs text-green-500 tracking-widest uppercase mt-1">TREUE GEFÄHRTEN FÜR KAMPF, SPÄHUNG &amp; TRAGELAST</div>
-                </div>
-            </div>
-            <div id="companion-active-banner" class="border border-green-700 bg-[#020e02] p-2.5 mb-2.5 text-xs flex flex-col gap-2 shrink-0">
-                ${activeComp
+<div class="pip-header flex items-center justify-between gap-3">
+<div>
+<h2 class="pip-title leading-none">🐕 BEGLEITER-TREFF</h2>
+<div class="text-xs text-green-500 tracking-widest uppercase mt-1">TREUE GEFÄHRTEN FÜR KAMPF, SPÄHUNG &amp; TRAGELAST</div>
+</div>
+</div>
+<div id="companion-active-banner" class="border border-green-700 bg-[#020e02] p-2.5 mb-2.5 text-xs flex flex-col gap-2 shrink-0">${activeComp
                     ? `<div class="flex flex-wrap justify-between items-center gap-2">
-                           <div><span class="text-green-500 uppercase">AKTIVER GEFÄHRTE:</span> <span class="text-cyan-300 font-bold">${activeComp.icon} ${activeComp.name}</span> <span class="text-yellow-300 font-mono">(${activeLoy.title} • Stufe ${activeLoy.level})</span></div>
-                           <div class="text-[#39ff14] font-mono">+${window.CompanionSystem.getSlotBonus(Game.state)} Slots • +${window.CompanionSystem.getHitBonus(Game.state)}% V.A.T.S.${window.CompanionSystem.getCritBonus(Game.state) ? ` • +${window.CompanionSystem.getCritBonus(Game.state)}% Krit` : ''}</div>
-                       </div>
-                       <div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-green-900/60">
-                           <span class="text-green-400 uppercase font-mono">KAMPFHALTUNG:</span>
-                           <div class="flex flex-wrap gap-1.5">
-                               ${Object.values(window.CompanionSystem.STANCES).map(st => {
+<div><span class="text-green-500 uppercase">AKTIVER GEFÄHRTE:</span> <span class="text-cyan-300 font-bold">${activeComp.icon} ${activeComp.name}</span> <span class="text-yellow-300 font-mono">(${activeLoy.title} • Stufe ${activeLoy.level})</span></div>
+<div class="text-[#39ff14] font-mono">+${window.CompanionSystem.getSlotBonus(Game.state)} Slots • +${window.CompanionSystem.getHitBonus(Game.state)}% V.A.T.S.${window.CompanionSystem.getCritBonus(Game.state) ? ` • +${window.CompanionSystem.getCritBonus(Game.state)}% Krit` : ''}</div>
+</div>
+<div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-green-900/60">
+<span class="text-green-400 uppercase font-mono">KAMPFHALTUNG:</span>
+<div class="flex flex-wrap gap-1.5">${Object.values(window.CompanionSystem.STANCES).map(st => {
                                    const on = window.CompanionSystem.getStance(Game.state) === st.id;
                                    return `<button type="button" onclick="window.CompanionSystem.setStance('${st.id}'); UI.renderCompanions();" title="${st.desc}" class="action-button text-[11px] px-2 py-0.5 ${on ? 'border-cyan-400 bg-cyan-950/50 text-cyan-300 font-bold' : 'border-green-800 text-green-400'}">${st.icon} ${st.label} (${st.desc})</button>`;
                                }).join('')}
-                           </div>
-                       </div>`
+</div>
+</div>`
                     : `<div class="text-yellow-300">Kein Begleiter aktiv — rekrutiere einen Gefährten oder aktiviere einen freigeschalteten Begleiter.</div>`
                 }
-            </div>
-        `;
+</div>`;
 
         const list = document.createElement('div');
         list.id = 'companion-list';
@@ -1963,25 +1611,54 @@ Object.assign(UI, {
             const card = document.createElement('div');
             card.className = `border-2 p-3 flex flex-col gap-2 ${isActive ? 'border-cyan-400 bg-cyan-950/20' : (isUnlocked ? 'border-green-600 bg-[#020d02]' : 'border-green-900/60 bg-[#010601] opacity-85')}`;
             card.innerHTML = `
-                <div class="flex justify-between items-start gap-2">
-                    <div>
-                        <div class="font-bold text-lg font-vt323 ${isActive ? 'text-cyan-300' : 'text-[#39ff14]'}">${comp.icon} ${comp.name}</div>
-                        <div class="text-[11px] text-yellow-300 font-mono">${comp.role}${isUnlocked && loy.level > 1 ? ` • +${loy.bonusDmg} DMG, +${loy.bonusSlots} Slots${loy.bonusHit ? `, +${loy.bonusHit}% Treffer` : ''}` : ''}</div>
-                    </div>
-                    <span class="text-[10px] font-mono px-2 py-0.5 border ${isActive ? 'border-cyan-400 text-cyan-300' : (isUnlocked ? 'border-green-600 text-green-300' : 'border-green-900 text-green-500')}">
-                        ${isActive ? 'AKTIV' : (isUnlocked ? 'BEREIT' : 'GESPERRT')}
-                    </span>
-                </div>
-                <div class="text-xs text-green-300/90">${comp.desc}</div>
-                ${comp.stage3Perk ? `<div class="text-[11px] font-mono ${loy.level >= 3 ? 'text-[#39ff14]' : 'text-green-700'}">${loy.level >= 3 ? '★ STUFE-3-PERK AKTIV:' : '○ AB STUFE 3:'} ${comp.stage3Perk}</div>` : ''}
+<div class="flex justify-between items-start gap-2">
+<div>
+<div class="font-bold text-lg font-vt323 ${isActive ? 'text-cyan-300' : 'text-[#39ff14]'}">${comp.icon} ${comp.name}</div>
+<div class="text-[11px] text-yellow-300 font-mono">${comp.role}${isUnlocked && loy.level > 1 ? ` • +${loy.bonusDmg} DMG, +${loy.bonusSlots} Slots${loy.bonusHit ? `, +${loy.bonusHit}% Treffer` : ''}` : ''}</div>
+</div>
+<span class="text-[10px] font-mono px-2 py-0.5 border ${isActive ? 'border-cyan-400 text-cyan-300' : (isUnlocked ? 'border-green-600 text-green-300' : 'border-green-900 text-green-500')}">${isActive ? 'AKTIV' : (isUnlocked ? 'BEREIT' : 'GESPERRT')}
+</span>
+</div>
+<div class="text-xs text-green-300/90">${comp.desc}</div>${comp.stage3Perk ? `<div class="text-[11px] font-mono ${loy.level >= 3 ? 'text-[#39ff14]' : 'text-green-700'}">${loy.level >= 3 ? '★ STUFE-3-PERK AKTIV:' : '○ AB STUFE 3:'} ${comp.stage3Perk}</div>` : ''}
                 ${masteryHtml}
-                <div class="flex flex-wrap justify-between items-center pt-1.5 border-t border-green-900/50 gap-2">
-                    <div class="text-[11px] ${isUnlocked ? 'text-cyan-300' : 'text-yellow-300/90'} font-mono">${questInfoHtml}</div>
-                    <div class="flex flex-wrap gap-1.5" data-comp-btn="${comp.id}"></div>
-                </div>
-            `;
+<div data-comp-equip-box="${comp.id}"></div>
+<div class="flex flex-wrap justify-between items-center pt-1.5 border-t border-green-900/50 gap-2">
+<div class="text-[11px] ${isUnlocked ? 'text-cyan-300' : 'text-yellow-300/90'} font-mono">${questInfoHtml}</div>
+<div class="flex flex-wrap gap-1.5" data-comp-btn="${comp.id}"></div>
+</div>`;
+            const eqBox = card.querySelector(`[data-comp-equip-box="${comp.id}"]`);
+            if (isUnlocked && eqBox) {
+                const eq = window.CompanionSystem.getEquip(comp.id, Game.state);
+                const eqBonus = window.CompanionSystem.getEquipBonus(comp.id, Game.state);
+                const wpnOpts = inv.map((it, idx) => ({ it, idx, def: it && Game.items?.[it.id] })).filter(x => window.CompanionSystem.canEquipToCompanion(x.def) === 'weapon');
+                const armOpts = inv.map((it, idx) => ({ it, idx, def: it && Game.items?.[it.id] })).filter(x => window.CompanionSystem.canEquipToCompanion(x.def) === 'armor');
+                const mkSlot = (slot, label, eqItem, opts) => {
+                    const iName = eqItem ? ((eqItem.props?.name) || Game.items?.[eqItem.id]?.name || eqItem.id) : 'Keine';
+                    const selOpts = opts.map(o => `<option value="${o.idx}">${(o.it.props?.name) || o.def.name}</option>`).join('');
+                    return `<div class="flex flex-wrap items-center gap-1.5 text-[11px] font-mono bg-black/50 border border-green-900/70 px-2 py-1">
+<span class="text-green-400">${label}:</span> <span class="text-cyan-300 font-bold">${iName}</span>${eqItem ? `<button type="button" data-comp-unequip="${comp.id}:${slot}" class="action-button text-[10px] px-1.5 py-0 border-yellow-600 text-yellow-300">ABLEGEN</button>` : ''}
+                        ${opts.length ? `<select data-comp-pick="${comp.id}:${slot}" class="bg-[#020e02] border border-green-700 text-green-300 text-[10px] px-1 py-0.5"><option value="">+ Ausrüsten…</option>${selOpts}</select>` : ''}
+</div>`;
+                };
+                eqBox.className = 'flex flex-col gap-1 pt-1 border-t border-green-900/40';
+                eqBox.innerHTML = `${mkSlot('weapon', '⚔️ WAFFE', eq.weapon, wpnOpts)}${mkSlot('armor', '🛡️ RÜSTUNG', eq.armor, armOpts)}`
+                    + ((eqBonus.dmgBonus || eqBonus.defReduction) ? `<div class="text-[10px] font-mono text-[#39ff14]">AUSRÜSTUNGS-BONUS: +${eqBonus.dmgBonus} DMG · +${Math.round(eqBonus.defReduction * 100)}% Schutz · +${eqBonus.slotBonus} Slot</div>` : '');
+                eqBox.querySelectorAll('[data-comp-unequip]').forEach(b => {
+                    b.onclick = () => { const [cid, sl] = b.dataset.compUnequip.split(':'); window.CompanionSystem.unequipItem(cid, sl); UI.renderCompanions(); };
+                });
+                eqBox.querySelectorAll('[data-comp-pick]').forEach(sel => {
+                    sel.onchange = () => { if (sel.value !== '') { window.CompanionSystem.equipItem(comp.id, Number(sel.value)); UI.renderCompanions(); } };
+                });
+            }
             const btnBox = card.querySelector(`[data-comp-btn="${comp.id}"]`);
             if (isUnlocked) {
+                const talkBtn = document.createElement('button');
+                talkBtn.type = 'button';
+                talkBtn.dataset.compTalk = comp.id;
+                talkBtn.className = 'action-button text-xs px-2.5 py-1 border-amber-500 text-amber-300';
+                talkBtn.textContent = '💬 GESPRÄCH';
+                talkBtn.onclick = () => { window.CompanionSystem.talkAtCampfire(comp.id, Game.state); UI.renderCompanions(); };
+                btnBox.appendChild(talkBtn);
                 const btn = document.createElement('button');
                 btn.type = 'button';
                 btn.className = `action-button text-xs px-3 py-1 font-bold ${isActive ? 'border-yellow-500 text-yellow-300' : ''}`;
@@ -2053,17 +1730,16 @@ Object.assign(UI, {
         const cityBoardLabel = cid === 'new_arroyo' ? 'OASE NEU-ARROYO' : (cid === 'steel_citadel' ? 'STAHL-ZITADELLE' : 'RUSTY SPRINGS');
 
         wrapper.innerHTML = `
-            <div class="pip-header flex items-center justify-between gap-3">
-                <div>
-                    <h2 class="pip-title leading-none">📌 SCHWARZES BRETT</h2>
-                    <div class="text-xs text-green-500 tracking-widest uppercase mt-1">${cityBoardLabel} KOPFGELDER · ERLEDIGT: ${completedTotal}</div>
-                </div>
-                <div class="pip-subpanel px-3 py-1.5 flex flex-col items-end shrink-0">
-                    <span class="text-[10px] text-green-500 font-bold tracking-widest">VERMÖGEN</span>
-                    <span class="text-xl text-yellow-400 font-bold font-vt323 leading-none">${Game.state.caps} KK</span>
-                </div>
-            </div>
-        `;
+<div class="pip-header flex items-center justify-between gap-3">
+<div>
+<h2 class="pip-title leading-none">📌 SCHWARZES BRETT</h2>
+<div class="text-xs text-green-500 tracking-widest uppercase mt-1">${cityBoardLabel} KOPFGELDER · ERLEDIGT: ${completedTotal}</div>
+</div>
+<div class="pip-subpanel px-3 py-1.5 flex flex-col items-end shrink-0">
+<span class="text-[10px] text-green-500 font-bold tracking-widest">VERMÖGEN</span>
+<span class="text-xl text-yellow-400 font-bold font-vt323 leading-none">${Game.state.caps} KK</span>
+</div>
+</div>`;
 
         const list = document.createElement('div');
         list.id = 'bounty-board-list';
@@ -2079,21 +1755,19 @@ Object.assign(UI, {
                 dcCard.id = 'daily-challenge-card';
                 dcCard.className = `border-2 p-3 flex flex-col gap-1.5 ${dc.claimed ? 'border-green-900/50 bg-[#010601] opacity-60' : (dcReady ? 'border-yellow-400 bg-yellow-950/25' : 'border-cyan-500 bg-cyan-950/15')}`;
                 dcCard.innerHTML = `
-                    <div class="flex justify-between items-start gap-2">
-                        <div>
-                            <div class="font-bold text-lg font-vt323 ${dc.claimed ? 'text-green-600 line-through' : 'text-yellow-300'}">⭐ ${dc.title}</div>
-                            <div class="text-xs text-green-300/90">${dc.desc}</div>
-                        </div>
-                        <span class="text-[10px] font-mono px-2 py-0.5 border ${dc.claimed ? 'border-green-800 text-green-500' : (dcReady ? 'border-yellow-400 text-yellow-300' : 'border-cyan-500 text-cyan-300')}">${dc.claimed ? 'EINGELÖST' : `${dcProg}/${dc.max}`}</span>
-                    </div>
-                    <div class="w-full bg-black border border-green-900 h-2 overflow-hidden">
-                        <div class="${dcReady ? 'bg-yellow-400' : 'bg-cyan-400'} h-full transition-all" style="width:${dcPct}%"></div>
-                    </div>
-                    <div class="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs font-mono">
-                        <span class="text-yellow-300">BONUS (${dc.date}): ${dc.reward.caps} KK · ${dc.reward.xp} XP · 1× Legendäres Modul · +20 Ruf</span>
-                        ${dcReady ? `<button type="button" onclick="window.BountyBoard.claimDailyChallenge(); UI.renderBountyBoard();" class="action-button text-xs px-3 py-1 font-bold border-yellow-400 text-yellow-300">EINLÖSEN ★</button>` : ''}
-                    </div>
-                `;
+<div class="flex justify-between items-start gap-2">
+<div>
+<div class="font-bold text-lg font-vt323 ${dc.claimed ? 'text-green-600 line-through' : 'text-yellow-300'}">⭐ ${dc.title}</div>
+<div class="text-xs text-green-300/90">${dc.desc}</div>
+</div>
+<span class="text-[10px] font-mono px-2 py-0.5 border ${dc.claimed ? 'border-green-800 text-green-500' : (dcReady ? 'border-yellow-400 text-yellow-300' : 'border-cyan-500 text-cyan-300')}">${dc.claimed ? 'EINGELÖST' : `${dcProg}/${dc.max}`}</span>
+</div>
+<div class="w-full bg-black border border-green-900 h-2 overflow-hidden">
+<div class="${dcReady ? 'bg-yellow-400' : 'bg-cyan-400'} h-full transition-all" style="width:${dcPct}%"></div>
+</div>
+<div class="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs font-mono">
+<span class="text-yellow-300">BONUS (${dc.date}): ${dc.reward.caps} KK · ${dc.reward.xp} XP · 1× Legendäres Modul · +20 Ruf</span>${dcReady ? `<button type="button" onclick="window.BountyBoard.claimDailyChallenge(); UI.renderBountyBoard();" class="action-button text-xs px-3 py-1 font-bold border-yellow-400 text-yellow-300">EINLÖSEN ★</button>` : ''}
+</div>`;
                 list.appendChild(dcCard);
             }
         }
@@ -2126,29 +1800,25 @@ Object.assign(UI, {
             const card = document.createElement('div');
             card.className = `border-2 ${borderCls} p-3 flex flex-col gap-2`;
             card.innerHTML = `
-                <div class="flex justify-between items-start gap-2">
-                    <div class="min-w-0">
-                        <div class="font-bold text-lg font-vt323 tracking-wider ${claimed ? 'text-green-600 line-through' : (ready ? 'text-yellow-300' : 'text-[#39ff14]')}">${c.title}</div>
-                        <div class="text-xs text-green-300/85 mt-0.5">${c.desc}</div>
-                    </div>
-                    <span class="text-[10px] font-mono px-2 py-0.5 border shrink-0 ${claimed ? 'border-green-800 text-green-500' : (ready ? 'border-yellow-400 text-yellow-300' : (active ? 'border-cyan-500 text-cyan-300' : 'border-green-700 text-green-400'))}">
-                        ${claimed ? 'ERLEDIGT' : (ready ? 'ABHOLBEREIT' : (active ? 'AKTIV' : 'OFFEN'))}
-                    </span>
-                </div>
-                ${active ? `
-                    <div class="w-full bg-black border border-green-900 h-2.5 overflow-hidden">
-                        <div class="${ready ? 'bg-yellow-400' : 'bg-[#39ff14]'} h-full transition-all" style="width:${pct}%"></div>
-                    </div>
-                    <div class="flex justify-between text-[11px] font-mono text-yellow-200">
-                        <span>FORTSCHRITT: ${prog} / ${c.max}</span>
-                        <span>${pct}%</span>
-                    </div>
-                ` : ''}
-                <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-green-900/60">
-                    <div class="text-xs font-mono text-yellow-300">BELOHNUNG: ${rewardParts.join(' · ')}</div>
-                    <div class="flex gap-2" data-bounty-actions="${c.id}"></div>
-                </div>
-            `;
+<div class="flex justify-between items-start gap-2">
+<div class="min-w-0">
+<div class="font-bold text-lg font-vt323 tracking-wider ${claimed ? 'text-green-600 line-through' : (ready ? 'text-yellow-300' : 'text-[#39ff14]')}">${c.title}</div>
+<div class="text-xs text-green-300/85 mt-0.5">${c.desc}</div>
+</div>
+<span class="text-[10px] font-mono px-2 py-0.5 border shrink-0 ${claimed ? 'border-green-800 text-green-500' : (ready ? 'border-yellow-400 text-yellow-300' : (active ? 'border-cyan-500 text-cyan-300' : 'border-green-700 text-green-400'))}">${claimed ? 'ERLEDIGT' : (ready ? 'ABHOLBEREIT' : (active ? 'AKTIV' : 'OFFEN'))}
+</span>
+</div>${active ? `
+<div class="w-full bg-black border border-green-900 h-2.5 overflow-hidden">
+<div class="${ready ? 'bg-yellow-400' : 'bg-[#39ff14]'} h-full transition-all" style="width:${pct}%"></div>
+</div>
+<div class="flex justify-between text-[11px] font-mono text-yellow-200">
+<span>FORTSCHRITT: ${prog} / ${c.max}</span>
+<span>${pct}%</span>
+</div>` : ''}
+<div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-green-900/60">
+<div class="text-xs font-mono text-yellow-300">BELOHNUNG: ${rewardParts.join(' · ')}</div>
+<div class="flex gap-2" data-bounty-actions="${c.id}"></div>
+</div>`;
 
             const actBox = card.querySelector(`[data-bounty-actions="${c.id}"]`);
             if (!claimed) {
@@ -2179,6 +1849,53 @@ Object.assign(UI, {
             list.appendChild(card);
         });
 
+        if (window.CityReputation && typeof window.CityReputation.getFactionOps === 'function') {
+            const fProf = window.CityReputation.getFactionProfile(cid);
+            const fCtrl = window.CityReputation.getFactionControl(Game.state, cid);
+            const fTier = window.CityReputation.getControlTier(fCtrl);
+            const fOps = window.CityReputation.getFactionOps(Game.state, cid);
+            const fSec = document.createElement('div');
+            fSec.id = 'faction-ops-section';
+            fSec.className = 'space-y-2 pt-2';
+            fSec.innerHTML = `<div class="text-xs text-cyan-300 font-bold tracking-widest uppercase border-b border-cyan-900 pb-1 flex justify-between">
+<span>⚑ FRAKTIONS-OPERATIONEN: ${fProf.name}</span>
+<span class="${fTier.color}">KONTROLLE: ${fCtrl}% (${fTier.label})</span>
+</div>`;
+            fOps.forEach(op => {
+                const prog = window.CityReputation.getFactionOpProgress(op, Game.state);
+                const ready = op.status === 'active' && prog >= op.max;
+                const oc = document.createElement('div');
+                oc.className = `border p-2.5 flex flex-col gap-1.5 ${ready ? 'border-yellow-400 bg-yellow-950/20' : (op.status === 'active' ? 'border-cyan-500 bg-[#020d02]' : 'border-green-800 bg-[#020d02]')}`;
+                oc.innerHTML = `
+<div class="flex justify-between items-center gap-2">
+<div>
+<div class="font-bold font-vt323 text-base text-[#39ff14]">${op.title}</div>
+<div class="text-[11px] text-green-300/85">${op.desc}</div>
+</div>
+<span class="text-[10px] font-mono px-2 py-0.5 border border-cyan-700 text-cyan-300">${op.status === 'active' ? `${prog}/${op.max}` : 'OFFEN'}</span>
+</div>
+<div class="flex justify-between items-center text-[11px] font-mono text-yellow-300">
+<span>+${op.reward.caps} KK · +${op.reward.xp} XP · +${op.reward.rep} Ruf · +${op.reward.control}% Kontrolle</span>
+<span data-fop-btn="${op.id}"></span>
+</div>`;
+                const fb = oc.querySelector(`[data-fop-btn="${op.id}"]`);
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = `action-button text-xs px-2.5 py-0.5 font-bold ${ready ? 'border-yellow-400 text-yellow-300' : ''}`;
+                if (op.status !== 'active') {
+                    b.textContent = 'ANNEHMEN';
+                    b.onclick = () => { window.CityReputation.acceptFactionOp(cid, op.id); UI.renderBountyBoard(); };
+                    fb.appendChild(b);
+                } else if (ready) {
+                    b.textContent = 'ABGEBEN ★';
+                    b.onclick = () => { window.CityReputation.claimFactionOp(cid, op.id); UI.renderBountyBoard(); };
+                    fb.appendChild(b);
+                }
+                fSec.appendChild(oc);
+            });
+            list.appendChild(fSec);
+        }
+
         if (window.WastelandApex && Array.isArray(window.WastelandApex.BOSSES)) {
             const apexHead = document.createElement('div');
             apexHead.className = 'text-xs text-red-400 font-bold tracking-widest uppercase border-b border-red-900 pt-3 pb-1';
@@ -2190,16 +1907,15 @@ Object.assign(UI, {
                 const card = document.createElement('div');
                 card.className = `border-2 p-3 flex flex-col gap-1.5 ${st && st.canFight ? 'border-red-600 bg-[#140303]' : 'border-red-900/50 bg-[#090202] opacity-85'}`;
                 card.innerHTML = `
-                    <div class="flex justify-between items-start gap-2">
-                        <div>
-                            <div class="font-bold text-lg font-vt323 text-red-300">${b.name}</div>
-                            <div class="text-[11px] font-mono text-yellow-300">${b.badge} · Erlegt: ${st ? st.kills : 0}×</div>
-                        </div>
-                        <div class="text-xs font-mono text-yellow-400 font-bold">+${b.loot} KK · Legendäres Modul</div>
-                    </div>
-                    <div class="text-xs text-green-300/85">${b.desc}</div>
-                    <div class="flex justify-end pt-1" data-apex-btn="${b.id}"></div>
-                `;
+<div class="flex justify-between items-start gap-2">
+<div>
+<div class="font-bold text-lg font-vt323 text-red-300">${b.name}</div>
+<div class="text-[11px] font-mono text-yellow-300">${b.badge} · Erlegt: ${st ? st.kills : 0}×</div>
+</div>
+<div class="text-xs font-mono text-yellow-400 font-bold">+${b.loot} KK · Legendäres Modul</div>
+</div>
+<div class="text-xs text-green-300/85">${b.desc}</div>
+<div class="flex justify-end pt-1" data-apex-btn="${b.id}"></div>`;
                 const btnBox = card.querySelector(`[data-apex-btn="${b.id}"]`);
                 const btn = document.createElement('button');
                 btn.type = 'button';
@@ -2280,27 +1996,26 @@ Object.assign(UI, {
         const header = document.createElement('div');
         header.className = "pip-header text-left";
         header.innerHTML = `
-            <div class="flex justify-between items-start gap-2">
-                <div class="flex items-center gap-2.5 min-w-0">
-                    <img src="assets/town-trader.jpg" alt="" class="w-10 h-10 object-contain shrink-0 hidden sm:block artwork-soft">
-                    <div class="min-w-0">
-                        <h2 class="pip-title leading-none">${shopTitle}</h2>
-                        <div class="text-xs text-green-500 font-mono mt-0.5">HÄNDLER: <span class="font-bold text-yellow-400">${Game.state.shop.merchantCaps} KK</span>${repDiscPct > 0 ? ` · <span class="text-cyan-300">RUF-RABATT -${repDiscPct}%</span>` : ''}${caravanPerkPct > 0 ? ` · <span class="text-amber-300">KARAWANEN-PERK -${caravanPerkPct}%/+${caravanPerkLvl * 10}%</span>` : ''}${Game.state.hardcoreMode ? ' · <span class="text-amber-400">💀 HARTER MODUS +10%</span>' : ''}</div>
-                    </div>
-                </div>
-                <div class="flex items-start gap-1.5 shrink-0">
-                    <div class="pip-subpanel px-2 py-0.5 flex flex-col items-end">
-                         <span class="text-[10px] text-green-500 uppercase tracking-widest">GEWICHT</span>
-                         <span class="text-lg ${invColor} font-bold font-vt323 leading-none">${usedSlots} / ${maxSlots}</span>
-                    </div>
-                    <div class="pip-subpanel px-2 py-0.5 flex flex-col items-end">
-                        <span class="text-[10px] text-green-500 uppercase tracking-widest">VERMÖGEN</span>
-                        <span class="text-lg text-yellow-400 font-bold font-vt323 leading-none">${Game.state.caps} KK</span>
-                    </div>
-                    <button type="button" class="action-button pip-back-btn" onclick="UI.backFromCityService()">ZURÜCK</button>
-                </div>
-            </div>
-        `;
+<div class="flex justify-between items-start gap-2">
+<div class="flex items-center gap-2.5 min-w-0">
+<img src="assets/town-trader.jpg" alt="" class="w-10 h-10 object-contain shrink-0 hidden sm:block artwork-soft">
+<div class="min-w-0">
+<h2 class="pip-title leading-none">${shopTitle}</h2>
+<div class="text-xs text-green-500 font-mono mt-0.5">HÄNDLER: <span class="font-bold text-yellow-400">${Game.state.shop.merchantCaps} KK</span>${repDiscPct > 0 ? ` · <span class="text-cyan-300">RUF-RABATT -${repDiscPct}%</span>` : ''}${caravanPerkPct > 0 ? ` · <span class="text-amber-300">KARAWANEN-PERK -${caravanPerkPct}%/+${caravanPerkLvl * 10}%</span>` : ''}${Game.state.hardcoreMode ? ' · <span class="text-amber-400">💀 HARTER MODUS +10%</span>' : ''}</div>
+</div>
+</div>
+<div class="flex items-start gap-1.5 shrink-0">
+<div class="pip-subpanel px-2 py-0.5 flex flex-col items-end">
+<span class="text-[10px] text-green-500 uppercase tracking-widest">GEWICHT</span>
+<span class="text-lg ${invColor} font-bold font-vt323 leading-none">${usedSlots} / ${maxSlots}</span>
+</div>
+<div class="pip-subpanel px-2 py-0.5 flex flex-col items-end">
+<span class="text-[10px] text-green-500 uppercase tracking-widest">VERMÖGEN</span>
+<span class="text-lg text-yellow-400 font-bold font-vt323 leading-none">${Game.state.caps} KK</span>
+</div>
+<button type="button" class="action-button pip-back-btn" onclick="UI.backFromCityService()">ZURÜCK</button>
+</div>
+</div>`;
         wrapper.appendChild(header);
 
         // CONTROLS
@@ -2319,26 +2034,23 @@ Object.assign(UI, {
             : "bg-[#001100] text-green-600 border-b border-green-900 hover:text-green-300";
 
         controlsDiv.innerHTML = `
-            <div class="flex flex-col gap-2">
-                <div class="flex justify-between items-center text-xs text-green-400">
-                    <span class="uppercase tracking-widest font-bold">MENGENAUSWAHL</span>
-                </div>
-                <div class="flex gap-2 h-10">
-                    <input type="number" id="shop-qty-input" value="${inputValue}" placeholder="Menge"
+<div class="flex flex-col gap-2">
+<div class="flex justify-between items-center text-xs text-green-400">
+<span class="uppercase tracking-widest font-bold">MENGENAUSWAHL</span>
+</div>
+<div class="flex gap-2 h-10">
+<input type="number" id="shop-qty-input" value="${inputValue}" placeholder="Menge"
                         class="w-20 bg-black border border-green-600 text-green-400 text-center font-bold text-xl focus:border-[#39ff14] focus:text-yellow-400 outline-none"
                         oninput="UI.setShopQty(this.value, 'input')">
-                    
-                    <button type="button" onclick="UI.setShopQty(1)" class="flex-1 border ${getBtnClass(1)} transition-all uppercase tracking-wider">1x</button>
-                    <button type="button" onclick="UI.setShopQty(10)" class="flex-1 border ${getBtnClass(10)} transition-all uppercase tracking-wider">10x</button>
-                    <button type="button" onclick="UI.setShopQty('max')" class="flex-1 border ${getBtnClass('max')} transition-all uppercase tracking-wider">MAX</button>
-                </div>
-            </div>
-            
-            <div class="flex mt-3 border-b-2 border-green-800">
-                <button type="button" onclick="UI.renderShop('buy')" class="flex-1 py-2 text-center uppercase font-vt323 text-2xl tracking-widest ${getShopTabClass('buy')}">KAUFEN</button>
-                <button type="button" onclick="UI.renderShop('sell')" class="flex-1 py-2 text-center uppercase font-vt323 text-2xl tracking-widest ${getShopTabClass('sell')}">VERKAUFEN</button>
-            </div>
-        `;
+<button type="button" onclick="UI.setShopQty(1)" class="flex-1 border ${getBtnClass(1)} transition-all uppercase tracking-wider">1x</button>
+<button type="button" onclick="UI.setShopQty(10)" class="flex-1 border ${getBtnClass(10)} transition-all uppercase tracking-wider">10x</button>
+<button type="button" onclick="UI.setShopQty('max')" class="flex-1 border ${getBtnClass('max')} transition-all uppercase tracking-wider">MAX</button>
+</div>
+</div>
+<div class="flex mt-3 border-b-2 border-green-800">
+<button type="button" onclick="UI.renderShop('buy')" class="flex-1 py-2 text-center uppercase font-vt323 text-2xl tracking-widest ${getShopTabClass('buy')}">KAUFEN</button>
+<button type="button" onclick="UI.renderShop('sell')" class="flex-1 py-2 text-center uppercase font-vt323 text-2xl tracking-widest ${getShopTabClass('sell')}">VERKAUFEN</button>
+</div>`;
         wrapper.appendChild(controlsDiv);
 
         // ITEM LIST CONTAINER
@@ -2355,13 +2067,12 @@ Object.assign(UI, {
             pBar.id = 'shop-3d-item-bar';
             pBar.className = 'w-full mb-3 p-2 border border-green-700/80 bg-[#020c03] rounded flex items-center gap-3';
             pBar.innerHTML = `
-                <div id="shop-3d-item-stage" class="w-28 h-24 shrink-0 border border-green-800/80 bg-black rounded overflow-hidden"></div>
-                <div class="flex-1 min-w-0">
-                    <div class="text-[10px] font-mono text-cyan-400 tracking-widest uppercase">🔮 3D-WARENSCHAU</div>
-                    <div id="shop-3d-item-title" class="text-lg font-vt323 font-bold text-[#39ff14] truncate">WÄHLE EINE WARE</div>
-                    <div id="shop-3d-item-meta" class="text-xs font-mono text-green-400/85 truncate">Überfahre ein Angebot für Live-3D</div>
-                </div>
-            `;
+<div id="shop-3d-item-stage" class="w-28 h-24 shrink-0 border border-green-800/80 bg-black rounded overflow-hidden"></div>
+<div class="flex-1 min-w-0">
+<div class="text-[10px] font-mono text-cyan-400 tracking-widest uppercase">🔮 3D-WARENSCHAU</div>
+<div id="shop-3d-item-title" class="text-lg font-vt323 font-bold text-[#39ff14] truncate">WÄHLE EINE WARE</div>
+<div id="shop-3d-item-meta" class="text-xs font-mono text-green-400/85 truncate">Überfahre ein Angebot für Live-3D</div>
+</div>`;
             wrapper.insertBefore(pBar, listContent);
         }
 
@@ -2387,6 +2098,19 @@ Object.assign(UI, {
         if(!container) return;
         container.innerHTML = '';
 
+        const cid = Game.state.currentCityId || 'rusty_springs';
+        if (window.CityReputation && typeof window.CityReputation.ensureEliteStock === 'function') {
+            window.CityReputation.ensureEliteStock(Game.state, cid);
+            const ctrl = window.CityReputation.getFactionControl(Game.state, cid);
+            if (ctrl >= 50) {
+                const fName = window.CityReputation.getFactionProfile(cid).name;
+                const badge = document.createElement('div');
+                badge.id = 'shop-faction-control-banner';
+                badge.className = 'mb-2 px-2.5 py-1.5 border border-yellow-600/80 bg-yellow-950/20 text-xs font-mono text-yellow-300';
+                badge.textContent = `⚑ ${fName} (${ctrl}% Kontrolle): -10% Fraktions-Rabatt aktiv${ctrl >= 75 ? ' · Elite-Ausrüstung freigeschaltet!' : ''}`;
+                container.appendChild(badge);
+            }
+        }
         const stock = Game.state.shop.stock || {};
         const myCaps = Game.state.caps;
 
@@ -2429,19 +2153,17 @@ Object.assign(UI, {
             }
 
             row.innerHTML = `
-                <div class="flex items-center gap-3 p-2 flex-grow overflow-hidden pointer-events-none">
-                    <div class="w-12 h-12 flex items-center justify-center bg-black/60 border border-green-900">${symbol}</div>
-                    <div class="flex flex-col truncate">
-                        <span class="font-bold text-lg font-vt323 truncate leading-none pt-1 ${colorText}">${name}</span>
-                        <span class="text-xs ${colorSub} font-mono uppercase">Vorrat: ${qty} | Preis: ${price} KK</span>
-                    </div>
-                </div>
-                <div class="h-full flex flex-col justify-center items-end border-l-2 ${colorBorder} bg-black/40 min-w-[100px]">
-                    <button type="button" class="w-full h-full text-sm font-bold uppercase tracking-wider bg-transparent border-none ${colorBtn}" style="pointer-events: none;">
-                        KAUFEN
-                    </button>
-                </div>
-            `;
+<div class="flex items-center gap-3 p-2 flex-grow overflow-hidden pointer-events-none">
+<div class="w-12 h-12 flex items-center justify-center bg-black/60 border border-green-900">${symbol}</div>
+<div class="flex flex-col truncate">
+<span class="font-bold text-lg font-vt323 truncate leading-none pt-1 ${colorText}">${name}</span>
+<span class="text-xs ${colorSub} font-mono uppercase">Vorrat: ${qty} | Preis: ${price} KK</span>
+</div>
+</div>
+<div class="h-full flex flex-col justify-center items-end border-l-2 ${colorBorder} bg-black/40 min-w-[100px]">
+<button type="button" class="w-full h-full text-sm font-bold uppercase tracking-wider bg-transparent border-none ${colorBtn}" style="pointer-events: none;">KAUFEN
+</button>
+</div>`;
             return row;
         };
 
@@ -2551,17 +2273,15 @@ Object.assign(UI, {
             }
 
             div.innerHTML = `
-                <div class="flex items-center gap-3 p-2 flex-grow overflow-hidden pointer-events-none">
-                    <div class="flex items-center gap-2 overflow-hidden">
-                        ${UI.itemSymbol(item.id, def.type, 'mittel')}
-                        <div class="text-green-300 font-bold text-lg font-vt323 truncate">${name} <span class="text-green-600 text-sm">x${item.count}</span></div>
-                    </div>
-                </div>
-                <div class="h-full flex flex-col justify-center items-end border-l-2 border-green-800 bg-black/40 min-w-[100px] pointer-events-none">
-                    <div class="font-bold text-yellow-400 text-lg w-full text-center border-b border-green-900 font-vt323">${sellPrice}</div>
-                    <button type="button" class="flex-grow w-full h-full text-xs font-bold uppercase tracking-wider bg-transparent text-[#39ff14]">VERKAUFEN</button>
-                </div>
-            `;
+<div class="flex items-center gap-3 p-2 flex-grow overflow-hidden pointer-events-none">
+<div class="flex items-center gap-2 overflow-hidden">${UI.itemSymbol(item.id, def.type, 'mittel')}
+<div class="text-green-300 font-bold text-lg font-vt323 truncate">${name} <span class="text-green-600 text-sm">x${item.count}</span></div>
+</div>
+</div>
+<div class="h-full flex flex-col justify-center items-end border-l-2 border-green-800 bg-black/40 min-w-[100px] pointer-events-none">
+<div class="font-bold text-yellow-400 text-lg w-full text-center border-b border-green-900 font-vt323">${sellPrice}</div>
+<button type="button" class="flex-grow w-full h-full text-xs font-bold uppercase tracking-wider bg-transparent text-[#39ff14]">VERKAUFEN</button>
+</div>`;
             container.appendChild(div);
         });
         if (firstSellPreview && typeof UI.previewShopItem3d === 'function') {

@@ -27,7 +27,7 @@
          externes CDN-Skript, kein CORS-"Script error.", und offline laeuft das
          Spiel trotzdem ueber window.pruefeNetzwerk / startOffline weiter.
          VT323 wird lokal über shell/fonts/ + style.css ausgeliefert. -->
-    <meta name="pipboy-build" content="15.61">
+    <meta name="pipboy-build" content="15.74">
     
     <link rel="preload" href="fonts/vt323-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="style.css">
@@ -420,13 +420,26 @@ ${window.logBuffer.slice(-10).join('\n') || '(leer - Fehler trat vor dem ersten 
                 </div>
                 <div id="new-char-special-rows" class="grid grid-cols-1 sm:grid-cols-2 gap-1 text-xs font-mono"></div>
             </div>
-            <label id="hardcore-mode-toggle" class="w-full mb-3 p-2.5 border border-amber-700/80 bg-[#140900]/70 hover:border-amber-400 cursor-pointer flex items-start gap-3 text-left select-none">
+            <label id="hardcore-mode-toggle" class="w-full mb-2.5 p-2.5 border border-amber-700/80 bg-[#140900]/70 hover:border-amber-400 cursor-pointer flex items-start gap-3 text-left select-none">
                 <input type="checkbox" id="new-char-hardcore" class="mt-1 accent-amber-400 w-4 h-4 shrink-0">
                 <div>
                     <div class="text-amber-300 font-bold text-sm tracking-wider">💀 HARTER ÖDLAND-MODUS (OPTIONAL)</div>
                     <div class="text-[11px] text-amber-200/80 font-mono leading-snug">+25 % XP · +35 % Strahlung · -25 % Heilung · knappere Beute &amp; eigenes Abzeichen</div>
                 </div>
             </label>
+            <div id="season-modifier-box" class="w-full mb-3 p-2.5 border border-cyan-700/80 bg-[#001116]/70 text-left space-y-1.5">
+                <div class="flex items-center justify-between gap-2 text-xs font-mono">
+                    <label for="new-char-season-mod" class="text-cyan-300 font-bold tracking-wider">🏅 SAISON-MODIFIKATOR (FREIWILLIG)</label>
+                    <span id="new-char-season-tag" class="text-[10px] text-cyan-400/90">SAISON</span>
+                </div>
+                <select id="new-char-season-mod" class="w-full bg-black border border-cyan-600/80 text-cyan-200 text-xs font-mono p-1.5 outline-none focus:border-cyan-300">
+                    <option value="">Kein Saison-Modifikator (Standard)</option>
+                    <option value="rad_winter">❄️ Radioaktiver Winter (+30% XP · Trophäe)</option>
+                    <option value="pipe_only">🔧 Nur Rohrwaffen (+25% XP · Trophäe)</option>
+                    <option value="iron_scavenger">🦴 Eiserner Plünderer (+20% XP · Trophäe)</option>
+                </select>
+                <div id="new-char-season-hint" class="text-[11px] text-cyan-200/80 font-mono leading-snug">Freiwillige Zusatzregeln schalten eine Saison-Trophäe in der Ruhmeshalle frei (ab Lvl 5 oder 1 Boss).</div>
+            </div>
             <div class="flex gap-2 w-full">
                 <button id="btn-create-char" class="action-button flex-1 border-[#39ff14] text-[#39ff14] font-bold">ERSTELLEN</button>
                 <button onclick="document.getElementById('new-char-overlay').classList.add('hidden'); if(window.World3D&&window.World3D.unmountScene)window.World3D.unmountScene();" class="action-button flex-1 border-green-800 text-green-500">ABBRUCH</button>

@@ -476,12 +476,15 @@ window.Game = {
         const intStat = typeof this.getStat === 'function' ? this.getStat('INT') : Number(this.state?.stats?.INT || 5);
         const intBonus = Math.max(0, intStat - 6) * 0.02;
         const hardcoreMult = (this.state && this.state.hardcoreMode) ? 1.25 : 1;
+        const seasonMult = (typeof window !== 'undefined' && window.SeasonModifiers) ? window.SeasonModifiers.getXpBonusMult(this.state) : 1;
         const multi = 1 + (perkLvl * 0.05) + intBonus;
-        const finalAmount = Math.floor(amount * multi * hardcoreMult);
+        const finalAmount = Math.floor(amount * multi * hardcoreMult * seasonMult);
         this.state.xp += finalAmount;
         if(finalAmount > amount) {
             const hcTag = (this.state && this.state.hardcoreMode) ? ' · Harter Modus' : '';
-            UI.log(`+${finalAmount} XP (Bonus!${hcTag})`, "text-yellow-400");
+            const seasonObj = (seasonMult > 1 && typeof window !== 'undefined' && window.SeasonModifiers) ? window.SeasonModifiers.getModifier(this.state) : null;
+            const sTag = seasonObj ? ` · ${seasonObj.icon} ${seasonObj.label}` : '';
+            UI.log(`+${finalAmount} XP (Bonus!${hcTag}${sTag})`, "text-yellow-400");
         } else {
             UI.log(`+${finalAmount} XP`, "text-yellow-400");
         }
@@ -574,11 +577,18 @@ window.Game = {
                                 if (window.CityReputation.getUpgradeLevel(this.state, s.target) >= reqLvl) {
                                     p = s.max || 1;
                                 }
+                            } else if (s.type === 'city_visited' && s.target && this.state.visitedCities && this.state.visitedCities[s.target]) {
+                                p = s.max || 1;
+                            } else if (s.type === 'ghost_action' && s.target === 'terminal' && Number(this.state._ghostTerminalLvl) > 0) {
+                                p = s.max || 1;
                             }
                             return { id: s.id, label: s.label, type: s.type, target: s.target, minUpgrade: s.minUpgrade, progress: p, max: s.max || 1 };
                         });
                         newQuest.max = newQuest.steps.length;
                         newQuest.progress = newQuest.steps.filter(s => s.progress >= s.max).length;
+                    }
+                    if (def.type === 'story_step' && def.target === 'vault_archive' && this.state._vaultArchiveRead) {
+                        newQuest.progress = newQuest.max || 1;
                     }
                     this.state.activeQuests.push(newQuest);
                     UI.log(`QUEST: "${def.title}" erhalten!`, "text-cyan-400 font-bold animate-pulse");
@@ -630,6 +640,18 @@ window.Game = {
                 } else if (step.type === 'city_upgrade' && step.target && window.CityReputation && typeof window.CityReputation.getUpgradeLevel === 'function') {
                     const reqLvl = (defStep && defStep.minUpgrade) || step.minUpgrade || 2;
                     const nextP = window.CityReputation.getUpgradeLevel(this.state, step.target) >= reqLvl ? (step.max || 1) : 0;
+                    if (step.progress !== nextP) {
+                        step.progress = nextP;
+                        changed = true;
+                    }
+                } else if (step.type === 'city_visited' && step.target) {
+                    const nextP = (this.state.visitedCities && this.state.visitedCities[step.target]) ? (step.max || 1) : 0;
+                    if (step.progress !== nextP) {
+                        step.progress = nextP;
+                        changed = true;
+                    }
+                } else if (step.type === 'ghost_action' && step.target === 'terminal') {
+                    const nextP = Number(this.state._ghostTerminalLvl) > 0 ? (step.max || 1) : step.progress;
                     if (step.progress !== nextP) {
                         step.progress = nextP;
                         changed = true;
@@ -780,6 +802,9 @@ window.Game = {
                 if (def.masteryCompanion && window.CompanionSystem && typeof window.CompanionSystem.unlockMastery === 'function') {
                     window.CompanionSystem.unlockMastery(def.masteryCompanion);
                 }
+                if (def.bondCompanion && window.CompanionSystem && typeof window.CompanionSystem.addBondXp === 'function') {
+                    window.CompanionSystem.addBondXp(def.bondCompanion, 3, 'Begleiter-Quest');
+                }
                 if(typeof UI !== 'undefined' && UI.showQuestComplete) UI.showQuestComplete(def);
             }
             if (Array.isArray(this.state.pinnedQuestIds)) {
@@ -870,13 +895,16 @@ window.Game = {
             stock['emp_grenade'] = 1 + Math.floor(Math.random() * 2);
             stock['stealth_boy'] = 1;
             this.state.shop.merchantCaps = (700 + tierBonus * 250) + Math.floor(Math.random() * (800 + tierBonus * 200));
-            this.state.shop.stock = stock; this.state.shop.nextRestock = now + 3600000;
+            this.state.shop.stock = stock; this.state.shop._eliteUnlocked = {}; this.state.shop.nextRestock = now + 3600000;
             if(typeof UI !== 'undefined') UI.log("Händler hat neue Ware.", "text-green-500");
         }
         // Alte Händlerbestände einmalig um die neuen Waren ergänzen, ohne ausverkaufte Ware aufzufüllen.
         const stock = this.state.shop.stock || (this.state.shop.stock = {});
         for (const id of ['camp_kit', 'junk_metal', 'cloth', 'duct_tape', 'screws', 'gears', 'adhesive', 'springs', 'circuit', 'nuclear_mat', 'aluminum', 'copper', 'ceramic', 'ballistic_fiber', 'plastic', 'tin_can']) {
             if (stock[id] === undefined) stock[id] = id === 'camp_kit' ? 1 : 10;
+        }
+        if (window.CityReputation && typeof window.CityReputation.ensureEliteStock === 'function') {
+            window.CityReputation.ensureEliteStock(this.state, this.state.currentCityId);
         }
     },
 
@@ -1074,6 +1102,12 @@ window.Game = {
             if (saveData) {
                 this.state = saveData;
                 if (typeof this.state.hardcoreMode !== 'boolean') this.state.hardcoreMode = false;
+                if (!Number.isFinite(this.state.daysSurvived) || this.state.daysSurvived < 1) this.state.daysSurvived = 1;
+                if (this.state.seasonModifier && typeof window !== 'undefined' && window.SeasonModifiers) {
+                    this.state.seasonModifier = window.SeasonModifiers.normalizeId(this.state.seasonModifier);
+                } else if (!this.state.seasonModifier) {
+                    this.state.seasonModifier = null;
+                }
                 // Bestehende einfache Materialstapel ohne Verlust zusammenführen.
                 if (this.ordneInventarStapel()) this.isDirty = true;
                 // FIX: Seed Sicherheit für alte Spielstände
@@ -1153,6 +1187,12 @@ window.Game = {
                 const startBody = this.items['vault_suit'] ? { ...this.items['vault_suit'] } : { id: 'vault_suit', name: 'Vault-Anzug', def: 1, type: 'body' };
 
                 const hardcoreMode = Boolean(options && options.hardcoreMode);
+                const seasonModifier = (typeof window !== 'undefined' && window.SeasonModifiers)
+                    ? window.SeasonModifiers.normalizeId(options && options.seasonModifier)
+                    : null;
+                const seasonKey = (typeof window !== 'undefined' && window.SeasonModifiers)
+                    ? window.SeasonModifiers.getCurrentSeasonKey()
+                    : '';
                 const specialKeys = ['STR', 'PER', 'END', 'CHA', 'INT', 'AGI', 'LUC'];
                 const defaultStats = { STR: 5, PER: 5, END: 5, CHA: 5, INT: 5, AGI: 5, LUC: 5 };
                 let initialStats = { ...defaultStats };
@@ -1171,6 +1211,9 @@ window.Game = {
                 this.state = {
                     saveSlot: slotIndex, worldSeed: seed, playerName: newName || "SURVIVOR",
                     hardcoreMode: hardcoreMode,
+                    seasonModifier: seasonModifier,
+                    seasonKey: seasonKey,
+                    daysSurvived: 1,
                     sector: startSector, startSector: startSector, worldPOIs: defaultPOIs,
                     player: {x: 25, y: 25, rot: 0},
                     stats: { ...initialStats },
@@ -1198,14 +1241,18 @@ window.Game = {
                 this.state.inventory.push({id: 'stimpack', count: 1, isNew: true});
                 this.state.inventory.push({id: 'ammo', count: hardcoreMode ? 6 : 10, isNew: true});
                 this.state.inventory.push({id: 'pipe_pistol', count: 1, isNew: true});
-                this.state.inventory.push({id: 'switchblade', count: 1, isNew: true});
+                this.state.inventory.push({id: seasonModifier === 'pipe_only' ? 'pipe_wrench' : 'switchblade', count: 1, isNew: true});
                 this.state.inventory.push({id: 'boots_worn', count: 1, isNew: true});
                 this.state.inventory.push({id: 'lockpick', count: hardcoreMode ? 1 : 2, isNew: true});
                 if (hardcoreMode && window.WastelandChronicle) {
                     window.WastelandChronicle.record(this.state, '💀', 'Gestartet im Harten Ödland-Modus (+25% XP)');
                 }
+                if (seasonModifier && window.WastelandChronicle && window.SeasonModifiers) {
+                    const sm = window.SeasonModifiers.getModifier(seasonModifier);
+                    if (sm) window.WastelandChronicle.record(this.state, sm.icon, `Saison-Modifikator: ${sm.label} (+${sm.xpBonusPct}% XP)`);
+                }
                 this.syncAmmo(); this.recalcStats(); this.state.hp = this.state.maxHp;
-                this.checkNewQuests(); 
+                this.checkNewQuests();
                 if(typeof UI !== 'undefined') UI.log(hardcoreMode ? ">> Neuer Charakter erstellt (💀 HARTER ÖDLAND-MODUS)." : ">> Neuer Charakter erstellt.", hardcoreMode ? "text-amber-300 font-bold" : "text-green-400");
                 this.saveGame(true); 
             }

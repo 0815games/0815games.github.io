@@ -1,8 +1,8 @@
 // Pip-Boy 3003 Service Worker — App-Shell-Caching für Offline-Spielbetrieb.
-// Quelle: shell/sw.js (Build ersetzt 15.61 und liefert als sw.js aus).
+// Quelle: shell/sw.js (Build ersetzt 15.74 und liefert als sw.js aus).
 
-const CACHE_NAME = 'pipboy3000-15.61';
-const CACHE_3D_NAME = 'pipboy3000-3d-15.61';
+const CACHE_NAME = 'pipboy3000-15.74';
+const CACHE_3D_NAME = 'pipboy3000-3d-15.74';
 const APP_SHELL = [
     './',
     './index.html',
@@ -84,6 +84,7 @@ self.addEventListener('fetch', (event) => {
 
     const url = new URL(req.url);
     if (url.origin !== self.location.origin) return;
+    if (url.pathname.endsWith('/build.json')) return;
     if (url.pathname.endsWith('/admin.html') || url.pathname.endsWith('/admin.js')) return;
 
     const matchWithIgnoreSearch = () => caches.match(req)
@@ -110,6 +111,7 @@ self.addEventListener('fetch', (event) => {
 
     const isCore = req.mode === 'navigate'
         || url.pathname.endsWith('/index.html')
+        || url.pathname.endsWith('/manifest.webmanifest')
         || url.pathname.endsWith('/app.js')
         || url.pathname.endsWith('/wiki.js')
         || url.pathname.endsWith('/patch_notes_archive.js')

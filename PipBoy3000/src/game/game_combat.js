@@ -183,6 +183,13 @@ window.VatsSystem = {
             { key: 'arms', name: 'WAFFENLAFETTE', hitMod: 0.70, dmgMod: 0.95, armor: 0.25, critBonus: 0, effect: 'cripple_arm', tag: 'GESCHÜTZ (-FEIND-DMG)' },
             { key: 'core', name: 'FUSIONSKERN', hitMod: 0.42, dmgMod: 2.50, armor: 0, critBonus: 25, effect: 'core_overload', tag: 'SCHWACHSTELLE · 2.5x' },
             { key: 'legs', name: 'ANTRIEBSRÄDER', hitMod: 0.84, dmgMod: 0.85, armor: 0.20, critBonus: 0, effect: 'cripple_legs', tag: 'MOBILITÄT (-TREFFER)' }
+        ],
+        rustMutant: [
+            { key: 'head', name: 'KOPF', hitMod: 0.70, dmgMod: 1.80, armor: 0.08, critBonus: 12, tag: 'SCHWACHSTELLE · 1.8x' },
+            { key: 'shell', name: 'ROSTPANZER', hitMod: 1.10, dmgMod: 0.65, armor: 0.40, critBonus: 0, tag: 'KORRODIERTE PLATTE (40%)' },
+            { key: 'arms', name: 'ROHRZANGE', hitMod: 0.82, dmgMod: 0.95, armor: 0.15, critBonus: 0, effect: 'cripple_arm', tag: 'ENTWAFFNEN (-FEIND-DMG)' },
+            { key: 'weak', name: 'LECKER TANK', hitMod: 0.52, dmgMod: 2.05, armor: 0, critBonus: 20, tag: 'SCHWACHSTELLE · ++KRIT' },
+            { key: 'legs', name: 'BEINE', hitMod: 0.90, dmgMod: 0.85, armor: 0.12, critBonus: 0, effect: 'cripple_legs', tag: 'VERKRÜPPELN (-TREFFER)' }
         ]
     },
 
@@ -194,6 +201,7 @@ window.VatsSystem = {
         for (const [needle, id] of [
             ['todeskralle', 'deathclaw'], ['deathclaw', 'deathclaw'], ['matriarchin', 'deathclaw'],
             ['wachbot', 'sentryBot'], ['sentry', 'sentryBot'], ['koloss', 'sentryBot'],
+            ['rost-mutant', 'rustMutant'], ['rustmutant', 'rustMutant'],
             ['protectron', 'protectron'],
             ['söldner', 'gunner'], ['gunner', 'gunner'],
             ['zentaur', 'centaur'], ['centaur', 'centaur'],
@@ -232,9 +240,9 @@ window.VatsSystem = {
                 .some(k => wId.includes(k))
         );
         if (wId === 'fists') return { id: wId, archetype: 'fists', label: 'FÄUSTE', isRanged: false, baseArmorPierce: 0 };
-        if (['hunting_rifle', 'laser_rifle', 'unique_rusty_carbine', 'lever_rifle', 'gauss_rifle', 'sniper_rifle', 'pipe_sniper', 'pipe_rifle'].includes(wId)) {
-            const pierceMap = { gauss_rifle: 0.50, sniper_rifle: 0.25, laser_rifle: 0.15, pipe_sniper: 0.10, pipe_rifle: 0.08 };
-            return { id: wId, archetype: 'sniper', label: wId === 'gauss_rifle' ? 'GAUSS/AP' : 'PRÄZISION', isRanged: true, baseArmorPierce: pierceMap[wId] ?? 0.10 };
+        if (['hunting_rifle', 'laser_rifle', 'unique_rusty_carbine', 'lever_rifle', 'gauss_rifle', 'unique_overlord_gauss', 'sniper_rifle', 'pipe_sniper', 'pipe_rifle'].includes(wId)) {
+            const pierceMap = { unique_overlord_gauss: 0.55, gauss_rifle: 0.50, sniper_rifle: 0.25, laser_rifle: 0.15, pipe_sniper: 0.10, pipe_rifle: 0.08 };
+            return { id: wId, archetype: 'sniper', label: (wId === 'gauss_rifle' || wId === 'unique_overlord_gauss') ? 'GAUSS/AP' : 'PRÄZISION', isRanged: true, baseArmorPierce: pierceMap[wId] ?? 0.10 };
         }
         if (wId === 'unique_reaktor_plasma') {
             return { id: wId, archetype: 'laser', label: 'ENERGIE', isRanged: true, baseArmorPierce: 0.20 };
@@ -284,6 +292,79 @@ window.VatsSystem = {
             if (info) badges.push({ id: mId, badge: info.badge, desc: info.short });
         }
         return badges;
+    },
+
+    getRangeModifiers: function(weapon, distance) {
+        const dist = Math.max(1, Math.round(Number(distance) || 1));
+        const cls = this.getWeaponClass(weapon);
+        if (!cls.isRanged) {
+            return { hitBonus: 0, dmgMult: 1.0, status: dist <= 1 ? 'optimal' : 'far', tag: dist <= 1 ? '⚔️ NAHKAMPF' : '🏃 VORRÜCKEN' };
+        }
+        if (cls.archetype === 'shotgun') {
+            if (dist <= 1) return { hitBonus: 14, dmgMult: 1.25, status: 'optimal', tag: '🎯 STREU-OPTIMAL (+25% DMG)' };
+            if (dist === 2) return { hitBonus: 8, dmgMult: 1.12, status: 'optimal', tag: '🎯 NAH-STREUUNG (+12% DMG)' };
+            if (dist === 3) return { hitBonus: 0, dmgMult: 1.0, status: 'neutral', tag: '📏 STREUUNG (MITTEL)' };
+            return {
+                hitBonus: -Math.min(24, (dist - 3) * 8),
+                dmgMult: Math.max(0.65, Number((1 - (dist - 3) * 0.12).toFixed(2))),
+                status: 'far',
+                tag: '⚠️ ZU WEIT FÜR SCHROT'
+            };
+        }
+        if (cls.archetype === 'sniper') {
+            if (dist <= 1) return { hitBonus: -8, dmgMult: 1.0, status: 'close', tag: '⚠️ ZU NAH FÜR OPTIK (-8% TREFFER)' };
+            if (dist === 2) return { hitBonus: 4, dmgMult: 1.0, status: 'neutral', tag: '🎯 PRÄZISION' };
+            return {
+                hitBonus: Math.min(16, 4 + (dist - 2) * 4),
+                dmgMult: Math.min(1.20, Number((1 + (dist - 2) * 0.06).toFixed(2))),
+                status: 'optimal',
+                tag: '🎯 FERN-OPTIMAL (+DMG/+TREFFER)'
+            };
+        }
+        if (cls.archetype === 'pistol' || cls.archetype === 'auto') {
+            if (dist <= 1) return { hitBonus: 0, dmgMult: 1.0, status: 'neutral', tag: null };
+            if (dist <= 3) return { hitBonus: cls.archetype === 'pistol' ? 4 : 0, dmgMult: 1.0, status: 'optimal', tag: '🎯 IDEAL-DISTANZ' };
+            if (dist <= 5) return { hitBonus: 0, dmgMult: 1.0, status: 'neutral', tag: null };
+            return {
+                hitBonus: -Math.min(14, (dist - 5) * 4),
+                dmgMult: 0.92,
+                status: 'far',
+                tag: '⚠️ HOHE DISTANZ'
+            };
+        }
+        if (dist <= 1) return { hitBonus: 0, dmgMult: 1.0, status: 'neutral', tag: null };
+        if (dist <= 5) return { hitBonus: 4, dmgMult: 1.04, status: 'optimal', tag: '⚡ ENERGIE-OPTIMAL' };
+        return {
+            hitBonus: -Math.min(12, (dist - 6) * 4),
+            dmgMult: 0.95,
+            status: 'far',
+            tag: '⚠️ STREUVERLUST'
+        };
+    },
+
+    getGrenadePreview: function(itemDef, distance, enemy) {
+        if (!itemDef || itemDef.type !== 'grenade') return null;
+        const dist = Math.max(1, Math.round(Number(distance) || 1));
+        const perBonus = Math.floor((typeof Game !== 'undefined' && typeof Game.getStat === 'function' ? Game.getStat('PER') : 5) * 1.5);
+        const demoLvl = (typeof Game !== 'undefined' && typeof Game.getPerkLevel === 'function') ? Game.getPerkLevel('demolition_expert') : 0;
+        let dmg = (itemDef.dmg || 25) + perBonus;
+        if (demoLvl > 0) dmg = Math.floor(dmg * (1 + demoLvl * 0.25));
+        if (dist > 6) dmg = Math.max(1, Math.floor(dmg * 0.85));
+        const eId = enemy ? this.resolveEnemyId(enemy) : null;
+        const isRobot = Boolean(enemy && (eId === 'protectron' || eId === 'sentryBot' || enemy.bossDungeonType === 'military'));
+        if (itemDef.grenadeKind === 'emp') {
+            if (isRobot) dmg = Math.floor(dmg * 2.5);
+            const wxEmp = (typeof Game !== 'undefined' && Game.state && window.WorldWeather && typeof window.WorldWeather.getTacticalEffects === 'function')
+                ? window.WorldWeather.getTacticalEffects(Game.state) : null;
+            if (wxEmp && Number(wxEmp.lightningEmpMult) > 1) dmg = Math.floor(dmg * Number(wxEmp.lightningEmpMult));
+        }
+        return {
+            dmg: Math.max(1, Math.floor(dmg)),
+            splashDmg: Math.max(4, Math.floor(dmg * 0.4)),
+            splashRadius: 2,
+            ignoresCover: true,
+            longThrow: dist > 6
+        };
     },
 
     getPartModifiers: function(weapon, part, enemy) {
@@ -592,7 +673,15 @@ window.Combat = {
     turn: 'player', 
     ended: false,
     distance: 1,
-    logData: [], 
+    logData: [],
+
+    setSpecialAmmo: function(kind) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return;
+        if (typeof Game === 'undefined' || !Game.state || !window.SpecialAmmo) return null;
+        const next = window.SpecialAmmo.setActive(Game.state, kind);
+        if (typeof this.render === 'function') this.render();
+        return next;
+    }, 
 
     RANGED_ENEMY_IDS: new Set(['raider', 'gunner', 'superMutant', 'protectron', 'sentryBot', 'bloatfly']),
     FAST_MELEE_IDS: new Set(['wildDog', 'deathclaw', 'cazador', 'nightstalker', 'gecko']),
@@ -712,6 +801,9 @@ window.Combat = {
         this.playerElevation = (typeof window !== 'undefined' && window.TerrainSystem)
             ? window.TerrainSystem.getTacticalElevation(Game.state)
             : { isHighGround: false, vatsRangedHitBonus: 0, vatsMeleeHitBonus: 0 };
+        this.playerCover = (typeof window !== 'undefined' && window.TerrainSystem && typeof window.TerrainSystem.getCombatCover === 'function')
+            ? window.TerrainSystem.getCombatCover(Game.state)
+            : { coverPct: 0, icon: '', label: '', tile: '.' };
         this.campTurretBonus = Boolean(typeof window !== 'undefined' && window.CampModules && window.CampModules.isTurretActiveNearPlayer(Game.state));
         const prevView = Game.state.view || 'map';
         Game.state.view = 'combat';
@@ -727,6 +819,9 @@ window.Combat = {
         }
         if (this.playerElevation && this.playerElevation.isHighGround) {
             this.log(`▲ ANHÖHE: +${this.playerElevation.vatsRangedHitBonus}% Fernkampf-V.A.T.S. (+${this.playerElevation.vatsMeleeHitBonus}% Nahkampf)`, 'text-yellow-300 text-xs');
+        }
+        if (this.playerCover && this.playerCover.coverPct > 0) {
+            this.log(`${this.playerCover.icon} DECKUNG: ${this.playerCover.label}`, 'text-cyan-300 text-xs');
         }
         if (this.campTurretBonus) {
             this.log('🛡️ LAGER-WACHTURM: +15% V.A.T.S.-Treffer & automatische Eröffnungssalve!', 'text-[#39ff14] text-xs');
@@ -1000,8 +1095,14 @@ window.Combat = {
             chance += 15;
         }
         const curDist = Math.max(1, Number(this.distance || 1));
-        if (wCls.isRanged && curDist > 1) {
+        if (wCls.isRanged && window.VatsSystem && typeof window.VatsSystem.getRangeModifiers === 'function') {
+            const rangeMod = window.VatsSystem.getRangeModifiers(wpn, curDist);
+            if (rangeMod && Number.isFinite(rangeMod.hitBonus)) chance += rangeMod.hitBonus;
+        } else if (wCls.isRanged && curDist > 1) {
             chance += Math.max(-18, Math.min(6, (3 - curDist) * 3));
+        }
+        if (this.enemy && this.enemy._vatsDebuffs && (this.enemy._vatsDebuffs.enemyCoverTurns || 0) > 0) {
+            chance -= 12;
         }
         if (typeof window !== 'undefined' && window.CoopSession && typeof window.CoopSession.getTeamSynergy === 'function') {
             const syn = window.CoopSession.getTeamSynergy();
@@ -1063,6 +1164,13 @@ window.Combat = {
              }
         }
 
+        const activeSpecAmmo = (stats.ammoType && window.SpecialAmmo)
+            ? window.SpecialAmmo.getActive(Game.state)
+            : null;
+        if (activeSpecAmmo) {
+            window.SpecialAmmo.consume(Game.state, activeSpecAmmo);
+        }
+
         const roll = Math.random() * 100;
 
         if (typeof window !== 'undefined' && window.PipAudio && typeof window.PipAudio.play === 'function') {
@@ -1111,9 +1219,31 @@ window.Combat = {
                 const sniperLvl = Game.getPerkLevel('sniper');
                 if (sniperLvl > 0) dmg *= (1 + sniperLvl * 0.10);
             }
-            if (pMod.effectiveArmor > 0) dmg *= (1 - pMod.effectiveArmor);
+            if (pMod.effectiveArmor > 0) {
+                const effArm = activeSpecAmmo === 'ap' ? pMod.effectiveArmor * 0.35 : pMod.effectiveArmor;
+                dmg *= (1 - effArm);
+            }
+            if (activeSpecAmmo === 'ap') {
+                dmg *= 1.15;
+                this.log('🔩 PANZERBRECHEND (AP): 65 % Rüstung durchschlagen (+15 % DMG)!', 'text-amber-300 text-xs font-bold');
+            } else if (activeSpecAmmo === 'incendiary') {
+                dmg *= 1.18;
+            }
             if (pMod.dmgMultExtra && pMod.dmgMultExtra !== 1) dmg *= pMod.dmgMultExtra;
             if (pMod.vsRobotMult && pMod.vsRobotMult !== 1) dmg *= pMod.vsRobotMult;
+            if (activeSpecAmmo === 'emp') {
+                const eIdSpec = window.VatsSystem ? window.VatsSystem.resolveEnemyId(this.enemy) : (this.enemy.id || '');
+                if (eIdSpec === 'protectron' || eIdSpec === 'sentryBot' || this.enemy.bossDungeonType === 'military') {
+                    dmg *= 1.50;
+                    this.log('⚡ EMP-LADUNG: +50 % Spezialschaden gegen Robotik!', 'text-cyan-300 text-xs font-bold');
+                }
+            }
+            if (isRanged && window.VatsSystem && typeof window.VatsSystem.getRangeModifiers === 'function') {
+                const rangeMod = window.VatsSystem.getRangeModifiers(wpn, Math.max(1, Number(this.distance || 1)));
+                if (rangeMod && Number.isFinite(rangeMod.dmgMult) && rangeMod.dmgMult !== 1) {
+                    dmg *= rangeMod.dmgMult;
+                }
+            }
 
             const mastery = window.BestiaryMastery ? window.BestiaryMastery.getBonus(this.enemy, Game.state) : null;
             if (mastery && mastery.dmgMult > 1) dmg *= mastery.dmgMult;
@@ -1123,6 +1253,10 @@ window.Combat = {
             const nightStalkerLvl = typeof Game.getPerkLevel === 'function' ? Game.getPerkLevel('night_stalker') : 0;
             if (nightStalkerLvl > 0 && isNightCombat) {
                 dmg *= (1 + nightStalkerLvl * 0.10);
+            }
+            if (typeof window !== 'undefined' && window.SeasonModifiers && Game.state) {
+                const pipeMult = window.SeasonModifiers.getPipeDmgMult(Game.state, wId);
+                if (pipeMult > 1) dmg *= pipeMult;
             }
 
             let isCrit = false;
@@ -1163,6 +1297,10 @@ window.Combat = {
                 if (wxEmp && Number(wxEmp.lightningEmpMult) > 1) {
                     dmg = Math.max(1, Math.floor(dmg * Number(wxEmp.lightningEmpMult)));
                     this.log(`⚡ NÄSSE-/PFÜTZEN-LEITUNG: +${Math.round((wxEmp.lightningEmpMult - 1) * 100)}% Blitz-/EMP-Schaden!`, 'text-cyan-300 text-xs font-bold');
+                }
+                if (wxEmp && Number(wxEmp.energyDmgMult) > 1) {
+                    dmg = Math.max(1, Math.floor(dmg * Number(wxEmp.energyDmgMult)));
+                    this.log(`🔥 HITZE-RESONANZ: +${Math.round((wxEmp.energyDmgMult - 1) * 100)}% Energie-Schaden!`, 'text-orange-300 text-xs font-bold');
                 }
             }
             if (isElectricWpn && dunAnom && dunAnom.id === 'overcharge_grid') {
@@ -1220,6 +1358,17 @@ window.Combat = {
                     this.enemy._vatsDebuffs.stunnedTurns = Math.max(this.enemy._vatsDebuffs.stunnedTurns || 0, 1);
                     this.log('❄️ KRYO-SCHOCK! Gegner eingefroren & betäubt!', 'text-cyan-300 font-bold');
                 }
+            }
+            if (activeSpecAmmo === 'emp' && this.enemy.hp > 0) {
+                this.enemy._vatsDebuffs.hitPenalty = Math.min(45, (this.enemy._vatsDebuffs.hitPenalty || 0) + 15);
+                if (Math.random() < 0.45) {
+                    this.enemy._vatsDebuffs.stunnedTurns = Math.max(this.enemy._vatsDebuffs.stunnedTurns || 0, 1);
+                    this.log('⚡ EMP-KURZSCHLUSS! Gegner 1 Runde betäubt!', 'text-cyan-300 font-bold');
+                }
+            } else if (activeSpecAmmo === 'incendiary' && this.enemy.hp > 0) {
+                this.enemy._vatsDebuffs.burnDmg = Math.max(this.enemy._vatsDebuffs.burnDmg || 0, 10);
+                this.enemy._vatsDebuffs.burnTurns = Math.max(this.enemy._vatsDebuffs.burnTurns || 0, 2);
+                this.log('🔥 BRAND-GESCHOSS! Ziel brennt (10 TP/Zug für 2 Züge).', 'text-orange-300 font-bold');
             }
             const debuffs = this.enemy._vatsDebuffs;
             if (part.effect && !debuffs.crippledParts.includes(part.key)) {
@@ -1317,10 +1466,11 @@ window.Combat = {
 
         if (itemDef.type === 'grenade') {
             if (!Game.removeFromInventory(itemId, 1)) return false;
-            const perBonus = Math.floor((typeof Game.getStat === 'function' ? Game.getStat('PER') : 5) * 1.5);
-            const demoLvl = typeof Game.getPerkLevel === 'function' ? Game.getPerkLevel('demolition_expert') : 0;
-            let dmg = (itemDef.dmg || 25) + perBonus;
-            if (demoLvl > 0) dmg = Math.floor(dmg * (1 + demoLvl * 0.25));
+            const curDist = Math.max(1, Number(this.distance || 1));
+            const preview = (window.VatsSystem && typeof window.VatsSystem.getGrenadePreview === 'function')
+                ? window.VatsSystem.getGrenadePreview(itemDef, curDist, this.enemy)
+                : null;
+            let dmg = preview ? preview.dmg : ((itemDef.dmg || 25) + Math.floor((typeof Game.getStat === 'function' ? Game.getStat('PER') : 5) * 1.5));
             const eId = window.VatsSystem ? window.VatsSystem.resolveEnemyId(this.enemy) : null;
             const isRobot = eId === 'protectron' || eId === 'sentryBot' || this.enemy.bossDungeonType === 'military';
 
@@ -1330,28 +1480,61 @@ window.Combat = {
                 this.enemy.hp -= dmg;
                 if (typeof window !== 'undefined' && window.PipAudio) window.PipAudio.play('explosion');
                 this.log(`💣 SPLITTERGRANATE! -${dmg} panzerbrechender DMG + Blutung!`, 'text-yellow-300 font-bold');
-                this.triggerFeedback('crit', dmg, 'blast');
+                this.triggerFeedback('crit', dmg, 'blast_arc');
             } else if (itemDef.grenadeKind === 'emp') {
-                if (isRobot) dmg = Math.floor(dmg * 2.5);
                 const wxEmp = (typeof Game !== 'undefined' && Game.state && window.WorldWeather && typeof window.WorldWeather.getTacticalEffects === 'function')
                     ? window.WorldWeather.getTacticalEffects(Game.state)
                     : null;
                 const empMult = (wxEmp && Number(wxEmp.lightningEmpMult) > 1) ? Number(wxEmp.lightningEmpMult) : 1;
-                if (empMult > 1) dmg = Math.floor(dmg * empMult);
                 this.enemy.hp -= dmg;
                 debuffs.hitPenalty = Math.min(45, (debuffs.hitPenalty || 0) + 30);
                 debuffs.stunnedTurns = Math.max(debuffs.stunnedTurns || 0, 1);
                 if (typeof window !== 'undefined' && window.PipAudio) window.PipAudio.play('emp');
                 const wetNote = empMult > 1 ? ` · 💧×${empMult.toFixed(2)} Nässe-Leitung!` : '';
                 this.log(`⚡ EMP-GRANATE! -${dmg} DMG${isRobot ? ' (2.5× gegen Roboter!)' : ''}${wetNote} & BETÄUBT!`, 'text-cyan-300 font-bold');
-                this.triggerFeedback(isRobot ? 'crit' : 'hit', dmg, 'emp');
+                this.triggerFeedback(isRobot ? 'crit' : 'hit', dmg, 'emp_arc');
             } else if (itemDef.grenadeKind === 'flash') {
                 this.enemy.hp -= dmg;
                 debuffs.hitPenalty = Math.min(45, (debuffs.hitPenalty || 0) + 35);
                 debuffs.guaranteedFlee = true;
                 if (typeof window !== 'undefined' && window.PipAudio) window.PipAudio.play('explosion');
                 this.log(`💥 BLENDGRANATE! -${dmg} DMG, Feind geblendet (-35% Treffer, sichere Flucht)!`, 'text-yellow-200 font-bold');
-                this.triggerFeedback('hit', dmg, 'blast');
+                this.triggerFeedback('hit', dmg, 'blast_arc');
+            }
+
+            // Flächenschaden (AoE-Splash) auf bis zu 2 benachbarte Sektor-Kreaturen im Umkreis
+            const st = Game.state;
+            if (st && !st.inCityHub && !(st.dungeonLevel > 0) && Array.isArray(st.monsters) && st.monsters.length > 0 && st.player) {
+                const splashDmg = preview ? preview.splashDmg : Math.max(4, Math.floor(dmg * 0.4));
+                const px = Number(st.player.x || 0), py = Number(st.player.y || 0);
+                let splashHits = 0, splashKills = 0;
+                const survivors = [];
+                for (const m of st.monsters) {
+                    if (!m || m === this.enemy || (this.enemy.uid && m.uid === this.enemy.uid)) {
+                        survivors.push(m);
+                        continue;
+                    }
+                    const d = Math.max(Math.abs((m.x || 0) - px), Math.abs((m.y || 0) - py));
+                    if (splashHits < 2 && d <= 4 && Number(m.hp) > 0) {
+                        splashHits++;
+                        m.hp = Number(m.hp) - splashDmg;
+                        if (m.hp <= 0) {
+                            splashKills++;
+                            if (Array.isArray(st.currentMap) && st.currentMap[m.y] && st.currentMap[m.y][m.x] === 'M') {
+                                st.currentMap[m.y][m.x] = m.underTile || '.';
+                            }
+                            continue;
+                        }
+                    }
+                    survivors.push(m);
+                }
+                if (splashHits > 0) {
+                    st.monsters = survivors;
+                    if (st.sector && st.sectorMonsters) {
+                        st.sectorMonsters[`${st.sector.x},${st.sector.y}`] = survivors;
+                    }
+                    this.log(`💥 Flächenschaden trifft ${splashHits} nahen Gegner (-${splashDmg} TP${splashKills ? `, ${splashKills} ausgeschaltet` : ''})!`, 'text-amber-300 text-xs font-bold');
+                }
             }
 
             if (this.enemy.hp <= 0) {
@@ -1450,11 +1633,21 @@ window.Combat = {
         if(!this.enemy || this.enemy.hp <= 0 || this.ended) return;
 
         try {
-            const debuffs = this.enemy._vatsDebuffs || {};
+            const debuffs = this.enemy._vatsDebuffs || (this.enemy._vatsDebuffs = {});
+            if ((debuffs.enemyCoverTurns || 0) > 0) debuffs.enemyCoverTurns -= 1;
             if (debuffs.bleedTurns > 0 && debuffs.bleedDmg > 0) {
                 this.enemy.hp -= debuffs.bleedDmg;
                 debuffs.bleedTurns -= 1;
                 this.log(`🩸 Blutung: ${this.enemy.name} verliert ${debuffs.bleedDmg} TP`, 'text-red-400 text-xs');
+                if (this.enemy.hp <= 0) {
+                    this.win();
+                    return;
+                }
+            }
+            if (debuffs.burnTurns > 0 && debuffs.burnDmg > 0) {
+                this.enemy.hp -= debuffs.burnDmg;
+                debuffs.burnTurns -= 1;
+                this.log(`🔥 Brandschaden: ${this.enemy.name} verliert ${debuffs.burnDmg} TP`, 'text-orange-400 text-xs');
                 if (this.enemy.hp <= 0) {
                     this.win();
                     return;
@@ -1483,11 +1676,22 @@ window.Combat = {
 
             const curDist = Math.max(1, Number(this.distance || 1));
             const enemyIsRanged = this.isEnemyRanged(this.enemy);
+            const eId = (window.VatsSystem && typeof window.VatsSystem.resolveEnemyId === 'function')
+                ? window.VatsSystem.resolveEnemyId(this.enemy)
+                : (this.enemy.id || '');
+            const crippledLegs = Array.isArray(debuffs.crippledParts) && (debuffs.crippledParts.includes('legs') || debuffs.crippledParts.includes('wings'));
+
+            // Taktischer Rückzug bei kritischen TP (<= 28% HP, einmalig pro Gefecht, außer verkrüppelte Beine/Bosse)
+            const maxHp = Math.max(1, Number(this.enemy.maxHp || this.enemy.hp || 1));
+            if (!this.enemy.isBoss && !this.enemy._retreatedLowHp && !crippledLegs && (this.enemy.hp / maxHp) <= 0.28 && curDist <= 6) {
+                this.enemy._retreatedLowHp = true;
+                this.distance = Math.min(8, curDist + 2);
+                debuffs.enemyCoverTurns = 1;
+                this.log(`↩️ ${this.enemy.name} weicht bei kritischen TP zurück (${this.distance} Felder, sucht Deckung)!`, 'text-amber-300 font-bold');
+                return;
+            }
+
             if (curDist > 1 && !enemyIsRanged) {
-                const eId = (window.VatsSystem && typeof window.VatsSystem.resolveEnemyId === 'function')
-                    ? window.VatsSystem.resolveEnemyId(this.enemy)
-                    : (this.enemy.id || '');
-                const crippledLegs = Array.isArray(debuffs.crippledParts) && (debuffs.crippledParts.includes('legs') || debuffs.crippledParts.includes('wings'));
                 const step = crippledLegs ? 1 : (this.FAST_MELEE_IDS.has(eId) ? 2 : 1);
                 this.distance = Math.max(1, curDist - step);
                 this.log(
@@ -1506,9 +1710,18 @@ window.Combat = {
 
             const agi = Game.getStat('AGI');
             const distPenalty = (curDist > 2 && enemyIsRanged) ? Math.min(24, (curDist - 2) * 4) : 0;
+            const coverInfo = this.playerCover || ((typeof window !== 'undefined' && window.TerrainSystem && typeof window.TerrainSystem.getCombatCover === 'function' && typeof Game !== 'undefined' && Game.state)
+                ? window.TerrainSystem.getCombatCover(Game.state)
+                : { coverPct: 0 });
+            let coverPenalty = Number(coverInfo && coverInfo.coverPct) || 0;
+            const canFlank = !crippledLegs && curDist <= 5 && ['raider', 'gunner', 'deathclaw', 'nightstalker', 'cazador', 'wildDog'].includes(eId);
+            if (coverPenalty >= 12 && canFlank && Math.random() < 0.35) {
+                coverPenalty = Math.floor(coverPenalty * 0.5);
+                this.log(`⚠️ ${this.enemy.name} flankiert deine Deckung!`, 'text-amber-300 text-xs font-bold');
+            }
             const enemyHitChance = activeTelegraph && activeTelegraph.ignoreDodge
                 ? 100
-                : Math.max(15, 85 - (agi * 3) - (debuffs.hitPenalty || 0) - distPenalty); 
+                : Math.max(15, 85 - (agi * 3) - (debuffs.hitPenalty || 0) - distPenalty - coverPenalty); 
             
             const roll = Math.random() * 100;
 
@@ -1667,6 +1880,10 @@ window.Combat = {
                 if (!isNaN(maxLoot) && maxLoot > 0) {
                     let caps = Math.floor(Math.random() * maxLoot) + 1;
                     if (Game.state && Game.state.hardcoreMode) caps = Math.max(1, Math.floor(caps * 0.8));
+                    if (typeof window !== 'undefined' && window.SeasonModifiers && Game.state) {
+                        const lootMult = window.SeasonModifiers.getLootMult(Game.state);
+                        if (lootMult > 1) caps = Math.max(1, Math.round(caps * lootMult));
+                    }
                     if(Game.state) Game.state.caps = (Game.state.caps || 0) + caps;
                     this.log(`Gefunden: ${caps} Kronkorken`, 'text-yellow-200');
                 }
@@ -1752,6 +1969,12 @@ window.Combat = {
             if (window.BountyBoard && typeof window.BountyBoard.onDailyProgress === 'function') {
                 window.BountyBoard.onDailyProgress('kills', 1);
                 if (this.enemy && this.enemy.isBoss) window.BountyBoard.onDailyProgress('boss_kill', 1);
+            }
+            if (window.CityReputation && typeof window.CityReputation.onFactionOpProgress === 'function' && Game.state) {
+                window.CityReputation.onFactionOpProgress('escort', 1, Game.state);
+                if (['raider', 'protectron', 'superMutant', 'ghoul'].includes(mobId) || (Game.state.dungeonLevel || 0) > 0) {
+                    window.CityReputation.onFactionOpProgress('sabotage', 1, Game.state);
+                }
             }
             if (this.enemy && this.enemy.isBoss && Game.state) {
                 if (!Game.state.statsLog) Game.state.statsLog = {};

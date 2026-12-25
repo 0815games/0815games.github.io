@@ -9,7 +9,9 @@ export const BIOME_PALETTES = {
     jungle:    { floor: 0x235232, floorAlt: 0x2f663f, patchLight: 0x3d7d4a, patchDark: 0x183924, hill: 0x3f754a, rock: 0x4e5c52, tree: 0x1f8e50, floraA: 0x2da158, floraB: 0x65a30d, accent: 0x22d3ee, plinth: 0x28211b, skyDay: 0x15352d, skyDusk: 0x1e252e, skyNight: 0x040d0c },
     swamp:     { floor: 0x2e4836, floorAlt: 0x3a5741, patchLight: 0x4b633c, patchDark: 0x1f3025, hill: 0x48624b, rock: 0x505952, tree: 0x366941, floraA: 0x4d7c38, floraB: 0x84cc16, accent: 0xa3e635, plinth: 0x242823, skyDay: 0x1c2b26, skyDusk: 0x202227, skyNight: 0x050b0a },
     mountain:  { floor: 0x4c5650, floorAlt: 0x5a645d, patchLight: 0x707973, patchDark: 0x3a413d, hill: 0x6b756c, rock: 0x798286, tree: 0x2f703f, floraA: 0x51784f, floraB: 0x88967c, accent: 0xe0f2fe, plinth: 0x363b3e, skyDay: 0x25323c, skyDusk: 0x2e2733, skyNight: 0x070b12 },
-    city:      { floor: 0x404646, floorAlt: 0x4d5352, patchLight: 0x606460, patchDark: 0x2f3334, hill: 0x5c635f, rock: 0x666b70, tree: 0x4b613c, floraA: 0x5f7344, floraB: 0x78716c, accent: 0xf97316, plinth: 0x2d3033, skyDay: 0x242c2a, skyDusk: 0x2c2224, skyNight: 0x070a0b }
+    city:      { floor: 0x404646, floorAlt: 0x4d5352, patchLight: 0x606460, patchDark: 0x2f3334, hill: 0x5c635f, rock: 0x666b70, tree: 0x4b613c, floraA: 0x5f7344, floraB: 0x78716c, accent: 0xf97316, plinth: 0x2d3033, skyDay: 0x242c2a, skyDusk: 0x2c2224, skyNight: 0x070a0b },
+    glassed_crater: { floor: 0x573b24, floorAlt: 0x6e4726, patchLight: 0x8a6034, patchDark: 0x382417, hill: 0x7a512a, rock: 0x4b3b34, tree: 0x4d4329, floraA: 0x9a6b2f, floraB: 0xf59e0b, accent: 0x22d3ee, plinth: 0x3b2316, skyDay: 0x4b2b18, skyDusk: 0x5c2614, skyNight: 0x100807 },
+    flooded_valley: { floor: 0x2b4145, floorAlt: 0x395358, patchLight: 0x4a6368, patchDark: 0x1d2d30, hill: 0x44565a, rock: 0x5d534a, tree: 0x3b5944, floraA: 0x4d7362, floraB: 0x8c5a32, accent: 0x38bdf8, plinth: 0x233136, skyDay: 0x1a3038, skyDusk: 0x222936, skyNight: 0x050b10 }
 };
 
 export function pseudoRand(x, y) {
@@ -127,6 +129,7 @@ export function resolveEnemyArchId(enemy) {
     if (n.includes('wachbot') || n.includes('sentry')) return 'sentryBot';
     if (n.includes('protectron')) return 'protectron';
     if (n.includes('supermutant')) return 'superMutant';
+    if (n.includes('rost') || n.includes('rust')) return 'rustMutant';
     if (n.includes('ghul') || n.includes('ghoul')) return 'ghoul';
     if (n.includes('yao guai')) return 'yaoGuai';
     if (n.includes('gecko')) return 'gecko';
@@ -403,7 +406,13 @@ export function createSharedAssets() {
             cactusArm: new THREE.CylinderGeometry(0.06, 0.068, 0.36, 6),
             shroomStem: new THREE.CylinderGeometry(0.032, 0.048, 0.24, 6),
             shroomCap: new THREE.ConeGeometry(0.18, 0.14, 7),
-            hydrantBody: new THREE.CylinderGeometry(0.075, 0.09, 0.34, 7)
+            hydrantBody: new THREE.CylinderGeometry(0.075, 0.09, 0.34, 7),
+            stepDustPuff: new THREE.DodecahedronGeometry(0.08, 0),
+            sparkOct: new THREE.OctahedronGeometry(0.048, 0),
+            rainSplashRing: new THREE.RingGeometry(0.05, 0.09, 12),
+            threatRing: new THREE.RingGeometry(0.30, 0.44, 18),
+            alertBar: new THREE.BoxGeometry(0.08, 0.28, 0.08),
+            alertDot: new THREE.BoxGeometry(0.08, 0.08, 0.08)
         },
         mat: {
             water: waterMat,

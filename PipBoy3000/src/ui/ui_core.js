@@ -78,16 +78,7 @@ const UI = {
             ? '<button type="button" data-bug-toast-btn="1" class="bug-toast-btn">🐞 MELDEN</button>'
             : '';
 
-        el.innerHTML = `
-            <div class="flex items-center gap-3 min-w-0">
-                <span class="text-lg opacity-80 select-none shrink-0">${icon}</span>
-                <span class="font-mono text-sm md:text-base font-bold ${item.colorClass} tracking-wide drop-shadow-md break-words">${item.message}</span>
-            </div>
-            <div class="flex items-center gap-1.5 self-start shrink-0">
-                ${bugBtnHtml}
-                <button type="button" data-toast-close="1" class="text-gray-600 hover:text-black font-bold text-xs mt-0.5 px-1">✕</button>
-            </div>
-        `;
+        el.innerHTML = `<div class="flex items-center gap-3 min-w-0"><span class="text-lg opacity-80 select-none shrink-0">${icon}</span><span class="font-mono text-sm md:text-base font-bold ${item.colorClass} tracking-wide drop-shadow-md break-words">${item.message}</span></div><div class="flex items-center gap-1.5 self-start shrink-0">${bugBtnHtml}<button type="button" data-toast-close="1" class="text-gray-600 hover:text-black font-bold text-xs mt-0.5 px-1">✕</button></div>`;
 
         const closeToast = () => {
             if (el.classList.contains('closing')) return; 
@@ -145,57 +136,7 @@ const UI = {
             const spinOuter = isSlowNet ? '' : 'animate-spin';
             const spinInner = isSlowNet ? '' : 'animate-spin-reverse';
             const pulseCore = isSlowNet ? '' : 'animate-pulse';
-            overlay.innerHTML = `
-                <div class="scanline"></div>
-                <div class="crt-glass-sheen" aria-hidden="true"></div>
-                <div class="crt-vignette" aria-hidden="true"></div>
-                <div class="w-[min(94vw,38rem)] max-h-[90dvh] overflow-y-auto relative z-20 border-2 border-[#39ff14] bg-[#010901] p-4 sm:p-6 shadow-[0_0_28px_rgba(57,255,20,0.25),inset_0_0_16px_rgba(57,255,20,0.08)] flex flex-col gap-3 sm:gap-4">
-                    <div class="boot-term-header">
-                        <span class="boot-term-ident"><span class="boot-led" aria-hidden="true"></span>ROBCO-OS // UPLINK</span>
-                        <span class="boot-term-meta">${isSlowNet ? 'LOW-BW' : 'CRT-3003'}</span>
-                    </div>
-                    <div class="flex flex-col sm:flex-row items-center gap-3 sm:gap-4 border border-green-900/70 bg-[#021203]/85 p-3">
-                        <div class="flex items-center gap-3 w-full sm:w-auto">
-                            <div class="relative w-14 h-14 sm:w-16 sm:h-16 shrink-0 flex items-center justify-center border border-[#39ff14]/50 bg-[#031a04] rounded">
-                                <svg viewBox="0 0 64 64" class="w-11 h-11 sm:w-12 sm:h-12 text-[#39ff14]" fill="none" aria-hidden="true">
-                                    <circle cx="32" cy="32" r="24" stroke="currentColor" stroke-width="2" stroke-dasharray="6 4" opacity="0.65"/>
-                                    <circle cx="32" cy="24" r="9" stroke="currentColor" stroke-width="2.2" fill="rgba(57,255,20,0.12)"/>
-                                    <path d="M27 23h3m4 0h3M28 28c2.2 2 5.8 2 8 0" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-                                    <path d="M18 47c1.8-8.5 7.2-13 14-13s12.2 4.5 14 13" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="rgba(57,255,20,0.1)"/>
-                                    <path d="M10 18c3-4 7-6 11-7M54 18c-3-4-7-6-11-7" stroke="#facc15" stroke-width="2" stroke-linecap="round" opacity="0.85"/>
-                                </svg>
-                            </div>
-                            <div class="relative w-12 h-12 sm:w-14 sm:h-14 shrink-0 flex items-center justify-center">
-                                <div class="absolute inset-0 rounded-full border-2 border-transparent border-t-[#39ff14] border-b-[#39ff14] ${spinOuter} opacity-75"></div>
-                                <div class="absolute inset-1.5 rounded-full border border-dashed border-yellow-400/60 ${spinInner}"></div>
-                                <div class="w-5 h-5 rounded-full bg-[#39ff14] ${pulseCore} shadow-[0_0_12px_#39ff14]"></div>
-                            </div>
-                        </div>
-                        <div class="min-w-0 flex-1 w-full text-center sm:text-left">
-                            <div class="text-xl sm:text-2xl font-bold text-yellow-400 tracking-widest leading-none">PLEASE STAND BY</div>
-                            <div id="load-text" class="text-xs sm:text-sm text-green-400 font-mono mt-1 truncate">INITIALIZING...</div>
-                        </div>
-                        <div id="load-percent" class="text-2xl sm:text-3xl font-bold text-green-400 font-mono shrink-0">0%</div>
-                    </div>
-                    <div class="boot-progress-track">
-                        <div id="load-bar-fill" class="h-full bg-green-500 w-0 shadow-[0_0_10px_#39ff14] transition-all duration-200 ease-out"></div>
-                        <div class="boot-progress-segments"></div>
-                    </div>
-                    <div class="boot-terminal-box">
-                        <div class="boot-terminal-promptbar">
-                            <span class="truncate">root@pipboy-3003:~# ./sync_wasteland</span>
-                            <span class="shrink-0">[LIVE]</span>
-                        </div>
-                        <div id="load-term-log" class="px-2.5 py-2 font-mono text-xs leading-snug text-green-300 h-24 sm:h-28 overflow-hidden flex flex-col justify-end">
-                            <div>&gt; MOUNTING PIP-BOY BUS...</div>
-                        </div>
-                    </div>
-                    <div class="flex items-center justify-between gap-2 text-[11px] font-mono text-green-500/90">
-                        <span class="truncate">${isSlowNet ? 'SPARMODUS AKTIV · SCHNELLE SYNCHRONISATION' : 'VAULT-TEC UPLINK BEREIT'}</span>
-                        <button type="button" id="btn-loading-skip" class="action-button shrink-0 text-xs px-2.5 py-1 min-h-0 m-0 border-green-700 text-green-300">WEITER ›</button>
-                    </div>
-                </div>
-            `;
+            overlay.innerHTML = `<div class="scanline"></div><div class="crt-glass-sheen" aria-hidden="true"></div><div class="crt-vignette" aria-hidden="true"></div><div class="w-[min(94vw,38rem)] max-h-[90dvh] overflow-y-auto relative z-20 border-2 border-[#39ff14] bg-[#010901] p-4 sm:p-6 shadow-[0_0_28px_rgba(57,255,20,0.25),inset_0_0_16px_rgba(57,255,20,0.08)] flex flex-col gap-3 sm:gap-4"><div class="boot-term-header"><span class="boot-term-ident"><span class="boot-led" aria-hidden="true"></span>ROBCO-OS // UPLINK</span><span class="boot-term-meta">${isSlowNet ? 'LOW-BW' : 'CRT-3003'}</span></div><div class="flex flex-col sm:flex-row items-center gap-3 sm:gap-4 border border-green-900/70 bg-[#021203]/85 p-3"><div class="flex items-center gap-3 w-full sm:w-auto"><div class="relative w-14 h-14 sm:w-16 sm:h-16 shrink-0 flex items-center justify-center border border-[#39ff14]/50 bg-[#031a04] rounded"><svg viewBox="0 0 64 64" class="w-11 h-11 sm:w-12 sm:h-12 text-[#39ff14]" fill="none" aria-hidden="true"><circle cx="32" cy="32" r="24" stroke="currentColor" stroke-width="2" stroke-dasharray="6 4" opacity="0.65"/><circle cx="32" cy="24" r="9" stroke="currentColor" stroke-width="2.2" fill="rgba(57,255,20,0.12)"/><path d="M27 23h3m4 0h3M28 28c2.2 2 5.8 2 8 0" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M18 47c1.8-8.5 7.2-13 14-13s12.2 4.5 14 13" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="rgba(57,255,20,0.1)"/><path d="M10 18c3-4 7-6 11-7M54 18c-3-4-7-6-11-7" stroke="#facc15" stroke-width="2" stroke-linecap="round" opacity="0.85"/></svg></div><div class="relative w-12 h-12 sm:w-14 sm:h-14 shrink-0 flex items-center justify-center"><div class="absolute inset-0 rounded-full border-2 border-transparent border-t-[#39ff14] border-b-[#39ff14] ${spinOuter} opacity-75"></div><div class="absolute inset-1.5 rounded-full border border-dashed border-yellow-400/60 ${spinInner}"></div><div class="w-5 h-5 rounded-full bg-[#39ff14] ${pulseCore} shadow-[0_0_12px_#39ff14]"></div></div></div><div class="min-w-0 flex-1 w-full text-center sm:text-left"><div class="text-xl sm:text-2xl font-bold text-yellow-400 tracking-widest leading-none">PLEASE STAND BY</div><div id="load-text" class="text-xs sm:text-sm text-green-400 font-mono mt-1 truncate">INITIALIZING...</div></div><div id="load-percent" class="text-2xl sm:text-3xl font-bold text-green-400 font-mono shrink-0">0%</div></div><div class="boot-progress-track"><div id="load-bar-fill" class="h-full bg-green-500 w-0 shadow-[0_0_10px_#39ff14] transition-all duration-200 ease-out"></div><div class="boot-progress-segments"></div></div><div class="boot-terminal-box"><div class="boot-terminal-promptbar"><span class="truncate">root@pipboy-3003:~# ./sync_wasteland</span><span class="shrink-0">[LIVE]</span></div><div id="load-term-log" class="px-2.5 py-2 font-mono text-xs leading-snug text-green-300 h-24 sm:h-28 overflow-hidden flex flex-col justify-end"><div>&gt; MOUNTING PIP-BOY BUS...</div></div></div><div class="flex items-center justify-between gap-2 text-[11px] font-mono text-green-500/90"><span class="truncate">${isSlowNet ? 'SPARMODUS AKTIV · SCHNELLE SYNCHRONISATION' : 'VAULT-TEC UPLINK BEREIT'}</span><button type="button" id="btn-loading-skip" class="action-button shrink-0 text-xs px-2.5 py-1 min-h-0 m-0 border-green-700 text-green-300">WEITER ›</button></div></div>`;
             (pipboyCase || document.body).appendChild(overlay);
 
             const steps = [
@@ -525,6 +466,7 @@ const UI = {
             newCharOverlay: document.getElementById('new-char-overlay'),
             inputNewCharName: document.getElementById('new-char-name'),
             chkHardcoreMode: document.getElementById('new-char-hardcore'),
+            selSeasonMod: document.getElementById('new-char-season-mod'),
             btnCreateCharConfirm: document.getElementById('btn-create-char'),
             btnCharDeleteAction: document.getElementById('btn-char-delete-action'),
             btnCharBack: document.getElementById('btn-char-back'),
@@ -570,6 +512,11 @@ const UI = {
              }
         }
 
+        if (this.els.selSeasonMod) {
+            this.els.selSeasonMod.addEventListener('change', () => {
+                if (typeof this.updateNewCharSeasonHint === 'function') this.updateNewCharSeasonHint();
+            });
+        }
         window.Game = Game;
         window.UI = this;
 
@@ -677,44 +624,7 @@ const UI = {
             const overlay = document.createElement('div');
             overlay.id = 'render-mode-prompt-overlay';
             overlay.className = 'pip-crt-overlay z-[2000] bg-black/92 flex flex-col items-center justify-center p-3';
-            overlay.innerHTML = `
-                <section class="pip-modal-box max-w-md w-full flex flex-col gap-3 border-2 border-[#39ff14] bg-[#020c02] p-4 shadow-[0_0_32px_rgba(57,255,20,0.3)]" role="dialog" aria-modal="true" aria-labelledby="render-mode-prompt-title">
-                    <div class="flex items-center justify-between text-[10px] font-mono tracking-[0.25em] text-green-500 border-b border-green-900 pb-1.5 uppercase">
-                        <span>ROBCO INDUSTRIES // ANSICHT</span>
-                        <span>PRE-LAUNCH</span>
-                    </div>
-                    <div>
-                        <h2 id="render-mode-prompt-title" class="pip-title text-2xl sm:text-3xl tracking-wider leading-tight">GRAFIK-MODUS WÄHLEN</h2>
-                        <p class="text-xs sm:text-sm font-mono text-green-300/90 mt-1 leading-snug">
-                            Wie möchtest du das Ödland diesmal betreten?
-                        </p>
-                    </div>
-                    <div class="flex flex-col gap-2">
-                        <button type="button" id="btn-render-choice-2d" data-start-render-mode="2d" class="action-button w-full text-left p-3 flex flex-col gap-0.5 ${currentMode !== '3d' ? 'border-[#39ff14] bg-green-950/60 text-[#39ff14]' : 'border-green-700 text-green-300'}">
-                            <div class="flex items-center justify-between gap-2 w-full">
-                                <span class="font-bold text-base tracking-wider">STANDARD 2D</span>
-                                <span class="text-[10px] font-mono px-1.5 py-0.5 border border-green-600/80 bg-black/70 text-[#39ff14]">${currentMode !== '3d' ? 'AKTUELL · EMPFOHLEN' : 'EMPFOHLEN'}</span>
-                            </div>
-                            <span class="text-xs font-mono text-green-400/85">Klassische Pip-Boy-Ansicht · volle Übersicht &amp; stabile Performance</span>
-                        </button>
-                        <button type="button" id="btn-render-choice-3d" data-start-render-mode="3d" class="action-button w-full text-left p-3 flex flex-col gap-0.5 ${currentMode === '3d' ? 'border-cyan-400 bg-cyan-950/60 text-cyan-200' : 'border-cyan-700/80 text-cyan-300'}">
-                            <div class="flex items-center justify-between gap-2 w-full">
-                                <span class="font-bold text-base tracking-wider">EXPERIMENTELLES 3D</span>
-                                <span id="render-choice-3d-badge" class="text-[10px] font-mono px-1.5 py-0.5 border border-cyan-600/80 bg-black/70 text-cyan-300">${engineWarmed ? '⚡ CACHE BEREIT' : (currentMode === '3d' ? 'AKTUELL · BETA' : 'BETA')}</span>
-                            </div>
-                            <span class="text-xs font-mono text-cyan-300/85">Low-Poly-3D-Diorama für Spielwelt, Weltkarte &amp; V.A.T.S.${hasWebGL ? '' : ' (kein WebGL erkannt → 2D-Fallback)'}</span>
-                        </button>
-                    </div>
-                    <label class="flex items-center gap-2 text-[11px] font-mono text-cyan-300/90 border border-cyan-900/70 bg-cyan-950/20 px-2.5 py-1.5 cursor-pointer select-none">
-                        <input id="chk-preload-3d-start" type="checkbox" class="accent-cyan-400" ${preloadMode === 'always' ? 'checked' : ''}>
-                        <span>⚡ 3D-Engine &amp; Texturen beim Laden im Browser-Cache vorhalten (flüssigerer 3D-Start)</span>
-                    </label>
-                    <div class="text-[11px] font-mono text-yellow-300/90 border border-yellow-700/50 bg-yellow-950/25 px-2.5 py-1.5 leading-snug">
-                        Hinweis: Ein späterer Wechsel ist in der Spielwelt über die Einstellungen möglich (mit Speichern &amp; Neustart).
-                    </div>
-                    <button type="button" id="btn-render-choice-cancel" class="action-button w-full border-red-700/80 text-red-400 text-xs py-2">ABBRECHEN (ESC)</button>
-                </section>
-            `;
+            overlay.innerHTML = `<section class="pip-modal-box max-w-md w-full flex flex-col gap-3 border-2 border-[#39ff14] bg-[#020c02] p-4 shadow-[0_0_32px_rgba(57,255,20,0.3)]" role="dialog" aria-modal="true" aria-labelledby="render-mode-prompt-title"><div class="flex items-center justify-between text-[10px] font-mono tracking-[0.25em] text-green-500 border-b border-green-900 pb-1.5 uppercase"><span>ROBCO INDUSTRIES // ANSICHT</span><span>PRE-LAUNCH</span></div><div><h2 id="render-mode-prompt-title" class="pip-title text-2xl sm:text-3xl tracking-wider leading-tight">GRAFIK-MODUS WÄHLEN</h2><p class="text-xs sm:text-sm font-mono text-green-300/90 mt-1 leading-snug">Wie möchtest du das Ödland diesmal betreten?</p></div><div class="flex flex-col gap-2"><button type="button" id="btn-render-choice-2d" data-start-render-mode="2d" class="action-button w-full text-left p-3 flex flex-col gap-0.5 ${currentMode !== '3d' ? 'border-[#39ff14] bg-green-950/60 text-[#39ff14]' : 'border-green-700 text-green-300'}"><div class="flex items-center justify-between gap-2 w-full"><span class="font-bold text-base tracking-wider">STANDARD 2D</span><span class="text-[10px] font-mono px-1.5 py-0.5 border border-green-600/80 bg-black/70 text-[#39ff14]">${currentMode !== '3d' ? 'AKTUELL · EMPFOHLEN' : 'EMPFOHLEN'}</span></div><span class="text-xs font-mono text-green-400/85">Klassische Pip-Boy-Ansicht · volle Übersicht &amp; stabile Performance</span></button><button type="button" id="btn-render-choice-3d" data-start-render-mode="3d" class="action-button w-full text-left p-3 flex flex-col gap-0.5 ${currentMode === '3d' ? 'border-cyan-400 bg-cyan-950/60 text-cyan-200' : 'border-cyan-700/80 text-cyan-300'}"><div class="flex items-center justify-between gap-2 w-full"><span class="font-bold text-base tracking-wider">EXPERIMENTELLES 3D</span><span id="render-choice-3d-badge" class="text-[10px] font-mono px-1.5 py-0.5 border border-cyan-600/80 bg-black/70 text-cyan-300">${engineWarmed ? '⚡ CACHE BEREIT' : (currentMode === '3d' ? 'AKTUELL · BETA' : 'BETA')}</span></div><span class="text-xs font-mono text-cyan-300/85">Low-Poly-3D-Diorama für Spielwelt, Weltkarte &amp; V.A.T.S.${hasWebGL ? '' : ' (kein WebGL erkannt → 2D-Fallback)'}</span></button></div><label class="flex items-center gap-2 text-[11px] font-mono text-cyan-300/90 border border-cyan-900/70 bg-cyan-950/20 px-2.5 py-1.5 cursor-pointer select-none"><input id="chk-preload-3d-start" type="checkbox" class="accent-cyan-400" ${preloadMode === 'always' ? 'checked' : ''}><span>⚡ 3D-Engine &amp; Texturen beim Laden im Browser-Cache vorhalten (flüssigerer 3D-Start)</span></label><div class="text-[11px] font-mono text-yellow-300/90 border border-yellow-700/50 bg-yellow-950/25 px-2.5 py-1.5 leading-snug">Hinweis: Ein späterer Wechsel ist in der Spielwelt über die Einstellungen möglich (mit Speichern &amp; Neustart).</div><button type="button" id="btn-render-choice-cancel" class="action-button w-full border-red-700/80 text-red-400 text-xs py-2">ABBRECHEN (ESC)</button></section>`;
 
             const btn2d = overlay.querySelector('#btn-render-choice-2d');
             const btn3d = overlay.querySelector('#btn-render-choice-3d');
@@ -1175,10 +1085,27 @@ const UI = {
             this.els.newCharOverlay.classList.remove('hidden');
             this.els.inputNewCharName.value = "";
             if (this.els.chkHardcoreMode) this.els.chkHardcoreMode.checked = false;
+            if (this.els.selSeasonMod) {
+                this.els.selSeasonMod.value = '';
+                if (typeof this.updateNewCharSeasonHint === 'function') this.updateNewCharSeasonHint();
+            }
             if (typeof this.resetNewCharSpecial === 'function') this.resetNewCharSpecial('balanced');
             if (typeof this.syncNewChar3dPreview === 'function') this.syncNewChar3dPreview();
             this.els.inputNewCharName.focus();
         }
+    },
+
+    updateNewCharSeasonHint: function() {
+        const tag = document.getElementById('new-char-season-tag');
+        const hint = document.getElementById('new-char-season-hint');
+        const sel = this.els && this.els.selSeasonMod;
+        const sm = (typeof window !== 'undefined') ? window.SeasonModifiers : null;
+        if (tag && sm) tag.textContent = `SAISON ${sm.getCurrentSeasonKey()}`;
+        if (!hint || !sel) return;
+        const mod = sm ? sm.getModifier(sel.value) : null;
+        hint.textContent = mod
+            ? `${mod.icon} ${mod.label}: ${mod.shortDesc} · Trophäe: ${mod.trophyLabel}`
+            : 'Freiwillige Zusatzregeln schalten eine Saison-Trophäe in der Ruhmeshalle frei (ab Lvl 5 oder 1 Boss).';
     },
 
     triggerDeleteSlot: function() {

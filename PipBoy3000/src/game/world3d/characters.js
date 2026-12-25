@@ -1428,12 +1428,13 @@ export function buildMonsterGroup(x, y, enemyInfo = null) {
             if (sx < 0) g.userData.legL = legG;
             else g.userData.legR = legG;
         }
-    } else if (arch === 'superMutant' || arch === 'raider' || arch === 'gunner' || arch === 'ghoul') {
-        const isMut = arch === 'superMutant';
+    } else if (arch === 'superMutant' || arch === 'rustMutant' || arch === 'raider' || arch === 'gunner' || arch === 'ghoul') {
+        const isMut = arch === 'superMutant' || arch === 'rustMutant';
+        const isRust = arch === 'rustMutant';
         const isGhoul = arch === 'ghoul';
         const isGun = arch === 'gunner';
-        const skin = mkStd(isMut ? 0x4d7c0f : (isGhoul ? 0xa16207 : 0x57534e), { roughness: 0.72 });
-        const armor = mkStd(isGun ? 0x334155 : (isMut ? 0x3f3f46 : 0x713f12), { metalness: 0.35 });
+        const skin = mkStd(isRust ? 0x526b36 : (isMut ? 0x4d7c0f : (isGhoul ? 0xa16207 : 0x57534e)), { roughness: 0.72 });
+        const armor = mkStd(isRust ? 0x9a3412 : (isGun ? 0x334155 : (isMut ? 0x3f3f46 : 0x713f12)), { metalness: isRust ? 0.55 : 0.35 });
         const sc = isMut ? 1.18 : 1.0;
         const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.17 * sc, 0.13 * sc, 0.34 * sc, 8), isGhoul ? skin : armor);
         torso.position.y = 0.44 * sc;

@@ -537,9 +537,9 @@ test('8 neue Monster, Waffen-Modding-System und Fahrender Karawanen-Händler fun
     const mods = window.WeaponMods;
     const caravan = window.CaravanTrader;
 
-    // 1. Alle 19 Monster haben Definition + Artwork
-    assert.equal(Object.keys(game.monsters).length, 19, '19 Monster (11 bestehende + 8 neue) im Katalog');
-    for (const id of ['gecko', 'protectron', 'cazador', 'nightstalker', 'gulper', 'centaur', 'gunner', 'sentryBot']) {
+    // 1. Alle 20 Monster haben Definition + Artwork
+    assert.equal(Object.keys(game.monsters).length, 20, '20 Monster (19 bisherige + rustMutant) im Katalog');
+    for (const id of ['gecko', 'protectron', 'cazador', 'nightstalker', 'gulper', 'centaur', 'gunner', 'sentryBot', 'rustMutant']) {
       assert.ok(game.monsters[id], `Monster ${id} existiert`);
       assert.equal(window.UI.monsterArtworkPath({ id, name: game.monsters[id].name }), `assets/monsters/${id}.jpg`);
     }
@@ -625,9 +625,9 @@ test('V.A.T.S. 2.0: 4-5 Monster-Anatomien, individuelle Chancen/Panzerung, Waffe
       assert.ok(existsSync(join(ROOT, rel)), `Dungeon-Artwork fehlt: ${rel}`);
     }
 
-    // 2. Alle 19 Monster haben 4-5 individuelle Körperteile
+    // 2. Alle 20 Monster haben 4-5 individuelle Körperteile
     const monsterIds = Object.keys(game.monsters);
-    assert.equal(monsterIds.length, 19, 'Alle 19 Monster vorhanden');
+    assert.equal(monsterIds.length, 20, 'Alle 20 Monster vorhanden');
     for (const mId of monsterIds) {
       const parts = vats.getBodyParts({ id: mId, name: game.monsters[mId].name });
       assert.ok(parts.length >= 4 && parts.length <= 5, `${mId} muss 4-5 V.A.T.S.-Teile haben (gefunden: ${parts.length})`);

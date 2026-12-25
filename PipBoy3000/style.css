@@ -3622,9 +3622,9 @@ body[data-pip-theme="cyan"] #map-view #map-zoom-hud .map-zoom-btn {
     100% { transform: translate(-50%, -50%) scale(1.55); opacity: 0; }
 }
 @keyframes vatsVfxBeamSweep {
-    0% { opacity: 0.95; transform: scaleX(0.2); }
-    45% { opacity: 1; transform: scaleX(1.05); }
-    100% { opacity: 0; transform: scaleX(1.1); }
+    0% { opacity: 0.95; transform: rotate(var(--vats-ang, 0deg)) scaleX(0.2); }
+    45% { opacity: 1; transform: rotate(var(--vats-ang, 0deg)) scaleX(1.05); }
+    100% { opacity: 0; transform: rotate(var(--vats-ang, 0deg)) scaleX(1.1); }
 }
 
 .vats-vfx-gun .vats-vfx-beam {
@@ -3677,7 +3677,7 @@ body[data-pip-theme="cyan"] #map-view #map-zoom-hud .map-zoom-btn {
     height: 3px;
     background: linear-gradient(90deg, transparent 0%, #e5e7eb 50%, transparent 100%);
     box-shadow: 0 0 8px #ffffff;
-    transform: rotate(-28deg);
+    --vats-ang: -28deg;
     animation: vatsVfxBeamSweep 0.22s ease-out forwards;
 }
 .vats-vfx-melee .vats-vfx-burst {
@@ -3695,6 +3695,22 @@ body[data-pip-theme="cyan"] #map-view #map-zoom-hud .map-zoom-btn {
     height: 115px;
     border: 2px solid #facc15;
     background: radial-gradient(circle, rgba(254, 249, 195, 0.9) 0%, rgba(249, 115, 22, 0.55) 50%, transparent 76%);
+}
+.vats-vfx-arc-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+.vats-vfx-arc-path {
+    stroke-dashoffset: 60;
+    animation: vatsVfxArcThrow 0.42s ease-out forwards;
+}
+@keyframes vatsVfxArcThrow {
+    0% { opacity: 0.95; stroke-dashoffset: 60; }
+    65% { opacity: 1; stroke-dashoffset: 0; }
+    100% { opacity: 0; stroke-dashoffset: -16; }
 }
 
 .vats-vfx-crit .vats-vfx-burst {
@@ -4076,8 +4092,8 @@ body.reduced-fx .pip-cook-ember {
 }
 #touch-3d-stick-pad {
     position: absolute;
-    left: 14px;
-    bottom: 16px;
+    left: calc(14px + env(safe-area-inset-left, 0px));
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
     width: 112px;
     height: 112px;
     border-radius: 9999px;
@@ -4089,6 +4105,14 @@ body.reduced-fx .pip-cook-ember {
     display: flex;
     align-items: center;
     justify-content: center;
+    transition: border-color 0.12s ease, box-shadow 0.12s ease;
+}
+#touch-3d-stick-pad[data-dir="N"],
+#touch-3d-stick-pad[data-dir="S"],
+#touch-3d-stick-pad[data-dir="E"],
+#touch-3d-stick-pad[data-dir="W"] {
+    border-color: rgba(57, 255, 20, 0.88);
+    box-shadow: 0 0 20px rgba(57, 255, 20, 0.34), inset 0 0 14px rgba(57, 255, 20, 0.24);
 }
 #touch-3d-stick-knob {
     width: 46px;
@@ -4102,8 +4126,8 @@ body.reduced-fx .pip-cook-ember {
 }
 #touch-3d-run-panel {
     position: absolute;
-    left: 14px;
-    bottom: 18px;
+    left: calc(14px + env(safe-area-inset-left, 0px));
+    bottom: calc(18px + env(safe-area-inset-bottom, 0px));
     display: flex;
     flex-direction: column;
     gap: 8px;

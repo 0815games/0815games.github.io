@@ -547,6 +547,11 @@
             }
             writeConfiguredMode(target);
             updateUiIndicators();
+            if (target === '2d') {
+                this.unmount();
+            } else {
+                postSwMessage({ type: 'PRECACHE_3D', url: getBundleUrl() });
+            }
             if (typeof Game !== 'undefined' && Game.state && typeof Game.saveGame === 'function') {
                 try {
                     const saveRes = Game.saveGame(true);

@@ -160,7 +160,7 @@ const WorldGen = window.WorldGen = {
     _rivers: null,
     _lakes: null,
     _craters: null,
-    locations: { vault: {x:4, y:4}, city: {x:7, y:7}, ghostTown: {x:2, y:8}, oasis: {x:2, y:3}, citadel: {x:8, y:2} }, 
+    locations: { vault: {x:4, y:4}, city: {x:7, y:7}, ghostTown: {x:2, y:8}, oasis: {x:2, y:3}, citadel: {x:8, y:2}, overlord: {x:8, y:8} }, 
     sectorRoads: {}, 
 
     // Separate mutable generator state for a speculative map. The methods are
@@ -334,6 +334,18 @@ const WorldGen = window.WorldGen = {
         }
         citCands.sort((a, b) => b.score - a.score);
         this.locations.citadel = pickFree(citCands, pseudoRand, taken);
+        taken.push(this.locations.citadel);
+
+        // 6. Overlord-Bunker: geheimer Vorkriegs-Zentralbunker in einer entlegenen Sektor-Zone
+        const ovCands = [];
+        for (let sy = 1; sy <= 8; sy++) for (let sx = 1; sx <= 8; sx++) {
+            if (isTaken(sx, sy, taken)) continue;
+            const dv = Math.abs(sx - this.locations.vault.x) + Math.abs(sy - this.locations.vault.y);
+            const dMin = Math.min(...taken.map(t => Math.abs(sx - t.x) + Math.abs(sy - t.y)));
+            ovCands.push({ x: sx, y: sy, score: dv * 1.1 + dMin * 1.5 });
+        }
+        ovCands.sort((a, b) => b.score - a.score);
+        this.locations.overlord = pickFree(ovCands, pseudoRand, taken);
 
         this.sectorRoads = {}; 
         this.generateGlobalPath(this.locations.vault, this.locations.city, pseudoRand);
@@ -472,8 +484,9 @@ const WorldGen = window.WorldGen = {
         const urban = this.fbmNoise(gx * 0.0052 + 120, gy * 0.0052 + 120, seed + 313, 2);
         const elev = this.getElevationAtGlobal(gx, gy);
         const cr = this.getCraterInfo(gx, gy);
-        if (cr && cr.norm < 0.72) return 'desert';
+        if (cr && cr.norm < 0.78) return 'glassed_crater';
         if (elev > 0.77) return 'mountain';
+        if (urban > 0.62 && moisture > 0.56 && elev < 0.60) return 'flooded_valley';
         if (urban > 0.76 && heat < 0.72) return 'city';
         if (moisture > 0.58 && heat > 0.58) return 'jungle';
         if (moisture > 0.58 && heat >= 0.38 && heat <= 0.58) return 'swamp';
@@ -488,6 +501,15 @@ const WorldGen = window.WorldGen = {
                 || (this.locations.oasis && sx === this.locations.oasis.x && sy === this.locations.oasis.y)
                 || (this.locations.citadel && sx === this.locations.citadel.x && sy === this.locations.citadel.y)) {
                 return 'city';
+            }
+            if (this.locations.vault && sx === this.locations.vault.x && sy === this.locations.vault.y) {
+                return this.getBiomeAtGlobal(sx * 50 + 25, sy * 50 + 25);
+            }
+        }
+        this._ensureWorldFeatures(this._seed);
+        if (Array.isArray(this._craters)) {
+            for (const c of this._craters) {
+                if (Math.floor(c.cx / 50) === sx && Math.floor(c.cy / 50) === sy) return 'glassed_crater';
             }
         }
         return this.getBiomeAtGlobal(sx * 50 + 25, sy * 50 + 25);
@@ -534,12 +556,28 @@ const WorldGen = window.WorldGen = {
         return route[slot % route.length];
     },
 
+    getCaravanRouteStatus: function(worldMinutes = 0) {
+        const route = this.getCaravanRoute();
+        if (!route.length) return null;
+        const mins = Math.max(0, Math.floor(Number(worldMinutes) || 0));
+        const slot = Math.floor(mins / 180);
+        const idx = slot % route.length;
+        const current = route[idx];
+        const next = route[(idx + 1) % route.length];
+        const etaMinutes = Math.max(1, 180 - (mins % 180));
+        const label = next ? `Kurs [${next.x},${next.y}] (${etaMinutes}m)` : `[${current.x},${current.y}]`;
+        return { current, next, slot, etaMinutes, label };
+    },
+
     getSectorDanger: function(sx, sy) {
         const vx = this.locations && this.locations.vault ? Number(this.locations.vault.x) : 4;
         const vy = this.locations && this.locations.vault ? Number(this.locations.vault.y) : 4;
         const dist = Math.abs((Number(sx) || 0) - vx) + Math.abs((Number(sy) || 0) - vy);
 
         if (this.locations) {
+            if (this.locations.overlord && sx === this.locations.overlord.x && sy === this.locations.overlord.y) {
+                return { minLvl: 8, maxLvl: 10, tier: 'EXTREM', shortLabel: 'LVL 8-10', label: 'OVERLORD (LVL 8–10)', color: '#ef4444', textClass: 'text-red-400' };
+            }
             if (this.locations.ghostTown && sx === this.locations.ghostTown.x && sy === this.locations.ghostTown.y) {
                 return { minLvl: 6, maxLvl: 10, tier: 'EXTREM', shortLabel: 'LVL 6-10', label: 'EXTREM (LVL 6–10)', color: '#ef4444', textClass: 'text-red-400' };
             }
@@ -555,8 +593,8 @@ const WorldGen = window.WorldGen = {
 
         const biome = this.getSectorBiome(sx, sy);
         let score = dist;
-        if (biome === 'desert') score += 2;
-        else if (biome === 'swamp' || biome === 'mountain' || biome === 'city' || biome === 'jungle') score += 1;
+        if (biome === 'desert' || biome === 'glassed_crater') score += 2;
+        else if (biome === 'swamp' || biome === 'mountain' || biome === 'city' || biome === 'jungle' || biome === 'flooded_valley') score += 1;
 
         if (score <= 2) {
             return { minLvl: 1, maxLvl: 2, tier: 'NIEDRIG', shortLabel: 'LVL 1-2', label: 'NIEDRIG (LVL 1–2)', color: '#39ff14', textClass: 'text-[#39ff14]' };
@@ -588,6 +626,8 @@ const WorldGen = window.WorldGen = {
 
         const biomeGround = (b, r1, r2) => {
             if (b === 'desert') return { ground: r1 > 0.88 ? ',' : '_', treeThresh: 0.025 };
+            if (b === 'glassed_crater') return { ground: r1 > 0.72 ? ',' : '_', treeThresh: 0.015 };
+            if (b === 'flooded_valley') return { ground: r1 > 0.55 ? ',' : '.', treeThresh: 0.09 };
             if (b === 'forest') return { ground: r1 > 0.86 ? '.' : '"', treeThresh: 0.40 };
             if (b === 'jungle') return { ground: r1 > 0.70 ? ';' : '"', treeThresh: 0.48 };
             if (b === 'swamp') return { ground: r1 > 0.82 ? '"' : ';', treeThresh: 0.26 };
@@ -637,6 +677,8 @@ const WorldGen = window.WorldGen = {
                     map[y][x] = '~';
                 } else if (crater && crater.norm < 0.22 && r2 < 0.12) {
                     map[y][x] = 'r';
+                } else if (tileBiome === 'glassed_crater' && r2 < 0.032 && !(x === 25 && y === 25)) {
+                    map[y][x] = 'r';
                 } else if (crater && crater.norm >= 0.80 && crater.norm <= 1.06 && r1 > 0.35) {
                     map[y][x] = r2 > 0.68 ? 'Y' : '^';
                 } else if (crater && crater.norm >= 0.70 && crater.norm < 0.80 && r1 > 0.25) {
@@ -662,7 +704,8 @@ const WorldGen = window.WorldGen = {
             (this.locations.city && sx === this.locations.city.x && sy === this.locations.city.y) ||
             (this.locations.oasis && sx === this.locations.oasis.x && sy === this.locations.oasis.y) ||
             (this.locations.citadel && sx === this.locations.citadel.x && sy === this.locations.citadel.y) ||
-            (this.locations.ghostTown && sx === this.locations.ghostTown.x && sy === this.locations.ghostTown.y)
+            (this.locations.ghostTown && sx === this.locations.ghostTown.x && sy === this.locations.ghostTown.y) ||
+            (this.locations.overlord && sx === this.locations.overlord.x && sy === this.locations.overlord.y)
         );
 
         for (let y = 3; y < height - 5; y += 5) {
@@ -670,8 +713,28 @@ const WorldGen = window.WorldGen = {
                 const gx = (sx * width) + x;
                 const gy = (sy * height) + y;
                 const ruinVal = this.valueNoise(gx * 0.05, gy * 0.05, worldSeed + 800);
-                const threshold = centerBiome === 'city' ? 0.66 : 0.79;
+                const threshold = (centerBiome === 'city' || centerBiome === 'flooded_valley') ? 0.66 : 0.79;
                 if (ruinVal > threshold) this.placeHouseRuin(map, x, y, sectorRand);
+            }
+        }
+
+        if (centerBiome === 'flooded_valley' && !isSettlementSector) {
+            const canals = [15, 33];
+            for (const cy of canals) {
+                for (let x = 4; x < width - 4; x++) {
+                    for (let dy = -1; dy <= 1; dy++) {
+                        const ty = cy + dy;
+                        if (ty !== 25 && (x !== 25 || ty !== 21) && !['C','O','Z','G','V'].includes(map[ty]?.[x])) {
+                            map[ty][x] = '~';
+                        }
+                    }
+                }
+                for (const bx of [12, 25, 38]) {
+                    for (let dy = -1; dy <= 1; dy++) {
+                        map[cy + dy][bx] = '+';
+                        if (bx + 1 < width - 3) map[cy + dy][bx + 1] = '+';
+                    }
+                }
             }
         }
 
@@ -830,9 +893,22 @@ const WorldGen = window.WorldGen = {
             this.placeGhostTown(map, width, height, sectorRand);
         }
 
+        if (this.locations.overlord && sx === this.locations.overlord.x && sy === this.locations.overlord.y) {
+            this.placePOI(map, 25, 21, 'Q', 8);
+            for (let x = 18; x <= 32; x++) {
+                if (Math.abs(x - 25) > 1) { map[15][x] = '#'; map[27][x] = '#'; }
+            }
+            for (let y = 15; y <= 27; y++) {
+                if (y < 21 || y > 22) { map[y][18] = '#'; map[y][32] = '#'; }
+            }
+            for (let y = 21; y <= 29; y++) map[y][25] = '=';
+            for (let x = 19; x <= 31; x++) map[21][x] = '=';
+            map[21][25] = 'Q';
+        }
+
         // Prozedurale Dungeons in Nicht-Hauptsektoren mit sauberer Anbindung an den Sektor-Kern
         const sectorRNG = Math.abs((sx * 17 + sy * 23 + worldSeed) % 100);
-        if (!['V', 'C', 'G', 'O', 'Z'].includes(map[21][25]) && sectorRNG < 18) {
+        if (!['V', 'C', 'G', 'O', 'Z', 'Q'].includes(map[21][25]) && sectorRNG < 18) {
             let type = 'S';
             if (sectorRNG < 4) type = 'H';
             else if (sectorRNG < 8) type = 'S';
@@ -978,14 +1054,14 @@ const WorldGen = window.WorldGen = {
         if(!Array.isArray(map) || map.length < 12 || !map[0] || map[0].length < 12) return;
         if(map.some(row => row && row.some(tile => tile === 'b' || tile === 'p'))) return;
         if (this.locations) {
-            const locs = [this.locations.vault, this.locations.city, this.locations.ghostTown, this.locations.oasis, this.locations.citadel];
+            const locs = [this.locations.vault, this.locations.city, this.locations.ghostTown, this.locations.oasis, this.locations.citadel, this.locations.overlord];
             if (locs.some(l => l && Number(l.x) === Number(sx) && Number(l.y) === Number(sy))) return;
         }
         if (typeof Game !== 'undefined' && Game.state && Game.state.camp && Game.state.camp.sector &&
             Number(Game.state.camp.sector.x) === Number(sx) && Number(Game.state.camp.sector.y) === Number(sy)) {
             return;
         }
-        if (map.some(row => row && row.some(tile => ['C', 'O', 'Z', 'G', 'S', 'H', 'A', 'R', 'K'].includes(tile)))) return;
+        if (map.some(row => row && row.some(tile => ['C', 'O', 'Z', 'G', 'Q', 'S', 'H', 'A', 'R', 'K'].includes(tile)))) return;
         const h = map.length, w = map[0].length;
         const seed = (this._seed || 1) + sx * 7919 + sy * 104729;
         const zufall = n => this.noise(seed * .001 + n * 31.73, sx * 19.37 + sy * 47.19 + n);
@@ -1279,6 +1355,30 @@ const WorldGen = window.WorldGen = {
                     if (map[y][x] === '.') monsterCandidates.push({ x, y });
                 }
             }
+        } else if (type === 'overlord') {
+            // Overlord-Bunker: Vorkriegs-Kommandokomplex mit Reaktorhallen & Zentralkern
+            carveRect(startX - 3, 4, 7, h - 6);
+            const wings = [
+                { x: 4, y: 6, rw: 15, rh: 9 }, { x: w - 19, y: 6, rw: 15, rh: 9 },
+                { x: 4, y: 19, rw: 15, rh: 10 }, { x: w - 19, y: 19, rw: 15, rh: 10 },
+                { x: 4, y: 33, rw: 15, rh: 9 }, { x: w - 19, y: 33, rw: 15, rh: 9 }
+            ];
+            wings.forEach((r, idx) => {
+                carveRect(r.x, r.y, r.rw, r.rh);
+                const dy = r.y + Math.floor(r.rh / 2);
+                const ds = (idx % 2 === 0) ? r.x + r.rw : startX + 3;
+                const de = (idx % 2 === 0) ? startX - 3 : r.x;
+                carveCorridor(ds, dy, de, dy, 1);
+                map[r.y + 2][r.x + Math.floor(r.rw / 2)] = '#';
+                monsterCandidates.push({ x: r.x + Math.floor(r.rw / 2), y: dy });
+                sideChestCandidates.push({ x: r.x + 2, y: r.y + r.rh - 3 });
+            });
+            for (let y = 14; y <= 36; y += 11) {
+                map[y][startX - 2] = '#'; map[y][startX + 2] = '#';
+                monsterCandidates.push({ x: startX, y: y - 3 });
+            }
+            carveRect(startX - 6, 3, 13, 8);
+            goal = { x: startX, y: 5 };
         } else if (type === 'military') {
             // Militaerbunker: Zentralkorridor + Sicherheitsschleusen + Seitenkammern
             carveRect(startX - 2, 3, 5, h - 5);

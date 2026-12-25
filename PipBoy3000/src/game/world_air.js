@@ -21,7 +21,9 @@ Object.assign(Game, {
     // Nebelmeer und kein Hindernis.
     RAD_WOLKEN_JE_BIOM: {
         desert: 5,      // Die Glühende See - die Heimat der Wolken
+        glassed_crater: 4, // Verglaste Krater-Zone
         swamp: 3,       // Todes-Sümpfe
+        flooded_valley: 2, // Überflutetes Industrie-Tal
         forest: 2,      // Verstrahlter Wald
         jungle: 2,
         wasteland: 1,
@@ -224,11 +226,13 @@ window.CompanionSystem = {
         const s = state || (typeof Game !== 'undefined' ? Game.state : null);
         if (!s) return null;
         if (!s.companions || typeof s.companions !== 'object') {
-            s.companions = { unlocked: [], active: null, xp: {}, stance: 'offensive' };
+            s.companions = { unlocked: [], active: null, xp: {}, stance: 'offensive', equip: {}, talkDone: {} };
         }
         if (!Array.isArray(s.companions.unlocked)) s.companions.unlocked = [];
         if (!s.companions.xp || typeof s.companions.xp !== 'object') s.companions.xp = {};
         if (!Array.isArray(s.companions.mastery)) s.companions.mastery = [];
+        if (!s.companions.equip || typeof s.companions.equip !== 'object') s.companions.equip = {};
+        if (!s.companions.talkDone || typeof s.companions.talkDone !== 'object') s.companions.talkDone = {};
         if (!s.companions.stance || !this.STANCES[s.companions.stance]) s.companions.stance = 'offensive';
         return s.companions;
     },
@@ -236,6 +240,176 @@ window.CompanionSystem = {
     _readState: function(state) {
         const s = state || (typeof Game !== 'undefined' ? Game.state : null);
         return (s && s.companions && typeof s.companions === 'object') ? s.companions : null;
+    },
+
+    getEquip: function(compId, state) {
+        const c = this._readState(state);
+        const raw = (c && c.equip && c.equip[compId]) ? c.equip[compId] : null;
+        return {
+            weapon: raw && raw.weapon ? raw.weapon : null,
+            armor: raw && raw.armor ? raw.armor : null
+        };
+    },
+
+    canEquipToCompanion: function(itemDef) {
+        if (!itemDef || !itemDef.type) return null;
+        if (itemDef.type === 'weapon' && itemDef.id !== 'fists') return 'weapon';
+        if (['body', 'head', 'arms', 'legs', 'feet'].includes(itemDef.type)) return 'armor';
+        return null;
+    },
+
+    getEquipBonus: function(compId, state) {
+        const eq = this.getEquip(compId, state);
+        const items = (typeof Game !== 'undefined' && Game.items) ? Game.items : (window.GameData?.items || {});
+        let dmgBonus = 0;
+        let defReduction = 0;
+        let slotBonus = 0;
+        if (eq.weapon && items[eq.weapon.id]) {
+            const wDef = items[eq.weapon.id];
+            const mult = (eq.weapon.props && Number.isFinite(eq.weapon.props.dmgMult)) ? eq.weapon.props.dmgMult : 1;
+            const modDmg = (eq.weapon.props && Number.isFinite(eq.weapon.props.modDmg)) ? eq.weapon.props.modDmg : 0;
+            const rawDmg = ((Number(wDef.baseDmg) || 5) + modDmg) * mult;
+            dmgBonus = Math.max(1, Math.round(rawDmg * 0.35));
+        }
+        if (eq.armor && items[eq.armor.id]) {
+            const aDef = items[eq.armor.id];
+            const rawDef = Math.max(2, Number(aDef.def) || 2);
+            defReduction = Math.min(0.10, Number((rawDef * 0.005).toFixed(3)));
+            slotBonus = 1;
+        }
+        return { dmgBonus, defReduction, slotBonus };
+    },
+
+    equipItem: function(compId, invIndex) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return false;
+        if (typeof Game === 'undefined' || !Game.state) return false;
+        const c = this.ensureState(Game.state);
+        const comp = this.ROSTER[compId];
+        if (!c || !comp || !c.unlocked.includes(compId)) return false;
+        const inv = Array.isArray(Game.state.inventory) ? Game.state.inventory : [];
+        const entry = inv[invIndex];
+        const def = entry && Game.items ? Game.items[entry.id] : null;
+        const slot = this.canEquipToCompanion(def);
+        if (!entry || !def || !slot) return false;
+
+        if (!c.equip[compId] || typeof c.equip[compId] !== 'object') c.equip[compId] = { weapon: null, armor: null };
+        const prev = c.equip[compId][slot];
+        const nextItem = { id: entry.id, count: 1 };
+        if (entry.props && typeof entry.props === 'object') nextItem.props = { ...entry.props };
+
+        if ((entry.count || 1) > 1) {
+            entry.count -= 1;
+        } else {
+            inv.splice(invIndex, 1);
+        }
+        if (prev && prev.id) {
+            if (prev.props && typeof Game.addToInventory === 'function') {
+                inv.push({ id: prev.id, count: 1, props: { ...prev.props } });
+            } else if (typeof Game.safeGiveItem === 'function') {
+                Game.safeGiveItem(prev.id, 1);
+            } else {
+                inv.push({ id: prev.id, count: 1 });
+            }
+        }
+        c.equip[compId][slot] = nextItem;
+        if (typeof Game.recalcStats === 'function') Game.recalcStats();
+        if (typeof UI !== 'undefined' && UI.log) {
+            const iName = (nextItem.props && nextItem.props.name) || def.name;
+            UI.log(`${comp.icon} ${comp.name.split(' ')[0]} rüstet aus: ${iName}!`, 'text-cyan-300 font-bold');
+            if (typeof UI.update === 'function') UI.update();
+        }
+        if (typeof Game.saveGame === 'function') Game.saveGame();
+        return true;
+    },
+
+    unequipItem: function(compId, slot) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return false;
+        if (typeof Game === 'undefined' || !Game.state) return false;
+        const c = this.ensureState(Game.state);
+        if (!c || !c.equip[compId] || !c.equip[compId][slot]) return false;
+        const prev = c.equip[compId][slot];
+        c.equip[compId][slot] = null;
+        if (prev.props) {
+            Game.state.inventory.push({ id: prev.id, count: 1, props: { ...prev.props } });
+        } else if (typeof Game.safeGiveItem === 'function') {
+            Game.safeGiveItem(prev.id, 1);
+        } else {
+            Game.state.inventory.push({ id: prev.id, count: 1 });
+        }
+        if (typeof Game.recalcStats === 'function') Game.recalcStats();
+        if (typeof UI !== 'undefined' && UI.log) {
+            const nm = (prev.props && prev.props.name) || (Game.items?.[prev.id]?.name) || prev.id;
+            UI.log(`Begleiter-Ausrüstung verstaut: ${nm}`, 'text-yellow-300');
+            if (typeof UI.update === 'function') UI.update();
+        }
+        if (typeof Game.saveGame === 'function') Game.saveGame();
+        return true;
+    },
+
+    addBondXp: function(compId, amount = 1, reason = '') {
+        if (window.CoopWalkActionGuard?.isBlocked()) return 0;
+        const c = this.ensureState();
+        const def = this.ROSTER[compId];
+        if (!c || !def || !amount) return 0;
+        const before = this.getLoyaltyInfo(compId);
+        c.xp[compId] = (Number(c.xp[compId]) || 0) + Number(amount);
+        const after = this.getLoyaltyInfo(compId);
+        if (typeof UI !== 'undefined' && UI.log) {
+            if (after.level > before.level) {
+                UI.log(`★ ${def.name} ist jetzt ${after.title} (Loyalitätsstufe ${after.level})!`, 'text-yellow-300 font-bold');
+            } else if (reason) {
+                UI.log(`${def.icon} +${amount} Loyalität mit ${def.name.split(' ')[0]} (${reason})`, 'text-cyan-300');
+            }
+        }
+        if (typeof Game !== 'undefined' && typeof Game.recalcStats === 'function') Game.recalcStats();
+        if (typeof Game !== 'undefined' && typeof Game.saveGame === 'function') Game.saveGame();
+        return c.xp[compId];
+    },
+
+    CAMPFIRE_DIALOGS: {
+        rex: [
+            'Rex schnüffelt am Glutbett, stupst deine Hand an und legt seinen Kyber-Schädel wachsam auf dein Knie.',
+            'Rex spitzt die Ohren in den Nachtwind — ein tiefes Knurren warnt dich, doch beim ersten Funken knisternder Ruhe wedelt er.',
+            '„Braver Junge.“ Rex bringt dir eine verbeulte Blechdose als Trophäe und wacht über den Sektor, solange das Feuer brennt.'
+        ],
+        ede: [
+            'ED-E summt eine alte Vorkriegs-Radiowerbung und projiziert kurz den Bauplan einer Karawanenroute in den Staub.',
+            'Aus ED-Es Lautsprecher knackt eine leise Stimme: „Kalibrierung stabil. Schilde, Sensoren und Begleitprotokoll bereit.“',
+            'ED-E schwebt dicht ans Lagerfeuer, wärmt seine Energiezellen auf und piept fröhlich im Takt der Funken.'
+        ],
+        boone: [
+            'Boone putzt stumm sein Zielfernrohr im Feuerschein: „Bleib in Deckung, wenn’s knallt. Ich halte dir den Rücken frei.“',
+            '„Im Ödland zählt nur, wem du deine letzte Patrone anvertraust“, murmelt Boone und nickt dir respektvoll zu.',
+            'Boone prüft den Horizont über Kimme und Korn: „Ruhige Nacht. Genieß das Feuer — morgen ziehen wir weiter.“'
+        ]
+    },
+
+    talkAtCampfire: function(compId, state) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return null;
+        const s = state || (typeof Game !== 'undefined' ? Game.state : null);
+        const c = this.ensureState(s);
+        const id = compId || (c && c.active);
+        const def = this.ROSTER[id];
+        if (!s || !c || !def || !c.unlocked.includes(id)) return null;
+        const lines = this.CAMPFIRE_DIALOGS[id] || ['Dein Begleiter teilt eine ruhige Minute am Feuer mit dir.'];
+        const count = Number(c.talkDone[id]?.count || 0);
+        const line = lines[count % lines.length];
+        const loy = this.getLoyaltyInfo(id, s);
+        const gainedXp = Number(c.talkDone[id]?.lvl || 0) < loy.level;
+        c.talkDone[id] = { count: count + 1, lvl: Math.max(loy.level, Number(c.talkDone[id]?.lvl || 0)) };
+        if (gainedXp) this.addBondXp(id, 1, 'Lagerfeuer-Gespräch');
+        const nearCamp = Boolean(s.camp && s.camp.deployed) || s.view === 'camp';
+        let healed = 0;
+        if (nearCamp && s.hp < s.maxHp) {
+            healed = Math.min(4, s.maxHp - s.hp);
+            s.hp += healed;
+        }
+        if (typeof UI !== 'undefined' && UI.log) {
+            UI.log(`🔥 ${def.icon} ${line}${healed > 0 ? ` (+${healed} TP Moral)` : ''}`, 'text-amber-300');
+            if (typeof UI.update === 'function') UI.update();
+        }
+        if (typeof Game !== 'undefined' && typeof Game.saveGame === 'function') Game.saveGame();
+        return { line, gainedXp, healed };
     },
 
     getStance: function(state) {
@@ -266,10 +440,11 @@ window.CompanionSystem = {
     getDefenseReduction: function(state) {
         const active = this.getActive(state);
         if (!active) return 0;
+        const eqDef = this.getEquipBonus(active.id, state).defReduction || 0;
         const stance = this.getStanceDef(state);
-        if (!stance.dmgReduction) return 0;
         const loy = this.getLoyaltyInfo(active.id, state);
-        return loy.level >= 3 ? 0.18 : stance.dmgReduction;
+        const stanceRed = stance.dmgReduction ? (loy.level >= 3 ? 0.18 : stance.dmgReduction) : 0;
+        return Math.min(0.28, Number((stanceRed + eqDef).toFixed(3)));
     },
 
     hasMastery: function(compId, state) {
@@ -406,7 +581,8 @@ window.CompanionSystem = {
         const active = this.getActive(state);
         if (!active) return 0;
         const loy = this.getLoyaltyInfo(active.id, state);
-        return (active.slotsBonus || 0) + (loy.bonusSlots || 0);
+        const eqBonus = this.getEquipBonus(active.id, state).slotBonus || 0;
+        return (active.slotsBonus || 0) + (loy.bonusSlots || 0) + eqBonus;
     },
 
     getHitBonus: function(state) {
@@ -472,7 +648,8 @@ window.CompanionSystem = {
         const stance = this.getStanceDef(state);
         const cha = (typeof Game !== 'undefined' && typeof Game.getStat === 'function') ? Game.getStat('CHA') : 5;
         const chaMult = 1 + Math.max(0, cha - 5) * 0.04;
-        let dmg = active.minDmg + Math.floor(Math.random() * (active.maxDmg - active.minDmg + 1)) + (loy.bonusDmg || 0);
+        const eqDmg = this.getEquipBonus(active.id, state).dmgBonus || 0;
+        let dmg = active.minDmg + Math.floor(Math.random() * (active.maxDmg - active.minDmg + 1)) + (loy.bonusDmg || 0) + eqDmg;
         dmg = Math.floor(dmg * (stance.dmgMult || 1) * chaMult);
         let isCrit = false;
         if (active.critFollowChance && Math.random() < active.critFollowChance) {
@@ -511,7 +688,8 @@ window.WorldWeather = {
         clear: { id: 'clear', label: 'KLAR', icon: '☀️', color: 'text-[#39ff14]' },
         dust: { id: 'dust', label: 'STAUBWIND', icon: '🌬️', color: 'text-yellow-300' },
         rain: { id: 'rain', label: 'SCHAUER', icon: '🌧️', color: 'text-cyan-300' },
-        radstorm: { id: 'radstorm', label: 'RAD-STURM', icon: '☢️', color: 'text-lime-400' }
+        radstorm: { id: 'radstorm', label: 'RAD-STURM', icon: '☢️', color: 'text-lime-400' },
+        heatwave: { id: 'heatwave', label: 'HITZEWELLE', icon: '🔥', color: 'text-orange-400' }
     },
     NIGHT_START_MIN: 20 * 60, // 20:00
     NIGHT_END_MIN: 6 * 60,    // 06:00
@@ -571,6 +749,9 @@ window.WorldWeather = {
             window.TerrainSystem.hasConductiveWaterNear(s, s.player?.x, s.player?.y, 1)
         );
         const waterBonus = nearWater ? 0.25 : 0;
+        const isRadWinter = Boolean(s && s.seasonModifier === 'rad_winter');
+        const winterLosMod = isRadWinter ? -1 : 0;
+        const winterTag = isRadWinter ? ' · ❄️ Radioaktiver Winter (-1 Sicht, +40% RAD)' : '';
 
         if (!s || (s.dungeonLevel || 0) > 0 || this._isSheltered(s)) {
             return {
@@ -588,54 +769,70 @@ window.WorldWeather = {
         if (status.kind === 'dust') {
             return {
                 kind: 'dust',
-                losRadiusMod: -2,
+                losRadiusMod: -2 + winterLosMod,
                 hitMod: -5,
                 radCloudDampen: 1,
                 enemySightMult: 0.65,
                 flashlightRangeMult: 0.68,
                 nearWater,
                 lightningEmpMult: Number((1 + waterBonus).toFixed(2)),
-                label: 'Staubwind (-2 Sicht, -5% Treffer, -35% Gegner-Sicht)'
+                label: `Staubwind (-2 Sicht, -5% Treffer, -35% Gegner-Sicht)${winterTag}`
             };
         }
         if (status.kind === 'rain') {
             return {
                 kind: 'rain',
-                losRadiusMod: -1,
+                losRadiusMod: -1 + winterLosMod,
                 hitMod: 0,
                 radCloudDampen: 0.65,
                 enemySightMult: 0.85,
                 flashlightRangeMult: 0.85,
                 nearWater,
                 lightningEmpMult: Number((1.35 + waterBonus).toFixed(2)),
-                label: nearWater
+                label: (nearWater
                     ? 'Schauer + Wasser (-1 Sicht, -35% RAD-Wolken, +60% EMP/Blitz)'
-                    : 'Schauer (-1 Sicht, -35% RAD-Wolken, +35% EMP/Blitz)'
+                    : 'Schauer (-1 Sicht, -35% RAD-Wolken, +35% EMP/Blitz)') + winterTag
             };
         }
         if (status.kind === 'radstorm') {
             return {
                 kind: 'radstorm',
-                losRadiusMod: -3,
+                losRadiusMod: -3 + winterLosMod,
                 hitMod: -5,
                 radCloudDampen: 1,
                 enemySightMult: 0.55,
                 flashlightRangeMult: 0.58,
                 nearWater,
                 lightningEmpMult: Number((1.15 + waterBonus).toFixed(2)),
-                label: 'RAD-Sturm (-3 Sicht, -5% Treffer, -45% Gegner-Sicht)'
+                label: `RAD-Sturm (-3 Sicht, -5% Treffer, -45% Gegner-Sicht)${winterTag}`
+            };
+        }
+        if (status.kind === 'heatwave') {
+            return {
+                kind: 'heatwave',
+                losRadiusMod: -1 + winterLosMod,
+                hitMod: -3,
+                radCloudDampen: 1,
+                enemySightMult: 0.90,
+                flashlightRangeMult: 1,
+                energyDmgMult: 1.15,
+                nearWater,
+                lightningEmpMult: Number((1 + waterBonus).toFixed(2)),
+                label: `Hitzewelle (-1 Sicht, -3% Treffer, +15% Energie-DMG)${winterTag}`
             };
         }
         return {
             kind: 'clear',
-            losRadiusMod: 0,
+            losRadiusMod: 0 + winterLosMod,
             hitMod: 0,
             radCloudDampen: 1,
             enemySightMult: 1,
             flashlightRangeMult: 1,
             nearWater,
             lightningEmpMult: Number((1 + waterBonus).toFixed(2)),
-            label: nearWater ? 'Wassernähe (+25% EMP/Blitz)' : null
+            label: isRadWinter
+                ? (nearWater ? 'Wassernähe (+25% EMP/Blitz) · ❄️ Radioaktiver Winter (-1 Sicht, +40% RAD)' : '❄️ Radioaktiver Winter (-1 Sicht, +40% RAD)')
+                : (nearWater ? 'Wassernähe (+25% EMP/Blitz)' : null)
         };
     },
 
@@ -676,11 +873,29 @@ window.WorldWeather = {
         return { protected: false, reason: hasMask ? 'Gasmaske (Teilschutz)' : 'Ungeschützt', reduction: 0 };
     },
 
-    _rollNextWeather: function(biome) {
+    _rollNextWeather: function(biome, state) {
         const r = Math.random();
+        const s = state || (typeof Game !== 'undefined' ? Game.state : null);
+        if (s && s.seasonModifier === 'rad_winter') {
+            if (r < 0.38) return { kind: 'radstorm', turnsLeft: 10 + Math.floor(Math.random() * 6) };
+            if (r < 0.78) return { kind: 'rain', turnsLeft: 12 + Math.floor(Math.random() * 7) };
+            return { kind: 'clear', turnsLeft: 10 + Math.floor(Math.random() * 6) };
+        }
+        if (biome === 'glassed_crater') {
+            if (r < 0.42) return { kind: 'heatwave', turnsLeft: 12 + Math.floor(Math.random() * 8) };
+            if (r < 0.68) return { kind: 'radstorm', turnsLeft: 10 + Math.floor(Math.random() * 6) };
+            if (r < 0.86) return { kind: 'dust', turnsLeft: 10 + Math.floor(Math.random() * 6) };
+            return { kind: 'clear', turnsLeft: 10 + Math.floor(Math.random() * 6) };
+        }
+        if (biome === 'flooded_valley') {
+            if (r < 0.48) return { kind: 'rain', turnsLeft: 12 + Math.floor(Math.random() * 8) };
+            if (r < 0.66) return { kind: 'radstorm', turnsLeft: 9 + Math.floor(Math.random() * 5) };
+            return { kind: 'clear', turnsLeft: 14 + Math.floor(Math.random() * 8) };
+        }
         if (biome === 'desert') {
-            if (r < 0.24) return { kind: 'radstorm', turnsLeft: 10 + Math.floor(Math.random() * 6) };
-            if (r < 0.60) return { kind: 'dust', turnsLeft: 12 + Math.floor(Math.random() * 8) };
+            if (r < 0.22) return { kind: 'heatwave', turnsLeft: 11 + Math.floor(Math.random() * 7) };
+            if (r < 0.42) return { kind: 'radstorm', turnsLeft: 10 + Math.floor(Math.random() * 6) };
+            if (r < 0.74) return { kind: 'dust', turnsLeft: 12 + Math.floor(Math.random() * 8) };
             return { kind: 'clear', turnsLeft: 14 + Math.floor(Math.random() * 8) };
         }
         if (biome === 'swamp' || biome === 'jungle') {
@@ -700,7 +915,11 @@ window.WorldWeather = {
         if (!s) return null;
         const w = this.ensureState(s);
         const wasNight = this.isNight(s);
-        s.worldMinutes = (s.worldMinutes + 15) % 1440;
+        const nextTotalMins = Number(s.worldMinutes || 0) + 15;
+        if (nextTotalMins >= 1440) {
+            s.daysSurvived = Math.max(1, Number(s.daysSurvived) || 1) + 1;
+        }
+        s.worldMinutes = nextTotalMins % 1440;
         const nowNight = this.isNight(s);
 
         if (wasNight !== nowNight && typeof UI !== 'undefined' && UI.log) {
@@ -715,7 +934,7 @@ window.WorldWeather = {
             if (w.turnsLeft <= 0) {
                 const secKey = s.sector ? `${s.sector.x},${s.sector.y}` : '0,0';
                 const biome = (typeof Game !== 'undefined' && Game.worldData && Game.worldData[secKey]?.biome) || 'wasteland';
-                const next = this._rollNextWeather(biome);
+                const next = this._rollNextWeather(biome, s);
                 const prevKind = w.kind;
                 w.kind = next.kind;
                 w.turnsLeft = next.turnsLeft;

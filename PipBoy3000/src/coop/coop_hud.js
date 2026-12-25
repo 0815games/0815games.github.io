@@ -97,6 +97,8 @@ export function renderCoopHud(sessionState, actions) {
     const pp = sessionState.partnerProfile;
     const hasVitals = Boolean(['active', 'combat'].includes(sessionState.phase) && pp && Number.isFinite(pp.hp) && Number.isFinite(pp.maxHp) && pp.maxHp > 0);
     const dun = sessionState.dungeon;
+    const term = dun?.terminal;
+    const termHeldActive = Boolean(term && term.heldBy && Number(term.heldUntil) > Date.now());
     const structKey = [
         sessionState.phase,
         sessionState.role || '',
@@ -107,7 +109,7 @@ export function renderCoopHud(sessionState, actions) {
         sessionState.chatToast ? sessionState.chatToast.text : '',
         hasVitals ? '1' : '0',
         sessionState.pendingSector ? `${sessionState.pendingSector.toX},${sessionState.pendingSector.toY}` : '',
-        dun ? `${dun.status}:${dun.level}:${dun.type}` : '',
+        dun ? `${dun.status}:${dun.level}:${dun.type}:${term?.status || 'locked'}:${termHeldActive ? term.heldBy : ''}` : '',
         sessionState.trade?.status || '',
         hud.dataset.sectorOpen || '0',
         hud.dataset.dungeonOpen || '0',
@@ -299,10 +301,64 @@ export function renderCoopHud(sessionState, actions) {
     if (sessionState.dungeon && sessionState.dungeon.status === 'active') {
         const dNames = {market: 'Supermarkt', cave: 'Höhle', military: 'Militärbunker', raider: 'Raider-Lager', tower: 'Funkturm'};
         const dLabel = dNames[sessionState.dungeon.type] || sessionState.dungeon.type || 'Dungeon';
+        const dunBox = document.createElement('div');
+        dunBox.id = 'coop-dungeon-status-box';
+        dunBox.className = 'border border-yellow-700/70 bg-black/60 px-2 py-1 space-y-1';
         const dunNotice = document.createElement('p');
         dunNotice.className = 'text-yellow-300 font-bold';
         dunNotice.textContent = `🏚️ KOOP-DUNGEON: ${dLabel.toUpperCase()} · EBENE ${sessionState.dungeon.level}/${sessionState.dungeon.maxLevel || 3}`;
-        panel.appendChild(dunNotice);
+        dunBox.appendChild(dunNotice);
+
+        const dTerm = sessionState.dungeon.terminal || {status: 'locked'};
+        const myUidNow = window.Network?.myId || '';
+        const holdActive = Boolean(dTerm.heldBy && Number(dTerm.heldUntil) > Date.now());
+        const termRow = document.createElement('div');
+        termRow.id = 'coop-dungeon-terminal-bar';
+        termRow.className = 'flex flex-wrap items-center gap-1.5 text-[10px] font-mono';
+        if (dTerm.status === 'open') {
+            const okSpan = document.createElement('span');
+            okSpan.className = 'text-[#39ff14] font-bold';
+            okSpan.textContent = '🔓 2-SPIELER-SCHLEUSE OFFEN · Boss-Schild deaktiviert & Tresor-Bonus aktiv!';
+            termRow.appendChild(okSpan);
+        } else if (holdActive && dTerm.heldBy !== myUidNow) {
+            const info = document.createElement('span');
+            info.className = 'text-cyan-300 font-bold';
+            info.textContent = '⚡ PARTNER HÄLT FELD OFFEN!';
+            termRow.appendChild(info);
+            if (typeof actions.breachDungeonTerminal === 'function') {
+                const breachBtn = document.createElement('button');
+                breachBtn.id = 'coop-terminal-breach-btn';
+                breachBtn.type = 'button';
+                breachBtn.className = 'coop-btn-compact border-[#39ff14] text-[#39ff14] font-bold';
+                breachBtn.textContent = '⚡ SCHLEUSE PASSIEREN';
+                breachBtn.onclick = () => actions.breachDungeonTerminal();
+                termRow.appendChild(breachBtn);
+            }
+        } else {
+            if (holdActive && dTerm.heldBy === myUidNow) {
+                const secs = Math.max(1, Math.ceil((Number(dTerm.heldUntil) - Date.now()) / 1000));
+                const waitSpan = document.createElement('span');
+                waitSpan.className = 'text-yellow-300';
+                waitSpan.textContent = `⏳ DU HÄLTST TERMINAL (${secs}s) — PARTNER RÜCKT VOR!`;
+                termRow.appendChild(waitSpan);
+            } else {
+                const lockSpan = document.createElement('span');
+                lockSpan.className = 'text-amber-300';
+                lockSpan.textContent = '🔒 2-SPIELER-TERMINAL:';
+                termRow.appendChild(lockSpan);
+            }
+            if (typeof actions.holdDungeonTerminal === 'function') {
+                const holdBtn = document.createElement('button');
+                holdBtn.id = 'coop-terminal-hold-btn';
+                holdBtn.type = 'button';
+                holdBtn.className = 'coop-btn-compact border-cyan-500 text-cyan-300';
+                holdBtn.textContent = holdActive ? '🔌 WEITER HALTEN' : '🔌 TERMINAL HALTEN';
+                holdBtn.onclick = () => actions.holdDungeonTerminal();
+                termRow.appendChild(holdBtn);
+            }
+        }
+        dunBox.appendChild(termRow);
+        panel.appendChild(dunBox);
     }
 
     if (sessionState.trade && sessionState.trade.status === 'pending') {
@@ -594,4 +650,174 @@ export function renderCoopHud(sessionState, actions) {
     }
 
     hud.append(handleCol, panel);
+}
+
+export function renderCoopTradeOverlay(state, actions) {
+    const existing = document.getElementById('coop-trade-overlay');
+    const tr = state?.trade;
+    const myUid = window.Network?.myId;
+    if (!tr || tr.status !== 'open' || state.phase !== 'active' || !myUid) {
+        if (existing) existing.remove();
+        return;
+    }
+    let overlay = existing;
+    const mountTarget = document.getElementById('main-content') || document.body;
+    if (!overlay) {
+        overlay = document.createElement('section');
+        overlay.id = 'coop-trade-overlay';
+        overlay.dataset.coopInteractive = '1';
+        overlay.className = mountTarget.id === 'main-content'
+            ? 'unter-header-fenster z-[4200] bg-black/85 flex items-center justify-center p-4'
+            : 'fixed inset-0 z-[4200] bg-black/85 flex items-center justify-center p-4';
+        mountTarget.appendChild(overlay);
+    } else if (overlay.parentElement !== mountTarget) {
+        mountTarget.appendChild(overlay);
+    }
+    const myOffer = tr.offers?.[myUid] || {caps: 0, item: null, confirmed: false};
+    const pOffer = tr.offers?.[state.partnerUid] || {caps: 0, item: null, confirmed: false};
+    const inv = Array.isArray(window.Game?.state?.inventory) ? window.Game.state.inventory : [];
+    const items = window.Game?.items || {};
+
+    overlay.replaceChildren();
+    const box = document.createElement('div');
+    box.className = 'w-full max-w-lg border-2 border-cyan-500 bg-[#020c04] p-4 font-mono text-xs text-green-300 space-y-3 max-h-[90dvh] overflow-y-auto';
+    overlay.appendChild(box);
+
+    const curView = window.Game?.state?.view;
+    const isCampTrade = curView === 'camp';
+    const isCityTrade = curView === 'city' || Boolean(window.Game?.state?.inCityHub);
+    const title = document.createElement('h3');
+    title.className = 'text-lg font-bold text-cyan-300 border-b border-cyan-800 pb-1';
+    title.textContent = isCampTrade
+        ? `🔥 LAGERFEUER-HANDEL MIT ${state.partnerName || 'PARTNER'}`
+        : (isCityTrade
+            ? `🏙️ STADT-HANDEL MIT ${state.partnerName || 'PARTNER'}`
+            : `🤝 SPIELER-HANDEL MIT ${state.partnerName || 'PARTNER'}`);
+    box.appendChild(title);
+
+    const statusNote = document.createElement('div');
+    statusNote.className = 'border border-cyan-900 bg-black/70 px-2.5 py-1.5 text-xs';
+    if (myOffer.confirmed && !pOffer.confirmed) {
+        statusNote.className += ' text-yellow-300';
+        statusNote.textContent = '⏳ Dein Angebot ist bestätigt — warte auf Bestätigung durch den Partner.';
+    } else if (!myOffer.confirmed && pOffer.confirmed) {
+        statusNote.className += ' text-[#39ff14] font-bold';
+        statusNote.textContent = '✓ Partner hat bestätigt! Prüfe sein Angebot und klicke HANDEL BESTÄTIGEN.';
+    } else {
+        statusNote.className += ' text-cyan-300';
+        statusNote.textContent = 'Beide Seiten setzen ihr Angebot und bestätigen anschließend den Tausch.';
+    }
+    box.appendChild(statusNote);
+
+    const grid = document.createElement('div');
+    grid.className = 'grid grid-cols-1 md:grid-cols-2 gap-3';
+    box.appendChild(grid);
+
+    const myCol = document.createElement('div');
+    myCol.className = 'border border-green-700 bg-black/70 p-2.5 space-y-2';
+    const myHdr = document.createElement('div');
+    myHdr.className = 'font-bold text-[#39ff14]';
+    myHdr.textContent = `DEIN ANGEBOT ${myOffer.confirmed ? '✓ BEREIT' : '⏳ OFFEN'}`;
+    myCol.appendChild(myHdr);
+
+    const capsInp = document.createElement('input');
+    capsInp.type = 'number';
+    capsInp.min = '0';
+    capsInp.max = String(Math.max(0, Number(window.Game?.state?.caps) || 0));
+    capsInp.value = String(myOffer.caps || 0);
+    capsInp.disabled = Boolean(myOffer.confirmed);
+    capsInp.className = 'w-full bg-black border border-green-600 text-yellow-300 px-2 py-1 disabled:opacity-60';
+    myCol.appendChild(capsInp);
+
+    const itemSel = document.createElement('select');
+    itemSel.disabled = Boolean(myOffer.confirmed);
+    itemSel.className = 'w-full bg-black border border-green-600 text-green-300 px-2 py-1 disabled:opacity-60';
+    const noneOpt = document.createElement('option');
+    noneOpt.value = '';
+    noneOpt.textContent = '-- Kein Item --';
+    itemSel.appendChild(noneOpt);
+    inv.forEach((entry, idx) => {
+        if (!entry || !entry.id || ['fists', 'vault_suit', 'camp_kit'].includes(entry.id)) return;
+        const opt = document.createElement('option');
+        opt.value = String(idx);
+        const nm = entry.props?.name || entry.name || items[entry.id]?.name || entry.id;
+        opt.textContent = `${nm} (x${entry.count || 1})`;
+        if (myOffer.item && myOffer.item.id === entry.id) opt.selected = true;
+        itemSel.appendChild(opt);
+    });
+    myCol.appendChild(itemSel);
+
+    const qtyWrap = document.createElement('div');
+    qtyWrap.className = 'flex items-center gap-2 text-[11px]';
+    const qtyLbl = document.createElement('span');
+    qtyLbl.className = 'text-green-400';
+    qtyLbl.textContent = 'Menge:';
+    const qtyInp = document.createElement('input');
+    qtyInp.id = 'coop-trade-item-count';
+    qtyInp.type = 'number';
+    qtyInp.min = '1';
+    qtyInp.max = '100';
+    qtyInp.value = String(Math.max(1, Number(myOffer.item?.count) || 1));
+    qtyInp.disabled = Boolean(myOffer.confirmed);
+    qtyInp.className = 'w-20 bg-black border border-green-600 text-green-200 px-2 py-0.5 disabled:opacity-60';
+    qtyWrap.append(qtyLbl, qtyInp);
+    myCol.appendChild(qtyWrap);
+
+    const sendBtn = document.createElement('button');
+    sendBtn.type = 'button';
+    sendBtn.disabled = Boolean(myOffer.confirmed);
+    sendBtn.className = 'action-button w-full text-xs py-1';
+    sendBtn.textContent = myOffer.confirmed ? 'ANGEBOT GESPERRT' : 'ANGEBOT SETZEN';
+    sendBtn.onclick = () => {
+        const capsVal = Math.max(0, Math.min(Number(window.Game?.state?.caps) || 0, Math.floor(Number(capsInp.value) || 0)));
+        const selIdx = itemSel.value === '' ? -1 : Number(itemSel.value);
+        const selItem = selIdx >= 0 ? inv[selIdx] : null;
+        const maxQty = selItem ? Math.max(1, Math.min(100, Number(selItem.count) || 1)) : 1;
+        const itemCount = Math.max(1, Math.min(maxQty, Math.floor(Number(qtyInp.value) || 1)));
+        const itemPayload = selItem ? {
+            id: selItem.id,
+            count: itemCount,
+            name: selItem.props?.name || selItem.name || items[selItem.id]?.name || selItem.id,
+            props: selItem.props || null,
+            mods: selItem.mods || null,
+        } : null;
+        actions?.offerTrade?.({caps: capsVal, item: itemPayload});
+    };
+    myCol.appendChild(sendBtn);
+    grid.appendChild(myCol);
+
+    const pCol = document.createElement('div');
+    pCol.className = 'border border-cyan-800 bg-black/70 p-2.5 space-y-2';
+    const pHdr = document.createElement('div');
+    pHdr.className = 'font-bold text-cyan-300';
+    pHdr.textContent = `PARTNER-ANGEBOT ${pOffer.confirmed ? '✓ BEREIT' : '⏳ OFFEN'}`;
+    pCol.appendChild(pHdr);
+    const pCaps = document.createElement('div');
+    pCaps.className = 'text-yellow-300';
+    pCaps.textContent = `Kronkorken: ${pOffer.caps || 0} KK`;
+    pCol.appendChild(pCaps);
+    const pItemEl = document.createElement('div');
+    pItemEl.className = 'text-green-300';
+    pItemEl.textContent = pOffer.item
+        ? `Item: ${pOffer.item.name || items[pOffer.item.id]?.name || pOffer.item.id} (${pOffer.item.count || 1}x)`
+        : 'Item: —';
+    pCol.appendChild(pItemEl);
+    grid.appendChild(pCol);
+
+    const foot = document.createElement('div');
+    foot.className = 'flex gap-2 pt-2 border-t border-cyan-900';
+    const okBtn = document.createElement('button');
+    okBtn.type = 'button';
+    okBtn.className = 'action-button flex-1 text-xs border-[#39ff14] text-[#39ff14] py-1.5 font-bold';
+    okBtn.textContent = myOffer.confirmed ? 'WARTE AUF PARTNER …' : 'HANDEL BESTÄTIGEN';
+    okBtn.disabled = Boolean(myOffer.confirmed);
+    okBtn.onclick = () => actions?.confirmTrade?.();
+    const cancelBtn = document.createElement('button');
+    cancelBtn.type = 'button';
+    cancelBtn.className = 'action-button text-xs border-red-600 text-red-400 px-3 py-1.5';
+    cancelBtn.textContent = 'ABBRECHEN';
+    cancelBtn.onclick = () => actions?.cancelTrade?.();
+    foot.appendChild(okBtn);
+    foot.appendChild(cancelBtn);
+    box.appendChild(foot);
 }

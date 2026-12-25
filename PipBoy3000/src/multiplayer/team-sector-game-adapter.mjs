@@ -7,7 +7,7 @@ const obj=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const copy=x=>JSON.parse(JSON.stringify(x));
 const stable=x=>Array.isArray(x)?'['+x.map(stable).join(',')+']':obj(x)?'{'+Object.keys(x).sort().map(k=>JSON.stringify(k)+':'+stable(x[k])).join(',')+'}':JSON.stringify(x);
 const integer=(x,max)=>Number.isInteger(x)&&x>=0&&x<max;
-const biomes=new Set(['wasteland','forest','swamp','desert','mountain','city','jungle']);
+const biomes=new Set(['wasteland','forest','swamp','desert','mountain','city','jungle','glassed_crater','flooded_valley']);
 const walkable=new Set(['.',',','_',';', '"','=','+']);
 function validate(game,v){
  if(!obj(v)||Object.keys(v).sort().join(',')!=='biome,map,sector,seed'||!obj(v.sector)||

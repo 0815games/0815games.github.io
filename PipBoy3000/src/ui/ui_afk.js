@@ -174,23 +174,7 @@ const UI_AFK = {
         el.setAttribute('role', 'dialog');
         el.setAttribute('aria-modal', 'true');
         el.setAttribute('aria-labelledby', 'afk-popup-titel');
-        el.innerHTML = `
-            <div class="popup-feld">
-                <div class="popup-titel" id="afk-popup-titel">BIST DU NOCH DA?</div>
-                <div class="popup-text">Keine Eingabe seit 15 Minuten.</div>
-                <div class="popup-text" style="margin-top:.35rem">
-                    In <span data-afk-zaehler class="text-yellow-400">1:00</span> wirst du abgemeldet.
-                </div>
-                <div style="height:6px;background:#0f1f0f;border:1px solid #14532d;margin-top:.7rem">
-                    <div data-afk-balken style="height:100%;width:100%;background:#39ff14;transition:width .45s linear"></div>
-                </div>
-                <div class="popup-knoepfe">
-                    <button type="button" data-afk-bleiben class="action-button">ICH BIN DA</button>
-                </div>
-                <div class="popup-zeile" style="margin-top:.7rem">
-                    <span>VAULT-TEC // SITZUNGSSCHUTZ</span><span>15 MIN</span>
-                </div>
-            </div>`;
+        el.innerHTML = `<div class="popup-feld"><div class="popup-titel" id="afk-popup-titel">BIST DU NOCH DA?</div><div class="popup-text">Keine Eingabe seit 15 Minuten.</div><div class="popup-text" style="margin-top:.35rem">In <span data-afk-zaehler class="text-yellow-400">1:00</span> wirst du abgemeldet.</div><div style="height:6px;background:#0f1f0f;border:1px solid #14532d;margin-top:.7rem"><div data-afk-balken style="height:100%;width:100%;background:#39ff14;transition:width .45s linear"></div></div><div class="popup-knoepfe"><button type="button" data-afk-bleiben class="action-button">ICH BIN DA</button></div><div class="popup-zeile" style="margin-top:.7rem"><span>VAULT-TEC // SITZUNGSSCHUTZ</span><span>15 MIN</span></div></div>`;
         document.body.appendChild(el);
         const bleiben = el.querySelector('[data-afk-bleiben]');
         if (bleiben) {

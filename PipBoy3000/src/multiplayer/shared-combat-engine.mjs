@@ -42,13 +42,15 @@ export function startSharedCombat({id,teamId,sectorX,sectorY,enemy,players}){
   enemy:{...copy(enemy),maxHp:enemy.hp},players:copy(players),reward:null,lastEvent:{type:'start'},
   ...(isBoss?{bossPhase:1,bossTelegraph:null,comboArmed:null,evadingUids:[]}:{})};
 }
+const ALLOWED_ACTIONS=['attack','heal','flee','cover','aid','evade','taunt','mark','teamHeal'];
 export function advanceSharedCombat(state,{uid,revision,action,part},rng,lootPolicy){
  if(lootPolicy!==undefined&&(!obj(lootPolicy)||typeof lootPolicy.roll!=='function'))throw Error('Beutepolitik ungültig.');
  if(!obj(state)||state.version!==1||state.status!=='active'||!Array.isArray(state.players)||state.players.length!==2||!int(state.turn,0,1)||
   !int(state.revision,0,Number.MAX_SAFE_INTEGER-1)||!int(state.round,1,1000000)||!obj(state.enemy)||!key(uid)||typeof rng!=='function'||
   revision!==state.revision||state.players[state.turn]?.uid!==uid)throw Error('Kampfzug nicht aktuell.');
- if(!['attack','heal','flee','cover','aid','evade'].includes(action)||action==='attack'&&!int(part,0,3)||action!=='attack'&&part!==undefined)throw Error('Kampfaktion ungültig.');
- if(action==='attack'&&part===3&&!state.bossTelegraph)throw Error('Kampfaktion ungültig.');
+ if(!ALLOWED_ACTIONS.includes(action)||action==='attack'&&!int(part,0,3)||action!=='attack'&&part!==undefined)throw Error('Kampfaktion ungültig.');
+ const weakpointOpen=Boolean(state.bossTelegraph||(state.weakpointMark&&state.weakpointMark.by!==uid));
+ if(action==='attack'&&part===3&&!weakpointOpen)throw Error('Kampfaktion ungültig.');
  if(action==='evade'&&state.enemy.isBoss!==true&&!state.bossTelegraph)throw Error('Kampfaktion ungültig.');
  const next=copy(state),player=next.players[next.turn],partner=next.players[next.turn===0?1:0];let event,justArmedTelegraph=false;
  if(action==='flee'){
@@ -59,6 +61,20 @@ export function advanceSharedCombat(state,{uid,revision,action,part},rng,lootPol
  }else if(action==='aid'){
   if(player.stimpacks<1||partner.hp>=partner.maxHp)throw Error('Partner-Heilung nicht möglich.');
   player.stimpacks--;const healed=Math.min(player.heal,partner.maxHp-partner.hp);partner.hp+=healed;event={type:'aid',uid,target:partner.uid,healed};
+ }else if(action==='teamHeal'){
+  if(player.stimpacks<1||(player.hp>=player.maxHp&&partner.hp>=partner.maxHp))throw Error('Team-Heilung nicht möglich.');
+  player.stimpacks--;
+  const amt=Math.max(1,Math.floor(player.heal*0.75));
+  const healedSelf=Math.min(amt,player.maxHp-player.hp);player.hp+=healedSelf;
+  const healedPartner=Math.min(amt,partner.maxHp-partner.hp);partner.hp+=healedPartner;
+  event={type:'teamHeal',uid,healedSelf,healedPartner};
+ }else if(action==='taunt'){
+  const armorBonus=Math.max(4,Math.floor(player.str/2)+3);
+  next.aggroGuard={uid,armorBonus};
+  event={type:'taunt',uid,armorBonus};
+ }else if(action==='mark'){
+  next.weakpointMark={by:uid,bonusDmgPct:40,bonusHitPct:25};
+  event={type:'mark',uid};
  }else if(action==='cover'){
   next.coverGuard=true;
   next.comboArmed={by:uid,bonusPct:25};
@@ -70,13 +86,15 @@ export function advanceSharedCombat(state,{uid,revision,action,part},rng,lootPol
   if(player.ranged&&player.ammo<player.ammoCost)throw Error('Munition fehlt.');
   if(player.ranged)player.ammo-=player.ammoCost;
   const comboActive=Boolean(next.comboArmed&&next.comboArmed.by!==uid);
-  const comboHitBonus=comboActive?15:0;
-  const comboDmgMult=comboActive?(1+(Number(next.comboArmed.bonusPct)||20)/100):1;
+  const markActive=Boolean(next.weakpointMark&&next.weakpointMark.by!==uid);
+  const comboHitBonus=(comboActive?15:0)+(markActive?(Number(next.weakpointMark.bonusHitPct)||25):0);
+  const comboDmgMult=(comboActive?(1+(Number(next.comboArmed.bonusPct)||20)/100):1)*(markActive?(1+(Number(next.weakpointMark.bonusDmgPct)||40)/100):1);
   const hitChance=Math.min(95,Math.floor((50+player.per*5)*parts[part].hit+(player.ranged?0:20)+comboHitBonus));
   if(random(rng)*100<=hitChance){
    let damage=player.damage+(player.ranged?0:Math.floor(player.str/2));damage=Math.floor(damage*(1+player.weaponPerk*0.1));
    damage*=parts[part].dmg;
-   if(comboActive){damage*=comboDmgMult;next.comboArmed=null;}
+   if(comboActive){damage*=comboDmgMult;next.comboArmed=null;}else if(markActive){damage*=comboDmgMult;}
+   if(markActive)next.weakpointMark=null;
    const crit=random(rng)*100<=player.crit;if(crit)damage*=2;
    damage=Math.max(0,Math.floor(damage));next.enemy.hp=Math.max(0,next.enemy.hp-damage);
    let interrupted=false;
@@ -96,10 +114,11 @@ export function advanceSharedCombat(state,{uid,revision,action,part},rng,lootPol
     }
     if(!comboActive)next.comboArmed={by:uid,bonusPct:20};
    }
-   event={type:'hit',uid,part,damage,crit,...(comboActive?{combo:true}:{}),...(interrupted?{interrupted:true}:{})};
+   event={type:'hit',uid,part,damage,crit,...(comboActive?{combo:true}:{}),...(markActive?{marked:true}:{}),...(interrupted?{interrupted:true}:{})};
    if(next.enemy.hp===0){next.status='won';next.reward=rewards(next.enemy,next.players,rng,lootPolicy);}
   }else{
    if(comboActive)next.comboArmed=null;
+   if(markActive)next.weakpointMark=null;
    event={type:'miss',uid,part};
   }
  }
@@ -108,6 +127,7 @@ export function advanceSharedCombat(state,{uid,revision,action,part},rng,lootPol
   if(next.turn===0)next.turn=1;
   else{
    const coverActive=next.coverGuard===true;if(coverActive)delete next.coverGuard;
+   const aggro=next.aggroGuard&&key(next.aggroGuard.uid)?next.aggroGuard:null;if(next.aggroGuard)delete next.aggroGuard;
    if(next.enemy.isBoss===true&&next.bossTelegraph&&!justArmedTelegraph){
     const evading=new Set(Array.isArray(next.evadingUids)?next.evadingUids:[]);
     const tg=next.bossTelegraph;
@@ -115,7 +135,8 @@ export function advanceSharedCombat(state,{uid,revision,action,part},rng,lootPol
     next.evadingUids=[];
     const damages={};
     for(const p of next.players){
-     let dmg=Math.max(1,Math.round(next.enemy.dmg*(tg.dmgMult||1.35))-Math.floor(p.armor/2));
+     const extraArmor=aggro&&aggro.uid===p.uid?(Number(aggro.armorBonus)||0):0;
+     let dmg=Math.max(1,Math.round(next.enemy.dmg*(tg.dmgMult||1.35))-Math.floor((p.armor+extraArmor)/2));
      if(coverActive)dmg=Math.max(1,Math.floor(dmg*0.65));
      if(evading.has(p.uid))dmg=Math.max(1,Math.floor(dmg*0.25));
      p.hp=Math.max(0,p.hp-dmg);
@@ -124,14 +145,16 @@ export function advanceSharedCombat(state,{uid,revision,action,part},rng,lootPol
     next.lastEvent={type:'boss-aoe',after:event,title:tg.title,damages};
     if(next.players.some(p=>p.hp===0))next.status='down';else{next.turn=0;next.round++;}
    }else{
-    const targetIndex=Math.floor(random(rng)*2),target=next.players[targetIndex];
+    const aggroIdx=aggro?next.players.findIndex(p=>p.uid===aggro.uid):-1;
+    const targetIndex=aggroIdx>=0?aggroIdx:Math.floor(random(rng)*2),target=next.players[targetIndex];
+    const extraArmor=aggroIdx>=0?(Number(aggro.armorBonus)||0):0;
     const chance=coverActive?Math.max(5,85-target.agi*3-25):(85-target.agi*3);
     let damage=0;if(random(rng)*100<=chance){
-     damage=Math.max(1,next.enemy.dmg-Math.floor(target.armor/2));
+     damage=Math.max(1,next.enemy.dmg-Math.floor((target.armor+extraArmor)/2));
      if(coverActive)damage=Math.max(1,Math.floor(damage*0.65));
      target.hp=Math.max(0,target.hp-damage);
     }
-    next.lastEvent={type:'enemy',after:event,target:target.uid,damage};
+    next.lastEvent={type:'enemy',after:event,target:target.uid,damage,...(aggroIdx>=0?{taunted:true}:{})};
     if(target.hp===0)next.status='down';
     else{
      next.turn=0;next.round++;

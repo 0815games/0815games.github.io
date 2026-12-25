@@ -90,17 +90,7 @@ Object.assign(UI, {
         };
         rowsEl.innerHTML = Object.keys(shortInfo).map(k => {
             const val = Number(draft[k] || 5);
-            return `<div class="flex items-center justify-between gap-2 border-b border-green-900/40 py-0.5">
-                <div class="flex items-baseline gap-1.5 min-w-0">
-                    <span class="text-[#39ff14] font-bold w-8">${k}</span>
-                    <span class="text-[10px] text-green-500 truncate">${shortInfo[k]}</span>
-                </div>
-                <div class="flex items-center gap-1.5 shrink-0">
-                    <button type="button" data-special-step="${k}:-1" class="w-6 h-5 border border-green-700 text-green-300 hover:bg-green-900/60 font-bold leading-none" ${val <= 1 ? 'disabled' : ''}>-</button>
-                    <span class="w-5 text-center text-yellow-300 font-bold">${val}</span>
-                    <button type="button" data-special-step="${k}:1" class="w-6 h-5 border border-green-700 text-green-300 hover:bg-green-900/60 font-bold leading-none" ${val >= 10 || rem <= 0 ? 'disabled' : ''}>+</button>
-                </div>
-            </div>`;
+            return `<div class="flex items-center justify-between gap-2 border-b border-green-900/40 py-0.5"><div class="flex items-baseline gap-1.5 min-w-0"><span class="text-[#39ff14] font-bold w-8">${k}</span><span class="text-[10px] text-green-500 truncate">${shortInfo[k]}</span></div><div class="flex items-center gap-1.5 shrink-0"><button type="button" data-special-step="${k}:-1" class="w-6 h-5 border border-green-700 text-green-300 hover:bg-green-900/60 font-bold leading-none" ${val <= 1 ? 'disabled' : ''}>-</button><span class="w-5 text-center text-yellow-300 font-bold">${val}</span><button type="button" data-special-step="${k}:1" class="w-6 h-5 border border-green-700 text-green-300 hover:bg-green-900/60 font-bold leading-none" ${val >= 10 || rem <= 0 ? 'disabled' : ''}>+</button></div></div>`;
         }).join('');
         rowsEl.querySelectorAll('[data-special-step]').forEach(btn => {
             btn.onclick = () => {
@@ -192,8 +182,7 @@ Object.assign(UI, {
                     
                     if(!isFree) {
                         UI.showInfoDialog("IDENTITÄT ABGELEHNT", `
-                            Der Name <span class="text-[#39ff14] font-bold">'${name}'</span> ist bereits vergeben.<br><br>
-                            <span class="text-xs text-red-400 uppercase tracking-widest">>> Ein lebender Bewohner nutzt diesen Namen bereits.</span>
+                            Der Name <span class="text-[#39ff14] font-bold">'${name}'</span> ist bereits vergeben.<br><br><span class="text-xs text-red-400 uppercase tracking-widest">>> Ein lebender Bewohner nutzt diesen Namen bereits.</span>
                         `);
                         // Reset
                         btn.textContent = originalText;
@@ -213,8 +202,9 @@ Object.assign(UI, {
                         return;
                     }
                     const hardcoreMode = Boolean(this.els.chkHardcoreMode && this.els.chkHardcoreMode.checked);
+                    const seasonModifier = (this.els.selSeasonMod && this.els.selSeasonMod.value) ? this.els.selSeasonMod.value : null;
                     this.els.newCharOverlay.classList.add('hidden');
-                    this.startGame(null, this.selectedSlot, name, { hardcoreMode, stats: { ...draftStats } });
+                    this.startGame(null, this.selectedSlot, name, { hardcoreMode, seasonModifier, stats: { ...draftStats } });
                     
                     // Cleanup
                     btn.textContent = originalText;
@@ -922,7 +912,8 @@ Object.assign(UI, {
                 }
                 const npc = Array.isArray(Game.state.townNpcs) && Game.state.townNpcs.find(n => n && n.x === tx && n.y === ty);
                 if (npc) {
-                    return { label: `💬 ${npc.name} (Ansprechen)`, interactive: true };
+                    const tag = npc.role === 'guard' ? '🛡️ ' : (npc.role === 'trader' ? '🎒 ' : '💬 ');
+                    return { label: `${tag}${npc.name} (Ansprechen)`, interactive: true };
                 }
             }
         }
@@ -942,7 +933,10 @@ Object.assign(UI, {
                     radio_tower: '📡 Funkmast (Radarscan)',
                     buried_cache: '⛏️ Bergfuß-Versteck (Ausgraben)',
                     scrap_car: '🚗 Schrottauto (Plündern)',
-                    toxic_barrel: '🛢️ Gift-Fass (Klick: Sprengen)'
+                    toxic_barrel: '🛢️ Gift-Fass (Klick: Sprengen)',
+                    plasma_relay: '⚡ Plasma-Relais (Anzapfen)',
+                    biolum_spores: '🍄 Biolumineszente Sporen (Nacht-Ernte)',
+                    wild_campfire: '🔥 Wildnis-Lagerfeuer (Späher-Rast)'
                 };
                 return {
                     label: evLabels[tev.type] || '✨ Sektor-Objekt',
@@ -981,10 +975,20 @@ Object.assign(UI, {
                 const icon = (mInfo.isBoss || mInfo.isLegendary) ? '👑' : '⚠️';
                 const lv = mInfo.level ? ` · Lv.${mInfo.level}` : '';
                 const tag = mInfo.isBoss ? ' (BOSS)' : (mInfo.isLegendary ? ' (LEGENDÄR)' : '');
-                const alertTxt = mInfo.alerted ? ' · 🔥 ALARMIERT' : '';
+                const alertTxt = mInfo.alerted ? ' · 🔥 ALARMIERT — VERFOLGT DICH (Sichtlinie/Abstand brechen)' : ' · 👁️ Patrouille (Sichtkegel)';
                 return { label: `${icon} ${mInfo.name || 'Gegner'}${lv}${tag}${alertTxt}`, interactive: true };
             }
             return { label: '⚠️ Gegner', interactive: true };
+        }
+        if (t === '#') {
+            const inDungeon = (Game.state.dungeonLevel || 0) > 0;
+            return {
+                label: inDungeon ? '🧱 Dungeon-Mauer (unpassierbar)' : '🏚️ Hausruine / Mauer (unpassierbar · Sichtschutz)',
+                interactive: false
+            };
+        }
+        if (t === '=') {
+            return { label: '🛣️ Alte Straße', interactive: false };
         }
         const doorDungeonMap = { S: 'market', A: 'military', R: 'raider', K: 'tower' };
         const labels = {
@@ -1127,21 +1131,7 @@ Object.assign(UI, {
         const overlay = document.createElement('div');
         overlay.id = 'ranged-combat-prompt';
         overlay.className = 'fixed inset-0 z-[120] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4';
-        overlay.innerHTML = `
-            <div class="w-full max-w-md border-2 border-[#39ff14] bg-[#041204] p-4 rounded shadow-[0_0_28px_rgba(57,255,20,0.3)] space-y-3 font-mono">
-                <div class="flex items-center justify-between border-b border-green-800 pb-2">
-                    <div class="text-yellow-300 font-bold text-base tracking-wider">🎯 ZIEL IN FEUERREICHWEITE</div>
-                    <span class="text-xs px-2 py-0.5 border border-cyan-500 text-cyan-200 bg-cyan-950/60">📏 ${dist} / ${range} FELDER</span>
-                </div>
-                <div class="text-sm text-green-200 leading-relaxed">
-                    <div class="font-bold text-red-300 text-base mb-1">⚠️ ${targetName} ${targetLvl}</div>
-                    <div>Mit <span class="text-[#39ff14] font-bold">${wName}</span>${ammoStr} besteht freie Sichtlinie auf ${dist} ${dist === 1 ? 'Feld' : 'Felder'} Distanz. Kampf jetzt aus der Distanz starten?</div>
-                </div>
-                <div class="flex flex-col sm:flex-row gap-2 pt-1">
-                    <button type="button" id="btn-ranged-prompt-start" class="action-button flex-1 py-2 border-2 border-[#39ff14] bg-green-950/70 text-[#39ff14] hover:bg-[#39ff14] hover:text-black font-bold text-sm">🎯 KAMPF STARTEN</button>
-                    <button type="button" id="btn-ranged-prompt-cancel" class="action-button flex-1 py-2 border border-green-700 text-green-300 hover:border-yellow-400 text-sm">🚶 NÄHER / WEITER</button>
-                </div>
-            </div>
+        overlay.innerHTML = `<div class="w-full max-w-md border-2 border-[#39ff14] bg-[#041204] p-4 rounded shadow-[0_0_28px_rgba(57,255,20,0.3)] space-y-3 font-mono"><div class="flex items-center justify-between border-b border-green-800 pb-2"><div class="text-yellow-300 font-bold text-base tracking-wider">🎯 ZIEL IN FEUERREICHWEITE</div><span class="text-xs px-2 py-0.5 border border-cyan-500 text-cyan-200 bg-cyan-950/60">📏 ${dist} / ${range} FELDER</span></div><div class="text-sm text-green-200 leading-relaxed"><div class="font-bold text-red-300 text-base mb-1">⚠️ ${targetName} ${targetLvl}</div><div>Mit <span class="text-[#39ff14] font-bold">${wName}</span>${ammoStr} besteht freie Sichtlinie auf ${dist} ${dist === 1 ? 'Feld' : 'Felder'} Distanz. Kampf jetzt aus der Distanz starten?</div></div><div class="flex flex-col sm:flex-row gap-2 pt-1"><button type="button" id="btn-ranged-prompt-start" class="action-button flex-1 py-2 border-2 border-[#39ff14] bg-green-950/70 text-[#39ff14] hover:bg-[#39ff14] hover:text-black font-bold text-sm">🎯 KAMPF STARTEN</button><button type="button" id="btn-ranged-prompt-cancel" class="action-button flex-1 py-2 border border-green-700 text-green-300 hover:border-yellow-400 text-sm">🚶 NÄHER / WEITER</button></div></div>
         `;
         document.body.appendChild(overlay);
 
@@ -1261,7 +1251,7 @@ Object.assign(UI, {
 
         if (!inDungeon && !inCityHub && typeof window !== 'undefined' && window.TerrainSystem) {
             const ev = window.TerrainSystem.getEventAt(Game.state, tx, ty);
-            if (ev && window.TerrainSystem.canRemoteInteract(ev, px, py)) {
+            if (ev && window.TerrainSystem.canRemoteInteract(ev, px, py, Game.state)) {
                 this.cancelSectorAutoWalk();
                 window.TerrainSystem.triggerEventAt(Game, tx, ty);
                 if (typeof UI !== 'undefined' && typeof UI.update === 'function') UI.update();
@@ -1626,6 +1616,38 @@ Object.assign(UI, {
         return ['stick_cam', 'autorun_cam', 'tap_cam'].includes(mode) ? mode : 'stick_cam';
     },
 
+    get3dStickDeadzonePx: function() {
+        const dz = (typeof window !== 'undefined' && window.PipSettings && typeof window.PipSettings.get === 'function')
+            ? window.PipSettings.get('stickDeadzone3d')
+            : 'normal';
+        if (typeof dz === 'number' && Number.isFinite(dz)) return Math.max(6, Math.min(24, Math.round(dz)));
+        if (dz === 'tight') return 8;
+        if (dz === 'wide') return 22;
+        return 14;
+    },
+
+    cycle3dControlMode: function() {
+        const order = ['stick_cam', 'autorun_cam', 'tap_cam'];
+        const cur = this.get3dControlMode();
+        const next = order[(order.indexOf(cur) + 1) % order.length];
+        if (typeof window !== 'undefined' && window.PipSettings && typeof window.PipSettings.set === 'function') {
+            window.PipSettings.set('controls3dMode', next);
+        }
+        this.sync3dTouchControls();
+        const labels = {
+            stick_cam: '🕹️ Stick + Kamera',
+            autorun_cam: '🏃 Lauf-Knopf + Kamera',
+            tap_cam: '👆 Feld antippen + Kamera'
+        };
+        if (typeof this.log === 'function') {
+            this.log(`3D-Handysteuerung: ${labels[next] || next}`, 'text-cyan-300');
+        }
+        if (typeof window !== 'undefined' && window.PipAudio && typeof window.PipAudio.play === 'function') {
+            window.PipAudio.play('ui');
+        }
+        return next;
+    },
+
     isTouchDevice: function() {
         if (this._seenTouchInput) return true;
         if (typeof window === 'undefined') return false;
@@ -1689,14 +1711,7 @@ Object.assign(UI, {
             root = document.createElement('div');
             root.id = 'touch-3d-controls';
             root.className = 'hidden no-joystick';
-            root.innerHTML = `
-                <div id="touch-3d-stick-pad" class="hidden" aria-label="Bewegungs-Stick">
-                    <div id="touch-3d-stick-knob"></div>
-                </div>
-                <div id="touch-3d-run-panel" class="hidden">
-                    <button type="button" id="btn-3d-run" class="touch-3d-action-btn">🏃 LAUFEN</button>
-                    <button type="button" id="btn-3d-autorun" class="touch-3d-action-btn">🔒 AUTO-LAUF</button>
-                </div>
+            root.innerHTML = `<div id="touch-3d-stick-pad" class="hidden" aria-label="Bewegungs-Stick"><div id="touch-3d-stick-knob"></div></div><div id="touch-3d-run-panel" class="hidden"><button type="button" id="btn-3d-run" class="touch-3d-action-btn">🏃 LAUFEN</button><button type="button" id="btn-3d-autorun" class="touch-3d-action-btn">🔒 AUTO-LAUF</button></div>
             `;
             stageEl.appendChild(root);
 
@@ -1728,14 +1743,24 @@ Object.assign(UI, {
                 const dy = clientY - cy;
                 const dist = Math.hypot(dx, dy);
                 const maxR = 34;
+                const deadzone = this.get3dStickDeadzonePx();
                 const ratio = dist > maxR && dist > 0 ? (maxR / dist) : 1;
                 if (knob) knob.style.transform = `translate(${dx * ratio}px, ${dy * ratio}px)`;
-                if (dist < 14) {
+                const prevX = st.dir.x;
+                const prevY = st.dir.y;
+                if (dist < deadzone) {
                     st.dir = { x: 0, y: 0 };
                 } else if (Math.abs(dx) > Math.abs(dy)) {
                     st.dir = { x: dx > 0 ? 1 : -1, y: 0 };
                 } else {
                     st.dir = { x: 0, y: dy > 0 ? 1 : -1 };
+                }
+                if (pad && pad.dataset) {
+                    pad.dataset.dir = st.dir.x > 0 ? 'E' : (st.dir.x < 0 ? 'W' : (st.dir.y > 0 ? 'S' : (st.dir.y < 0 ? 'N' : '')));
+                }
+                if ((st.dir.x !== prevX || st.dir.y !== prevY) && (st.dir.x !== 0 || st.dir.y !== 0)
+                    && typeof window !== 'undefined' && window.PipAudio && typeof window.PipAudio.vibrate === 'function') {
+                    window.PipAudio.vibrate(8);
                 }
             };
 
@@ -1762,6 +1787,7 @@ Object.assign(UI, {
                     st.stickActive = false;
                     st.stickId = null;
                     st.dir = { x: 0, y: 0 };
+                    if (pad.dataset) pad.dataset.dir = '';
                     if (knob) knob.style.transform = 'translate(0px, 0px)';
                 };
                 pad.addEventListener('pointerup', endStick);
@@ -1809,11 +1835,19 @@ Object.assign(UI, {
 
     sync3dTouchControls: function() {
         if (typeof document === 'undefined') return;
-        const root = document.getElementById('touch-3d-controls');
-        if (!root) return;
         const mode = this.get3dControlMode();
         const isMap = Boolean(typeof Game !== 'undefined' && Game.state && Game.state.view === 'map' && !Game.state.inDialog && !Game.state.isGameOver);
-        const showOverlay = isMap && this.isTouchDevice() && mode !== 'tap_cam';
+        const touch = this.isTouchDevice();
+        const ctrlBtn = document.getElementById('world3d-ctrl-btn');
+        if (ctrlBtn) {
+            const labels = { stick_cam: '🕹️ STICK', autorun_cam: '🏃 LAUF', tap_cam: '👆 TIPP' };
+            ctrlBtn.textContent = labels[mode] || '🕹️ STICK';
+            ctrlBtn.dataset.controls3dMode = mode;
+            ctrlBtn.classList.toggle('hidden', !(isMap && touch));
+        }
+        const root = document.getElementById('touch-3d-controls');
+        if (!root) return;
+        const showOverlay = isMap && touch && mode !== 'tap_cam';
         root.classList.toggle('hidden', !showOverlay);
         const stickPad = document.getElementById('touch-3d-stick-pad');
         const runPanel = document.getElementById('touch-3d-run-panel');

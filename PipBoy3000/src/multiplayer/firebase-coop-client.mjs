@@ -8,7 +8,7 @@ import {createCombatLootPolicy} from './shared-combat-loot.mjs';
 const KEY_RE = /^[A-Za-z0-9_-]{1,128}$/;
 const HEX_ID = /^[a-f0-9]{32}$/;
 const HEX_HASH = /^[a-f0-9]{64}$/;
-const BIOMES = new Set(['wasteland', 'forest', 'swamp', 'desert', 'mountain', 'city', 'jungle']);
+const BIOMES = new Set(['wasteland', 'forest', 'swamp', 'desert', 'mountain', 'city', 'jungle', 'glassed_crater', 'flooded_valley']);
 const isObj = x => x !== null && typeof x === 'object' && !Array.isArray(x);
 const isKey = x => typeof x === 'string' && KEY_RE.test(x) && !['__proto__', 'prototype', 'constructor'].includes(x);
 const copy = x => (x === undefined || x === null ? null : JSON.parse(JSON.stringify(x)));
@@ -1246,11 +1246,13 @@ export function createFirebaseCoopClient({
                 const tmpl = monsters[cfg.baseId] || encounter.enemy;
                 const minXp = Array.isArray(tmpl.xp) ? Number(tmpl.xp[0] || 20) : Number(tmpl.xp || 20);
                 const maxXp = Array.isArray(tmpl.xp) ? Number(tmpl.xp[1] || minXp) : minXp;
+                const termOpen = activeDungeon.terminal?.status === 'open';
+                const shieldMult = termOpen ? 1.0 : 1.25;
                 encounter.enemy = {
                     ...encounter.enemy,
                     id: cfg.baseId,
-                    name: `${cfg.name} (${dungeonLabel} E3)`,
-                    hp: Math.max(40, Math.round((Number(tmpl.hp) || 50) * cfg.hpMult)),
+                    name: `${cfg.name} (${dungeonLabel} E3${termOpen ? '' : ' · SCHILD'})`,
+                    hp: Math.max(40, Math.round((Number(tmpl.hp) || 50) * cfg.hpMult * shieldMult)),
                     dmg: Math.max(5, Math.round((Number(tmpl.dmg) || 10) * cfg.dmgMult)),
                     xp: [Math.round(minXp * 3), Math.round(maxXp * 3)],
                     loot: Math.round((Number(tmpl.loot) || 30) * cfg.lootMult),
@@ -1285,7 +1287,7 @@ export function createFirebaseCoopClient({
 
     async function actLabCombat(operationId, input) {
         if (!HEX_ID.test(operationId || '') || !isObj(input) || !HEX_ID.test(input.teamId || '') || !HEX_ID.test(input.battleId || '') ||
-            !Number.isSafeInteger(input.revision) || !['attack', 'heal', 'flee', 'cover', 'aid', 'evade'].includes(input.action)) {
+            !Number.isSafeInteger(input.revision) || !['attack', 'heal', 'flee', 'cover', 'aid', 'evade', 'taunt', 'mark', 'teamHeal'].includes(input.action)) {
             throw new Error('Kampfzug ungültig.');
         }
         const {uid, session} = await requireActiveMember(input.teamId);
@@ -1560,9 +1562,49 @@ export function createFirebaseCoopClient({
             startedBy: uid,
             startedAt: now(),
             claimedBy: {},
+            terminal: {status: 'locked', heldBy: null, heldUntil: 0, unlockedBy: null, unlockedAt: 0},
         };
         await write(`coopDirect/teams/${teamId}/dungeon`, {session, payload: dungeon});
         return copy(dungeon);
+    }
+
+    async function holdDungeonTerminal(teamId, expectedDungeonId) {
+        const {uid, session} = await requireActiveMember(teamId);
+        const ts = now();
+        const res = await transact(`coopDirect/teams/${teamId}/dungeon`, cur => {
+            const d = cur?.payload;
+            if (!isObj(d) || d.status !== 'active') throw new Error('Kein aktiver Koop-Dungeon.');
+            if (expectedDungeonId && d.id !== expectedDungeonId) throw new Error('Dungeon geändert.');
+            const next = copy(d);
+            if (!isObj(next.terminal)) next.terminal = {status: 'locked', heldBy: null, heldUntil: 0, unlockedBy: null, unlockedAt: 0};
+            if (next.terminal.status === 'open') return cur;
+            next.terminal.heldBy = uid;
+            next.terminal.heldUntil = ts + 12000;
+            return {session, payload: next};
+        });
+        return copy(res.val.payload);
+    }
+
+    async function breachDungeonTerminal(teamId, expectedDungeonId) {
+        const {uid, session} = await requireActiveMember(teamId);
+        const ts = now();
+        const res = await transact(`coopDirect/teams/${teamId}/dungeon`, cur => {
+            const d = cur?.payload;
+            if (!isObj(d) || d.status !== 'active') throw new Error('Kein aktiver Koop-Dungeon.');
+            if (expectedDungeonId && d.id !== expectedDungeonId) throw new Error('Dungeon geändert.');
+            const next = copy(d);
+            const term = isObj(next.terminal) ? next.terminal : {status: 'locked'};
+            if (term.status === 'open') return cur;
+            if (!term.heldBy || (Number(term.heldUntil) || 0) <= ts) {
+                throw new Error('Terminal-Feld muss erst vom Partner gehalten werden.');
+            }
+            if (term.heldBy === uid) {
+                throw new Error('Der Partner muss das Terminal halten, während du vorrückst.');
+            }
+            next.terminal = {...term, status: 'open', unlockedBy: uid, unlockedAt: ts};
+            return {session, payload: next};
+        });
+        return copy(res.val.payload);
     }
 
     async function advanceDungeon(teamId, expectedDungeonId) {
@@ -1739,6 +1781,8 @@ export function createFirebaseCoopClient({
         createDirectSectorClients,
         readDungeon,
         startDungeon,
+        holdDungeonTerminal,
+        breachDungeonTerminal,
         advanceDungeon,
         claimDungeonReward,
         readTrade,

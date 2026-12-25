@@ -84,6 +84,7 @@ self.addEventListener('fetch', (event) => {
 
     const url = new URL(req.url);
     if (url.origin !== self.location.origin) return;
+    if (url.pathname.endsWith('/build.json')) return;
     if (url.pathname.endsWith('/admin.html') || url.pathname.endsWith('/admin.js')) return;
 
     const matchWithIgnoreSearch = () => caches.match(req)
@@ -110,6 +111,7 @@ self.addEventListener('fetch', (event) => {
 
     const isCore = req.mode === 'navigate'
         || url.pathname.endsWith('/index.html')
+        || url.pathname.endsWith('/manifest.webmanifest')
         || url.pathname.endsWith('/app.js')
         || url.pathname.endsWith('/wiki.js')
         || url.pathname.endsWith('/patch_notes_archive.js')
