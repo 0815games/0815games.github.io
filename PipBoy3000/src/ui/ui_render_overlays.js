@@ -64,8 +64,8 @@ Object.assign(UI, {
     ensureJoystick: function() {
         if(!document.getElementById('joystick-base')) {
             document.body.insertAdjacentHTML('beforeend', `
-                <div id="joystick-base" style="position: absolute; width: 100px; height: 100px; border-radius: 50%; border: 2px solid rgba(57, 255, 20, 0.5); background: rgba(0, 0, 0, 0.2); display: none; pointer-events: none; z-index: 9999;"></div>
-                <div id="joystick-stick" style="position: absolute; width: 50px; height: 50px; border-radius: 50%; background: rgba(57, 255, 20, 0.8); display: none; pointer-events: none; z-index: 10000; box-shadow: 0 0 10px #39ff14;"></div>
+<div id="joystick-base" style="position: absolute; width: 100px; height: 100px; border-radius: 50%; border: 2px solid rgba(57, 255, 20, 0.5); background: rgba(0, 0, 0, 0.2); display: none; pointer-events: none; z-index: 9999;"></div>
+<div id="joystick-stick" style="position: absolute; width: 50px; height: 50px; border-radius: 50%; background: rgba(57, 255, 20, 0.8); display: none; pointer-events: none; z-index: 10000; box-shadow: 0 0 10px #39ff14;"></div>
             `);
         }
         this.els.joyBase = document.getElementById('joystick-base');
@@ -191,16 +191,16 @@ Object.assign(UI, {
         const safeSub = String(subLine).replace(/[<>&]/g, '');
 
         el.innerHTML = `
-            <div class="flex items-center justify-between gap-2">
-                <span class="truncate font-bold">📌 MISSION: ${safeTitle} ${prog}</span>
-                <span class="inline-flex items-center gap-1 shrink-0">
+<div class="flex items-center justify-between gap-2">
+<span class="truncate font-bold">📌 MISSION: ${safeTitle} ${prog}</span>
+<span class="inline-flex items-center gap-1 shrink-0">
                     ${hasMulti ? `<button type="button" data-pin-cycle onclick="event.stopPropagation(); Game.trackQuest('${qId}', 'cycle');" class="px-1 border border-cyan-600/80 text-cyan-300 hover:bg-cyan-950 text-[11px] leading-tight" title="Nächste angepinnte Mission (${pinnedIds.length})">↻${pinnedIds.length}</button>` : ''}
-                    <button type="button" data-pin-unpin onclick="event.stopPropagation(); Game.trackQuest('${qId}');" class="px-1 border border-red-800/80 text-red-400 hover:bg-red-950 text-[11px] leading-tight" title="Pin lösen" aria-label="Mission lösen">✕</button>
-                </span>
-            </div>
-            <div class="w-full h-1 bg-green-950/90 mt-1 overflow-hidden">
-                <div class="h-full bg-yellow-400 transition-all duration-300" style="width:${pct}%"></div>
-            </div>
+<button type="button" data-pin-unpin onclick="event.stopPropagation(); Game.trackQuest('${qId}');" class="px-1 border border-red-800/80 text-red-400 hover:bg-red-950 text-[11px] leading-tight" title="Pin lösen" aria-label="Mission lösen">✕</button>
+</span>
+</div>
+<div class="w-full h-1 bg-green-950/90 mt-1 overflow-hidden">
+<div class="h-full bg-yellow-400 transition-all duration-300" style="width:${pct}%"></div>
+</div>
             ${safeSub ? `<div class="text-[11px] text-green-300/90 truncate mt-0.5">${safeSub}</div>` : ''}
         `;
         el.classList.remove('hidden');
@@ -218,8 +218,8 @@ Object.assign(UI, {
         box.onclick = (e) => e.stopPropagation();
 
         box.innerHTML = `
-            <h2 class="pip-title text-2xl mb-3 border-b-2 border-green-700 pb-2">${title}</h2>
-            <div class="text-green-300 mb-5 font-mono text-sm max-h-[60vh] overflow-y-auto custom-scroll">${htmlContent}</div>
+<h2 class="pip-title text-2xl mb-3 border-b-2 border-green-700 pb-2">${title}</h2>
+<div class="text-green-300 mb-5 font-mono text-sm max-h-[60vh] overflow-y-auto custom-scroll">${htmlContent}</div>
         `;
 
         const btn = document.createElement('button');
@@ -268,27 +268,27 @@ Object.assign(UI, {
 
         if (isStimpack) {
              box.innerHTML = `
-                <div id="item-3d-stage" class="hidden w-full h-36 border border-green-700/80 bg-[#020c03] rounded overflow-hidden mb-1"></div>
-                <div id="item-2d-fallback" class="flex justify-center mb-3">${UI.itemSymbol(invItem.id, item.type, 'voll')}</div>
-                <h2 class="text-2xl font-bold text-green-400 mb-2 border-b border-green-500 pb-2 tracking-wider">${item.name}</h2>
-                <div class="text-sm mb-4 bg-green-900/20 p-2 border border-green-900">
-                    <div class="flex justify-between"><span class="text-green-300">TP AKTUELL:</span> <span class="text-[#39ff14] font-bold">${Math.floor(Game.state.hp)} / ${Game.state.maxHp}</span></div>
-                    <div class="flex justify-between"><span class="text-green-300">VERFÜGBAR:</span> <span class="text-yellow-400 font-bold">${invItem.count} STÜCK</span></div>
-                </div>
+<div id="item-3d-stage" class="hidden w-full h-36 border border-green-700/80 bg-[#020c03] rounded overflow-hidden mb-1"></div>
+<div id="item-2d-fallback" class="flex justify-center mb-3">${UI.itemSymbol(invItem.id, item.type, 'voll')}</div>
+<h2 class="text-2xl font-bold text-green-400 mb-2 border-b border-green-500 pb-2 tracking-wider">${item.name}</h2>
+<div class="text-sm mb-4 bg-green-900/20 p-2 border border-green-900">
+<div class="flex justify-between"><span class="text-green-300">TP AKTUELL:</span> <span class="text-[#39ff14] font-bold">${Math.floor(Game.state.hp)} / ${Game.state.maxHp}</span></div>
+<div class="flex justify-between"><span class="text-green-300">VERFÜGBAR:</span> <span class="text-yellow-400 font-bold">${invItem.count} STÜCK</span></div>
+</div>
 
-                <div class="flex flex-col gap-3 w-full">
-                    <button id="btn-use-one" class="action-button border-green-500 text-green-400 py-3 font-bold flex justify-between px-4">
-                        <span>1x BENUTZEN</span>
-                        <span class="text-sm text-green-300">+${item.val} HP</span>
-                    </button>
-                    <button id="btn-use-max" class="action-button border-yellow-500 text-yellow-400 py-3 font-bold flex justify-between px-4">
-                        <span>AUTO-HEAL (MAX)</span>
-                        <span class="text-sm text-yellow-300">BIS VOLL</span>
-                    </button>
-                    <button id="btn-cancel" class="action-button border-green-800 text-green-600 py-2 font-bold mt-2">
+<div class="flex flex-col gap-3 w-full">
+<button id="btn-use-one" class="action-button border-green-500 text-green-400 py-3 font-bold flex justify-between px-4">
+<span>1x BENUTZEN</span>
+<span class="text-sm text-green-300">+${item.val} HP</span>
+</button>
+<button id="btn-use-max" class="action-button border-yellow-500 text-yellow-400 py-3 font-bold flex justify-between px-4">
+<span>AUTO-HEAL (MAX)</span>
+<span class="text-sm text-yellow-300">BIS VOLL</span>
+</button>
+<button id="btn-cancel" class="action-button border-green-800 text-green-600 py-2 font-bold mt-2">
                         ABBRUCH
-                    </button>
-                </div>
+</button>
+</div>
             `;
             overlay.appendChild(box);
             if (typeof window.World3D !== 'undefined' && typeof window.World3D.ensureReadyForPreview === 'function') {
@@ -387,13 +387,13 @@ Object.assign(UI, {
                 : (isUsable ? "GEGENSTAND BENUTZEN ODER WEGWERFEN?" : "NUR ZUM VERKAUFEN, AUFRÜSTEN ODER CRAFTEN GEEIGNET."));
 
         box.innerHTML = `
-            <div id="item-3d-stage" class="hidden w-full h-40 border border-green-700/80 bg-[#020c03] rounded overflow-hidden mb-1"></div>
-            <div id="item-2d-fallback" class="flex justify-center mb-3">${UI.itemSymbol(invItem.id, item.type, 'voll')}</div>
-            <h2 class="text-2xl font-bold text-green-400 mb-2 tracking-wider">${displayName}</h2>
-            <div class="text-sm text-green-200 mb-4 border-t border-b border-green-900 py-2 uppercase">
+<div id="item-3d-stage" class="hidden w-full h-40 border border-green-700/80 bg-[#020c03] rounded overflow-hidden mb-1"></div>
+<div id="item-2d-fallback" class="flex justify-center mb-3">${UI.itemSymbol(invItem.id, item.type, 'voll')}</div>
+<h2 class="text-2xl font-bold text-green-400 mb-2 tracking-wider">${displayName}</h2>
+<div class="text-sm text-green-200 mb-4 border-t border-b border-green-900 py-2 uppercase">
                 TYP: ${item.type.toUpperCase()}<br>WERT: ${item.cost} KK<br><span class="text-yellow-400">${statsText}</span>${compareHtml}
-            </div>
-            <p class="text-green-300 mb-4 text-sm leading-snug">${modHint}</p>
+</div>
+<p class="text-green-300 mb-4 text-sm leading-snug">${modHint}</p>
         `;
         
         const btnContainer = document.createElement('div');
@@ -481,20 +481,20 @@ Object.assign(UI, {
         // Wie im Item-Dialog: das Bild in Originalgroesse, Buttons ueber
         // .action-button (Schrift und Rahmen kommen aus dem Stylesheet).
         box.innerHTML = `
-            <div class="text-xs text-yellow-600 font-bold tracking-widest mb-1">SLOT: ${slot.toUpperCase()}</div>
-            <div id="item-3d-stage" class="hidden w-full h-40 border border-yellow-600/70 bg-[#020c03] rounded overflow-hidden mb-1"></div>
-            <div id="item-2d-fallback" class="flex justify-center mb-3">${UI.itemSymbol(bildId, def.type || item.type, 'voll')}</div>
-            <h2 class="text-2xl font-bold text-yellow-400 mb-2 border-b border-yellow-500 pb-2 tracking-wider">${name}</h2>
+<div class="text-xs text-yellow-600 font-bold tracking-widest mb-1">SLOT: ${slot.toUpperCase()}</div>
+<div id="item-3d-stage" class="hidden w-full h-40 border border-yellow-600/70 bg-[#020c03] rounded overflow-hidden mb-1"></div>
+<div id="item-2d-fallback" class="flex justify-center mb-3">${UI.itemSymbol(bildId, def.type || item.type, 'voll')}</div>
+<h2 class="text-2xl font-bold text-yellow-400 mb-2 border-b border-yellow-500 pb-2 tracking-wider">${name}</h2>
             ${upgInfo}
-            <div class="flex flex-col gap-2 w-full">
+<div class="flex flex-col gap-2 w-full">
                 ${slot === 'back' && typeof UI.openBackpackManager === 'function' ? `<button id="btn-eq-bp-mgr" type="button" class="action-button w-full border-cyan-400 text-cyan-300 py-2.5 font-bold text-base">🎒 RUCKSACK-SYSTEM &amp; AUSBAU</button>` : ''}
-                <button id="btn-unequip" class="action-button w-full border-yellow-500 text-yellow-400 py-3 font-bold text-lg">
+<button id="btn-unequip" class="action-button w-full border-yellow-500 text-yellow-400 py-3 font-bold text-lg">
                     ABLEGEN (INS INVENTAR)
-                </button>
-                <button id="btn-cancel-eq" class="action-button border-green-800 text-green-600 py-2 font-bold mt-2">
+</button>
+<button id="btn-cancel-eq" class="action-button border-green-800 text-green-600 py-2 font-bold mt-2">
                     ABBRUCH
-                </button>
-            </div>
+</button>
+</div>
         `;
         overlay.appendChild(box);
         if (typeof window.World3D !== 'undefined' && typeof window.World3D.ensureReadyForPreview === 'function') {
@@ -558,25 +558,25 @@ Object.assign(UI, {
                     return `<span class="${have >= n ? 'text-green-300' : 'text-red-400'}">${nm} ${have}/${n}</span>`;
                 }).join(', ');
                 upgActionHtml = `
-                    <div class="flex flex-wrap items-center justify-between gap-2 mt-1.5 pt-1.5 border-t border-green-900/60">
-                        <div class="text-[11px] font-mono text-green-400">Nächstes Upgrade (+${upgLvl + 1}: +2 Slots, +2 RAD): ${reqText}</div>
-                        <button type="button" data-bp-upgrade class="action-button px-3 py-1 text-xs font-bold ${upgCheck.ok ? 'border-yellow-400 text-yellow-300' : 'border-green-900 text-green-700 opacity-60'}" ${upgCheck.ok ? '' : 'disabled'}>⬆️ AUFRÜSTEN +${upgLvl + 1}</button>
-                    </div>
+<div class="flex flex-wrap items-center justify-between gap-2 mt-1.5 pt-1.5 border-t border-green-900/60">
+<div class="text-[11px] font-mono text-green-400">Nächstes Upgrade (+${upgLvl + 1}: +2 Slots, +2 RAD): ${reqText}</div>
+<button type="button" data-bp-upgrade class="action-button px-3 py-1 text-xs font-bold ${upgCheck.ok ? 'border-yellow-400 text-yellow-300' : 'border-green-900 text-green-700 opacity-60'}" ${upgCheck.ok ? '' : 'disabled'}>⬆️ AUFRÜSTEN +${upgLvl + 1}</button>
+</div>
                 `;
             }
             activeBpHtml = `
-                <div class="border border-cyan-600/80 bg-cyan-950/20 p-2.5 flex flex-col gap-1">
-                    <div class="flex items-center justify-between gap-2">
-                        <div class="flex items-center gap-2 min-w-0">
+<div class="border border-cyan-600/80 bg-cyan-950/20 p-2.5 flex flex-col gap-1">
+<div class="flex items-center justify-between gap-2">
+<div class="flex items-center gap-2 min-w-0">
                             ${UI.itemSymbol(eqBp.id, 'back', 'mittel')}
-                            <div class="min-w-0">
-                                <div class="text-sm font-bold text-[#39ff14] truncate">${eqName}</div>
-                                <div class="text-[11px] font-mono text-cyan-300">Stufe +${upgLvl}/${upgMax} · Mods: ${eqMods.length ? eqMods.join(', ') : 'Keine (Werkbank → Modden)'}</div>
-                            </div>
-                        </div>
-                    </div>
+<div class="min-w-0">
+<div class="text-sm font-bold text-[#39ff14] truncate">${eqName}</div>
+<div class="text-[11px] font-mono text-cyan-300">Stufe +${upgLvl}/${upgMax} · Mods: ${eqMods.length ? eqMods.join(', ') : 'Keine (Werkbank → Modden)'}</div>
+</div>
+</div>
+</div>
                     ${upgActionHtml}
-                </div>
+</div>
             `;
         } else {
             activeBpHtml = `<div class="border border-yellow-700/70 bg-yellow-950/20 p-2.5 text-xs font-mono text-yellow-300">Kein Rucksack angelegt. Baue unten das Rucksack-Gestell (Tier 0) oder rüste einen Rucksack aus deinem Inventar aus.</div>`;
@@ -595,49 +595,49 @@ Object.assign(UI, {
                 actionHtml = `<span class="text-[10px] font-mono text-green-700 border border-green-900/60 px-2 py-0.5 shrink-0">${t.hasLvl ? 'MATERIAL FEHLT' : `AB LVL ${t.reqLvl}`}</span>`;
             }
             return `
-                <div data-bp-preview="${t.id}" class="border ${t.isEquipped ? 'border-[#39ff14] bg-green-950/30' : (t.canBuild ? 'border-cyan-600/80 bg-black/70' : 'border-green-900/60 bg-black/45 opacity-85')} p-2 flex flex-col gap-1">
-                    <div class="flex items-center justify-between gap-2">
-                        <div class="flex items-center gap-2 min-w-0">
+<div data-bp-preview="${t.id}" class="border ${t.isEquipped ? 'border-[#39ff14] bg-green-950/30' : (t.canBuild ? 'border-cyan-600/80 bg-black/70' : 'border-green-900/60 bg-black/45 opacity-85')} p-2 flex flex-col gap-1">
+<div class="flex items-center justify-between gap-2">
+<div class="flex items-center gap-2 min-w-0">
                             ${UI.itemSymbol(t.id, 'back', 'klein')}
-                            <div class="min-w-0">
-                                <div class="text-xs font-bold text-yellow-300 truncate">T${t.tier} (${t.branch}) · ${t.name} <span class="text-[#39ff14]">(+${t.slots} Plätze)</span></div>
-                                <div class="text-[10px] text-green-500 truncate">${t.desc}</div>
-                            </div>
-                        </div>
+<div class="min-w-0">
+<div class="text-xs font-bold text-yellow-300 truncate">T${t.tier} (${t.branch}) · ${t.name} <span class="text-[#39ff14]">(+${t.slots} Plätze)</span></div>
+<div class="text-[10px] text-green-500 truncate">${t.desc}</div>
+</div>
+</div>
                         ${actionHtml}
-                    </div>
-                    <div class="text-[10px] font-mono border-t border-green-900/50 pt-1 text-green-400">
+</div>
+<div class="text-[10px] font-mono border-t border-green-900/50 pt-1 text-green-400">
                         Lvl ${t.reqLvl} · Rezept: ${reqChips}
-                    </div>
-                </div>
+</div>
+</div>
             `;
         }).join('');
 
         const bp3dOn = Boolean(typeof window !== 'undefined' && window.World3D && window.World3D.isEnabled && window.World3D.isEnabled());
         box.innerHTML = `
-            <div class="flex items-center justify-between border-b border-green-800 pb-2">
-                <div>
-                    <div class="text-[10px] tracking-[0.25em] text-cyan-400 uppercase">Tragekapazität &amp; Evolution</div>
-                    <h2 class="text-xl font-bold text-[#39ff14] tracking-wider leading-none">🎒 RUCKSACK-SYSTEM (${cap.used}/${cap.total} PLÄTZE)</h2>
-                </div>
-                <button type="button" onclick="UI.leaveDialog()" class="action-button pip-header-btn border-red-700 text-red-400" aria-label="Rucksack-System schließen">✕</button>
-            </div>
+<div class="flex items-center justify-between border-b border-green-800 pb-2">
+<div>
+<div class="text-[10px] tracking-[0.25em] text-cyan-400 uppercase">Tragekapazität &amp; Evolution</div>
+<h2 class="text-xl font-bold text-[#39ff14] tracking-wider leading-none">🎒 RUCKSACK-SYSTEM (${cap.used}/${cap.total} PLÄTZE)</h2>
+</div>
+<button type="button" onclick="UI.leaveDialog()" class="action-button pip-header-btn border-red-700 text-red-400" aria-label="Rucksack-System schließen">✕</button>
+</div>
             ${bp3dOn ? `
-            <div class="border border-green-700/80 bg-[#020c03] rounded p-2 flex items-center gap-3 shrink-0">
-                <div id="backpack-3d-stage" class="w-24 h-20 shrink-0 border border-green-800/80 bg-black rounded overflow-hidden"></div>
-                <div class="min-w-0 flex-1">
-                    <div class="text-[10px] font-mono text-cyan-400 tracking-widest uppercase">🔮 3D-RUCKSACK-SCANNER</div>
-                    <div id="backpack-3d-label" class="text-base font-vt323 font-bold text-[#39ff14] truncate">${eqName || tiers[0]?.name || 'Rucksack-Gestell'}</div>
-                    <div id="backpack-3d-sub" class="text-[11px] font-mono text-green-400/85 truncate">Überfahre eine Ausbaustufe für 3D-Vergleich</div>
-                </div>
-            </div>` : ''}
-            <div class="flex flex-wrap gap-1 text-[10px] font-mono">${breakdownChips}</div>
+<div class="border border-green-700/80 bg-[#020c03] rounded p-2 flex items-center gap-3 shrink-0">
+<div id="backpack-3d-stage" class="w-24 h-20 shrink-0 border border-green-800/80 bg-black rounded overflow-hidden"></div>
+<div class="min-w-0 flex-1">
+<div class="text-[10px] font-mono text-cyan-400 tracking-widest uppercase">🔮 3D-RUCKSACK-SCANNER</div>
+<div id="backpack-3d-label" class="text-base font-vt323 font-bold text-[#39ff14] truncate">${eqName || tiers[0]?.name || 'Rucksack-Gestell'}</div>
+<div id="backpack-3d-sub" class="text-[11px] font-mono text-green-400/85 truncate">Überfahre eine Ausbaustufe für 3D-Vergleich</div>
+</div>
+</div>` : ''}
+<div class="flex flex-wrap gap-1 text-[10px] font-mono">${breakdownChips}</div>
             ${activeBpHtml}
-            <div class="text-[10px] font-mono text-cyan-300/90">💡 Direkter Ausbau übernimmt +1..+5 Upgrades und eingebaute Mods automatisch vom angelegten Rucksack!</div>
-            <div class="flex-1 overflow-y-auto custom-scroll flex flex-col gap-1.5 pr-1 min-h-0">
+<div class="text-[10px] font-mono text-cyan-300/90">💡 Direkter Ausbau übernimmt +1..+5 Upgrades und eingebaute Mods automatisch vom angelegten Rucksack!</div>
+<div class="flex-1 overflow-y-auto custom-scroll flex flex-col gap-1.5 pr-1 min-h-0">
                 ${tierRows}
-            </div>
-            <button type="button" onclick="UI.leaveDialog()" class="action-button w-full border-green-700 text-green-400 py-1.5 text-sm shrink-0">SCHLIESSEN (ESC)</button>
+</div>
+<button type="button" onclick="UI.leaveDialog()" class="action-button w-full border-green-700 text-green-400 py-1.5 text-sm shrink-0">SCHLIESSEN (ESC)</button>
         `;
 
         overlay.appendChild(box);
@@ -734,14 +734,14 @@ Object.assign(UI, {
         }
 
         msg.innerHTML = `
-            <div class="text-yellow-500 font-bold tracking-[0.2em] text-[10px] mb-1 animate-pulse">QUEST ERFÜLLT</div>
-            <div class="text-2xl font-bold text-[#39ff14] mb-3 uppercase tracking-tighter shadow-black text-shadow-lg">${questDef.title}</div>
-            <div class="flex flex-col gap-1 py-2 border-t border-yellow-900/50 bg-yellow-900/10 font-mono text-xs">
+<div class="text-yellow-500 font-bold tracking-[0.2em] text-[10px] mb-1 animate-pulse">QUEST ERFÜLLT</div>
+<div class="text-2xl font-bold text-[#39ff14] mb-3 uppercase tracking-tighter shadow-black text-shadow-lg">${questDef.title}</div>
+<div class="flex flex-col gap-1 py-2 border-t border-yellow-900/50 bg-yellow-900/10 font-mono text-xs">
                 ${questDef.reward?.xp ? `<div class="text-cyan-400">⚡ +${questDef.reward.xp} XP</div>` : ""}
                 ${questDef.reward?.caps ? `<div class="text-yellow-400">💰 +${questDef.reward.caps} KK</div>` : ""}
                 ${rewardItems}
-            </div>
-            <div class="absolute -inset-1 bg-yellow-400/5 animate-ping rounded-lg pointer-events-none"></div>
+</div>
+<div class="absolute -inset-1 bg-yellow-400/5 animate-ping rounded-lg pointer-events-none"></div>
         `;
 
         container.appendChild(msg);
@@ -814,21 +814,21 @@ Object.assign(UI, {
         card.setAttribute('data-levelup-banner', String(lvl));
         card.className = "levelup-banner-card relative overflow-hidden w-full max-w-sm bg-black/95 border-2 border-yellow-400 p-5 text-center transition-all duration-500";
         card.innerHTML = `
-            <div class="levelup-shine-sweep pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-yellow-300/25 to-transparent"></div>
-            <div class="absolute top-1 left-1 w-3 h-3 border-t-2 border-l-2 border-yellow-300 pointer-events-none"></div>
-            <div class="absolute top-1 right-1 w-3 h-3 border-t-2 border-r-2 border-yellow-300 pointer-events-none"></div>
-            <div class="absolute bottom-1 left-1 w-3 h-3 border-b-2 border-l-2 border-yellow-300 pointer-events-none"></div>
-            <div class="absolute bottom-1 right-1 w-3 h-3 border-b-2 border-r-2 border-yellow-300 pointer-events-none"></div>
-            <div class="text-yellow-500 font-bold tracking-[0.28em] text-[10px] uppercase mb-1 ${animOn ? 'animate-pulse' : ''}">★ VAULT-TEC BEFÖRDERUNG ★</div>
-            <div class="text-3xl sm:text-4xl font-bold text-yellow-300 tracking-[0.18em] uppercase drop-shadow-[0_0_14px_rgba(250,204,21,0.85)]">LEVEL UP!</div>
-            <div class="text-2xl font-bold text-[#39ff14] tracking-widest mt-1 mb-2.5 drop-shadow-[0_0_10px_rgba(57,255,20,0.7)]">STUFE ${lvl} ERREICHT</div>
-            <div id="levelup-3d-stage" class="hidden w-full h-28 mb-2.5 border border-yellow-600/70 bg-black/90 rounded overflow-hidden"></div>
-            <div class="flex flex-col gap-1.5 py-2.5 px-3 border-y border-yellow-700/60 bg-yellow-950/20 font-mono text-xs">
-                <div class="text-yellow-300 font-bold">✨ +${statPts} S.P.E.C.I.A.L.-PUNKT${statPts > 1 ? 'E' : ''}</div>
+<div class="levelup-shine-sweep pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-yellow-300/25 to-transparent"></div>
+<div class="absolute top-1 left-1 w-3 h-3 border-t-2 border-l-2 border-yellow-300 pointer-events-none"></div>
+<div class="absolute top-1 right-1 w-3 h-3 border-t-2 border-r-2 border-yellow-300 pointer-events-none"></div>
+<div class="absolute bottom-1 left-1 w-3 h-3 border-b-2 border-l-2 border-yellow-300 pointer-events-none"></div>
+<div class="absolute bottom-1 right-1 w-3 h-3 border-b-2 border-r-2 border-yellow-300 pointer-events-none"></div>
+<div class="text-yellow-500 font-bold tracking-[0.28em] text-[10px] uppercase mb-1 ${animOn ? 'animate-pulse' : ''}">★ VAULT-TEC BEFÖRDERUNG ★</div>
+<div class="text-3xl sm:text-4xl font-bold text-yellow-300 tracking-[0.18em] uppercase drop-shadow-[0_0_14px_rgba(250,204,21,0.85)]">LEVEL UP!</div>
+<div class="text-2xl font-bold text-[#39ff14] tracking-widest mt-1 mb-2.5 drop-shadow-[0_0_10px_rgba(57,255,20,0.7)]">STUFE ${lvl} ERREICHT</div>
+<div id="levelup-3d-stage" class="hidden w-full h-28 mb-2.5 border border-yellow-600/70 bg-black/90 rounded overflow-hidden"></div>
+<div class="flex flex-col gap-1.5 py-2.5 px-3 border-y border-yellow-700/60 bg-yellow-950/20 font-mono text-xs">
+<div class="text-yellow-300 font-bold">✨ +${statPts} S.P.E.C.I.A.L.-PUNKT${statPts > 1 ? 'E' : ''}</div>
                 ${perkPts > 0 ? `<div class="text-cyan-300 font-bold">🌟 +${perkPts} PERK-PUNKT${perkPts > 1 ? 'E' : ''} FREIGESCHALTET!</div>` : ''}
                 ${maxHp > 0 ? `<div class="text-[#39ff14]">❤️ TP VOLL AUFGEFÜLLT (${Math.round(maxHp)} TP)</div>` : ''}
-            </div>
-            <div class="text-[10px] font-mono text-yellow-400/80 uppercase tracking-wider mt-2.5">Tippe oben auf deinen Namen zum Verteilen</div>
+</div>
+<div class="text-[10px] font-mono text-yellow-400/80 uppercase tracking-wider mt-2.5">Tippe oben auf deinen Namen zum Verteilen</div>
         `;
         container.appendChild(card);
 
@@ -880,10 +880,10 @@ Object.assign(UI, {
         this._trapEscKey();
 
         overlay.innerHTML = `
-            <div class="pip-modal-box flex flex-col items-center justify-center pointer-events-auto mx-4" onclick="event.stopPropagation()">
-                <div class="text-[#39ff14] animate-pulse text-2xl mb-6">EMPFANGE DATEN...</div>
-                <button type="button" class="action-button border-red-500 text-red-400 w-full" onclick="UI.leaveDialog()">ABBRECHEN</button>
-            </div>`;
+<div class="pip-modal-box flex flex-col items-center justify-center pointer-events-auto mx-4" onclick="event.stopPropagation()">
+<div class="text-[#39ff14] animate-pulse text-2xl mb-6">EMPFANGE DATEN...</div>
+<button type="button" class="action-button border-red-500 text-red-400 w-full" onclick="UI.leaveDialog()">ABBRECHEN</button>
+</div>`;
 
         try {
             if (typeof UI._renderHighscoreBox !== 'function' && typeof UI.loadWikiChunk === 'function') {
@@ -900,11 +900,11 @@ Object.assign(UI, {
                 msg = "ZUGRIFF VERWEIGERT: FIREBASE REGELN BLOCKIEREN 'leaderboard'.";
             }
             overlay.innerHTML = `
-                <div class="border-2 border-red-500 bg-black p-6 text-center shadow-[0_0_20px_red] pointer-events-auto" onclick="event.stopPropagation()">
-                    <div class="text-red-500 font-bold text-2xl mb-4 tracking-widest">NETZWERK FEHLER</div>
-                    <div class="text-green-400 font-mono mb-6">${msg}</div>
-                    <button class="action-button w-full border-red-500 text-red-500" onclick="UI.leaveDialog()">SCHLIESSEN</button>
-                </div>
+<div class="border-2 border-red-500 bg-black p-6 text-center shadow-[0_0_20px_red] pointer-events-auto" onclick="event.stopPropagation()">
+<div class="text-red-500 font-bold text-2xl mb-4 tracking-widest">NETZWERK FEHLER</div>
+<div class="text-green-400 font-mono mb-6">${msg}</div>
+<button class="action-button w-full border-red-500 text-red-500" onclick="UI.leaveDialog()">SCHLIESSEN</button>
+</div>
             `;
         }
     },
@@ -923,9 +923,9 @@ Object.assign(UI, {
         box.className = 'bg-black border-2 border-green-500 p-5 max-w-sm text-center pointer-events-auto';
         box.onclick = e => e.stopPropagation();
         box.innerHTML = `<h2 class="text-3xl text-green-400 font-bold">${name}</h2>
-            <div id="poi-water-3d-stage" class="hidden w-full h-28 border border-cyan-700/80 bg-[#020a0d] rounded overflow-hidden my-2"></div>
-            <p class="text-green-200 my-3">Trinken heilt bis zu 20 TP. Das Wasser ist verstrahlt: +${dosis} RAD pro Schluck (Schutz kann die Dosis senken).</p>
-            <div class="flex gap-3 justify-center"><button type="button" data-drink class="action-button">TRINKEN</button><button type="button" data-cancel class="action-button">ABBRECHEN</button></div>`;
+<div id="poi-water-3d-stage" class="hidden w-full h-28 border border-cyan-700/80 bg-[#020a0d] rounded overflow-hidden my-2"></div>
+<p class="text-green-200 my-3">Trinken heilt bis zu 20 TP. Das Wasser ist verstrahlt: +${dosis} RAD pro Schluck (Schutz kann die Dosis senken).</p>
+<div class="flex gap-3 justify-center"><button type="button" data-drink class="action-button">TRINKEN</button><button type="button" data-cancel class="action-button">ABBRECHEN</button></div>`;
         overlay.appendChild(box);
         const wStage = box.querySelector('#poi-water-3d-stage');
         if (wStage && typeof window !== 'undefined' && window.World3D && typeof window.World3D.isEnabled === 'function' && window.World3D.isEnabled() && typeof window.World3D.ensureReadyForPreview === 'function') {
@@ -988,12 +988,12 @@ Object.assign(UI, {
         box.onclick = (e) => e.stopPropagation();
 
         box.innerHTML = `
-            <div id="dungeon-3d-stage" class="hidden w-full aspect-[16/9] border border-red-700/80 bg-[#020803] rounded overflow-hidden mb-3"></div>
-            <div id="dungeon-2d-banner" class="w-full aspect-[16/9] overflow-hidden mb-3 bg-black">
-                <img src="${info.img}" alt="${info.title}" class="w-full h-full object-cover artwork-soft-banner">
-            </div>
-            <h2 class="text-2xl font-bold text-red-500 mb-1 tracking-widest">⚠️ ${info.title} ⚠️</h2>
-            <p class="text-green-300/90 text-sm mb-3 leading-snug">${info.desc}</p>
+<div id="dungeon-3d-stage" class="hidden w-full aspect-[16/9] border border-red-700/80 bg-[#020803] rounded overflow-hidden mb-3"></div>
+<div id="dungeon-2d-banner" class="w-full aspect-[16/9] overflow-hidden mb-3 bg-black">
+<img src="${info.img}" alt="${info.title}" class="w-full h-full object-cover artwork-soft-banner">
+</div>
+<h2 class="text-2xl font-bold text-red-500 mb-1 tracking-widest">⚠️ ${info.title} ⚠️</h2>
+<p class="text-green-300/90 text-sm mb-3 leading-snug">${info.desc}</p>
         `;
         if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.isEnabled === 'function' && window.World3D.isEnabled() && typeof window.World3D.ensureReadyForPreview === 'function') {
             const stage3d = box.querySelector('#dungeon-3d-stage');
@@ -1079,9 +1079,9 @@ Object.assign(UI, {
                 const freeBypass = statVal >= doorCfg.bypassMin;
                 secPanel.className = 'mb-3 text-left border border-yellow-600/80 bg-yellow-950/20 px-2.5 py-2 text-xs font-mono';
                 secPanel.innerHTML = `
-                    <div class="text-yellow-300 font-bold">🔒 ${doorCfg.title}</div>
-                    <div class="text-[11px] text-green-200/90 mt-0.5 leading-snug">${doorCfg.desc}</div>
-                    <div class="text-[10px] text-cyan-300 mt-1">Sauber knacken: ${doorCfg.bonusHint} · Not-Zugang: ${freeBypass ? `${doorCfg.bypassStat} ${statVal} ≥ ${doorCfg.bypassMin} (0 TP)` : `-${doorCfg.bypassDmg} TP`}</div>
+<div class="text-yellow-300 font-bold">🔒 ${doorCfg.title}</div>
+<div class="text-[11px] text-green-200/90 mt-0.5 leading-snug">${doorCfg.desc}</div>
+<div class="text-[10px] text-cyan-300 mt-1">Sauber knacken: ${doorCfg.bonusHint} · Not-Zugang: ${freeBypass ? `${doorCfg.bypassStat} ${statVal} ≥ ${doorCfg.bypassMin} (0 TP)` : `-${doorCfg.bypassDmg} TP`}</div>
                 `;
             }
             box.appendChild(secPanel);
@@ -1201,77 +1201,77 @@ Object.assign(UI, {
         box.onclick = (e) => e.stopPropagation();
 
         const introHtml = showIntro ? `
-            <div id="caravan-first-meet-info" class="border border-yellow-500/80 bg-[#0d1202] p-2.5 text-xs text-green-300 space-y-1">
-                <div class="flex justify-between items-center gap-2">
-                    <span class="font-bold text-yellow-300 tracking-wide">ℹ️ ERSTE KARAWANEN-BEGEGNUNG</span>
-                    <button type="button" id="caravan-intro-dismiss" class="text-[11px] px-2 py-0.5 border border-yellow-500/70 text-yellow-300">VERSTANDEN ✓</button>
-                </div>
-                <p class="leading-snug text-green-300">• <strong>Wechselndes Sortiment:</strong> Diese reisende Karawane zieht zwischen den Städten umher und tauscht alle 12 Spielstunden ihr begrenztes Angebot.</p>
-                <p class="leading-snug text-green-300">• <strong>Begrenzter Vorrat:</strong> Was du kaufst, ist sofort ausverkauft. Ist alles leer, zieht die Karawane weiter.</p>
-                <p class="leading-snug text-green-300">• <strong>Karawanen-Dienste:</strong> +40 % Bonus auf Schrottverkauf, einmalige Waffen-Justierung, Material-Kurier ins Zelt und Späher-Infos.</p>
-            </div>
+<div id="caravan-first-meet-info" class="border border-yellow-500/80 bg-[#0d1202] p-2.5 text-xs text-green-300 space-y-1">
+<div class="flex justify-between items-center gap-2">
+<span class="font-bold text-yellow-300 tracking-wide">ℹ️ ERSTE KARAWANEN-BEGEGNUNG</span>
+<button type="button" id="caravan-intro-dismiss" class="text-[11px] px-2 py-0.5 border border-yellow-500/70 text-yellow-300">VERSTANDEN ✓</button>
+</div>
+<p class="leading-snug text-green-300">• <strong>Wechselndes Sortiment:</strong> Diese reisende Karawane zieht zwischen den Städten umher und tauscht alle 12 Spielstunden ihr begrenztes Angebot.</p>
+<p class="leading-snug text-green-300">• <strong>Begrenzter Vorrat:</strong> Was du kaufst, ist sofort ausverkauft. Ist alles leer, zieht die Karawane weiter.</p>
+<p class="leading-snug text-green-300">• <strong>Karawanen-Dienste:</strong> +40 % Bonus auf Schrottverkauf, einmalige Waffen-Justierung, Material-Kurier ins Zelt und Späher-Infos.</p>
+</div>
         ` : '';
 
         const offersHtml = offers.length > 0 ? offers.map((o, idx) => {
             const affordable = Game.state.caps >= o.price;
             return `<div class="flex items-center justify-between gap-2 border border-green-800 bg-[#020e02] px-2.5 py-2">
-                <div class="flex items-center gap-2 min-w-0">
+<div class="flex items-center gap-2 min-w-0">
                     ${UI.itemSymbol(o.id, o.def.type, 'mittel')}
-                    <div class="min-w-0">
-                        <div class="text-sm font-bold text-yellow-300 truncate">${o.qty > 1 ? o.qty + 'x ' : ''}${o.def.name}</div>
-                        <div class="text-[11px] text-green-400/80 truncate">${o.tag ? '[' + o.tag + '] ' : ''}${o.def.desc || ''}</div>
-                    </div>
-                </div>
-                <button type="button" data-caravan-buy="${idx}" class="action-button px-3 py-1 text-xs font-bold shrink-0 ${affordable ? '' : 'opacity-45'}" ${affordable ? '' : 'disabled'}>${o.price} KK</button>
-            </div>`;
+<div class="min-w-0">
+<div class="text-sm font-bold text-yellow-300 truncate">${o.qty > 1 ? o.qty + 'x ' : ''}${o.def.name}</div>
+<div class="text-[11px] text-green-400/80 truncate">${o.tag ? '[' + o.tag + '] ' : ''}${o.def.desc || ''}</div>
+</div>
+</div>
+<button type="button" data-caravan-buy="${idx}" class="action-button px-3 py-1 text-xs font-bold shrink-0 ${affordable ? '' : 'opacity-45'}" ${affordable ? '' : 'disabled'}>${o.price} KK</button>
+</div>`;
         }).join('') : `
-            <div id="caravan-sold-out" class="border border-green-800 bg-[#020e02] p-3 text-center text-xs text-yellow-300">
+<div id="caravan-sold-out" class="border border-green-800 bg-[#020e02] p-3 text-center text-xs text-yellow-300">
                 Alles ausverkauft! Diese Karawane hat keine Waren mehr übrig und zieht beim Verabschieden weiter.
-            </div>
+</div>
         `;
 
         box.innerHTML = `
-            <div class="flex justify-between items-center border-b border-green-800 pb-2 mb-3 shrink-0">
-                <div class="min-w-0 pr-2">
-                    <div class="text-xs text-yellow-400 tracking-widest uppercase">FAHRENDER HÄNDLER</div>
-                    <h2 class="text-2xl font-bold text-[#39ff14] font-vt323 leading-none truncate">${traderName.toUpperCase()}</h2>
-                    <div class="text-[11px] text-green-400/90 mt-0.5 truncate">${info.specialty || 'Ödland-Handel'} • ${offers.length}/${info.initialCount || offers.length} Posten</div>
-                </div>
-                <div class="text-right shrink-0">
-                    <div class="text-[10px] text-green-500">DEIN GUTHABEN</div>
-                    <div class="text-xl font-bold text-yellow-400 font-vt323">${Game.state.caps} KK</div>
-                </div>
-            </div>
-            <div id="caravan-scroll-body" class="flex-1 min-h-0 overflow-y-auto custom-scroll pr-1 space-y-3">
+<div class="flex justify-between items-center border-b border-green-800 pb-2 mb-3 shrink-0">
+<div class="min-w-0 pr-2">
+<div class="text-xs text-yellow-400 tracking-widest uppercase">FAHRENDER HÄNDLER</div>
+<h2 class="text-2xl font-bold text-[#39ff14] font-vt323 leading-none truncate">${traderName.toUpperCase()}</h2>
+<div class="text-[11px] text-green-400/90 mt-0.5 truncate">${info.specialty || 'Ödland-Handel'} • ${offers.length}/${info.initialCount || offers.length} Posten</div>
+</div>
+<div class="text-right shrink-0">
+<div class="text-[10px] text-green-500">DEIN GUTHABEN</div>
+<div class="text-xl font-bold text-yellow-400 font-vt323">${Game.state.caps} KK</div>
+</div>
+</div>
+<div id="caravan-scroll-body" class="flex-1 min-h-0 overflow-y-auto custom-scroll pr-1 space-y-3">
                 ${introHtml}
-                <div id="caravan-3d-stage" class="hidden w-full h-28 sm:h-32 overflow-hidden bg-[#020c03] border border-green-700/80 rounded"></div>
-                <div id="caravan-2d-banner" class="w-full h-24 sm:h-28 overflow-hidden bg-black border border-green-900/70">
-                    <img src="assets/caravan-trader.jpg" alt="Karawanen-Händler" class="w-full h-full object-cover artwork-soft-banner">
-                </div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <button type="button" id="caravan-btn-junk" class="action-button text-left px-2.5 py-2 border-yellow-600 text-yellow-300 ${hasJunk ? '' : 'opacity-45'}" ${hasJunk ? '' : 'disabled'}>
-                        <div class="text-xs font-bold">${hasJunk ? `SCHROTT VERKAUFEN (+${junkPreview.caps} KK)` : 'KEIN SCHROTT IM RUCKSACK'}</div>
-                        <div class="text-[10px] text-green-300/85 font-normal leading-tight mt-0.5">${hasJunk ? `${junkPreview.count}× Schrott für +40% Ankaufspreis (statt 25% im Laden) abgeben` : 'Karawanen zahlen +40% Bonuspreis beim Schrott-Ankauf'}</div>
-                    </button>
-                    <button type="button" id="caravan-btn-tune" class="action-button text-left px-2.5 py-2 ${canTune ? '' : 'opacity-45'}" ${canTune ? '' : 'disabled'}>
-                        <div class="text-xs font-bold">${alreadyTuned ? 'WAFFE BEREITS JUSTIERT ✓' : 'WAFFE JUSTIEREN (45 KK)'}</div>
-                        <div class="text-[10px] text-green-300/85 font-normal leading-tight mt-0.5">Ausgerüstete Waffe dauerhaft +15% DMG &amp; +10% Treffer</div>
-                    </button>
-                    <button type="button" id="caravan-btn-courier" class="action-button text-left px-2.5 py-2 ${hasCamp && Game.state.caps >= 25 ? '' : 'opacity-45'}" ${hasCamp && Game.state.caps >= 25 ? '' : 'disabled'}>
-                        <div class="text-xs font-bold">KURIER ZUR TRUHE (25 KK)</div>
-                        <div class="text-[10px] text-green-300/85 font-normal leading-tight mt-0.5">${hasCamp ? 'Schickt alle Bauteile &amp; Schrott direkt ins Zelt-Lager' : 'Benötigt ein aufgebautes Zelt-Lager'}</div>
-                    </button>
-                    <button type="button" id="caravan-btn-scout" class="action-button text-left px-2.5 py-2 ${Game.state.caps >= scoutCost ? '' : 'opacity-45'}" ${Game.state.caps >= scoutCost ? '' : 'disabled'}>
-                        <div class="text-xs font-bold">SPÄHER-KARTE (${scoutCost} KK)</div>
-                        <div class="text-[10px] text-green-300/85 font-normal leading-tight mt-0.5">Deckt bis zu 2 nahe, noch unbekannte Orte auf der Weltkarte auf</div>
-                    </button>
-                </div>
-                <div>
-                    <div class="text-xs text-yellow-400 font-bold tracking-widest uppercase mb-1.5">KARAWANEN-SORTIMENT</div>
-                    <div id="caravan-offers" class="space-y-1.5">${offersHtml}</div>
-                </div>
-            </div>
-            <button type="button" id="caravan-btn-close" class="action-button w-full mt-3 shrink-0">WEITERZIEHEN</button>
+<div id="caravan-3d-stage" class="hidden w-full h-28 sm:h-32 overflow-hidden bg-[#020c03] border border-green-700/80 rounded"></div>
+<div id="caravan-2d-banner" class="w-full h-24 sm:h-28 overflow-hidden bg-black border border-green-900/70">
+<img src="assets/caravan-trader.jpg" alt="Karawanen-Händler" class="w-full h-full object-cover artwork-soft-banner">
+</div>
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+<button type="button" id="caravan-btn-junk" class="action-button text-left px-2.5 py-2 border-yellow-600 text-yellow-300 ${hasJunk ? '' : 'opacity-45'}" ${hasJunk ? '' : 'disabled'}>
+<div class="text-xs font-bold">${hasJunk ? `SCHROTT VERKAUFEN (+${junkPreview.caps} KK)` : 'KEIN SCHROTT IM RUCKSACK'}</div>
+<div class="text-[10px] text-green-300/85 font-normal leading-tight mt-0.5">${hasJunk ? `${junkPreview.count}× Schrott für +40% Ankaufspreis (statt 25% im Laden) abgeben` : 'Karawanen zahlen +40% Bonuspreis beim Schrott-Ankauf'}</div>
+</button>
+<button type="button" id="caravan-btn-tune" class="action-button text-left px-2.5 py-2 ${canTune ? '' : 'opacity-45'}" ${canTune ? '' : 'disabled'}>
+<div class="text-xs font-bold">${alreadyTuned ? 'WAFFE BEREITS JUSTIERT ✓' : 'WAFFE JUSTIEREN (45 KK)'}</div>
+<div class="text-[10px] text-green-300/85 font-normal leading-tight mt-0.5">Ausgerüstete Waffe dauerhaft +15% DMG &amp; +10% Treffer</div>
+</button>
+<button type="button" id="caravan-btn-courier" class="action-button text-left px-2.5 py-2 ${hasCamp && Game.state.caps >= 25 ? '' : 'opacity-45'}" ${hasCamp && Game.state.caps >= 25 ? '' : 'disabled'}>
+<div class="text-xs font-bold">KURIER ZUR TRUHE (25 KK)</div>
+<div class="text-[10px] text-green-300/85 font-normal leading-tight mt-0.5">${hasCamp ? 'Schickt alle Bauteile &amp; Schrott direkt ins Zelt-Lager' : 'Benötigt ein aufgebautes Zelt-Lager'}</div>
+</button>
+<button type="button" id="caravan-btn-scout" class="action-button text-left px-2.5 py-2 ${Game.state.caps >= scoutCost ? '' : 'opacity-45'}" ${Game.state.caps >= scoutCost ? '' : 'disabled'}>
+<div class="text-xs font-bold">SPÄHER-KARTE (${scoutCost} KK)</div>
+<div class="text-[10px] text-green-300/85 font-normal leading-tight mt-0.5">Deckt bis zu 2 nahe, noch unbekannte Orte auf der Weltkarte auf</div>
+</button>
+</div>
+<div>
+<div class="text-xs text-yellow-400 font-bold tracking-widest uppercase mb-1.5">KARAWANEN-SORTIMENT</div>
+<div id="caravan-offers" class="space-y-1.5">${offersHtml}</div>
+</div>
+</div>
+<button type="button" id="caravan-btn-close" class="action-button w-full mt-3 shrink-0">WEITERZIEHEN</button>
         `;
         overlay.appendChild(box);
         if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.isEnabled === 'function' && window.World3D.isEnabled() && typeof window.World3D.ensureReadyForPreview === 'function') {
@@ -1343,19 +1343,19 @@ Object.assign(UI, {
                     badge = `<span class="text-[11px] font-mono px-1.5 py-0.5 border ${ok ? 'border-[#39ff14] text-[#39ff14]' : 'border-yellow-700 text-yellow-400'}">[${c.stat} ${c.min}] ${ok ? `✔ (${cur})` : `✖ (${cur})`}</span>`;
                 }
                 return `<button type="button" data-event-choice="${idx}" class="action-button w-full text-left px-3 py-2.5 flex items-center justify-between gap-2 text-sm">
-                    <span>▶ ${c.label}</span>
+<span>▶ ${c.label}</span>
                     ${badge}
-                </button>`;
+</button>`;
             }).join('');
 
             box.innerHTML = `
-                <div class="border-b border-green-800 pb-2 mb-3">
-                    <div class="text-[11px] text-yellow-400 font-mono tracking-widest uppercase">${ev.subtitle || 'ÖDLAND-BEGEGNUNG'}</div>
-                    <h2 class="text-2xl font-bold text-[#39ff14] font-vt323 leading-tight">${ev.title}</h2>
-                </div>
-                <div id="poi-event-3d-stage" class="hidden w-full h-28 border border-green-700/80 bg-[#020a03] rounded overflow-hidden mb-3 shrink-0"></div>
-                <p class="text-sm text-green-200 leading-relaxed border-l-2 border-green-700 pl-3 mb-4">${ev.text}</p>
-                <div class="space-y-2">${choicesHtml}</div>
+<div class="border-b border-green-800 pb-2 mb-3">
+<div class="text-[11px] text-yellow-400 font-mono tracking-widest uppercase">${ev.subtitle || 'ÖDLAND-BEGEGNUNG'}</div>
+<h2 class="text-2xl font-bold text-[#39ff14] font-vt323 leading-tight">${ev.title}</h2>
+</div>
+<div id="poi-event-3d-stage" class="hidden w-full h-28 border border-green-700/80 bg-[#020a03] rounded overflow-hidden mb-3 shrink-0"></div>
+<p class="text-sm text-green-200 leading-relaxed border-l-2 border-green-700 pl-3 mb-4">${ev.text}</p>
+<div class="space-y-2">${choicesHtml}</div>
             `;
             const evStage = box.querySelector('#poi-event-3d-stage');
             if (evStage && typeof window !== 'undefined' && window.World3D && typeof window.World3D.isEnabled === 'function' && window.World3D.isEnabled() && typeof window.World3D.ensureReadyForPreview === 'function') {
@@ -1375,12 +1375,12 @@ Object.assign(UI, {
                     if (res.handled) { UI.leaveDialog(); return; }
                     const toneCls = res.tone === 'success' ? 'text-[#39ff14]' : (res.tone === 'warn' ? 'text-red-400' : 'text-yellow-300');
                     box.innerHTML = `
-                        <div class="border-b border-green-800 pb-2 mb-3">
-                            <div class="text-[11px] text-yellow-400 font-mono tracking-widest uppercase">${ev.title}</div>
-                            <h2 class="text-2xl font-bold ${toneCls} font-vt323 leading-tight">${res.title}</h2>
-                        </div>
-                        <p class="text-sm text-green-100 leading-relaxed mb-4">${res.text}</p>
-                        <button type="button" id="wasteland-event-done" class="action-button w-full py-2.5 font-bold">WEITERZIEHEN (ESC)</button>
+<div class="border-b border-green-800 pb-2 mb-3">
+<div class="text-[11px] text-yellow-400 font-mono tracking-widest uppercase">${ev.title}</div>
+<h2 class="text-2xl font-bold ${toneCls} font-vt323 leading-tight">${res.title}</h2>
+</div>
+<p class="text-sm text-green-100 leading-relaxed mb-4">${res.text}</p>
+<button type="button" id="wasteland-event-done" class="action-button w-full py-2.5 font-bold">WEITERZIEHEN (ESC)</button>
                     `;
                     document.getElementById('wasteland-event-done').onclick = () => UI.leaveDialog();
                 };
@@ -1404,8 +1404,8 @@ Object.assign(UI, {
         box.onclick = (e) => e.stopPropagation();
 
         box.innerHTML = `
-            <h2 class="pip-title mb-2">🔒 VERSIEGELT</h2>
-            <p class="text-green-300 mb-5 font-bold">Dieses Gebiet ist versiegelt.<br>Versuche es in ${minutesLeft} Minuten wieder.</p>
+<h2 class="pip-title mb-2">🔒 VERSIEGELT</h2>
+<p class="text-green-300 mb-5 font-bold">Dieses Gebiet ist versiegelt.<br>Versuche es in ${minutesLeft} Minuten wieder.</p>
         `;
         const btn = document.createElement('button');
         btn.type = "button";
@@ -1422,14 +1422,14 @@ Object.assign(UI, {
         const tierTxt = tier >= 3 ? ' · STUFE III' : (tier === 2 ? ' · STUFE II' : '');
         
         overlay.innerHTML = `
-            <div class="pip-modal-box text-center mb-4 relative mx-4" onclick="event.stopPropagation()">
-                <div class="text-6xl mb-2">👑⚔️</div>
-                <h2 class="pip-title text-4xl mb-2">VICTORY!</h2>
-                <p class="text-green-300 mb-4 font-bold text-lg">DUNGEON (EBENE ${lvl}${tierTxt}) GECLEARED!</p>
-                <div class="text-2xl text-[#39ff14] font-bold border-t border-b border-green-700 py-2 mb-4 bg-[#020d02]">+${caps} KRONKORKEN</div>
-                <p class="text-xs text-green-500 mb-4">Komme in 10 Minuten wieder!</p>
-                <button type="button" id="btn-victory-close" class="action-button w-full font-bold">ZURÜCK</button>
-            </div>
+<div class="pip-modal-box text-center mb-4 relative mx-4" onclick="event.stopPropagation()">
+<div class="text-6xl mb-2">👑⚔️</div>
+<h2 class="pip-title text-4xl mb-2">VICTORY!</h2>
+<p class="text-green-300 mb-4 font-bold text-lg">DUNGEON (EBENE ${lvl}${tierTxt}) GECLEARED!</p>
+<div class="text-2xl text-[#39ff14] font-bold border-t border-b border-green-700 py-2 mb-4 bg-[#020d02]">+${caps} KRONKORKEN</div>
+<p class="text-xs text-green-500 mb-4">Komme in 10 Minuten wieder!</p>
+<button type="button" id="btn-victory-close" class="action-button w-full font-bold">ZURÜCK</button>
+</div>
         `;
         
         (document.getElementById('main-content') || document.body).appendChild(overlay);
@@ -1462,11 +1462,11 @@ Object.assign(UI, {
         box.className = "pip-modal-box border-red-500 text-center pointer-events-auto mx-4";
         box.style.boxShadow = "0 0 32px rgba(239, 68, 68, 0.35)";
         box.innerHTML = `
-            <div class="text-5xl text-red-500 mb-3 font-bold">☠️</div>
-            <h1 class="text-3xl font-bold text-red-500 mb-4 tracking-widest border-b-2 border-red-700 pb-2">${isHardcore ? 'HARTER ÖDLAND-MODUS · PERMADEATH' : 'PERMADEATH AKTIV'}</h1>
-            <p class="text-red-300 font-mono text-base mb-4 leading-relaxed">WARNUNG, BEWOHNER!<br>Das Ödland kennt keine Gnade.<br>Wenn deine HP auf 0 fallen, wird dieser Charakter<br><span class="font-bold text-[#39ff14] bg-red-950 px-1">DAUERHAFT GELÖSCHT</span>.</p>
+<div class="text-5xl text-red-500 mb-3 font-bold">☠️</div>
+<h1 class="text-3xl font-bold text-red-500 mb-4 tracking-widest border-b-2 border-red-700 pb-2">${isHardcore ? 'HARTER ÖDLAND-MODUS · PERMADEATH' : 'PERMADEATH AKTIV'}</h1>
+<p class="text-red-300 font-mono text-base mb-4 leading-relaxed">WARNUNG, BEWOHNER!<br>Das Ödland kennt keine Gnade.<br>Wenn deine HP auf 0 fallen, wird dieser Charakter<br><span class="font-bold text-[#39ff14] bg-red-950 px-1">DAUERHAFT GELÖSCHT</span>.</p>
             ${isHardcore ? '<p class="text-amber-300 font-mono text-xs mb-5 border border-amber-700/80 bg-amber-950/30 p-2">💀 HARTER MODUS AKTIV: +25 % XP, +35 % Strahlung, -25 % Heilung, knappere Beute &amp; teurere Klinik/Händler.</p>' : ''}
-            <button type="button" class="action-button w-full border-red-500 text-red-400 font-bold py-3 text-xl" onclick="UI.leaveDialog()">ICH HABE VERSTANDEN</button>
+<button type="button" class="action-button w-full border-red-500 text-red-400 font-bold py-3 text-xl" onclick="UI.leaveDialog()">ICH HABE VERSTANDEN</button>
         `;
         overlay.appendChild(box);
     },

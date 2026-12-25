@@ -32,6 +32,15 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.73',
+    datum: '2026-11-24',
+    title: 'Monat 9 · Seasons, Ödland-Modifikatoren & Run-Chronik',
+    punkte: [
+      'Freiwillige Saison-Modifikatoren bei der Charaktererstellung (`❄️ Radioaktiver Winter` +30 % XP / +40 % RAD / -1 Sicht / mehr RAD-Stürme, `🔧 Nur Rohrwaffen` +25 % XP / +25 % Rohr-DMG / Waffen-Filter, `🦴 Eiserner Plünderer` +20 % XP / +15 % Beute / -20 % Heilung).',
+      'Saison-Trophäen (`🏅 WINTER-TROPHÄE`, `🏅 ROHR-MEISTER`, `🏅 PLÜNDERER-KRONE`) & Überlebenstage in Vault Legends (`🏅 SEASON`-Filter) sowie kompakte Run-Chronik zum Teilen und Vergleichen im Status-Tab & Freunde-Menü.'
+    ]
+  },
+  {
     version: '15.72',
     datum: '2026-11-24',
     title: 'Monat 8 · Koop-Dungeons, 2-Spieler-Terminals, Direkthandel & Boss-Rollen',
@@ -90,15 +99,6 @@ window.GameData.RELEASED_PATCHES = [
     title: 'Monat 3 · Tag-/Nacht-Ökologie (Sporen, Lagerfeuer & Mutanten)',
     punkte: [
       'Biolumineszente Sporen (`biolum_spores`), Wildnis-Lagerfeuer (`wild_campfire`) & nachtaktive Jäger (`+1` Aggro).'
-    ]
-  },
-  {
-    version: '15.65',
-    datum: '2026-11-24',
-    title: 'Monat 2 · Granaten-Wurfbogen, Flugbahnen & Gegner-Taktik',
-    punkte: [
-      '`VatsSystem.getGrenadePreview()` mit AoE-Splash (`40 %`), `--vats-ang`-Beams & `.vats-vfx-arc`-Flugbahnen.',
-      'Nicht-Boss-Gegner unter `<= 28 % TP` weichen zurück (`-12 %` Treffer); agile Gegner flankieren.'
     ]
   },
   {

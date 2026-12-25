@@ -1325,6 +1325,7 @@
 
             const totalLegends = scores.length;
             const fallenCount = scores.filter(s => s && s.status === 'dead').length;
+            const seasonCount = scores.filter(s => s && (s.seasonModifier || s.seasonTrophy)).length;
             const maxLvl = scores.reduce((mx, s) => Math.max(mx, Number((s && s.lvl) || 0)), 0);
             const totalBosses = scores.reduce((sum, s) => sum + Number((s && s.bossesKilled) || 0), 0);
 
@@ -1336,10 +1337,11 @@
                     <div><div class="text-green-600 text-[9px]">MAX LVL</div><div class="text-yellow-300 font-bold">${maxLvl}</div></div>
                     <div><div class="text-green-600 text-[9px]">BOSSE</div><div class="text-amber-300 font-bold">${totalBosses}</div></div>
                 </div>
-                <div id="vault-legends-filters" class="flex gap-1.5 mb-2 shrink-0 text-[11px] font-mono">
+                <div id="vault-legends-filters" class="flex flex-wrap gap-1.5 mb-2 shrink-0 text-[11px] font-mono">
                     <button type="button" data-legend-filter="all" class="legend-filter-btn flex-1 border border-[#39ff14] bg-green-950/40 text-[#39ff14] font-bold py-1">ALLE (${totalLegends})</button>
                     <button type="button" data-legend-filter="alive" class="legend-filter-btn flex-1 border border-green-900 text-green-400 py-1">🟢 LEBEND (${totalLegends - fallenCount})</button>
                     <button type="button" data-legend-filter="dead" class="legend-filter-btn flex-1 border border-green-900 text-red-400 py-1">💀 GEFALLEN (${fallenCount})</button>
+                    <button type="button" data-legend-filter="season" class="legend-filter-btn flex-1 border border-green-900 text-cyan-300 py-1">🏅 SEASON (${seasonCount})</button>
                 </div>
                 <div class="flex justify-between mb-2 text-xs text-green-400 uppercase font-bold px-2 shrink-0">
                     <span class="w-7">#</span>
@@ -1365,6 +1367,7 @@
                 let data = JSON.parse(container.dataset.rawScores || '[]');
                 if (activeFilter === 'alive') data = data.filter(e => e && e.status !== 'dead');
                 else if (activeFilter === 'dead') data = data.filter(e => e && e.status === 'dead');
+                else if (activeFilter === 'season') data = data.filter(e => e && (e.seasonModifier || e.seasonTrophy));
 
                 if (activeSort === 'name') data.sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
                 else if (activeSort === 'lvl') data.sort((a, b) => (b.lvl || 0) - (a.lvl || 0) || (b.xp || 0) - (a.xp || 0));
@@ -1400,7 +1403,15 @@
                     row.appendChild(topLine);
                     const metaBits = [];
                     if (entry.hardcoreMode) metaBits.push('💀 HARTER MODUS');
+                    if (entry.seasonTrophy) {
+                        const sKey = entry.seasonKey ? ` (${entry.seasonKey})` : '';
+                        metaBits.push(entry.seasonTrophyUnlocked ? `🏅 ${entry.seasonTrophy}${sKey}` : `🎯 ${entry.seasonTrophy}${sKey}`);
+                    } else if (entry.seasonModifier) {
+                        metaBits.push(`🏅 ${entry.seasonModifier}`);
+                    }
                     if (entry.seal) metaBits.push(String(entry.seal));
+                    if (Number(entry.daysSurvived) > 0) metaBits.push(`☀️ ${entry.daysSurvived} Tage`);
+                    if (Number.isFinite(entry.exploredCount)) metaBits.push(`🗺️ ${entry.exploredCount}/100 Sek.`);
                     if (Number.isFinite(entry.badgesCount)) metaBits.push(`Abzeichen ${entry.badgesCount}/${entry.badgesTotal || 12}`);
                     if (Number(entry.dungeonsCleared) > 0) metaBits.push(`Dungeons ${entry.dungeonsCleared}`);
                     if (isDead && entry.deathCause) metaBits.push(`Ursache: ${entry.deathCause}`);

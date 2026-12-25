@@ -795,8 +795,12 @@ Object.assign(Game, {
         
         this.state.hp = Math.min(effectiveMax, this.state.hp + healAmount);
         const healed = Math.floor(this.state.hp - oldHp);
+        const prevMins = Number(this.state.worldMinutes) || 480;
+        const nextTotal = prevMins + 480;
+        this.state.worldMinutes = nextTotal % 1440;
+        this.state.daysSurvived = Math.max(1, Number(this.state.daysSurvived) || 1) + 1;
 
-        UI.log(`Geschlafen (Lager Stufe ${lvl}).`, "text-blue-300");
+        UI.log(`Geschlafen (Lager Stufe ${lvl} · Tag ${this.state.daysSurvived}).`, "text-blue-300");
         const radNote = cleansed > 0 ? `+${dosis} RADS / -${cleansed} RAD-Wäscher` : `+${dosis} RADS`;
         UI.log(`Regeneration: ${healPct}% (+${healed} TP) / ${radNote}`, "text-green-400 font-bold");
 
@@ -848,7 +852,9 @@ Object.assign(Game, {
         reduction += schutz / 100;
         reduction = Math.min(0.90, reduction);
 
-        const scaledAmount = this.state.hardcoreMode ? amount * 1.35 : amount;
+        const hcRadMult = this.state.hardcoreMode ? 1.35 : 1;
+        const seasonRadMult = (typeof window !== 'undefined' && window.SeasonModifiers) ? window.SeasonModifiers.getRadMult(this.state) : 1;
+        const scaledAmount = amount * hcRadMult * seasonRadMult;
         const rest = scaledAmount * (1 - reduction);
         const ganz = Math.floor(rest);
 

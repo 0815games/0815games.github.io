@@ -213,8 +213,9 @@ Object.assign(UI, {
                         return;
                     }
                     const hardcoreMode = Boolean(this.els.chkHardcoreMode && this.els.chkHardcoreMode.checked);
+                    const seasonModifier = (this.els.selSeasonMod && this.els.selSeasonMod.value) ? this.els.selSeasonMod.value : null;
                     this.els.newCharOverlay.classList.add('hidden');
-                    this.startGame(null, this.selectedSlot, name, { hardcoreMode, stats: { ...draftStats } });
+                    this.startGame(null, this.selectedSlot, name, { hardcoreMode, seasonModifier, stats: { ...draftStats } });
                     
                     // Cleanup
                     btn.textContent = originalText;

@@ -523,15 +523,22 @@ Object.assign(UI, {
                     const scrapped = chronSummary ? chronSummary.scrapped : Number((p.statsLog && p.statsLog.scrapped) || 0);
                     const bossesKilled = chronSummary ? chronSummary.bossesKilled : Number((p.statsLog && p.statsLog.bossesKilled) || 0);
                     const dungeonsCleared = chronSummary ? chronSummary.dungeonsCleared : Number((p.statsLog && p.statsLog.dungeonsCleared) || 0);
+                    const daysSurvived = chronSummary ? chronSummary.daysSurvived : Math.max(1, Number(p.daysSurvived || 1));
+                    const seasonInfo = chronSummary && chronSummary.season ? chronSummary.season : null;
                     const doorsUnlocked = Number((p.statsLog && p.statsLog.doorsUnlocked) || 0);
                     const chronicleList = chronSummary ? chronSummary.chronicle : [];
                     blocks.push(`<div id="char-survival-stats" class="w-full bg-[#001100]/70 border border-green-900 p-2.5 text-xs space-y-2">
-<div class="flex justify-between items-center gap-2">
+<div class="flex flex-wrap justify-between items-center gap-2">
 <span class="text-green-400 font-bold tracking-widest uppercase">📊 ÖDLAND-CHRONIK &amp; STATISTIK</span>
+<div class="flex items-center gap-1.5">
+<button type="button" id="btn-copy-run-chronicle" onclick="UI.copyRunChronicle()" class="px-2 py-0.5 border border-cyan-600/80 text-cyan-300 hover:bg-cyan-950/40 text-[10px] font-mono">📋 RUN-CHRONIK</button>
 <button type="button" onclick="UI.showHighscoreBoard()" class="px-2 py-0.5 border border-yellow-600/80 text-yellow-300 hover:bg-yellow-950/40 text-[10px] font-mono">🏆 VAULT LEGENDS</button>
 </div>
+</div>
+${seasonInfo && seasonInfo.active ? `<div id="char-season-badge" class="px-2 py-1 border ${seasonInfo.cls} text-[11px] font-mono flex flex-wrap justify-between items-center gap-1"><span>${seasonInfo.label} <span class="opacity-75">(${seasonInfo.seasonKey})</span></span><span class="font-bold">${seasonInfo.trophyUnlocked ? `🏅 ${seasonInfo.trophyLabel}` : `🎯 ${seasonInfo.trophyLabel} (Lvl 5 / 1 Boss)`}</span></div>` : ''}
 <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] font-mono">
 <div class="flex justify-between border-b border-green-900/50 pb-0.5"><span class="text-green-600">SEKTOREN:</span><span class="text-[#39ff14] font-bold">${exploredCount}/100</span></div>
+<div class="flex justify-between border-b border-green-900/50 pb-0.5"><span class="text-green-600">TAGE:</span><span class="text-cyan-300 font-bold">${daysSurvived}</span></div>
 <div class="flex justify-between border-b border-green-900/50 pb-0.5"><span class="text-green-600">GEGNER:</span><span class="text-[#39ff14] font-bold">${kills}</span></div>
 <div class="flex justify-between border-b border-green-900/50 pb-0.5"><span class="text-green-600">BOSSE:</span><span class="text-red-400 font-bold">${bossesKilled}</span></div>
 <div class="flex justify-between border-b border-green-900/50 pb-0.5"><span class="text-green-600">DUNGEONS:</span><span class="text-amber-300 font-bold">${dungeonsCleared}</span></div>
@@ -549,6 +556,18 @@ Object.assign(UI, {
                 })()}
 </div>
         `;
+    },
+
+    copyRunChronicle: function() {
+        if (typeof Game === 'undefined' || !Game.state || !window.WastelandChronicle) return '';
+        const card = window.WastelandChronicle.formatRunCard(Game.state);
+        const text = card.summaryLine || '';
+        if (text && typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            navigator.clipboard.writeText(text).catch(() => {});
+        }
+        if (typeof this.toast === 'function') this.toast(`Run-Chronik bereit: ${text}`, 'text-cyan-300');
+        if (typeof this.log === 'function') this.log(text, 'text-cyan-300 font-bold');
+        return text;
     },
 
     showBadgesGuide: function(focusBadgeId = null) {
@@ -989,6 +1008,9 @@ Object.assign(UI, {
                     const compDef = (compId && typeof window !== 'undefined' && window.CompanionSystem && typeof window.CompanionSystem.getDef === 'function')
                         ? window.CompanionSystem.getDef(compId)
                         : null;
+                    const seasonModDef = (save.seasonModifier && typeof window !== 'undefined' && window.SeasonModifiers)
+                        ? window.SeasonModifiers.getModifier(save.seasonModifier)
+                        : null;
 
                     slot.className = "char-slot flex flex-col w-full text-left";
                     slot.innerHTML = `
@@ -1002,6 +1024,7 @@ Object.assign(UI, {
 <div class="flex items-center gap-1.5 flex-wrap">
 <span class="text-lg sm:text-xl text-yellow-300 font-bold tracking-wide truncate">${esc(save.playerName || 'BEWOHNER')}</span>
                                         ${save.hardcoreMode ? '<span class="px-1.5 py-0.5 text-[10px] font-mono font-bold border border-amber-500/80 bg-amber-950/60 text-amber-300 rounded-sm">💀 HART</span>' : ''}
+                                        ${seasonModDef ? `<span class="px-1.5 py-0.5 text-[10px] font-mono font-bold border border-cyan-500/80 bg-cyan-950/60 text-cyan-200 rounded-sm">${seasonModDef.icon} SAISON</span>` : ''}
                                         ${openPts > 0 ? `<span class="px-1.5 py-0.5 text-[10px] font-mono font-bold border border-yellow-400/80 bg-yellow-950/60 text-yellow-200 rounded-sm animate-pulse">⭐ +${openPts} PKT</span>` : ''}
 </div>
 <div class="text-xs font-mono text-green-300/90 truncate">${locIcon} ${esc(locLabel)}</div>

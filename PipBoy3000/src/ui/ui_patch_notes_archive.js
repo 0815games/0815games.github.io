@@ -2,6 +2,15 @@
 window.GameData = window.GameData || {};
 window.GameData.PATCH_ARCHIVE = [
   {
+    version: '15.65',
+    datum: '2026-11-24',
+    title: 'Monat 2 · Granaten-Wurfbogen, Flugbahnen & Gegner-Taktik',
+    punkte: [
+      '`VatsSystem.getGrenadePreview()` mit AoE-Splash (`40 %`), `--vats-ang`-Beams & `.vats-vfx-arc`-Flugbahnen.',
+      'Nicht-Boss-Gegner unter `<= 28 % TP` weichen zurück (`-12 %` Treffer); agile Gegner flankieren.'
+    ]
+  },
+  {
     version: '15.64',
     datum: '2026-11-24',
     title: 'Monat 1/2 · 3D-Schieberegler, Abbremsen, Reichweiten & Deckung',

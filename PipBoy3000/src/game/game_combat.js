@@ -1254,6 +1254,10 @@ window.Combat = {
             if (nightStalkerLvl > 0 && isNightCombat) {
                 dmg *= (1 + nightStalkerLvl * 0.10);
             }
+            if (typeof window !== 'undefined' && window.SeasonModifiers && Game.state) {
+                const pipeMult = window.SeasonModifiers.getPipeDmgMult(Game.state, wId);
+                if (pipeMult > 1) dmg *= pipeMult;
+            }
 
             let isCrit = false;
             const stealthCrit = (this.enemy && this.enemy._vatsDebuffs && this.enemy._vatsDebuffs.stealthCrit) ? 25 : 0;
@@ -1876,6 +1880,10 @@ window.Combat = {
                 if (!isNaN(maxLoot) && maxLoot > 0) {
                     let caps = Math.floor(Math.random() * maxLoot) + 1;
                     if (Game.state && Game.state.hardcoreMode) caps = Math.max(1, Math.floor(caps * 0.8));
+                    if (typeof window !== 'undefined' && window.SeasonModifiers && Game.state) {
+                        const lootMult = window.SeasonModifiers.getLootMult(Game.state);
+                        if (lootMult > 1) caps = Math.max(1, Math.round(caps * lootMult));
+                    }
                     if(Game.state) Game.state.caps = (Game.state.caps || 0) + caps;
                     this.log(`Gefunden: ${caps} Kronkorken`, 'text-yellow-200');
                 }

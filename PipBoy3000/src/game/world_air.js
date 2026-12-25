@@ -749,6 +749,9 @@ window.WorldWeather = {
             window.TerrainSystem.hasConductiveWaterNear(s, s.player?.x, s.player?.y, 1)
         );
         const waterBonus = nearWater ? 0.25 : 0;
+        const isRadWinter = Boolean(s && s.seasonModifier === 'rad_winter');
+        const winterLosMod = isRadWinter ? -1 : 0;
+        const winterTag = isRadWinter ? ' · ❄️ Radioaktiver Winter (-1 Sicht, +40% RAD)' : '';
 
         if (!s || (s.dungeonLevel || 0) > 0 || this._isSheltered(s)) {
             return {
@@ -766,48 +769,48 @@ window.WorldWeather = {
         if (status.kind === 'dust') {
             return {
                 kind: 'dust',
-                losRadiusMod: -2,
+                losRadiusMod: -2 + winterLosMod,
                 hitMod: -5,
                 radCloudDampen: 1,
                 enemySightMult: 0.65,
                 flashlightRangeMult: 0.68,
                 nearWater,
                 lightningEmpMult: Number((1 + waterBonus).toFixed(2)),
-                label: 'Staubwind (-2 Sicht, -5% Treffer, -35% Gegner-Sicht)'
+                label: `Staubwind (-2 Sicht, -5% Treffer, -35% Gegner-Sicht)${winterTag}`
             };
         }
         if (status.kind === 'rain') {
             return {
                 kind: 'rain',
-                losRadiusMod: -1,
+                losRadiusMod: -1 + winterLosMod,
                 hitMod: 0,
                 radCloudDampen: 0.65,
                 enemySightMult: 0.85,
                 flashlightRangeMult: 0.85,
                 nearWater,
                 lightningEmpMult: Number((1.35 + waterBonus).toFixed(2)),
-                label: nearWater
+                label: (nearWater
                     ? 'Schauer + Wasser (-1 Sicht, -35% RAD-Wolken, +60% EMP/Blitz)'
-                    : 'Schauer (-1 Sicht, -35% RAD-Wolken, +35% EMP/Blitz)'
+                    : 'Schauer (-1 Sicht, -35% RAD-Wolken, +35% EMP/Blitz)') + winterTag
             };
         }
         if (status.kind === 'radstorm') {
             return {
                 kind: 'radstorm',
-                losRadiusMod: -3,
+                losRadiusMod: -3 + winterLosMod,
                 hitMod: -5,
                 radCloudDampen: 1,
                 enemySightMult: 0.55,
                 flashlightRangeMult: 0.58,
                 nearWater,
                 lightningEmpMult: Number((1.15 + waterBonus).toFixed(2)),
-                label: 'RAD-Sturm (-3 Sicht, -5% Treffer, -45% Gegner-Sicht)'
+                label: `RAD-Sturm (-3 Sicht, -5% Treffer, -45% Gegner-Sicht)${winterTag}`
             };
         }
         if (status.kind === 'heatwave') {
             return {
                 kind: 'heatwave',
-                losRadiusMod: -1,
+                losRadiusMod: -1 + winterLosMod,
                 hitMod: -3,
                 radCloudDampen: 1,
                 enemySightMult: 0.90,
@@ -815,19 +818,21 @@ window.WorldWeather = {
                 energyDmgMult: 1.15,
                 nearWater,
                 lightningEmpMult: Number((1 + waterBonus).toFixed(2)),
-                label: 'Hitzewelle (-1 Sicht, -3% Treffer, +15% Energie-DMG)'
+                label: `Hitzewelle (-1 Sicht, -3% Treffer, +15% Energie-DMG)${winterTag}`
             };
         }
         return {
             kind: 'clear',
-            losRadiusMod: 0,
+            losRadiusMod: 0 + winterLosMod,
             hitMod: 0,
             radCloudDampen: 1,
             enemySightMult: 1,
             flashlightRangeMult: 1,
             nearWater,
             lightningEmpMult: Number((1 + waterBonus).toFixed(2)),
-            label: nearWater ? 'Wassernähe (+25% EMP/Blitz)' : null
+            label: isRadWinter
+                ? (nearWater ? 'Wassernähe (+25% EMP/Blitz) · ❄️ Radioaktiver Winter (-1 Sicht, +40% RAD)' : '❄️ Radioaktiver Winter (-1 Sicht, +40% RAD)')
+                : (nearWater ? 'Wassernähe (+25% EMP/Blitz)' : null)
         };
     },
 
@@ -868,8 +873,14 @@ window.WorldWeather = {
         return { protected: false, reason: hasMask ? 'Gasmaske (Teilschutz)' : 'Ungeschützt', reduction: 0 };
     },
 
-    _rollNextWeather: function(biome) {
+    _rollNextWeather: function(biome, state) {
         const r = Math.random();
+        const s = state || (typeof Game !== 'undefined' ? Game.state : null);
+        if (s && s.seasonModifier === 'rad_winter') {
+            if (r < 0.38) return { kind: 'radstorm', turnsLeft: 10 + Math.floor(Math.random() * 6) };
+            if (r < 0.78) return { kind: 'rain', turnsLeft: 12 + Math.floor(Math.random() * 7) };
+            return { kind: 'clear', turnsLeft: 10 + Math.floor(Math.random() * 6) };
+        }
         if (biome === 'glassed_crater') {
             if (r < 0.42) return { kind: 'heatwave', turnsLeft: 12 + Math.floor(Math.random() * 8) };
             if (r < 0.68) return { kind: 'radstorm', turnsLeft: 10 + Math.floor(Math.random() * 6) };
@@ -904,7 +915,11 @@ window.WorldWeather = {
         if (!s) return null;
         const w = this.ensureState(s);
         const wasNight = this.isNight(s);
-        s.worldMinutes = (s.worldMinutes + 15) % 1440;
+        const nextTotalMins = Number(s.worldMinutes || 0) + 15;
+        if (nextTotalMins >= 1440) {
+            s.daysSurvived = Math.max(1, Number(s.daysSurvived) || 1) + 1;
+        }
+        s.worldMinutes = nextTotalMins % 1440;
         const nowNight = this.isNight(s);
 
         if (wasNight !== nowNight && typeof UI !== 'undefined' && UI.log) {
@@ -919,7 +934,7 @@ window.WorldWeather = {
             if (w.turnsLeft <= 0) {
                 const secKey = s.sector ? `${s.sector.x},${s.sector.y}` : '0,0';
                 const biome = (typeof Game !== 'undefined' && Game.worldData && Game.worldData[secKey]?.biome) || 'wasteland';
-                const next = this._rollNextWeather(biome);
+                const next = this._rollNextWeather(biome, s);
                 const prevKind = w.kind;
                 w.kind = next.kind;
                 w.turnsLeft = next.turnsLeft;

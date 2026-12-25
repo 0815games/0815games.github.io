@@ -1834,6 +1834,8 @@ Object.assign(Game, {
         if(itemDef.raw) {
             let healAmt = itemDef.raw.heal || 0;
             if (this.state && this.state.hardcoreMode && healAmt > 0) healAmt = Math.max(1, Math.floor(healAmt * 0.75));
+            const seasonHealMult = (typeof window !== 'undefined' && window.SeasonModifiers) ? window.SeasonModifiers.getHealMult(this.state) : 1;
+            if (seasonHealMult !== 1 && healAmt > 0) healAmt = Math.max(1, Math.floor(healAmt * seasonHealMult));
             const ironBellyLvl = typeof this.getPerkLevel === 'function' ? this.getPerkLevel('iron_belly') : 0;
             const rawRadAmt = itemDef.raw.rad || 0;
             const radAmt = (rawRadAmt > 0 && ironBellyLvl > 0)
@@ -1861,6 +1863,8 @@ Object.assign(Game, {
             const effectiveMax = this.state.maxHp - (this.state.rads || 0);
             let colaHeal = itemDef.val || 15;
             if (this.state && this.state.hardcoreMode) colaHeal = Math.max(1, Math.floor(colaHeal * 0.75));
+            const seasonHealMult = (typeof window !== 'undefined' && window.SeasonModifiers) ? window.SeasonModifiers.getHealMult(this.state) : 1;
+            if (seasonHealMult !== 1 && colaHeal > 0) colaHeal = Math.max(1, Math.floor(colaHeal * seasonHealMult));
             this.state.hp = Math.min(this.state.hp + colaHeal, effectiveMax);
             this.state.caps += 1;
             const ironBellyLvl = typeof this.getPerkLevel === 'function' ? this.getPerkLevel('iron_belly') : 0;
@@ -1909,6 +1913,10 @@ Object.assign(Game, {
                 if (this.state && this.state.hardcoreMode && healAmt > 0) {
                     healAmt = Math.max(1, Math.floor(healAmt * 0.75));
                 }
+                const seasonHealMult = (typeof window !== 'undefined' && window.SeasonModifiers) ? window.SeasonModifiers.getHealMult(this.state) : 1;
+                if (seasonHealMult !== 1 && healAmt > 0) {
+                    healAmt = Math.max(1, Math.floor(healAmt * seasonHealMult));
+                }
 
                 const effectiveMax = this.state.maxHp - (this.state.rads || 0);
                 
@@ -1951,6 +1959,12 @@ Object.assign(Game, {
             const validSlots = ['weapon', 'body', 'head', 'legs', 'feet', 'arms'];
             if(validSlots.includes(itemDef.type)) {
                 const slot = itemDef.slot || itemDef.type;
+                if (slot === 'weapon' && typeof window !== 'undefined' && window.SeasonModifiers && !window.SeasonModifiers.isWeaponAllowed(this.state, invItem.id)) {
+                    if (typeof UI !== 'undefined' && UI.log) {
+                        UI.log('🔧 Modifikator „Nur Rohrwaffen“ aktiv: Nur Fäuste & Rohrwaffen erlaubt!', 'text-amber-400 font-bold');
+                    }
+                    return;
+                }
                 let oldEquip = this.state.equip[slot];
                 
                 if(oldEquip && oldEquip.id !== "fists" && oldEquip.id !== "vault_suit") {
@@ -2008,6 +2022,7 @@ Object.assign(Game, {
         this.state.inventory.forEach((item, idx) => {
             const def = this.items[item.id];
             if (!def) return;
+            if (typeof window !== 'undefined' && window.SeasonModifiers && !window.SeasonModifiers.isWeaponAllowed(this.state, item.id)) return;
 
             const type = def.type ? def.type.toLowerCase() : '';
             const isWeaponType = type === 'weapon' || type === 'melee' || type === 'weapon_melee' || type.includes('weapon');
@@ -2347,6 +2362,136 @@ window.EquipLoadouts = {
 };
 
 // ============================================================================
+// Monat 9: Seasons & Freiwillige Ödland-Modifikatoren
+// ============================================================================
+window.SeasonModifiers = {
+    PIPE_WEAPON_IDS: new Set(['fists', 'pipe_pistol', 'pipe_rifle', 'pipe_revolver', 'pipe_sniper', 'pipe_wrench']),
+    MODIFIERS: {
+        rad_winter: {
+            id: 'rad_winter',
+            icon: '❄️',
+            label: 'Radioaktiver Winter',
+            shortDesc: '+30% XP · häufigere RAD-Stürme · +40% RAD · -1 Sicht im Freien',
+            xpBonusPct: 30,
+            radMult: 1.4,
+            losMod: -1,
+            trophyLabel: '❄️ WINTER-TROPHÄE',
+            cls: 'border-cyan-400 text-cyan-200 bg-cyan-950/45'
+        },
+        pipe_only: {
+            id: 'pipe_only',
+            icon: '🔧',
+            label: 'Nur Rohrwaffen',
+            shortDesc: '+25% XP · +25% Rohrwaffen-DMG · nur Fäuste & Rohrwaffen erlaubt',
+            xpBonusPct: 25,
+            pipeDmgMult: 1.25,
+            pipeOnly: true,
+            trophyLabel: '🔧 ROHR-MEISTER',
+            cls: 'border-amber-400 text-amber-200 bg-amber-950/45'
+        },
+        iron_scavenger: {
+            id: 'iron_scavenger',
+            icon: '🦴',
+            label: 'Eiserner Plünderer',
+            shortDesc: '+20% XP · +15% Plünder-Beute · -20% Heilung durch Nahrung/Chems',
+            xpBonusPct: 20,
+            healMult: 0.8,
+            lootMult: 1.15,
+            trophyLabel: '🦴 PLÜNDERER-KRONE',
+            cls: 'border-lime-400 text-lime-200 bg-lime-950/45'
+        }
+    },
+
+    getCurrentSeasonKey: function(date) {
+        const d = date instanceof Date ? date : new Date();
+        const yyyy = d.getUTCFullYear();
+        const mm = String(d.getUTCMonth() + 1).padStart(2, '0');
+        return `${yyyy}-${mm}`;
+    },
+
+    normalizeId: function(id) {
+        const key = String(id || '').trim();
+        return this.MODIFIERS[key] ? key : null;
+    },
+
+    getModifier: function(idOrState) {
+        const raw = (idOrState && typeof idOrState === 'object') ? idOrState.seasonModifier : idOrState;
+        const key = this.normalizeId(raw);
+        return key ? this.MODIFIERS[key] : null;
+    },
+
+    isWeaponAllowed: function(state, itemId) {
+        const mod = this.getModifier(state);
+        if (!mod || !mod.pipeOnly) return true;
+        const id = String(itemId || '').trim().toLowerCase();
+        if (!id) return true;
+        return this.PIPE_WEAPON_IDS.has(id);
+    },
+
+    getXpBonusMult: function(state) {
+        const mod = this.getModifier(state);
+        return mod ? (1 + (Number(mod.xpBonusPct || 0) / 100)) : 1;
+    },
+
+    getRadMult: function(state) {
+        const mod = this.getModifier(state);
+        return (mod && Number.isFinite(mod.radMult)) ? mod.radMult : 1;
+    },
+
+    getHealMult: function(state) {
+        const mod = this.getModifier(state);
+        return (mod && Number.isFinite(mod.healMult)) ? mod.healMult : 1;
+    },
+
+    getLootMult: function(state) {
+        const mod = this.getModifier(state);
+        return (mod && Number.isFinite(mod.lootMult)) ? mod.lootMult : 1;
+    },
+
+    getPipeDmgMult: function(state, weaponId) {
+        const mod = this.getModifier(state);
+        if (!mod || !mod.pipeOnly) return 1;
+        const id = String(weaponId || '').trim().toLowerCase();
+        return this.PIPE_WEAPON_IDS.has(id) ? (mod.pipeDmgMult || 1.25) : 1;
+    },
+
+    getSeasonSummary: function(state) {
+        const s = state || (typeof Game !== 'undefined' ? Game.state : null);
+        const mod = this.getModifier(s);
+        const seasonKey = (s && s.seasonKey) ? String(s.seasonKey) : this.getCurrentSeasonKey();
+        if (!mod) {
+            return {
+                active: false,
+                seasonKey,
+                modifierId: null,
+                icon: '',
+                label: 'Kein Modifikator',
+                shortDesc: 'Standard-Ödland-Regeln',
+                xpBonusPct: 0,
+                trophyLabel: '',
+                trophyUnlocked: false,
+                cls: 'border-green-900/60 text-green-600 bg-green-950/15'
+            };
+        }
+        const lvl = Number((s && s.lvl) || 1);
+        const bossesKilled = Number((s && s.statsLog && s.statsLog.bossesKilled) || 0);
+        const trophyUnlocked = lvl >= 5 || bossesKilled >= 1;
+        return {
+            active: true,
+            seasonKey,
+            modifierId: mod.id,
+            icon: mod.icon,
+            label: `${mod.icon} ${mod.label}`,
+            shortDesc: mod.shortDesc,
+            xpBonusPct: mod.xpBonusPct || 0,
+            trophyLabel: mod.trophyLabel,
+            trophyUnlocked,
+            cls: mod.cls
+        };
+    }
+};
+
+// ============================================================================
 // Welle 5: Ödland-Chronik, 12 Langzeit-Abzeichen & Hardcore-Siegel
 // ============================================================================
 window.WastelandChronicle = {
@@ -2461,12 +2606,45 @@ window.WastelandChronicle = {
         };
     },
 
+    getDaysSurvived: function(state) {
+        const s = state || (typeof Game !== 'undefined' ? Game.state : null);
+        return Math.max(1, Math.floor(Number((s && s.daysSurvived) || 1)));
+    },
+
+    formatRunCard: function(state) {
+        const s = state || (typeof Game !== 'undefined' ? Game.state : null);
+        const sum = this.getSummary(s);
+        const name = String((s && s.playerName) || 'SURVIVOR').trim() || 'SURVIVOR';
+        const lvl = Math.max(1, Number((s && s.lvl) || 1));
+        const seasonPart = sum.season && sum.season.active
+            ? ` · ${sum.season.trophyUnlocked ? `🏅 ${sum.season.trophyLabel}` : sum.season.label} (${sum.season.seasonKey})`
+            : '';
+        const hcPart = sum.hardcoreMode ? ' · 💀 HART' : '';
+        const summaryLine = `📜 ${name} (Lvl ${lvl}${hcPart}) — 👹 ${sum.bossesKilled} Bosse · 🗺️ ${sum.exploredCount}/100 Sek. · ☀️ ${sum.daysSurvived} Tage${seasonPart}`;
+        return {
+            playerName: name,
+            lvl,
+            bossesKilled: sum.bossesKilled,
+            exploredCount: sum.exploredCount,
+            daysSurvived: sum.daysSurvived,
+            dungeonsCleared: sum.dungeonsCleared,
+            kills: sum.kills,
+            sealLabel: sum.seal ? sum.seal.label : '☢️ ÖDLAND',
+            season: sum.season,
+            summaryLine
+        };
+    },
+
     getSummary: function(state) {
         const s = state || (typeof Game !== 'undefined' ? Game.state : null);
         const log = (s && s.statsLog) ? s.statsLog : {};
         const badges = this.getBadges(s);
         const seal = this.getHardcoreSeal(s);
         const hardcoreBadge = this.getHardcoreBadge(s);
+        const daysSurvived = this.getDaysSurvived(s);
+        const season = (typeof window !== 'undefined' && window.SeasonModifiers)
+            ? window.SeasonModifiers.getSeasonSummary(s)
+            : { active: false, seasonKey: '', modifierId: null, trophyLabel: '', trophyUnlocked: false };
         return {
             badges,
             badgesUnlocked: badges.filter(b => b.ok).length,
@@ -2474,6 +2652,8 @@ window.WastelandChronicle = {
             seal,
             hardcoreMode: Boolean(s && s.hardcoreMode),
             hardcoreBadge,
+            daysSurvived,
+            season,
             kills: Number((s && s.kills) || 0),
             bossesKilled: Number(log.bossesKilled || 0),
             apexKilled: Number(log.apexKilled || 0),

@@ -477,6 +477,40 @@ Object.assign(UI, {
                 };
             }
         }
+        const runCardEl = document.getElementById('friends-run-chronicle-card');
+        if (runCardEl && typeof Game !== 'undefined' && Game.state && window.WastelandChronicle && typeof window.WastelandChronicle.formatRunCard === 'function') {
+            const card = window.WastelandChronicle.formatRunCard(Game.state);
+            runCardEl.hidden = false;
+            runCardEl.replaceChildren();
+            const infoWrap = document.createElement('div');
+            infoWrap.className = 'min-w-0 flex-1 space-y-0.5';
+            const title = document.createElement('div');
+            title.className = 'text-green-400 font-bold tracking-wider';
+            title.textContent = `📜 DEIN RUN · ${card.playerName} (LVL ${card.lvl})`;
+            const statsLine = document.createElement('div');
+            statsLine.className = 'text-green-200/90 text-[11px] truncate';
+            const seasonBit = (card.season && card.season.active)
+                ? ` · ${card.season.trophyUnlocked ? `🏅 ${card.season.trophyLabel}` : card.season.label}`
+                : '';
+            statsLine.textContent = `👹 ${card.bossesKilled} Bosse · 🗺️ ${card.exploredCount}/100 Sek. · ☀️ ${card.daysSurvived} Tage${seasonBit}`;
+            infoWrap.append(title, statsLine);
+            const btnWrap = document.createElement('div');
+            btnWrap.className = 'flex items-center gap-1.5 shrink-0';
+            const btnShare = document.createElement('button');
+            btnShare.type = 'button';
+            btnShare.className = 'action-button text-[11px] border-cyan-500 text-cyan-300 py-0.5 px-2';
+            btnShare.style.minHeight = '1.75rem';
+            btnShare.textContent = '📋 TEILEN';
+            btnShare.onclick = () => { if (typeof UI.copyRunChronicle === 'function') UI.copyRunChronicle(); };
+            const btnCompare = document.createElement('button');
+            btnCompare.type = 'button';
+            btnCompare.className = 'action-button text-[11px] border-yellow-500 text-yellow-300 py-0.5 px-2';
+            btnCompare.style.minHeight = '1.75rem';
+            btnCompare.textContent = '🏆 VERGLEICHEN';
+            btnCompare.onclick = () => { if (typeof UI.showHighscoreBoard === 'function') UI.showHighscoreBoard(); };
+            btnWrap.append(btnShare, btnCompare);
+            runCardEl.append(infoWrap, btnWrap);
+        }
         this.stopFriendsRefresh();
         const ctxState = Game.state;
         let disposed = false, busy = false, polling = false, revision = 0, lastSignature = null, autoFehler = false;

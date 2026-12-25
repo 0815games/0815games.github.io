@@ -476,12 +476,15 @@ window.Game = {
         const intStat = typeof this.getStat === 'function' ? this.getStat('INT') : Number(this.state?.stats?.INT || 5);
         const intBonus = Math.max(0, intStat - 6) * 0.02;
         const hardcoreMult = (this.state && this.state.hardcoreMode) ? 1.25 : 1;
+        const seasonMult = (typeof window !== 'undefined' && window.SeasonModifiers) ? window.SeasonModifiers.getXpBonusMult(this.state) : 1;
         const multi = 1 + (perkLvl * 0.05) + intBonus;
-        const finalAmount = Math.floor(amount * multi * hardcoreMult);
+        const finalAmount = Math.floor(amount * multi * hardcoreMult * seasonMult);
         this.state.xp += finalAmount;
         if(finalAmount > amount) {
             const hcTag = (this.state && this.state.hardcoreMode) ? ' · Harter Modus' : '';
-            UI.log(`+${finalAmount} XP (Bonus!${hcTag})`, "text-yellow-400");
+            const seasonObj = (seasonMult > 1 && typeof window !== 'undefined' && window.SeasonModifiers) ? window.SeasonModifiers.getModifier(this.state) : null;
+            const sTag = seasonObj ? ` · ${seasonObj.icon} ${seasonObj.label}` : '';
+            UI.log(`+${finalAmount} XP (Bonus!${hcTag}${sTag})`, "text-yellow-400");
         } else {
             UI.log(`+${finalAmount} XP`, "text-yellow-400");
         }
@@ -1080,6 +1083,12 @@ window.Game = {
             if (saveData) {
                 this.state = saveData;
                 if (typeof this.state.hardcoreMode !== 'boolean') this.state.hardcoreMode = false;
+                if (!Number.isFinite(this.state.daysSurvived) || this.state.daysSurvived < 1) this.state.daysSurvived = 1;
+                if (this.state.seasonModifier && typeof window !== 'undefined' && window.SeasonModifiers) {
+                    this.state.seasonModifier = window.SeasonModifiers.normalizeId(this.state.seasonModifier);
+                } else if (!this.state.seasonModifier) {
+                    this.state.seasonModifier = null;
+                }
                 // Bestehende einfache Materialstapel ohne Verlust zusammenführen.
                 if (this.ordneInventarStapel()) this.isDirty = true;
                 // FIX: Seed Sicherheit für alte Spielstände
@@ -1159,6 +1168,12 @@ window.Game = {
                 const startBody = this.items['vault_suit'] ? { ...this.items['vault_suit'] } : { id: 'vault_suit', name: 'Vault-Anzug', def: 1, type: 'body' };
 
                 const hardcoreMode = Boolean(options && options.hardcoreMode);
+                const seasonModifier = (typeof window !== 'undefined' && window.SeasonModifiers)
+                    ? window.SeasonModifiers.normalizeId(options && options.seasonModifier)
+                    : null;
+                const seasonKey = (typeof window !== 'undefined' && window.SeasonModifiers)
+                    ? window.SeasonModifiers.getCurrentSeasonKey()
+                    : '';
                 const specialKeys = ['STR', 'PER', 'END', 'CHA', 'INT', 'AGI', 'LUC'];
                 const defaultStats = { STR: 5, PER: 5, END: 5, CHA: 5, INT: 5, AGI: 5, LUC: 5 };
                 let initialStats = { ...defaultStats };
@@ -1177,6 +1192,9 @@ window.Game = {
                 this.state = {
                     saveSlot: slotIndex, worldSeed: seed, playerName: newName || "SURVIVOR",
                     hardcoreMode: hardcoreMode,
+                    seasonModifier: seasonModifier,
+                    seasonKey: seasonKey,
+                    daysSurvived: 1,
                     sector: startSector, startSector: startSector, worldPOIs: defaultPOIs,
                     player: {x: 25, y: 25, rot: 0},
                     stats: { ...initialStats },
@@ -1204,14 +1222,18 @@ window.Game = {
                 this.state.inventory.push({id: 'stimpack', count: 1, isNew: true});
                 this.state.inventory.push({id: 'ammo', count: hardcoreMode ? 6 : 10, isNew: true});
                 this.state.inventory.push({id: 'pipe_pistol', count: 1, isNew: true});
-                this.state.inventory.push({id: 'switchblade', count: 1, isNew: true});
+                this.state.inventory.push({id: seasonModifier === 'pipe_only' ? 'pipe_wrench' : 'switchblade', count: 1, isNew: true});
                 this.state.inventory.push({id: 'boots_worn', count: 1, isNew: true});
                 this.state.inventory.push({id: 'lockpick', count: hardcoreMode ? 1 : 2, isNew: true});
                 if (hardcoreMode && window.WastelandChronicle) {
                     window.WastelandChronicle.record(this.state, '💀', 'Gestartet im Harten Ödland-Modus (+25% XP)');
                 }
+                if (seasonModifier && window.WastelandChronicle && window.SeasonModifiers) {
+                    const sm = window.SeasonModifiers.getModifier(seasonModifier);
+                    if (sm) window.WastelandChronicle.record(this.state, sm.icon, `Saison-Modifikator: ${sm.label} (+${sm.xpBonusPct}% XP)`);
+                }
                 this.syncAmmo(); this.recalcStats(); this.state.hp = this.state.maxHp;
-                this.checkNewQuests(); 
+                this.checkNewQuests();
                 if(typeof UI !== 'undefined') UI.log(hardcoreMode ? ">> Neuer Charakter erstellt (💀 HARTER ÖDLAND-MODUS)." : ">> Neuer Charakter erstellt.", hardcoreMode ? "text-amber-300 font-bold" : "text-green-400");
                 this.saveGame(true); 
             }

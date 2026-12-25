@@ -525,6 +525,7 @@ const UI = {
             newCharOverlay: document.getElementById('new-char-overlay'),
             inputNewCharName: document.getElementById('new-char-name'),
             chkHardcoreMode: document.getElementById('new-char-hardcore'),
+            selSeasonMod: document.getElementById('new-char-season-mod'),
             btnCreateCharConfirm: document.getElementById('btn-create-char'),
             btnCharDeleteAction: document.getElementById('btn-char-delete-action'),
             btnCharBack: document.getElementById('btn-char-back'),
@@ -570,6 +571,11 @@ const UI = {
              }
         }
 
+        if (this.els.selSeasonMod) {
+            this.els.selSeasonMod.addEventListener('change', () => {
+                if (typeof this.updateNewCharSeasonHint === 'function') this.updateNewCharSeasonHint();
+            });
+        }
         window.Game = Game;
         window.UI = this;
 
@@ -1175,10 +1181,27 @@ const UI = {
             this.els.newCharOverlay.classList.remove('hidden');
             this.els.inputNewCharName.value = "";
             if (this.els.chkHardcoreMode) this.els.chkHardcoreMode.checked = false;
+            if (this.els.selSeasonMod) {
+                this.els.selSeasonMod.value = '';
+                if (typeof this.updateNewCharSeasonHint === 'function') this.updateNewCharSeasonHint();
+            }
             if (typeof this.resetNewCharSpecial === 'function') this.resetNewCharSpecial('balanced');
             if (typeof this.syncNewChar3dPreview === 'function') this.syncNewChar3dPreview();
             this.els.inputNewCharName.focus();
         }
+    },
+
+    updateNewCharSeasonHint: function() {
+        const tag = document.getElementById('new-char-season-tag');
+        const hint = document.getElementById('new-char-season-hint');
+        const sel = this.els && this.els.selSeasonMod;
+        const sm = (typeof window !== 'undefined') ? window.SeasonModifiers : null;
+        if (tag && sm) tag.textContent = `SAISON ${sm.getCurrentSeasonKey()}`;
+        if (!hint || !sel) return;
+        const mod = sm ? sm.getModifier(sel.value) : null;
+        hint.textContent = mod
+            ? `${mod.icon} ${mod.label}: ${mod.shortDesc} · Trophäe: ${mod.trophyLabel}`
+            : 'Freiwillige Zusatzregeln schalten eine Saison-Trophäe in der Ruhmeshalle frei (ab Lvl 5 oder 1 Boss).';
     },
 
     triggerDeleteSlot: function() {
