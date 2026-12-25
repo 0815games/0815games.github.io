@@ -1,6 +1,17 @@
-// Historisches Patch-Archiv (v11–v15.53) – wird bei Bedarf nachgeladen.
+// Historisches Patch-Archiv (v11–v15.54) – wird bei Bedarf nachgeladen.
 window.GameData = window.GameData || {};
 window.GameData.PATCH_ARCHIVE = [
+  {
+    version: '15.54',
+    datum: '2026-11-24',
+    title: 'Bugfix: Zuverlässigeres 3D-Laden auf iOS Safari, Service-Worker-Sync & WebGL-Kontextschutz',
+    punkte: [
+      'Robuster 3D-Script-Loader ohne Session-Sperre (`src/game/world3d_bridge.js`): `loadEngineScript()` erhält einen `15 s`-Timeout, räumt fehlgeschlagene `<script>`-Tags sauber auf und verzichtet auf die permanente `_loadFailed`-Sperre, sodass ein einzelner mobiler Ladeaussetzer 3D nicht für die gesamte Sitzung blockiert.',
+      'Lückenlose 3D-Diagnose & sichtbares Fallback-Feedback (`src/game/world3d_bridge.js`, `world3d_engine.js`): `detectWebGL()` gibt den Probe-Kontext sofort via `WEBGL_lose_context` frei; Fehler beim Laden, Mounten oder Rendern werden über `console.warn`/`console.error` in `window.logBuffer` (samt `World3D.getLastError()`) erfasst statt stumm zu scheitern.',
+      'Service-Worker & paralleles Preloading (`shell/sw.js`, `src/ui/ui_core.js`, `src/ui/ui_render_core.js`): `world3d.js` und `patch_notes_archive.js` laden nun Network-First (`isCore`) mit `?v=`-unabhängigem Offline-Fallback (`ignoreSearch: true`); der Spielstart blockiert nach der 3D-Wahl nicht mehr auf der Charakterauswahl, sondern lädt parallel zum Ladebildschirm vor und baut vorherige 3D-Vorschau-/Overlay-WebGL-Kontexte vor dem Kartenwechsel sauber ab.',
+      'iOS-WebGL-Kontext- & Shader-Schutz (`src/game/world3d_engine.js`, `world3d/stage_runners.js`, `world3d/gfx_pipeline.js`): Partielle `mount()`-Fehler stellen `#game-canvas` wieder her, Unmounts geben WebGL-Kontexte per `forceContextLoss()` + `dispose()` direkt frei und die Wasser-/Himmel-/Holo-Shader vermeiden `pow(0.0, ...)`-NaN-Artefakte unter Apple Metal.'
+    ]
+  },
   {
     version: '15.53',
     datum: '2026-11-24',

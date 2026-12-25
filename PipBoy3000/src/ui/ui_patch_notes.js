@@ -32,6 +32,15 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.65',
+    datum: '2026-11-24',
+    title: 'Monat 2 · Granaten-Wurfbogen & Flächenschaden, Projektil-Flugbahnen & Gegner-Taktik',
+    punkte: [
+      'Granaten-Wurfbogen, Flächenschaden & gezielte Projektil-Flugbahnen (`src/game/game_combat.js`, `src/ui/ui_view_combat.js`, `shell/style.css`): `VatsSystem.getGrenadePreview()` berechnet Granaten- & AoE-Splash-Schaden (inkl. `40 %` Flächenschaden auf bis zu 2 benachbarte Sektor-Kreaturen in `useCombatItem`); V.A.T.S.-Waffenbeams zielen nun direkt auf die getroffene Ziel-Koordinate und Granaten zeichnen einen gestrichelten Parabel-Wurfbogen (`vats-vfx-arc`).',
+      'Dynamische Gegner-Taktik: Rückzug bei kritischen TP & Flankieren (`src/game/game_combat.js`, `src/ui/ui_view_combat.js`): Nicht-Boss-Gegner unter `<= 28 % TP` ziehen sich einmalig um `+2` Felder zurück und gehen kurz in Deckung (`-12 %` V.A.T.S.-Treffer, solange ihre Beine/Flügel nicht verkrüppelt sind); agile Gegner können starke Terrain-Deckung des Spielers flankieren.'
+    ]
+  },
+  {
     version: '15.64',
     datum: '2026-11-24',
     title: 'Monat 1 Abschluss & Monat 2 Start · Schieberegler, weiches Abbremsen, Waffen-Reichweite & Deckung',
@@ -125,17 +134,6 @@ window.GameData.RELEASED_PATCHES = [
       '3D-Render-Schleife wiederhergestellt (`src/game/game_render.js`, `src/game/world3d_bridge.js`): `Game.draw()` prüft `World3D.isActive()` und ruft `World3D.sync()` nun *vor* dem `#game-canvas.clientWidth === 0`-Abbruch auf, sodass das per `mount()` ausgeblendete (`hidden`) 2D-Canvas den 3D-Start nicht mehr komplett blockiert; zudem löst `ensureReadyForMapView()` bei vorgeladener Engine sofort das erste 3D-Frame aus.',
       'Sofortiger 3D-Kamera-Snap & vollständiger 3D-Radar (`src/game/world3d_engine.js`, `src/game/game_radar.js`): Die 3D-Sektor-Kamera snappt beim ersten Frame nach `mount()` sowie bei Sektor-Sprüngen direkt auf den Spieler statt bei Kartenmitte `(0, 0)` im Nebel zu starten; `drawSectorRadar()` skaliert die rotierte Kartenebene bei `camYaw != 0` proportional ein, damit Spielerpunkt und erkundete Felder auch in den vier Sektorecken sichtbar bleiben.',
       'Sauberer Oberwelt-Reload bei verwaistem `dungeonLevel` (`src/game/game_core.js`): Beim Laden eines Spielstands setzt `Game.init()` ein gespeichertes `dungeonLevel > 0` samt `sectorExploredCache` und `savedPosition` vor `ExploredCodec.compact()` und `loadSector()` auf die Oberwelt zurück.'
-    ]
-  },
-  {
-    version: '15.54',
-    datum: '2026-11-24',
-    title: 'Bugfix: Zuverlässigeres 3D-Laden auf iOS Safari, Service-Worker-Sync & WebGL-Kontextschutz',
-    punkte: [
-      'Robuster 3D-Script-Loader ohne Session-Sperre (`src/game/world3d_bridge.js`): `loadEngineScript()` erhält einen `15 s`-Timeout, räumt fehlgeschlagene `<script>`-Tags sauber auf und verzichtet auf die permanente `_loadFailed`-Sperre, sodass ein einzelner mobiler Ladeaussetzer 3D nicht für die gesamte Sitzung blockiert.',
-      'Lückenlose 3D-Diagnose & sichtbares Fallback-Feedback (`src/game/world3d_bridge.js`, `world3d_engine.js`): `detectWebGL()` gibt den Probe-Kontext sofort via `WEBGL_lose_context` frei; Fehler beim Laden, Mounten oder Rendern werden über `console.warn`/`console.error` in `window.logBuffer` (samt `World3D.getLastError()`) erfasst statt stumm zu scheitern.',
-      'Service-Worker & paralleles Preloading (`shell/sw.js`, `src/ui/ui_core.js`, `src/ui/ui_render_core.js`): `world3d.js` und `patch_notes_archive.js` laden nun Network-First (`isCore`) mit `?v=`-unabhängigem Offline-Fallback (`ignoreSearch: true`); der Spielstart blockiert nach der 3D-Wahl nicht mehr auf der Charakterauswahl, sondern lädt parallel zum Ladebildschirm vor und baut vorherige 3D-Vorschau-/Overlay-WebGL-Kontexte vor dem Kartenwechsel sauber ab.',
-      'iOS-WebGL-Kontext- & Shader-Schutz (`src/game/world3d_engine.js`, `world3d/stage_runners.js`, `world3d/gfx_pipeline.js`): Partielle `mount()`-Fehler stellen `#game-canvas` wieder her, Unmounts geben WebGL-Kontexte per `forceContextLoss()` + `dispose()` direkt frei und die Wasser-/Himmel-/Holo-Shader vermeiden `pow(0.0, ...)`-NaN-Artefakte unter Apple Metal.'
     ]
   },
   {

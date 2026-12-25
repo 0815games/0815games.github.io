@@ -334,6 +334,31 @@ window.VatsSystem = {
         };
     },
 
+    getGrenadePreview: function(itemDef, distance, enemy) {
+        if (!itemDef || itemDef.type !== 'grenade') return null;
+        const dist = Math.max(1, Math.round(Number(distance) || 1));
+        const perBonus = Math.floor((typeof Game !== 'undefined' && typeof Game.getStat === 'function' ? Game.getStat('PER') : 5) * 1.5);
+        const demoLvl = (typeof Game !== 'undefined' && typeof Game.getPerkLevel === 'function') ? Game.getPerkLevel('demolition_expert') : 0;
+        let dmg = (itemDef.dmg || 25) + perBonus;
+        if (demoLvl > 0) dmg = Math.floor(dmg * (1 + demoLvl * 0.25));
+        if (dist > 6) dmg = Math.max(1, Math.floor(dmg * 0.85));
+        const eId = enemy ? this.resolveEnemyId(enemy) : null;
+        const isRobot = Boolean(enemy && (eId === 'protectron' || eId === 'sentryBot' || enemy.bossDungeonType === 'military'));
+        if (itemDef.grenadeKind === 'emp') {
+            if (isRobot) dmg = Math.floor(dmg * 2.5);
+            const wxEmp = (typeof Game !== 'undefined' && Game.state && window.WorldWeather && typeof window.WorldWeather.getTacticalEffects === 'function')
+                ? window.WorldWeather.getTacticalEffects(Game.state) : null;
+            if (wxEmp && Number(wxEmp.lightningEmpMult) > 1) dmg = Math.floor(dmg * Number(wxEmp.lightningEmpMult));
+        }
+        return {
+            dmg: Math.max(1, Math.floor(dmg)),
+            splashDmg: Math.max(4, Math.floor(dmg * 0.4)),
+            splashRadius: 2,
+            ignoresCover: true,
+            longThrow: dist > 6
+        };
+    },
+
     getPartModifiers: function(weapon, part, enemy) {
         const cls = this.getWeaponClass(weapon);
         const mods = new Set(this.getActiveModIds(weapon));
@@ -1060,6 +1085,9 @@ window.Combat = {
         } else if (wCls.isRanged && curDist > 1) {
             chance += Math.max(-18, Math.min(6, (3 - curDist) * 3));
         }
+        if (this.enemy && this.enemy._vatsDebuffs && (this.enemy._vatsDebuffs.enemyCoverTurns || 0) > 0) {
+            chance -= 12;
+        }
         if (typeof window !== 'undefined' && window.CoopSession && typeof window.CoopSession.getTeamSynergy === 'function') {
             const syn = window.CoopSession.getTeamSynergy();
             if (syn && syn.active && syn.hitBonusPct) chance += syn.hitBonusPct;
@@ -1380,10 +1408,11 @@ window.Combat = {
 
         if (itemDef.type === 'grenade') {
             if (!Game.removeFromInventory(itemId, 1)) return false;
-            const perBonus = Math.floor((typeof Game.getStat === 'function' ? Game.getStat('PER') : 5) * 1.5);
-            const demoLvl = typeof Game.getPerkLevel === 'function' ? Game.getPerkLevel('demolition_expert') : 0;
-            let dmg = (itemDef.dmg || 25) + perBonus;
-            if (demoLvl > 0) dmg = Math.floor(dmg * (1 + demoLvl * 0.25));
+            const curDist = Math.max(1, Number(this.distance || 1));
+            const preview = (window.VatsSystem && typeof window.VatsSystem.getGrenadePreview === 'function')
+                ? window.VatsSystem.getGrenadePreview(itemDef, curDist, this.enemy)
+                : null;
+            let dmg = preview ? preview.dmg : ((itemDef.dmg || 25) + Math.floor((typeof Game.getStat === 'function' ? Game.getStat('PER') : 5) * 1.5));
             const eId = window.VatsSystem ? window.VatsSystem.resolveEnemyId(this.enemy) : null;
             const isRobot = eId === 'protectron' || eId === 'sentryBot' || this.enemy.bossDungeonType === 'military';
 
@@ -1393,28 +1422,61 @@ window.Combat = {
                 this.enemy.hp -= dmg;
                 if (typeof window !== 'undefined' && window.PipAudio) window.PipAudio.play('explosion');
                 this.log(`💣 SPLITTERGRANATE! -${dmg} panzerbrechender DMG + Blutung!`, 'text-yellow-300 font-bold');
-                this.triggerFeedback('crit', dmg, 'blast');
+                this.triggerFeedback('crit', dmg, 'blast_arc');
             } else if (itemDef.grenadeKind === 'emp') {
-                if (isRobot) dmg = Math.floor(dmg * 2.5);
                 const wxEmp = (typeof Game !== 'undefined' && Game.state && window.WorldWeather && typeof window.WorldWeather.getTacticalEffects === 'function')
                     ? window.WorldWeather.getTacticalEffects(Game.state)
                     : null;
                 const empMult = (wxEmp && Number(wxEmp.lightningEmpMult) > 1) ? Number(wxEmp.lightningEmpMult) : 1;
-                if (empMult > 1) dmg = Math.floor(dmg * empMult);
                 this.enemy.hp -= dmg;
                 debuffs.hitPenalty = Math.min(45, (debuffs.hitPenalty || 0) + 30);
                 debuffs.stunnedTurns = Math.max(debuffs.stunnedTurns || 0, 1);
                 if (typeof window !== 'undefined' && window.PipAudio) window.PipAudio.play('emp');
                 const wetNote = empMult > 1 ? ` · 💧×${empMult.toFixed(2)} Nässe-Leitung!` : '';
                 this.log(`⚡ EMP-GRANATE! -${dmg} DMG${isRobot ? ' (2.5× gegen Roboter!)' : ''}${wetNote} & BETÄUBT!`, 'text-cyan-300 font-bold');
-                this.triggerFeedback(isRobot ? 'crit' : 'hit', dmg, 'emp');
+                this.triggerFeedback(isRobot ? 'crit' : 'hit', dmg, 'emp_arc');
             } else if (itemDef.grenadeKind === 'flash') {
                 this.enemy.hp -= dmg;
                 debuffs.hitPenalty = Math.min(45, (debuffs.hitPenalty || 0) + 35);
                 debuffs.guaranteedFlee = true;
                 if (typeof window !== 'undefined' && window.PipAudio) window.PipAudio.play('explosion');
                 this.log(`💥 BLENDGRANATE! -${dmg} DMG, Feind geblendet (-35% Treffer, sichere Flucht)!`, 'text-yellow-200 font-bold');
-                this.triggerFeedback('hit', dmg, 'blast');
+                this.triggerFeedback('hit', dmg, 'blast_arc');
+            }
+
+            // Flächenschaden (AoE-Splash) auf bis zu 2 benachbarte Sektor-Kreaturen im Umkreis
+            const st = Game.state;
+            if (st && !st.inCityHub && !(st.dungeonLevel > 0) && Array.isArray(st.monsters) && st.monsters.length > 0 && st.player) {
+                const splashDmg = preview ? preview.splashDmg : Math.max(4, Math.floor(dmg * 0.4));
+                const px = Number(st.player.x || 0), py = Number(st.player.y || 0);
+                let splashHits = 0, splashKills = 0;
+                const survivors = [];
+                for (const m of st.monsters) {
+                    if (!m || m === this.enemy || (this.enemy.uid && m.uid === this.enemy.uid)) {
+                        survivors.push(m);
+                        continue;
+                    }
+                    const d = Math.max(Math.abs((m.x || 0) - px), Math.abs((m.y || 0) - py));
+                    if (splashHits < 2 && d <= 4 && Number(m.hp) > 0) {
+                        splashHits++;
+                        m.hp = Number(m.hp) - splashDmg;
+                        if (m.hp <= 0) {
+                            splashKills++;
+                            if (Array.isArray(st.currentMap) && st.currentMap[m.y] && st.currentMap[m.y][m.x] === 'M') {
+                                st.currentMap[m.y][m.x] = m.underTile || '.';
+                            }
+                            continue;
+                        }
+                    }
+                    survivors.push(m);
+                }
+                if (splashHits > 0) {
+                    st.monsters = survivors;
+                    if (st.sector && st.sectorMonsters) {
+                        st.sectorMonsters[`${st.sector.x},${st.sector.y}`] = survivors;
+                    }
+                    this.log(`💥 Flächenschaden trifft ${splashHits} nahen Gegner (-${splashDmg} TP${splashKills ? `, ${splashKills} ausgeschaltet` : ''})!`, 'text-amber-300 text-xs font-bold');
+                }
             }
 
             if (this.enemy.hp <= 0) {
@@ -1513,7 +1575,8 @@ window.Combat = {
         if(!this.enemy || this.enemy.hp <= 0 || this.ended) return;
 
         try {
-            const debuffs = this.enemy._vatsDebuffs || {};
+            const debuffs = this.enemy._vatsDebuffs || (this.enemy._vatsDebuffs = {});
+            if ((debuffs.enemyCoverTurns || 0) > 0) debuffs.enemyCoverTurns -= 1;
             if (debuffs.bleedTurns > 0 && debuffs.bleedDmg > 0) {
                 this.enemy.hp -= debuffs.bleedDmg;
                 debuffs.bleedTurns -= 1;
@@ -1546,11 +1609,22 @@ window.Combat = {
 
             const curDist = Math.max(1, Number(this.distance || 1));
             const enemyIsRanged = this.isEnemyRanged(this.enemy);
+            const eId = (window.VatsSystem && typeof window.VatsSystem.resolveEnemyId === 'function')
+                ? window.VatsSystem.resolveEnemyId(this.enemy)
+                : (this.enemy.id || '');
+            const crippledLegs = Array.isArray(debuffs.crippledParts) && (debuffs.crippledParts.includes('legs') || debuffs.crippledParts.includes('wings'));
+
+            // Taktischer Rückzug bei kritischen TP (<= 28% HP, einmalig pro Gefecht, außer verkrüppelte Beine/Bosse)
+            const maxHp = Math.max(1, Number(this.enemy.maxHp || this.enemy.hp || 1));
+            if (!this.enemy.isBoss && !this.enemy._retreatedLowHp && !crippledLegs && (this.enemy.hp / maxHp) <= 0.28 && curDist <= 6) {
+                this.enemy._retreatedLowHp = true;
+                this.distance = Math.min(8, curDist + 2);
+                debuffs.enemyCoverTurns = 1;
+                this.log(`↩️ ${this.enemy.name} weicht bei kritischen TP zurück (${this.distance} Felder, sucht Deckung)!`, 'text-amber-300 font-bold');
+                return;
+            }
+
             if (curDist > 1 && !enemyIsRanged) {
-                const eId = (window.VatsSystem && typeof window.VatsSystem.resolveEnemyId === 'function')
-                    ? window.VatsSystem.resolveEnemyId(this.enemy)
-                    : (this.enemy.id || '');
-                const crippledLegs = Array.isArray(debuffs.crippledParts) && (debuffs.crippledParts.includes('legs') || debuffs.crippledParts.includes('wings'));
                 const step = crippledLegs ? 1 : (this.FAST_MELEE_IDS.has(eId) ? 2 : 1);
                 this.distance = Math.max(1, curDist - step);
                 this.log(
@@ -1572,7 +1646,12 @@ window.Combat = {
             const coverInfo = this.playerCover || ((typeof window !== 'undefined' && window.TerrainSystem && typeof window.TerrainSystem.getCombatCover === 'function' && typeof Game !== 'undefined' && Game.state)
                 ? window.TerrainSystem.getCombatCover(Game.state)
                 : { coverPct: 0 });
-            const coverPenalty = Number(coverInfo && coverInfo.coverPct) || 0;
+            let coverPenalty = Number(coverInfo && coverInfo.coverPct) || 0;
+            const canFlank = !crippledLegs && curDist <= 5 && ['raider', 'gunner', 'deathclaw', 'nightstalker', 'cazador', 'wildDog'].includes(eId);
+            if (coverPenalty >= 12 && canFlank && Math.random() < 0.35) {
+                coverPenalty = Math.floor(coverPenalty * 0.5);
+                this.log(`⚠️ ${this.enemy.name} flankiert deine Deckung!`, 'text-amber-300 text-xs font-bold');
+            }
             const enemyHitChance = activeTelegraph && activeTelegraph.ignoreDodge
                 ? 100
                 : Math.max(15, 85 - (agi * 3) - (debuffs.hitPenalty || 0) - distPenalty - coverPenalty); 

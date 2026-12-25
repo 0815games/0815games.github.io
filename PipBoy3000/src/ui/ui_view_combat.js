@@ -625,6 +625,7 @@ Object.assign(UI, {
             if (d.dmgMult && d.dmgMult < 1) tags.push(`<span class="vats-chip-badge border border-yellow-500 bg-black/85 text-yellow-200 px-2 py-0.5">💥 FEIND-DMG ${Math.round(d.dmgMult * 100)}%</span>`);
             if (d.bleedTurns > 0) tags.push(`<span class="vats-chip-badge border border-red-500 bg-red-950/55 text-red-200 px-2 py-0.5">🩸 BLUTET (-${d.bleedDmg} TP ×${d.bleedTurns})</span>`);
             if ((d.stunnedTurns || 0) > 0) tags.push(`<span class="vats-chip-badge border border-cyan-400 bg-cyan-950/55 text-cyan-200 px-2 py-0.5">⚡ BETÄUBT</span>`);
+            if ((d.enemyCoverTurns || 0) > 0) tags.push(`<span class="vats-chip-badge border border-amber-400 bg-amber-950/55 text-amber-200 px-2 py-0.5">🛡️ GEGNER IN DECKUNG (-12%)</span>`);
             if (d.guaranteedFlee) tags.push(`<span class="vats-chip-badge border border-green-400 bg-black/85 text-[#39ff14] px-2 py-0.5">💨 FLUCHT 100%</span>`);
             if (d.stealthCrit) tags.push(`<span class="vats-chip-badge border border-cyan-400 bg-black/85 text-cyan-200 px-2 py-0.5">👻 +25% KRIT</span>`);
             debuffsBar.innerHTML = tags.join('');
@@ -713,7 +714,12 @@ Object.assign(UI, {
             for (const t of tacticalIds) {
                 const count = Game.state.inventory.filter(i => i && i.id === t.id).reduce((s, i) => s + (Number(i.count) || 0), 0);
                 if (count <= 0) continue;
-                btns.push(`<button type="button" data-tactical-item="${t.id}" ${disabled} onclick="Combat.useCombatItem('${t.id}')" title="${t.label} (${count})" aria-label="${t.label} (${count})" class="vats-tac-btn border-2 ${t.cls} bg-black/90 hover:bg-green-950/80 transition-colors shrink-0"><span class="vats-tac-icon" aria-hidden="true">${t.icon}</span><span class="vats-tac-label">${t.label}</span><span class="vats-tac-count">(${count})</span></button>`);
+                const itemDef = Game.items && Game.items[t.id];
+                const gp = (itemDef && itemDef.type === 'grenade' && window.VatsSystem && typeof window.VatsSystem.getGrenadePreview === 'function')
+                    ? window.VatsSystem.getGrenadePreview(itemDef, curDist, enemy)
+                    : null;
+                const tip = gp ? `${t.label} (${count}) · ~${gp.dmg} DMG + ${gp.splashDmg} AoE` : `${t.label} (${count})`;
+                btns.push(`<button type="button" data-tactical-item="${t.id}" ${disabled} onclick="Combat.useCombatItem('${t.id}')" title="${tip}" aria-label="${tip}" class="vats-tac-btn border-2 ${t.cls} bg-black/90 hover:bg-green-950/80 transition-colors shrink-0"><span class="vats-tac-icon" aria-hidden="true">${t.icon}</span><span class="vats-tac-label">${t.label}</span><span class="vats-tac-count">(${count})</span></button>`);
             }
             tacBar.innerHTML = btns.join('');
         }
@@ -1274,19 +1280,40 @@ Object.assign(UI, {
             setTimeout(() => scopeFrame.classList.remove(cls), 320);
         }
 
+        const isArc = kind === 'blast_arc' || kind === 'emp_arc';
+        const baseKind = kind === 'blast_arc' ? 'blast' : (kind === 'emp_arc' ? 'emp' : (kind || 'gun'));
+        const ox = 12, oy = 84;
+        const dx = fxX - ox, dy = fxY - oy;
+        const angleDeg = Math.atan2(dy, dx) * (180 / Math.PI);
+        const beamLen = Math.max(24, Math.min(115, Math.hypot(dx, dy)));
+
         const fx = document.createElement('div');
-        fx.className = `vats-vfx vats-vfx-${kind || 'gun'} vats-vfx-${outcome}`;
+        fx.className = `vats-vfx vats-vfx-${baseKind}${isArc ? ' vats-vfx-arc' : ''} vats-vfx-${outcome}`;
         fx.style.setProperty('--vats-tx', `${fxX}%`);
         fx.style.setProperty('--vats-ty', `${fxY}%`);
-        fx.innerHTML = `
-            <span class="vats-vfx-beam"></span>
-            <span class="vats-vfx-burst" style="left:${fxX}%;top:${fxY}%;"></span>
-        `;
+        if (isArc) {
+            const arcColor = baseKind === 'emp' ? '#22d3ee' : '#facc15';
+            const ctrlY = Math.max(4, Math.min(oy, fxY) - 42);
+            fx.innerHTML = `
+                <svg class="vats-vfx-arc-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                    <path class="vats-vfx-arc-path" d="M ${ox} ${oy} Q ${(ox + fxX) * 0.5} ${ctrlY} ${fxX} ${fxY}" fill="none" stroke="${arcColor}" stroke-width="1.6" stroke-dasharray="3 2" />
+                </svg>
+                <span class="vats-vfx-burst" style="left:${fxX}%;top:${fxY}%;"></span>
+            `;
+        } else {
+            const beamStyle = baseKind === 'melee'
+                ? ''
+                : ` style="left:${ox}%;top:${oy}%;width:${beamLen.toFixed(1)}%;--vats-ang:${angleDeg.toFixed(1)}deg;"`;
+            fx.innerHTML = `
+                <span class="vats-vfx-beam"${beamStyle}></span>
+                <span class="vats-vfx-burst" style="left:${fxX}%;top:${fxY}%;"></span>
+            `;
+        }
         vfxLayer.appendChild(fx);
-        setTimeout(() => fx.remove(), 380);
+        setTimeout(() => fx.remove(), isArc ? 480 : 380);
         if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.triggerVatsHit === 'function') {
             const p = (typeof Combat !== 'undefined' && Combat.bodyParts) ? Combat.bodyParts[Number(partIndex) || 0] : null;
-            window.World3D.triggerVatsHit(kind, outcome, p ? p.key : 'torso');
+            window.World3D.triggerVatsHit(baseKind, outcome, p ? p.key : 'torso');
         }
     }
 });

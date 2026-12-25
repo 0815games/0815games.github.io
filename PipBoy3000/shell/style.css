@@ -3622,9 +3622,9 @@ body[data-pip-theme="cyan"] #map-view #map-zoom-hud .map-zoom-btn {
     100% { transform: translate(-50%, -50%) scale(1.55); opacity: 0; }
 }
 @keyframes vatsVfxBeamSweep {
-    0% { opacity: 0.95; transform: scaleX(0.2); }
-    45% { opacity: 1; transform: scaleX(1.05); }
-    100% { opacity: 0; transform: scaleX(1.1); }
+    0% { opacity: 0.95; transform: rotate(var(--vats-ang, 0deg)) scaleX(0.2); }
+    45% { opacity: 1; transform: rotate(var(--vats-ang, 0deg)) scaleX(1.05); }
+    100% { opacity: 0; transform: rotate(var(--vats-ang, 0deg)) scaleX(1.1); }
 }
 
 .vats-vfx-gun .vats-vfx-beam {
@@ -3677,7 +3677,7 @@ body[data-pip-theme="cyan"] #map-view #map-zoom-hud .map-zoom-btn {
     height: 3px;
     background: linear-gradient(90deg, transparent 0%, #e5e7eb 50%, transparent 100%);
     box-shadow: 0 0 8px #ffffff;
-    transform: rotate(-28deg);
+    --vats-ang: -28deg;
     animation: vatsVfxBeamSweep 0.22s ease-out forwards;
 }
 .vats-vfx-melee .vats-vfx-burst {
@@ -3695,6 +3695,22 @@ body[data-pip-theme="cyan"] #map-view #map-zoom-hud .map-zoom-btn {
     height: 115px;
     border: 2px solid #facc15;
     background: radial-gradient(circle, rgba(254, 249, 195, 0.9) 0%, rgba(249, 115, 22, 0.55) 50%, transparent 76%);
+}
+.vats-vfx-arc-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+.vats-vfx-arc-path {
+    stroke-dashoffset: 60;
+    animation: vatsVfxArcThrow 0.42s ease-out forwards;
+}
+@keyframes vatsVfxArcThrow {
+    0% { opacity: 0.95; stroke-dashoffset: 60; }
+    65% { opacity: 1; stroke-dashoffset: 0; }
+    100% { opacity: 0; stroke-dashoffset: -16; }
 }
 
 .vats-vfx-crit .vats-vfx-burst {
