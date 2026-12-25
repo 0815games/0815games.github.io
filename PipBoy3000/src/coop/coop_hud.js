@@ -97,6 +97,8 @@ export function renderCoopHud(sessionState, actions) {
     const pp = sessionState.partnerProfile;
     const hasVitals = Boolean(['active', 'combat'].includes(sessionState.phase) && pp && Number.isFinite(pp.hp) && Number.isFinite(pp.maxHp) && pp.maxHp > 0);
     const dun = sessionState.dungeon;
+    const term = dun?.terminal;
+    const termHeldActive = Boolean(term && term.heldBy && Number(term.heldUntil) > Date.now());
     const structKey = [
         sessionState.phase,
         sessionState.role || '',
@@ -107,7 +109,7 @@ export function renderCoopHud(sessionState, actions) {
         sessionState.chatToast ? sessionState.chatToast.text : '',
         hasVitals ? '1' : '0',
         sessionState.pendingSector ? `${sessionState.pendingSector.toX},${sessionState.pendingSector.toY}` : '',
-        dun ? `${dun.status}:${dun.level}:${dun.type}` : '',
+        dun ? `${dun.status}:${dun.level}:${dun.type}:${term?.status || 'locked'}:${termHeldActive ? term.heldBy : ''}` : '',
         sessionState.trade?.status || '',
         hud.dataset.sectorOpen || '0',
         hud.dataset.dungeonOpen || '0',
@@ -299,10 +301,64 @@ export function renderCoopHud(sessionState, actions) {
     if (sessionState.dungeon && sessionState.dungeon.status === 'active') {
         const dNames = {market: 'Supermarkt', cave: 'Höhle', military: 'Militärbunker', raider: 'Raider-Lager', tower: 'Funkturm'};
         const dLabel = dNames[sessionState.dungeon.type] || sessionState.dungeon.type || 'Dungeon';
+        const dunBox = document.createElement('div');
+        dunBox.id = 'coop-dungeon-status-box';
+        dunBox.className = 'border border-yellow-700/70 bg-black/60 px-2 py-1 space-y-1';
         const dunNotice = document.createElement('p');
         dunNotice.className = 'text-yellow-300 font-bold';
         dunNotice.textContent = `🏚️ KOOP-DUNGEON: ${dLabel.toUpperCase()} · EBENE ${sessionState.dungeon.level}/${sessionState.dungeon.maxLevel || 3}`;
-        panel.appendChild(dunNotice);
+        dunBox.appendChild(dunNotice);
+
+        const dTerm = sessionState.dungeon.terminal || {status: 'locked'};
+        const myUidNow = window.Network?.myId || '';
+        const holdActive = Boolean(dTerm.heldBy && Number(dTerm.heldUntil) > Date.now());
+        const termRow = document.createElement('div');
+        termRow.id = 'coop-dungeon-terminal-bar';
+        termRow.className = 'flex flex-wrap items-center gap-1.5 text-[10px] font-mono';
+        if (dTerm.status === 'open') {
+            const okSpan = document.createElement('span');
+            okSpan.className = 'text-[#39ff14] font-bold';
+            okSpan.textContent = '🔓 2-SPIELER-SCHLEUSE OFFEN · Boss-Schild deaktiviert & Tresor-Bonus aktiv!';
+            termRow.appendChild(okSpan);
+        } else if (holdActive && dTerm.heldBy !== myUidNow) {
+            const info = document.createElement('span');
+            info.className = 'text-cyan-300 font-bold';
+            info.textContent = '⚡ PARTNER HÄLT FELD OFFEN!';
+            termRow.appendChild(info);
+            if (typeof actions.breachDungeonTerminal === 'function') {
+                const breachBtn = document.createElement('button');
+                breachBtn.id = 'coop-terminal-breach-btn';
+                breachBtn.type = 'button';
+                breachBtn.className = 'coop-btn-compact border-[#39ff14] text-[#39ff14] font-bold';
+                breachBtn.textContent = '⚡ SCHLEUSE PASSIEREN';
+                breachBtn.onclick = () => actions.breachDungeonTerminal();
+                termRow.appendChild(breachBtn);
+            }
+        } else {
+            if (holdActive && dTerm.heldBy === myUidNow) {
+                const secs = Math.max(1, Math.ceil((Number(dTerm.heldUntil) - Date.now()) / 1000));
+                const waitSpan = document.createElement('span');
+                waitSpan.className = 'text-yellow-300';
+                waitSpan.textContent = `⏳ DU HÄLTST TERMINAL (${secs}s) — PARTNER RÜCKT VOR!`;
+                termRow.appendChild(waitSpan);
+            } else {
+                const lockSpan = document.createElement('span');
+                lockSpan.className = 'text-amber-300';
+                lockSpan.textContent = '🔒 2-SPIELER-TERMINAL:';
+                termRow.appendChild(lockSpan);
+            }
+            if (typeof actions.holdDungeonTerminal === 'function') {
+                const holdBtn = document.createElement('button');
+                holdBtn.id = 'coop-terminal-hold-btn';
+                holdBtn.type = 'button';
+                holdBtn.className = 'coop-btn-compact border-cyan-500 text-cyan-300';
+                holdBtn.textContent = holdActive ? '🔌 WEITER HALTEN' : '🔌 TERMINAL HALTEN';
+                holdBtn.onclick = () => actions.holdDungeonTerminal();
+                termRow.appendChild(holdBtn);
+            }
+        }
+        dunBox.appendChild(termRow);
+        panel.appendChild(dunBox);
     }
 
     if (sessionState.trade && sessionState.trade.status === 'pending') {
@@ -627,9 +683,16 @@ export function renderCoopTradeOverlay(state, actions) {
     box.className = 'w-full max-w-lg border-2 border-cyan-500 bg-[#020c04] p-4 font-mono text-xs text-green-300 space-y-3 max-h-[90dvh] overflow-y-auto';
     overlay.appendChild(box);
 
+    const curView = window.Game?.state?.view;
+    const isCampTrade = curView === 'camp';
+    const isCityTrade = curView === 'city' || Boolean(window.Game?.state?.inCityHub);
     const title = document.createElement('h3');
     title.className = 'text-lg font-bold text-cyan-300 border-b border-cyan-800 pb-1';
-    title.textContent = `🤝 SPIELER-HANDEL MIT ${state.partnerName || 'PARTNER'}`;
+    title.textContent = isCampTrade
+        ? `🔥 LAGERFEUER-HANDEL MIT ${state.partnerName || 'PARTNER'}`
+        : (isCityTrade
+            ? `🏙️ STADT-HANDEL MIT ${state.partnerName || 'PARTNER'}`
+            : `🤝 SPIELER-HANDEL MIT ${state.partnerName || 'PARTNER'}`);
     box.appendChild(title);
 
     const statusNote = document.createElement('div');
@@ -684,6 +747,22 @@ export function renderCoopTradeOverlay(state, actions) {
     });
     myCol.appendChild(itemSel);
 
+    const qtyWrap = document.createElement('div');
+    qtyWrap.className = 'flex items-center gap-2 text-[11px]';
+    const qtyLbl = document.createElement('span');
+    qtyLbl.className = 'text-green-400';
+    qtyLbl.textContent = 'Menge:';
+    const qtyInp = document.createElement('input');
+    qtyInp.id = 'coop-trade-item-count';
+    qtyInp.type = 'number';
+    qtyInp.min = '1';
+    qtyInp.max = '100';
+    qtyInp.value = String(Math.max(1, Number(myOffer.item?.count) || 1));
+    qtyInp.disabled = Boolean(myOffer.confirmed);
+    qtyInp.className = 'w-20 bg-black border border-green-600 text-green-200 px-2 py-0.5 disabled:opacity-60';
+    qtyWrap.append(qtyLbl, qtyInp);
+    myCol.appendChild(qtyWrap);
+
     const sendBtn = document.createElement('button');
     sendBtn.type = 'button';
     sendBtn.disabled = Boolean(myOffer.confirmed);
@@ -693,9 +772,11 @@ export function renderCoopTradeOverlay(state, actions) {
         const capsVal = Math.max(0, Math.min(Number(window.Game?.state?.caps) || 0, Math.floor(Number(capsInp.value) || 0)));
         const selIdx = itemSel.value === '' ? -1 : Number(itemSel.value);
         const selItem = selIdx >= 0 ? inv[selIdx] : null;
+        const maxQty = selItem ? Math.max(1, Math.min(100, Number(selItem.count) || 1)) : 1;
+        const itemCount = Math.max(1, Math.min(maxQty, Math.floor(Number(qtyInp.value) || 1)));
         const itemPayload = selItem ? {
             id: selItem.id,
-            count: 1,
+            count: itemCount,
             name: selItem.props?.name || selItem.name || items[selItem.id]?.name || selItem.id,
             props: selItem.props || null,
             mods: selItem.mods || null,

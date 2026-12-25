@@ -3,7 +3,7 @@
 Erzeugt von `node tools/balance.mjs --write`. Nicht von Hand ändern —
 die Zahlen kommen aus dem gebauten Bündel und dem Quelltext.
 
-Stand: Version 15.71
+Stand: Version 15.72
 
 ## 1. Waffen
 
@@ -157,12 +157,12 @@ Alle 17 Perks werden im Code gelesen.
 
 | Wert | gelesen an | Anzahl | Boni aus Rüstung |
 |---|---|---:|---:|
-| STR | `src/game/game_combat.js:1199`<br>`src/ui/ui_desktop_dock.js:290`<br>`src/ui/ui_render_views.js:412`<br>`src/ui/ui_view_combat.js:829`<br>`src/ui/ui_view_town.js:1529` | 5 | 19 |
+| STR | `src/game/game_combat.js:1199`<br>`src/ui/ui_desktop_dock.js:290`<br>`src/ui/ui_render_views.js:412`<br>`src/ui/ui_view_combat.js:829`<br>`src/ui/ui_view_town.js:1534` | 5 | 19 |
 | PER | `src/data/data_minigames.js:222`<br>`src/data/data_minigames.js:423`<br>`src/data/data_minigames.js:883`<br>`src/game/game_combat.js:348`<br>`src/game/game_combat.js:1056`<br>`src/game/game_combat.js:1469`<br>`src/ui/ui_view_combat.js:275` | 7 | 16 |
 | END | `src/game/game_core.js:285`<br>`src/game/game_world_logic.js:838`<br>`src/ui/ui_render_views.js:415` | 3 | 76 |
 | CHA | `src/game/game_world_logic.js:929`<br>`src/game/world_air.js:649`<br>`src/ui/ui_render_views.js:416` | 3 | 3 |
 | INT | `src/data/data_minigames.js:106`<br>`src/data/data_minigames.js:528`<br>`src/data/data_minigames.js:703`<br>`src/game/game_core.js:476`<br>`src/game/game_inv_logic.js:1640`<br>`src/ui/ui_render_views.js:413` | 6 | 8 |
-| AGI | `src/data/data_minigames.js:422`<br>`src/game/game_combat.js:1707`<br>`src/game/game_combat.js:2063`<br>`src/ui/ui_render_views.js:414`<br>`src/ui/ui_view_town.js:1530` | 5 | 2 |
+| AGI | `src/data/data_minigames.js:422`<br>`src/game/game_combat.js:1707`<br>`src/game/game_combat.js:2063`<br>`src/ui/ui_render_views.js:414`<br>`src/ui/ui_view_town.js:1535` | 5 | 2 |
 | LUC | `src/data/data_minigames.js:349`<br>`src/data/data_minigames.js:884`<br>`src/game/game_combat.js:2024`<br>`src/game/game_core.js:291`<br>`src/ui/ui_render_minigames.js:370` | 5 | 2 |
 
 ## 5. Verbrauchsgüter

@@ -32,6 +32,15 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.72',
+    datum: '2026-11-24',
+    title: 'Monat 8 · Koop-Dungeons, 2-Spieler-Terminals, Direkthandel & Boss-Rollen',
+    punkte: [
+      '2-Spieler-Terminal-Mechanik (`holdDungeonTerminal` / `breachDungeonTerminal`): Ein Spieler hält die Schleuse 12 s offen, der Partner rückt durch — deaktiviert das E3-Boss-Schild & gewährt Tresor-Bonus.',
+      'Koop-Boss-Rollen im V.A.T.S. (`taunt` Aggro ziehen, `mark` Schwachstelle [4] +40 % DMG / +25 % Hit markieren, `teamHeal` Team-Heilung) sowie direkter Stapel-Handel am Lagerfeuer & in der Stadt.'
+    ]
+  },
+  {
     version: '15.71',
     datum: '2026-11-24',
     title: 'Monat 7 · Koop-Produktivabnahme & Stabile Übergänge',
@@ -90,15 +99,6 @@ window.GameData.RELEASED_PATCHES = [
     punkte: [
       '`VatsSystem.getGrenadePreview()` mit AoE-Splash (`40 %`), `--vats-ang`-Beams & `.vats-vfx-arc`-Flugbahnen.',
       'Nicht-Boss-Gegner unter `<= 28 % TP` weichen zurück (`-12 %` Treffer); agile Gegner flankieren.'
-    ]
-  },
-  {
-    version: '15.64',
-    datum: '2026-11-24',
-    title: 'Monat 1/2 · 3D-Schieberegler, Abbremsen, Reichweiten & Deckung',
-    punkte: [
-      'Stick-Totzone (`6–24 px`), `10 %`-Empfindlichkeitsregler & Ease-Out-Quart-Auslauf in 2D/3D.',
-      'V.A.T.S.-Reichweiten (Schrot nah, Präzision fern) & Terrain-Deckung (`-12 %` bis `-20 %` Feindtreffer).'
     ]
   },
   {

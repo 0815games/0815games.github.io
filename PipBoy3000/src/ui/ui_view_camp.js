@@ -195,6 +195,15 @@ Object.assign(UI, {
                 tb.onclick = () => window.CompanionSystem.talkAtCampfire(actComp.id, Game.state);
                 statusBox.appendChild(tb);
             }
+            if (window.CoopSession?.getState?.()?.phase === 'active' && typeof window.CoopSession.openTrade === 'function') {
+                const ctb = document.createElement('button');
+                ctb.type = 'button';
+                ctb.id = 'btn-camp-coop-trade';
+                ctb.className = 'action-button text-[11px] px-2 py-0.5 ml-2 border-cyan-400 text-cyan-300 font-bold';
+                ctb.textContent = '🤝 Lagerfeuer-Handel (Koop)';
+                ctb.onclick = () => window.CoopSession.openTrade().catch(err => UI.log?.(err?.message || 'Handel fehlgeschlagen.', 'text-red-400'));
+                statusBox.appendChild(ctb);
+            }
         }
 
         const modPanel = document.getElementById('camp-modules-panel');

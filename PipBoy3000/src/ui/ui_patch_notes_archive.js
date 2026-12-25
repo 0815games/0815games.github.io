@@ -2,6 +2,15 @@
 window.GameData = window.GameData || {};
 window.GameData.PATCH_ARCHIVE = [
   {
+    version: '15.64',
+    datum: '2026-11-24',
+    title: 'Monat 1/2 · 3D-Schieberegler, Abbremsen, Reichweiten & Deckung',
+    punkte: [
+      'Stick-Totzone (`6–24 px`), `10 %`-Empfindlichkeitsregler & Ease-Out-Quart-Auslauf in 2D/3D.',
+      'V.A.T.S.-Reichweiten (Schrot nah, Präzision fern) & Terrain-Deckung (`-12 %` bis `-20 %` Feindtreffer).'
+    ]
+  },
+  {
     version: '15.63',
     datum: '2026-11-24',
     title: 'Monat 1 · 3D-Pooling, 50+ FPS & PWA-Update-Flow',

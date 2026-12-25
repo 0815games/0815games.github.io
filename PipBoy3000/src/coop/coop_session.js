@@ -121,6 +121,14 @@ import {resolvePingPreset, resolveSquadOrder, getTeamSynergyBonus, formatPingLog
                 state.lastError = err?.message || 'Koop-Dungeon-Start fehlgeschlagen.';
                 notifyUi();
             }),
+            holdDungeonTerminal: () => api.holdDungeonTerminal().catch(err => {
+                state.lastError = err?.message || 'Terminal konnte nicht gehalten werden.';
+                notifyUi();
+            }),
+            breachDungeonTerminal: () => api.breachDungeonTerminal().catch(err => {
+                state.lastError = err?.message || 'Schleuse noch nicht offen.';
+                notifyUi();
+            }),
             openTrade: () => api.openTrade().catch(err => {
                 state.lastError = err?.message || 'Handel konnte nicht geöffnet werden.';
                 notifyUi();
@@ -1601,13 +1609,16 @@ import {resolvePingPreset, resolveSquadOrder, getTeamSynergyBonus, formatPingLog
             claimedDungeonIds.delete(dungeon.id);
             return;
         }
-        const bonusCaps = 250;
-        const bonusXp = 150;
+        const termOpen = dungeon.terminal?.status === 'open';
+        const bonusCaps = 250 + (termOpen ? 120 : 0);
+        const bonusXp = 150 + (termOpen ? 80 : 0);
         game.state.caps = (Number(game.state.caps) || 0) + bonusCaps;
         game.state.xp = (Number(game.state.xp) || 0) + bonusXp;
         if (typeof game.addToInventory === 'function') {
             if (game.getUsedSlots() < game.getMaxSlots()) game.addToInventory('legendary_part', 1);
             if (game.getUsedSlots() < game.getMaxSlots()) game.addToInventory('frag_grenade', 1);
+            if (termOpen && game.getUsedSlots() < game.getMaxSlots()) game.addToInventory('stimpack', 1);
+            if (termOpen && game.getUsedSlots() < game.getMaxSlots()) game.addToInventory('circuit', 1);
         }
         if (typeof game.updateQuestProgress === 'function') {
             game.updateQuestProgress('dungeon_clear', 'any', 1);
@@ -2282,6 +2293,27 @@ import {resolvePingPreset, resolveSquadOrder, getTeamSynergyBonus, formatPingLog
             state.dungeon = dun;
             notifyUi();
             window.UI?.log?.(`🏰 KOOP-DUNGEON GESTARTET (${type}) — EBENE 1/3!`, 'text-yellow-300 font-bold');
+            return dun;
+        },
+        async holdDungeonTerminal() {
+            if (state.phase !== 'active' || !state.dungeon?.id || !activeRuntime?.http?.holdDungeonTerminal) {
+                throw new Error('Kein aktiver Koop-Dungeon.');
+            }
+            const dun = await activeRuntime.http.holdDungeonTerminal(state.teamId, state.dungeon.id);
+            state.dungeon = dun;
+            notifyUi();
+            window.UI?.log?.('🔌 Du hältst das 2-Spieler-Terminal offen (12s) — dein Partner kann jetzt vorrücken!', 'text-cyan-300 font-bold');
+            return dun;
+        },
+        async breachDungeonTerminal() {
+            if (state.phase !== 'active' || !state.dungeon?.id || !activeRuntime?.http?.breachDungeonTerminal) {
+                throw new Error('Kein aktiver Koop-Dungeon.');
+            }
+            const dun = await activeRuntime.http.breachDungeonTerminal(state.teamId, state.dungeon.id);
+            state.dungeon = dun;
+            progressSquadChallenge('tactical', 1);
+            notifyUi();
+            window.UI?.log?.('🔓 2-Spieler-Schleuse geöffnet! Boss-Schild deaktiviert & Tresor-Bonus gesichert!', 'text-[#39ff14] font-bold');
             return dun;
         },
         async openTrade() {

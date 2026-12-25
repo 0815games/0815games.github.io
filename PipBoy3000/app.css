@@ -1604,6 +1604,10 @@
     --tw-border-opacity: 1;
     border-color: rgb(110 231 183 / var(--tw-border-opacity, 1))
 }
+.border-emerald-500 {
+    --tw-border-opacity: 1;
+    border-color: rgb(16 185 129 / var(--tw-border-opacity, 1))
+}
 .border-emerald-700\/70 {
     border-color: rgb(4 120 87 / 0.7)
 }
@@ -2238,6 +2242,9 @@
 .bg-amber-950\/45 {
     background-color: rgb(69 26 3 / 0.45)
 }
+.bg-amber-950\/50 {
+    background-color: rgb(69 26 3 / 0.5)
+}
 .bg-amber-950\/55 {
     background-color: rgb(69 26 3 / 0.55)
 }
@@ -2350,6 +2357,9 @@
 }
 .bg-emerald-950\/30 {
     background-color: rgb(2 44 34 / 0.3)
+}
+.bg-emerald-950\/40 {
+    background-color: rgb(2 44 34 / 0.4)
 }
 .bg-gray-800 {
     --tw-bg-opacity: 1;
