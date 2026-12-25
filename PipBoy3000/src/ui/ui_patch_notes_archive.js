@@ -1,6 +1,45 @@
-// Historisches Patch-Archiv (v11–v15.54) – wird bei Bedarf nachgeladen.
+// Historisches Patch-Archiv (v11–v15.58) – wird bei Bedarf nachgeladen.
 window.GameData = window.GameData || {};
 window.GameData.PATCH_ARCHIVE = [
+  {
+    version: '15.58',
+    datum: '2026-11-24',
+    title: 'Monat 2 Teil 2 — Stadt-Ausbau, Fraktionen & Camp 2.0',
+    punkte: [
+      'Camp 2.0 (Ausbau bis Level 15, `src/game/game_world_logic.js`, `src/ui/ui_view_camp.js`, `templates/camp.html`): Über `CampModules` wächst das Feldlager von Stufe 10 (*Luxus-Bunker*, 55 Truhenplätze) bis Stufe 15 (*Ödland-Zitadelle*, 80 Plätze) samt 4 schrittweisen Bastion-Modulen (`Feldtüftler-Werkbank` ab Lv 11 für +1 Koch-Portion, `RAD-Wäscher-Pylon` ab Lv 12 für -4/-8/-10 RAD beim Schlafen, `Automatik-Wachturm` ab Lv 13 für +15% V.A.T.S.-Treffer & Eröffnungssalve im Lagerumkreis sowie `Langstrecken-Funkbake` ab Lv 15).',
+      'Stadt-Ausbau & Fraktionen (`src/game/game_world_logic.js`, `src/ui/ui_view_town.js`): `CityReputation` ergänzt Fraktionen (*Karawanen-Gilde*, *Oasen-Zirkel*, *Stählerne Bastion*) mit 3 Ausbaustufen pro Hauptstadt (`upgradeCity`), die neben Ruf- & Handelsboni (+5% bis +20% Verkaufserlös in `Game.sellItem`) neue Stadtplatz-Strukturen freischalten.',
+      'Sichtbarer 3D-Ausbau für Camp & Städte (`src/game/world3d/scenes_diorama.js`, `src/game/world3d/overworld_stage.js`, `src/game/world3d/diorama_stage.js`): Sowohl die 3D-Dioramen als auch die begehbare 3D-Stadt (`buildTownWalkableProps`) und das 3D-Sektor-Lager (`campHere`) wachsen mit jeder Stufe um Barrikaden, RAD-Wäscher, Wachtürme, Funkbaken, Fraktionsbanner, Marktpavillons und ein rotierendes Ehren-Monument.'
+    ]
+  },
+  {
+    version: '15.57',
+    datum: '2026-11-24',
+    title: 'Monat 2 Teil 1 — Interaktive 3D-Umgebung, Wetter-Gameplay 2.0 & Boss-Phasen',
+    punkte: [
+      'Interaktive 3D-Umgebung & Terrain-Ereignisse (`src/game/game_terrain.js`, `src/game/world3d/overworld_stage.js`, `src/ui/ui_input.js`): Neben *Funkmast* (`radio_tower`) und *Bergfuß-Versteck* (`buried_cache`) spawnen nun direkt anklickbare *Schrottautos* (`scrap_car`) und aus bis zu 4 Feldern sprengbare *Gift-/Treibstoff-Fässer* (`toxic_barrel`, Flächenschaden gegen nahe Monster) samt sichtbaren 3D-Schockwellen, Ausgrabungs-Partikeln & Krater-/Hauben-Zuständen (`World3D.triggerTerrainEventFx`).',
+      'Wetter-Gameplay-Kopplung 2.0 (`src/game/world_air.js`, `src/game/game_combat.js`, `src/game/game_map.js`, `src/game/game_radar.js`): Regen und Wassernähe (`~`/`p`) verstärken `emp_grenade` und Blitz-/Überladungs-Waffen (`+25%` bis `+60%` EMP-/Blitzschaden), während Staubwind und RAD-Sturm die Gegner-Entdeckungsweite (`aggroRange`), den Radar-Sichtkreis und sichtbar den Kegel/die Reichweite der 3D-Taschenlampe komprimieren.',
+      'Dungeon-Schalter, 3D-Kabel & mehrphasige Boss-AoE (`src/game/world3d/dungeon_props.js`, `src/game/game_combat.js`, `src/game/world3d/vats_stage.js`, `src/ui/ui_view_combat.js`): `DungeonMechanisms` verknüpft Sicherheits-Konsolen per sichtbaren 3D-/2D-Bodenkabeln mit verriegelten Abkürzungs-Bunkertoren und automatischen Geschütztürmen; Bosse durchlaufen 3 Phasen (66 % / 33 % HP) mit AoE-Warnzonen auf dem 3D-V.A.T.S.-Boden, leuchtender `⚡ SCHWACHSTELLE` (`weak`) zum Abbrechen und `💨 AUSWEICHEN (-75%)` (`Combat.evadeTelegraph()`).'
+    ]
+  },
+  {
+    version: '15.56',
+    datum: '2026-11-24',
+    title: 'Monat 1 Abschluss · 3D-Stage-Splitting & deterministische Test-Suite ohne Force-Exit',
+    punkte: [
+      'Modulare Entflechtung der 3D-Engine (`src/game/world3d_engine.js` -> `src/game/world3d/`): Die `376 KB` große Monolith-Datei wurde in vier fokussierte Bühnenmodule (`overworld_stage.js` für Sektor-Terrain/Wetter/Navigation, `worldmap_holo.js` für das 3D-Weltkarten-Hologramm, `vats_stage.js` für die V.A.T.S.-/Duell-Kamera samt Treffer-FX und `diorama_stage.js` für Lager, Städte, Vault-Tor & Item-Vorschauen) aufgeteilt; `world3d_engine.js` bleibt als schlanke `15 KB`-Controller-Fassade vollständig kompatibel.',
+      'Sauberes Timer-Cleanup & Test-Stabilisierung (`src/ui/ui_core.js`, `src/game/game_map.js`, `tools/test-suite.mjs`, `tools/patch.mjs`, `package.json`): `UI.init()` verwaltet Hintergrund-Timer über `_uiUpdateTimer` und `UI.stoppeHintergrundTimer()` (inkl. `pagehide`/`unload`-Cleanup), JSDOM-Tests und HTTP-Testserver schließen offene Sockets & Fenster deterministisch, und `--test-force-exit` wurde aus allen Test-Runnern entfernt.'
+    ]
+  },
+  {
+    version: '15.55',
+    datum: '2026-11-24',
+    title: 'Bugfix: 3D-Startrender-Schleife bei ausgeblendetem 2D-Canvas, Kamera-Snap & Radar-Ecken',
+    punkte: [
+      '3D-Render-Schleife wiederhergestellt (`src/game/game_render.js`, `src/game/world3d_bridge.js`): `Game.draw()` prüft `World3D.isActive()` und ruft `World3D.sync()` nun *vor* dem `#game-canvas.clientWidth === 0`-Abbruch auf, sodass das per `mount()` ausgeblendete (`hidden`) 2D-Canvas den 3D-Start nicht mehr komplett blockiert; zudem löst `ensureReadyForMapView()` bei vorgeladener Engine sofort das erste 3D-Frame aus.',
+      'Sofortiger 3D-Kamera-Snap & vollständiger 3D-Radar (`src/game/world3d_engine.js`, `src/game/game_radar.js`): Die 3D-Sektor-Kamera snappt beim ersten Frame nach `mount()` sowie bei Sektor-Sprüngen direkt auf den Spieler statt bei Kartenmitte `(0, 0)` im Nebel zu starten; `drawSectorRadar()` skaliert die rotierte Kartenebene bei `camYaw != 0` proportional ein, damit Spielerpunkt und erkundete Felder auch in den vier Sektorecken sichtbar bleiben.',
+      'Sauberer Oberwelt-Reload bei verwaistem `dungeonLevel` (`src/game/game_core.js`): Beim Laden eines Spielstands setzt `Game.init()` ein gespeichertes `dungeonLevel > 0` samt `sectorExploredCache` und `savedPosition` vor `ExploredCodec.compact()` und `loadSector()` auf die Oberwelt zurück.'
+    ]
+  },
   {
     version: '15.54',
     datum: '2026-11-24',

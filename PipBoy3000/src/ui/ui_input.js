@@ -942,7 +942,10 @@ Object.assign(UI, {
                     radio_tower: '📡 Funkmast (Radarscan)',
                     buried_cache: '⛏️ Bergfuß-Versteck (Ausgraben)',
                     scrap_car: '🚗 Schrottauto (Plündern)',
-                    toxic_barrel: '🛢️ Gift-Fass (Klick: Sprengen)'
+                    toxic_barrel: '🛢️ Gift-Fass (Klick: Sprengen)',
+                    plasma_relay: '⚡ Plasma-Relais (Anzapfen)',
+                    biolum_spores: '🍄 Biolumineszente Sporen (Nacht-Ernte)',
+                    wild_campfire: '🔥 Wildnis-Lagerfeuer (Späher-Rast)'
                 };
                 return {
                     label: evLabels[tev.type] || '✨ Sektor-Objekt',
@@ -1271,7 +1274,7 @@ Object.assign(UI, {
 
         if (!inDungeon && !inCityHub && typeof window !== 'undefined' && window.TerrainSystem) {
             const ev = window.TerrainSystem.getEventAt(Game.state, tx, ty);
-            if (ev && window.TerrainSystem.canRemoteInteract(ev, px, py)) {
+            if (ev && window.TerrainSystem.canRemoteInteract(ev, px, py, Game.state)) {
                 this.cancelSectorAutoWalk();
                 window.TerrainSystem.triggerEventAt(Game, tx, ty);
                 if (typeof UI !== 'undefined' && typeof UI.update === 'function') UI.update();

@@ -20,6 +20,20 @@ window.TerrainSystem = {
         return t === '~';
     },
 
+    isNightActive: function(state) {
+        const s = state || (typeof Game !== 'undefined' ? Game.state : null);
+        return Boolean(s && !(s.dungeonLevel > 0) && typeof window !== 'undefined' && window.WorldWeather && typeof window.WorldWeather.isNight === 'function' && window.WorldWeather.isNight(s));
+    },
+
+    getFlashlightScanRadius: function(state) {
+        const s = state || (typeof Game !== 'undefined' ? Game.state : null);
+        const lvl = s ? Math.max(1, Math.min(3, Number(s.flashlightLevel || 1))) : 1;
+        const wxMult = (s && typeof window !== 'undefined' && window.WorldWeather && typeof window.WorldWeather.getTacticalEffects === 'function')
+            ? Number((window.WorldWeather.getTacticalEffects(s) || {}).flashlightRangeMult || 1)
+            : 1;
+        return Math.max(2.5, Number(((3.6 + (lvl - 1) * 1.1) * wxMult).toFixed(2)));
+    },
+
     getElevationAtTile: function(state, tx, ty) {
         if (!state || (state.dungeonLevel || 0) > 0 || !Array.isArray(state.currentMap)) return 0;
         const x = Math.floor(Number(tx));
@@ -285,6 +299,41 @@ window.TerrainSystem = {
             }
         }
 
+        // 6. Tag-/Nacht-Ökologie: Biolumineszente Sporen-Cluster (leuchten bei Nacht & im Taschenlampen-Kegel)
+        const sporePool = barrelCandidates.filter(c => {
+            if (events.some(ev => Math.abs(ev.x - c.x) + Math.abs(ev.y - c.y) <= 3)) return false;
+            const nearBio =
+                ['t', 'T', '~', ','].includes(map[c.y - 1]?.[c.x]) ||
+                ['t', 'T', '~', ','].includes(map[c.y + 1]?.[c.x]) ||
+                ['t', 'T', '~', ','].includes(map[c.y]?.[c.x - 1]) ||
+                ['t', 'T', '~', ','].includes(map[c.y]?.[c.x + 1]);
+            return nearBio;
+        });
+        const finalSporePool = sporePool.length > 0 ? sporePool : barrelCandidates.filter(c => !events.some(ev => Math.abs(ev.x - c.x) + Math.abs(ev.y - c.y) <= 3));
+        if (finalSporePool.length > 0 && (this._hash2D(seed, sx, sy, 127) % 100) < 82) {
+            const pick = finalSporePool[this._hash2D(seed, sx, sy, 131) % finalSporePool.length];
+            events.push({
+                id: `spores_${sk}`,
+                type: 'biolum_spores',
+                x: pick.x,
+                y: pick.y,
+                triggered: false
+            });
+        }
+
+        // 7. Wildnis-Lagerfeuer-Begegnung (Späher-Lager zum Aufwärmen & Aufklären)
+        const campPool = (carCandidates.length > 0 ? carCandidates : barrelCandidates).filter(c => !events.some(ev => Math.abs(ev.x - c.x) + Math.abs(ev.y - c.y) <= 3));
+        if (campPool.length > 0 && (this._hash2D(seed, sx, sy, 149) % 100) < 75) {
+            const pick = campPool[this._hash2D(seed, sx, sy, 151) % campPool.length];
+            events.push({
+                id: `wildcamp_${sk}`,
+                type: 'wild_campfire',
+                x: pick.x,
+                y: pick.y,
+                triggered: false
+            });
+        }
+
         state.sectorTerrainEvents[sk] = events;
         return events;
     },
@@ -305,10 +354,11 @@ window.TerrainSystem = {
         return false;
     },
 
-    canRemoteInteract: function(ev, px, py) {
+    canRemoteInteract: function(ev, px, py, state) {
         if (!ev || ev.triggered) return false;
         const dist = Math.abs(Number(ev.x) - Number(px)) + Math.abs(Number(ev.y) - Number(py));
         if (ev.type === 'toxic_barrel') return dist <= 4;
+        if (ev.type === 'biolum_spores') return dist <= (this.isNightActive(state) ? 2 : 1);
         return dist <= 1;
     },
 
@@ -529,6 +579,77 @@ window.TerrainSystem = {
                 }
                 if (typeof UI.showToast === 'function') {
                     UI.showToast(`⚡ Plasma-Relais: +${cellQty} Zellen & Überladung`);
+                }
+            }
+            if (typeof game.saveGame === 'function') game.saveGame();
+            return true;
+        }
+
+        if (ev.type === 'biolum_spores') {
+            const isNight = this.isNightActive(game.state);
+            const flashLvl = Math.max(1, Number(game.state.flashlightLevel || 1));
+            const give = (typeof game.safeGiveItem === 'function')
+                ? game.safeGiveItem.bind(game)
+                : ((id, n) => (typeof game.addToInventory === 'function' ? game.addToInventory(id, n) : false));
+            const itemId = (isNight || flashLvl >= 2) ? 'radaway' : 'stimpack';
+            give(itemId, 1);
+            if (isNight) {
+                give('nuclear_mat', 1);
+                game.state.caps = (Number(game.state.caps) || 0) + 14;
+            }
+            if (typeof game.gainExp === 'function') game.gainExp(isNight ? 18 : 10);
+            if (typeof game.spawnParticle === 'function') game.spawnParticle(x, y, 'spark', 8);
+            if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.triggerTerrainEventFx === 'function') {
+                window.World3D.triggerTerrainEventFx(x, y, 'biolum_spores');
+            }
+            if (typeof window !== 'undefined' && window.PipAudio && typeof window.PipAudio.play === 'function') {
+                window.PipAudio.play('loot');
+            }
+            if (typeof UI !== 'undefined') {
+                const label = (game.items && game.items[itemId] && game.items[itemId].name) || itemId;
+                const nightTxt = isNight ? ' + 1× Nukleares Material & +14 KK (Nacht-Leuchtbonus!)' : '';
+                if (typeof UI.log === 'function') {
+                    UI.log(`🍄 BIOLUMINESZENTE SPOREN GEERNTET! +1× ${label}${nightTxt} (+${isNight ? 18 : 10} XP).`, 'text-cyan-300 font-bold');
+                }
+                if (typeof UI.showToast === 'function') {
+                    UI.showToast(`🍄 Sporen geerntet: +1× ${label}${isNight ? ' (Nachtbonus!)' : ''}`);
+                }
+            }
+            if (typeof game.saveGame === 'function') game.saveGame();
+            return true;
+        }
+
+        if (ev.type === 'wild_campfire') {
+            const maxHp = typeof game.getMaxHp === 'function' ? game.getMaxHp() : (Number(game.state.maxHp) || 100);
+            const curHp = Number(game.state.hp) || 0;
+            const healAmt = Math.max(0, Math.min(18, maxHp - curHp));
+            game.state.hp = Math.min(maxHp, curHp + 18);
+            if (typeof game.addRadiation === 'function' && (game.state.rads || 0) > 0) {
+                game.addRadiation(-15);
+            } else {
+                game.state.rads = Math.max(0, (Number(game.state.rads) || 0) - 15);
+            }
+            const give = (typeof game.safeGiveItem === 'function')
+                ? game.safeGiveItem.bind(game)
+                : ((id, n) => (typeof game.addToInventory === 'function' ? game.addToInventory(id, n) : false));
+            const giftId = (game.items && game.items.rad_antidote_broth) ? 'rad_antidote_broth' : 'cooked_gecko';
+            give(giftId, 1);
+            if (typeof game.reveal === 'function') game.reveal(x, y, 9);
+            if (typeof game.gainExp === 'function') game.gainExp(12);
+            if (typeof game.spawnParticle === 'function') game.spawnParticle(x, y, 'spark', 6);
+            if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.triggerTerrainEventFx === 'function') {
+                window.World3D.triggerTerrainEventFx(x, y, 'wild_campfire');
+            }
+            if (typeof window !== 'undefined' && window.PipAudio && typeof window.PipAudio.play === 'function') {
+                window.PipAudio.play('ui');
+            }
+            if (typeof UI !== 'undefined') {
+                const giftName = (game.items && game.items[giftId] && game.items[giftId].name) || giftId;
+                if (typeof UI.log === 'function') {
+                    UI.log(`🔥 WILDNIS-LAGERFEUER: Ein Ödland-Späher teilt Vorräte & Karteninfos (+${healAmt} TP, -15 RAD, +1× ${giftName}, +12 XP).`, 'text-amber-300 font-bold');
+                }
+                if (typeof UI.showToast === 'function') {
+                    UI.showToast(`🔥 Späher-Lagerfeuer: +${healAmt} TP & 1× ${giftName}`);
                 }
             }
             if (typeof game.saveGame === 'function') game.saveGame();

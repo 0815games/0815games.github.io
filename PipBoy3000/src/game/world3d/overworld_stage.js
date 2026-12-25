@@ -1030,7 +1030,7 @@ class OverworldStageMethods {
                     const inDungeon = (Game.state?.dungeonLevel || 0) > 0;
                     if (!inDungeon && typeof window !== 'undefined' && window.TerrainSystem) {
                         const ev = window.TerrainSystem.getEventAt(Game.state, tile.x, tile.y);
-                        if (ev && window.TerrainSystem.canRemoteInteract(ev, px, py)) {
+                        if (ev && window.TerrainSystem.canRemoteInteract(ev, px, py, Game.state)) {
                             this.targetPulseState = { x: tile.x, y: tile.y, until: Date.now() + 1400 };
                             window.TerrainSystem.triggerEventAt(Game, tile.x, tile.y);
                             if (typeof UI !== 'undefined' && typeof UI.update === 'function') UI.update();
@@ -2601,6 +2601,74 @@ class OverworldStageMethods {
                     relay.position.set(wx, baseH, wz);
                     relay.userData.terrainEvent = { x: ev.x, y: ev.y, type: ev.type, id: ev.id };
                     this.staticGroup.add(relay);
+                } else if (ev.type === 'biolum_spores') {
+                    const cluster = new THREE.Group();
+                    const stemMat = new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.72, flatShading: true });
+                    const capMat = new THREE.MeshStandardMaterial({
+                        color: ev.triggered ? 0x334155 : 0x22d3ee,
+                        emissive: ev.triggered ? 0x000000 : 0x10b981,
+                        emissiveIntensity: ev.triggered ? 0 : 1.15,
+                        roughness: 0.35,
+                        flatShading: true
+                    });
+                    const spots = [[-0.16, 0.22, -0.1, 0.16], [0.15, 0.17, 0.12, 0.12], [0.02, 0.30, 0.02, 0.20]];
+                    const stemGeo = new THREE.CylinderGeometry(0.03, 0.05, 1, 6);
+                    const capGeo = new THREE.SphereGeometry(1, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.55);
+                    for (const [sx, sh, sz, rad] of spots) {
+                        const stem = new THREE.Mesh(stemGeo, stemMat);
+                        stem.scale.set(1, sh, 1);
+                        stem.position.set(sx, sh * 0.5, sz);
+                        const cap = new THREE.Mesh(capGeo, capMat);
+                        cap.scale.set(rad, rad * 0.72, rad);
+                        cap.position.set(sx, sh, sz);
+                        cluster.add(stem, cap);
+                    }
+                    if (!ev.triggered) {
+                        const orb = new THREE.Mesh(
+                            new THREE.OctahedronGeometry(0.11, 0),
+                            new THREE.MeshBasicMaterial({ color: 0x39ff14, transparent: true, opacity: 0.85 })
+                        );
+                        orb.position.set(0.02, 0.52, 0.02);
+                        cluster.add(orb);
+                        this.entityCache.towerLights.push({ mesh: orb, baseY: 0.52, phase: ev.x + ev.y * 0.7 });
+                        this.entityCache.interactiveProps.push(cluster);
+                    }
+                    cluster.position.set(wx, baseH, wz);
+                    cluster.userData.terrainEvent = { x: ev.x, y: ev.y, type: ev.type, id: ev.id };
+                    this.staticGroup.add(cluster);
+                } else if (ev.type === 'wild_campfire') {
+                    const camp = new THREE.Group();
+                    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x57534e, roughness: 0.9, flatShading: true });
+                    const stoneGeo = new THREE.OctahedronGeometry(0.11, 0);
+                    for (let a = 0; a < 7; a++) {
+                        const ang = (a / 7) * Math.PI * 2;
+                        const stMesh = new THREE.Mesh(stoneGeo, stoneMat);
+                        stMesh.scale.set(1.1, 0.65, 1.0);
+                        stMesh.position.set(Math.cos(ang) * 0.34, 0.06, Math.sin(ang) * 0.34);
+                        camp.add(stMesh);
+                    }
+                    const logMat = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.92, flatShading: true });
+                    const logGeo = new THREE.BoxGeometry(1, 1, 1);
+                    for (let l = 0; l < 2; l++) {
+                        const log = new THREE.Mesh(logGeo, logMat);
+                        log.scale.set(0.55, 0.08, 0.09);
+                        log.position.y = 0.06;
+                        log.rotation.y = (l === 0 ? 0.65 : -0.65);
+                        camp.add(log);
+                    }
+                    if (!ev.triggered) {
+                        const flame = new THREE.Mesh(
+                            new THREE.ConeGeometry(0.16, 0.38, 6),
+                            new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.92 })
+                        );
+                        flame.position.y = 0.25;
+                        camp.add(flame);
+                        this.entityCache.towerLights.push({ mesh: flame, baseY: 0.25, phase: ev.x * 1.9 + ev.y });
+                        this.entityCache.interactiveProps.push(camp);
+                    }
+                    camp.position.set(wx, baseH, wz);
+                    camp.userData.terrainEvent = { x: ev.x, y: ev.y, type: ev.type, id: ev.id };
+                    this.staticGroup.add(camp);
                 }
             }
         }
@@ -5829,6 +5897,8 @@ class OverworldStageMethods {
             scrap_car: 0xfbbf24,
             radio_tower: 0x22d3ee,
             plasma_relay: 0x38bdf8,
+            biolum_spores: 0x22d3ee,
+            wild_campfire: 0xf97316,
             dungeon_switch: 0x39ff14
         };
         const col = colMap[kind] || 0x39ff14;

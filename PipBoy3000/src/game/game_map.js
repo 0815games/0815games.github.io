@@ -762,7 +762,9 @@ const SectorCreatures = {
             if (m.homeY === undefined) m.homeY = m.y;
             const dist = Math.abs(m.x - px) + Math.abs(m.y - py);
             const homeDist = Math.abs(m.x - m.homeX) + Math.abs(m.y - m.homeY);
-            const rawAggro = Math.max(2, (Number(m.aggroRange) || 4) - (isNight && dist > 3 ? 1 : 0));
+            const isNocturnalPredator = Boolean(m.isNocturnal || ['ghoul', 'nightstalker', 'radScorpion', 'yaoGuai', 'deathclaw'].includes(m.id));
+            const ecoShift = isNight ? (isNocturnalPredator ? 1 : (dist > 3 ? -1 : 0)) : 0;
+            const rawAggro = Math.max(2, (Number(m.aggroRange) || 4) + ecoShift);
             const aggroRange = Math.max(2, Math.round(rawAggro * sightMult));
             const leashLimit = aggroRange + 6;
             const hasLos = dist <= (m.alerted ? aggroRange + 3 : aggroRange) && this._hasLos(game, map, m.x, m.y, px, py);

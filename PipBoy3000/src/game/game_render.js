@@ -394,6 +394,39 @@ function _drawTerrainEventSprite(ctx, ev, ts, time, liftPx = 0) {
             ctx.lineWidth = 1;
             ctx.strokeRect(cx - 5, cy - 5, 10, 13);
         }
+    } else if (ev.type === 'biolum_spores') {
+        const isNight = Boolean(typeof window !== 'undefined' && window.TerrainSystem && typeof window.TerrainSystem.isNightActive === 'function' && window.TerrainSystem.isNightActive(typeof Game !== 'undefined' ? Game.state : null));
+        const flashRad = (typeof window !== 'undefined' && window.TerrainSystem && typeof window.TerrainSystem.getFlashlightScanRadius === 'function')
+            ? window.TerrainSystem.getFlashlightScanRadius(typeof Game !== 'undefined' ? Game.state : null)
+            : 4;
+        const pPos = (typeof Game !== 'undefined' && Game.state && Game.state.player) ? Game.state.player : null;
+        const inFlash = pPos ? Math.hypot(ev.x - pPos.x, ev.y - pPos.y) <= flashRad : false;
+        const glowAlpha = ev.triggered ? 0.25 : ((isNight || inFlash) ? (0.65 + Math.abs(Math.sin((time || 0) / 210 + ev.x)) * 0.35) : 0.42);
+        ctx.fillStyle = ev.triggered ? '#334155' : `rgba(34, 211, 238, ${glowAlpha.toFixed(2)})`;
+        ctx.beginPath(); ctx.arc(cx - 4, cy + 2, 4, Math.PI, 0); ctx.fill();
+        ctx.beginPath(); ctx.arc(cx + 4, cy + 3, 3.2, Math.PI, 0); ctx.fill();
+        if (!ev.triggered) {
+            ctx.fillStyle = `rgba(57, 255, 20, ${glowAlpha.toFixed(2)})`;
+            ctx.beginPath(); ctx.arc(cx, cy - 2, 4.5, Math.PI, 0); ctx.fill();
+        }
+    } else if (ev.type === 'wild_campfire') {
+        ctx.fillStyle = '#57534e';
+        for (let a = 0; a < 6; a++) {
+            const ang = (a / 6) * Math.PI * 2;
+            ctx.fillRect(cx + Math.cos(ang) * 6 - 1.5, cy + Math.sin(ang) * 4 - 1.5, 3, 3);
+        }
+        if (!ev.triggered) {
+            const flk = 0.72 + Math.sin((time || 0) / 110 + ev.x) * 0.22;
+            ctx.fillStyle = `rgba(249, 115, 22, ${flk.toFixed(2)})`;
+            ctx.beginPath();
+            ctx.moveTo(cx, cy - 8);
+            ctx.lineTo(cx + 4, cy + 2);
+            ctx.lineTo(cx - 4, cy + 2);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = '#fde047';
+            ctx.fillRect(cx - 1.5, cy - 3, 3, 4);
+        }
     }
     ctx.restore();
 }
@@ -3046,14 +3079,15 @@ Object.assign(Game, {
                 const evs = window.TerrainSystem.getSectorEvents(this.state);
                 for (let i = 0; i < evs.length; i++) {
                     const ev = evs[i];
-                    if (!ev || ev.type !== 'radio_tower') continue;
+                    if (!ev || (ev.type !== 'radio_tower' && ev.type !== 'biolum_spores' && ev.type !== 'wild_campfire')) continue;
+                    if (ev.triggered && ev.type !== 'radio_tower') continue;
                     const ltx = ((ev.x * this.TILE + this.TILE / 2) - Math.floor(this.camera.x)) * zoom;
                     const lty = ((ev.y * this.TILE + this.TILE / 2) - Math.floor(this.camera.y)) * zoom;
                     if (ltx > -120 && ltx < viewW + 120 && lty > -120 && lty < viewH + 120) {
-                        const rRad = (62 + Math.sin(time / 200) * 8) * zoom;
+                        const rRad = (ev.type === 'wild_campfire' ? (76 + Math.sin(time / 130) * 6) : (62 + Math.sin(time / 200) * 8)) * zoom;
                         const rg = ctx.createRadialGradient(ltx, lty, 3 * zoom, ltx, lty, rRad);
-                        const col = ev.triggered ? '57, 255, 20' : '34, 211, 238';
-                        rg.addColorStop(0, `rgba(${col}, ${(darkness * 0.34).toFixed(3)})`);
+                        const col = ev.type === 'wild_campfire' ? '251, 146, 60' : (ev.type === 'biolum_spores' ? '34, 211, 238' : (ev.triggered ? '57, 255, 20' : '34, 211, 238'));
+                        rg.addColorStop(0, `rgba(${col}, ${(darkness * (ev.type === 'wild_campfire' ? 0.44 : 0.34)).toFixed(3)})`);
                         rg.addColorStop(1, `rgba(${col}, 0)`);
                         ctx.fillStyle = rg;
                         ctx.beginPath(); ctx.arc(ltx, lty, rRad, 0, Math.PI * 2); ctx.fill();
