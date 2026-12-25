@@ -32,6 +32,15 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.64',
+    datum: '2026-11-24',
+    title: 'Monat 1 Abschluss & Monat 2 Start · Schieberegler, weiches Abbremsen, Waffen-Reichweite & Deckung',
+    punkte: [
+      '3D-Schieberegler & weicheres Abbremsen (`src/ui/ui_settings.js`, `ui_input.js`, `game_render.js`, `world3d/overworld_stage.js`): Stick-Totzone jetzt stufenlos von `6–24 px` per Schieberegler `#settings-3d-deadzone-range` (plus Schnellwahl-Buttons `ENG`/`NORMAL`/`WEIT`) und Kamera-Empfindlichkeit in `10 %`-Schritten; beim Anhalten dämpfen Spielfigur, Begleiter und 3D-Kamera per Ease-Out-Quart bzw. Geschwindigkeits-Auslauf weich ab.',
+      'V.A.T.S.-Waffenreichweite & Terrain-Deckung (`src/game/game_terrain.js`, `game_combat.js`, `ui/ui_view_combat.js`): Schrotflinten dominieren auf `1–2` Feldern (`+25 %` DMG/`+14 %` Treffer) und verlieren auf weite Distanz, Scharfschützen-/Präzisionsgewehre glänzen ab `3+` Feldern, und benachbarte Felsen (`^`), Ruinen (`#`), Barrikaden (`w`/`C`) oder Bäume (`t`) geben sichtbare Terrain-Deckung (`-12 %` bis `-20 %` Feindtreffer).'
+    ]
+  },
+  {
     version: '15.63',
     datum: '2026-11-24',
     title: 'Monat 1 · 3D-Mesh-/Textur-Pooling, 50+ FPS-Feinschliff & PWA-Update-Flow',
@@ -127,16 +136,6 @@ window.GameData.RELEASED_PATCHES = [
       'Lückenlose 3D-Diagnose & sichtbares Fallback-Feedback (`src/game/world3d_bridge.js`, `world3d_engine.js`): `detectWebGL()` gibt den Probe-Kontext sofort via `WEBGL_lose_context` frei; Fehler beim Laden, Mounten oder Rendern werden über `console.warn`/`console.error` in `window.logBuffer` (samt `World3D.getLastError()`) erfasst statt stumm zu scheitern.',
       'Service-Worker & paralleles Preloading (`shell/sw.js`, `src/ui/ui_core.js`, `src/ui/ui_render_core.js`): `world3d.js` und `patch_notes_archive.js` laden nun Network-First (`isCore`) mit `?v=`-unabhängigem Offline-Fallback (`ignoreSearch: true`); der Spielstart blockiert nach der 3D-Wahl nicht mehr auf der Charakterauswahl, sondern lädt parallel zum Ladebildschirm vor und baut vorherige 3D-Vorschau-/Overlay-WebGL-Kontexte vor dem Kartenwechsel sauber ab.',
       'iOS-WebGL-Kontext- & Shader-Schutz (`src/game/world3d_engine.js`, `world3d/stage_runners.js`, `world3d/gfx_pipeline.js`): Partielle `mount()`-Fehler stellen `#game-canvas` wieder her, Unmounts geben WebGL-Kontexte per `forceContextLoss()` + `dispose()` direkt frei und die Wasser-/Himmel-/Holo-Shader vermeiden `pow(0.0, ...)`-NaN-Artefakte unter Apple Metal.'
-    ]
-  },
-  {
-    version: '15.53',
-    datum: '2026-11-24',
-    title: 'Monat 2 · 3D-Sektor-Kompass, Live-Welt-Events im Sektor & Organisches Licht',
-    punkte: [
-      'Live-3D-Sektor-Kompass & Navigations-Peilung (`src/game/world3d/atmosphere_cam.js`, `world3d_engine.js`): Direkt über dem 3D-Kamera-Umschalter zeigt die neue Kompass-Pill `#world3d-compass-btn` eine drehende Nord-Nadel (`N`) sowie bei aktivem `Navigation`-Marker eine laufende Richtungspeilung (`➤ [x,y]`) relativ zur aktuellen 3D-Kamera; ein Tipp auf die Pill richtet die Kamera sofort wieder nach Norden aus.',
-      'Dynamische 3D-Welt-Event-Landmarks im Sektor & Weltkarten-Tooltip (`src/game/world3d_engine.js`): Aktive `SectorEvents` (`sector_vertibird`, `sector_caravan`, `sector_emp`) erscheinen beim Betreten des Sektors jetzt direkt als eigene 3D-Szenen (abgestürzter Vertibird mit Notfunk-Leuchtfeuer, liegengebliebener Karawanenwagen mit Laterne oder knisternder EMP-Relais-Pylon mit Plasmaring) und werden beim Hover auf dem 3D-Weltkarten-Hologramm im Tooltip benannt.',
-      'Organisches 3D-Lagerfeuer-, Laternen- & Fackelflackern (`computeCampFlickerIntensity`): Zelt-Lagerfeuer, Straßenlaternen bei Nacht und Dungeon-Feuer flackern nun zweiharmonisch-weich und berücksichtigen die Einstellung für reduzierte Animationen.'
     ]
   },
   {

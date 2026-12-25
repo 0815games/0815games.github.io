@@ -1640,6 +1640,7 @@ Object.assign(UI, {
         const dz = (typeof window !== 'undefined' && window.PipSettings && typeof window.PipSettings.get === 'function')
             ? window.PipSettings.get('stickDeadzone3d')
             : 'normal';
+        if (typeof dz === 'number' && Number.isFinite(dz)) return Math.max(6, Math.min(24, Math.round(dz)));
         if (dz === 'tight') return 8;
         if (dz === 'wide') return 22;
         return 14;

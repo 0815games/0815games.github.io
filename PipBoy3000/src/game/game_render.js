@@ -531,7 +531,7 @@ let _mapZoomCache = null;
 const _playerVisual = {
     mapRef: null, sx: null, sy: null, dl: null,
     fromX: 0, fromY: 0, targetX: 0, targetY: 0,
-    renderX: 0, renderY: 0, startMs: 0, animMs: 195
+    renderX: 0, renderY: 0, startMs: 0, animMs: 195, chainedUntil: 0
 };
 
 const _partnerVisual = {
@@ -556,6 +556,11 @@ const _lightPolyCache = {
 function _easeOutCubic(t) {
     const inv = 1 - Math.max(0, Math.min(1, t));
     return 1 - inv * inv * inv;
+}
+
+function _easeOutQuart(t) {
+    const inv = 1 - Math.max(0, Math.min(1, t));
+    return 1 - inv * inv * inv * inv;
 }
 
 function _animationsEnabled() {
@@ -638,11 +643,13 @@ function _syncPlayerVisual(game, nowMs) {
     if (_playerVisual.targetX !== tx || _playerVisual.targetY !== ty) {
         const dist = Math.hypot(tx - _playerVisual.renderX, ty - _playerVisual.renderY);
         if (_animationsEnabled() && dist > 0.05 && dist <= 2.6) {
+            const wasMidStep = nowMs - _playerVisual.startMs < _playerVisual.animMs;
             _playerVisual.fromX = _playerVisual.renderX;
             _playerVisual.fromY = _playerVisual.renderY;
             _playerVisual.targetX = tx;
             _playerVisual.targetY = ty;
             _playerVisual.startMs = nowMs;
+            _playerVisual.chainedUntil = wasMidStep ? (nowMs + 240) : 0;
             if (typeof window !== 'undefined') window.__pipMapAnimUntil = nowMs + _playerVisual.animMs + 25;
             if (mapRef && mapRef[ty] && _DUST_TILES.has(mapRef[ty][tx]) && typeof game.spawnParticle === 'function') {
                 game.spawnParticle(tx, ty, 'dust', 2);
@@ -655,6 +662,7 @@ function _syncPlayerVisual(game, nowMs) {
             _playerVisual.renderX = tx;
             _playerVisual.renderY = ty;
             _playerVisual.startMs = nowMs;
+            _playerVisual.chainedUntil = 0;
         }
     }
 
@@ -663,7 +671,8 @@ function _syncPlayerVisual(game, nowMs) {
         _playerVisual.renderX = _playerVisual.targetX;
         _playerVisual.renderY = _playerVisual.targetY;
     } else {
-        const t = _easeOutCubic(elapsed / _playerVisual.animMs);
+        const u = elapsed / _playerVisual.animMs;
+        const t = nowMs <= (_playerVisual.chainedUntil || 0) ? _easeOutCubic(u) : _easeOutQuart(u);
         _playerVisual.renderX = _playerVisual.fromX + (_playerVisual.targetX - _playerVisual.fromX) * t;
         _playerVisual.renderY = _playerVisual.fromY + (_playerVisual.targetY - _playerVisual.fromY) * t;
         if (typeof window !== 'undefined') window.__pipMapAnimUntil = Math.max(window.__pipMapAnimUntil || 0, nowMs + 25);

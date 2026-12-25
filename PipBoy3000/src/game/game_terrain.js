@@ -30,6 +30,40 @@ window.TerrainSystem = {
         return this.ELEV_TILE_MAP[row[x]] || 0;
     },
 
+    getCombatCover: function(state, tx, ty) {
+        if (!state || !Array.isArray(state.currentMap) || !state.currentMap.length) {
+            return { coverPct: 0, icon: '', label: '', tile: '.' };
+        }
+        const px = Math.floor(Number(tx !== undefined ? tx : state.player?.x));
+        const py = Math.floor(Number(ty !== undefined ? ty : state.player?.y));
+        if (!Number.isFinite(px) || !Number.isFinite(py)) {
+            return { coverPct: 0, icon: '', label: '', tile: '.' };
+        }
+        const rules = {
+            '^': { coverPct: 20, icon: '🪨', label: 'FELS-DECKUNG (-20% Feindtreffer)' },
+            'Y': { coverPct: 20, icon: '🪨', label: 'KLIPPEN-DECKUNG (-20% Feindtreffer)' },
+            '#': { coverPct: 18, icon: '🏚️', label: 'MAUER-DECKUNG (-18% Feindtreffer)' },
+            'H': { coverPct: 18, icon: '🏚️', label: 'HAUS-DECKUNG (-18% Feindtreffer)' },
+            'm': { coverPct: 18, icon: '🧱', label: 'WRACK-DECKUNG (-18% Feindtreffer)' },
+            'C': { coverPct: 16, icon: '⛺', label: 'LAGER-DECKUNG (-16% Feindtreffer)' },
+            'w': { coverPct: 16, icon: '🛡️', label: 'BARRIKADEN-DECKUNG (-16% Feindtreffer)' },
+            't': { coverPct: 12, icon: '🌲', label: 'BAUM-DECKUNG (-12% Feindtreffer)' },
+            'T': { coverPct: 12, icon: '🌲', label: 'DICKICHT-DECKUNG (-12% Feindtreffer)' }
+        };
+        let best = { coverPct: 0, icon: '', label: '', tile: '.' };
+        const offsets = [[0, 0], [0, -1], [0, 1], [-1, 0], [1, 0]];
+        for (const [dx, dy] of offsets) {
+            const row = state.currentMap[py + dy];
+            if (!row) continue;
+            const ch = row[px + dx];
+            const hit = rules[ch];
+            if (hit && hit.coverPct > best.coverPct) {
+                best = { coverPct: hit.coverPct, icon: hit.icon, label: hit.label, tile: ch };
+            }
+        }
+        return best;
+    },
+
     getTacticalElevation: function(state, tx, ty) {
         const px = tx !== undefined ? tx : state?.player?.x;
         const py = ty !== undefined ? ty : state?.player?.y;

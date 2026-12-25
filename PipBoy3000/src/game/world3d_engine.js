@@ -60,6 +60,7 @@ class World3DController {
         this.fxGroup = null;
         this._lastRadCloudSig = '';
         this._atmosColors = null;
+        this._playerMotion = { speed: 0, lastMovingMs: 0 };
         this.fxPool = new FxMeshPool({ maxPerKind: 24 });
         this.ambientLight = null;
         this.sunLight = null;

@@ -286,6 +286,54 @@ window.VatsSystem = {
         return badges;
     },
 
+    getRangeModifiers: function(weapon, distance) {
+        const dist = Math.max(1, Math.round(Number(distance) || 1));
+        const cls = this.getWeaponClass(weapon);
+        if (!cls.isRanged) {
+            return { hitBonus: 0, dmgMult: 1.0, status: dist <= 1 ? 'optimal' : 'far', tag: dist <= 1 ? '⚔️ NAHKAMPF' : '🏃 VORRÜCKEN' };
+        }
+        if (cls.archetype === 'shotgun') {
+            if (dist <= 1) return { hitBonus: 14, dmgMult: 1.25, status: 'optimal', tag: '🎯 STREU-OPTIMAL (+25% DMG)' };
+            if (dist === 2) return { hitBonus: 8, dmgMult: 1.12, status: 'optimal', tag: '🎯 NAH-STREUUNG (+12% DMG)' };
+            if (dist === 3) return { hitBonus: 0, dmgMult: 1.0, status: 'neutral', tag: '📏 STREUUNG (MITTEL)' };
+            return {
+                hitBonus: -Math.min(24, (dist - 3) * 8),
+                dmgMult: Math.max(0.65, Number((1 - (dist - 3) * 0.12).toFixed(2))),
+                status: 'far',
+                tag: '⚠️ ZU WEIT FÜR SCHROT'
+            };
+        }
+        if (cls.archetype === 'sniper') {
+            if (dist <= 1) return { hitBonus: -8, dmgMult: 1.0, status: 'close', tag: '⚠️ ZU NAH FÜR OPTIK (-8% TREFFER)' };
+            if (dist === 2) return { hitBonus: 4, dmgMult: 1.0, status: 'neutral', tag: '🎯 PRÄZISION' };
+            return {
+                hitBonus: Math.min(16, 4 + (dist - 2) * 4),
+                dmgMult: Math.min(1.20, Number((1 + (dist - 2) * 0.06).toFixed(2))),
+                status: 'optimal',
+                tag: '🎯 FERN-OPTIMAL (+DMG/+TREFFER)'
+            };
+        }
+        if (cls.archetype === 'pistol' || cls.archetype === 'auto') {
+            if (dist <= 1) return { hitBonus: 0, dmgMult: 1.0, status: 'neutral', tag: null };
+            if (dist <= 3) return { hitBonus: cls.archetype === 'pistol' ? 4 : 0, dmgMult: 1.0, status: 'optimal', tag: '🎯 IDEAL-DISTANZ' };
+            if (dist <= 5) return { hitBonus: 0, dmgMult: 1.0, status: 'neutral', tag: null };
+            return {
+                hitBonus: -Math.min(14, (dist - 5) * 4),
+                dmgMult: 0.92,
+                status: 'far',
+                tag: '⚠️ HOHE DISTANZ'
+            };
+        }
+        if (dist <= 1) return { hitBonus: 0, dmgMult: 1.0, status: 'neutral', tag: null };
+        if (dist <= 5) return { hitBonus: 4, dmgMult: 1.04, status: 'optimal', tag: '⚡ ENERGIE-OPTIMAL' };
+        return {
+            hitBonus: -Math.min(12, (dist - 6) * 4),
+            dmgMult: 0.95,
+            status: 'far',
+            tag: '⚠️ STREUVERLUST'
+        };
+    },
+
     getPartModifiers: function(weapon, part, enemy) {
         const cls = this.getWeaponClass(weapon);
         const mods = new Set(this.getActiveModIds(weapon));
@@ -712,6 +760,9 @@ window.Combat = {
         this.playerElevation = (typeof window !== 'undefined' && window.TerrainSystem)
             ? window.TerrainSystem.getTacticalElevation(Game.state)
             : { isHighGround: false, vatsRangedHitBonus: 0, vatsMeleeHitBonus: 0 };
+        this.playerCover = (typeof window !== 'undefined' && window.TerrainSystem && typeof window.TerrainSystem.getCombatCover === 'function')
+            ? window.TerrainSystem.getCombatCover(Game.state)
+            : { coverPct: 0, icon: '', label: '', tile: '.' };
         this.campTurretBonus = Boolean(typeof window !== 'undefined' && window.CampModules && window.CampModules.isTurretActiveNearPlayer(Game.state));
         const prevView = Game.state.view || 'map';
         Game.state.view = 'combat';
@@ -727,6 +778,9 @@ window.Combat = {
         }
         if (this.playerElevation && this.playerElevation.isHighGround) {
             this.log(`▲ ANHÖHE: +${this.playerElevation.vatsRangedHitBonus}% Fernkampf-V.A.T.S. (+${this.playerElevation.vatsMeleeHitBonus}% Nahkampf)`, 'text-yellow-300 text-xs');
+        }
+        if (this.playerCover && this.playerCover.coverPct > 0) {
+            this.log(`${this.playerCover.icon} DECKUNG: ${this.playerCover.label}`, 'text-cyan-300 text-xs');
         }
         if (this.campTurretBonus) {
             this.log('🛡️ LAGER-WACHTURM: +15% V.A.T.S.-Treffer & automatische Eröffnungssalve!', 'text-[#39ff14] text-xs');
@@ -1000,7 +1054,10 @@ window.Combat = {
             chance += 15;
         }
         const curDist = Math.max(1, Number(this.distance || 1));
-        if (wCls.isRanged && curDist > 1) {
+        if (wCls.isRanged && window.VatsSystem && typeof window.VatsSystem.getRangeModifiers === 'function') {
+            const rangeMod = window.VatsSystem.getRangeModifiers(wpn, curDist);
+            if (rangeMod && Number.isFinite(rangeMod.hitBonus)) chance += rangeMod.hitBonus;
+        } else if (wCls.isRanged && curDist > 1) {
             chance += Math.max(-18, Math.min(6, (3 - curDist) * 3));
         }
         if (typeof window !== 'undefined' && window.CoopSession && typeof window.CoopSession.getTeamSynergy === 'function') {
@@ -1114,6 +1171,12 @@ window.Combat = {
             if (pMod.effectiveArmor > 0) dmg *= (1 - pMod.effectiveArmor);
             if (pMod.dmgMultExtra && pMod.dmgMultExtra !== 1) dmg *= pMod.dmgMultExtra;
             if (pMod.vsRobotMult && pMod.vsRobotMult !== 1) dmg *= pMod.vsRobotMult;
+            if (isRanged && window.VatsSystem && typeof window.VatsSystem.getRangeModifiers === 'function') {
+                const rangeMod = window.VatsSystem.getRangeModifiers(wpn, Math.max(1, Number(this.distance || 1)));
+                if (rangeMod && Number.isFinite(rangeMod.dmgMult) && rangeMod.dmgMult !== 1) {
+                    dmg *= rangeMod.dmgMult;
+                }
+            }
 
             const mastery = window.BestiaryMastery ? window.BestiaryMastery.getBonus(this.enemy, Game.state) : null;
             if (mastery && mastery.dmgMult > 1) dmg *= mastery.dmgMult;
@@ -1506,9 +1569,13 @@ window.Combat = {
 
             const agi = Game.getStat('AGI');
             const distPenalty = (curDist > 2 && enemyIsRanged) ? Math.min(24, (curDist - 2) * 4) : 0;
+            const coverInfo = this.playerCover || ((typeof window !== 'undefined' && window.TerrainSystem && typeof window.TerrainSystem.getCombatCover === 'function' && typeof Game !== 'undefined' && Game.state)
+                ? window.TerrainSystem.getCombatCover(Game.state)
+                : { coverPct: 0 });
+            const coverPenalty = Number(coverInfo && coverInfo.coverPct) || 0;
             const enemyHitChance = activeTelegraph && activeTelegraph.ignoreDodge
                 ? 100
-                : Math.max(15, 85 - (agi * 3) - (debuffs.hitPenalty || 0) - distPenalty); 
+                : Math.max(15, 85 - (agi * 3) - (debuffs.hitPenalty || 0) - distPenalty - coverPenalty); 
             
             const roll = Math.random() * 100;
 

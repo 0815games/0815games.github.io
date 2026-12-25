@@ -426,7 +426,14 @@ Object.assign(UI, {
             terrainBar.id = 'vats-terrain-badge';
             terrainBar.className = 'w-full px-1 flex flex-wrap items-center justify-center md:justify-start gap-1.5 z-[10] relative';
             const highGroundOn = Boolean(horizonSpec.elev && horizonSpec.elev.isHighGround);
-            terrainBar.innerHTML = `<span class="px-2 py-0.5 text-[11px] sm:text-xs font-mono border rounded ${highGroundOn ? 'border-yellow-400 bg-yellow-950/60 text-yellow-300 font-bold' : 'border-green-700/80 bg-black/80 text-green-300'}">${horizonSpec.badge}</span>`;
+            const coverInfo = (typeof Combat !== 'undefined' && Combat.playerCover)
+                || ((typeof window !== 'undefined' && window.TerrainSystem && typeof window.TerrainSystem.getCombatCover === 'function' && typeof Game !== 'undefined' && Game.state)
+                    ? window.TerrainSystem.getCombatCover(Game.state)
+                    : null);
+            const coverTag = (coverInfo && coverInfo.coverPct > 0)
+                ? `<span class="px-2 py-0.5 text-[11px] sm:text-xs font-mono border border-cyan-400/80 bg-cyan-950/55 text-cyan-200 font-bold rounded">${coverInfo.icon} ${coverInfo.label}</span>`
+                : '';
+            terrainBar.innerHTML = `<span class="px-2 py-0.5 text-[11px] sm:text-xs font-mono border rounded ${highGroundOn ? 'border-yellow-400 bg-yellow-950/60 text-yellow-300 font-bold' : 'border-green-700/80 bg-black/80 text-green-300'}">${horizonSpec.badge}</span>${coverTag}`;
             appendInfo(terrainBar);
 
             const modsBar = document.createElement('div');
@@ -597,6 +604,16 @@ Object.assign(UI, {
             }
             modsBar.innerHTML = `<span class="vats-chip-badge border border-green-500 bg-black/90 text-[#39ff14] px-2 py-0.5 font-bold truncate max-w-[200px]">${wName}</span>` +
                 ammoBadge +
+                (() => {
+                    const rm = (window.VatsSystem && typeof window.VatsSystem.getRangeModifiers === 'function')
+                        ? window.VatsSystem.getRangeModifiers(wpn, curDist)
+                        : null;
+                    if (!rm || !rm.tag) return '';
+                    const cls = rm.status === 'optimal'
+                        ? 'border-[#39ff14]/80 text-[#39ff14] bg-green-950/50'
+                        : (rm.status === 'far' || rm.status === 'close' ? 'border-yellow-500/80 text-yellow-200 bg-yellow-950/45' : 'border-green-700 text-green-200 bg-black/85');
+                    return `<span class="vats-chip-badge border ${cls} px-2 py-0.5 font-mono">${rm.tag}</span>`;
+                })() +
                 badges.map(b => `<span title="${b.desc || ''}" class="vats-chip-badge border ${b.desc ? 'border-yellow-500/80 text-yellow-200 bg-yellow-950/40' : 'border-green-700 text-green-200 bg-black/85'} px-2 py-0.5 font-mono">${b.badge}</span>`).join('') +
                 synBadge + masteryBadge + compBadge;
         }
@@ -797,7 +814,10 @@ Object.assign(UI, {
             ? window.VatsSystem.getPartModifiers(wpn, part, enemy)
             : { critBonus: 0, effectiveArmor: 0, dmgMultExtra: 1, vsRobotMult: 1, armorPierce: 0, followUpChance: 0, bleedOnHit: false };
         const zoneMult = Number(part.dmgMod || 1);
-        let mult = zoneMult * (1 - (pMod.effectiveArmor || 0)) * (pMod.dmgMultExtra || 1) * (pMod.vsRobotMult || 1);
+        const rangeMod = (wCls.isRanged && window.VatsSystem && typeof window.VatsSystem.getRangeModifiers === 'function')
+            ? window.VatsSystem.getRangeModifiers(wpn, Math.max(1, Number(Combat.distance || 1)))
+            : { dmgMult: 1 };
+        let mult = zoneMult * (1 - (pMod.effectiveArmor || 0)) * (pMod.dmgMultExtra || 1) * (pMod.vsRobotMult || 1) * (rangeMod.dmgMult || 1);
         if (part.key === 'head' && typeof Game !== 'undefined' && typeof Game.getPerkLevel === 'function') {
             const sniperLvl = Game.getPerkLevel('sniper');
             if (sniperLvl > 0) mult *= (1 + sniperLvl * 0.10);

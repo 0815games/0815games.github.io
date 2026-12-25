@@ -1,6 +1,16 @@
-// Historisches Patch-Archiv (v11–v15.52) – wird bei Bedarf nachgeladen.
+// Historisches Patch-Archiv (v11–v15.53) – wird bei Bedarf nachgeladen.
 window.GameData = window.GameData || {};
 window.GameData.PATCH_ARCHIVE = [
+  {
+    version: '15.53',
+    datum: '2026-11-24',
+    title: 'Monat 2 · 3D-Sektor-Kompass, Live-Welt-Events im Sektor & Organisches Licht',
+    punkte: [
+      'Live-3D-Sektor-Kompass & Navigations-Peilung (`src/game/world3d/atmosphere_cam.js`, `world3d_engine.js`): Direkt über dem 3D-Kamera-Umschalter zeigt die neue Kompass-Pill `#world3d-compass-btn` eine drehende Nord-Nadel (`N`) sowie bei aktivem `Navigation`-Marker eine laufende Richtungspeilung (`➤ [x,y]`) relativ zur aktuellen 3D-Kamera; ein Tipp auf die Pill richtet die Kamera sofort wieder nach Norden aus.',
+      'Dynamische 3D-Welt-Event-Landmarks im Sektor & Weltkarten-Tooltip (`src/game/world3d_engine.js`): Aktive `SectorEvents` (`sector_vertibird`, `sector_caravan`, `sector_emp`) erscheinen beim Betreten des Sektors jetzt direkt als eigene 3D-Szenen (abgestürzter Vertibird mit Notfunk-Leuchtfeuer, liegengebliebener Karawanenwagen mit Laterne oder knisternder EMP-Relais-Pylon mit Plasmaring) und werden beim Hover auf dem 3D-Weltkarten-Hologramm im Tooltip benannt.',
+      'Organisches 3D-Lagerfeuer-, Laternen- & Fackelflackern (`computeCampFlickerIntensity`): Zelt-Lagerfeuer, Straßenlaternen bei Nacht und Dungeon-Feuer flackern nun zweiharmonisch-weich und berücksichtigen die Einstellung für reduzierte Animationen.'
+    ]
+  },
   {
     version: '15.52',
     datum: '2026-11-24',

@@ -55,6 +55,8 @@
         }
         if (['tight', 'normal', 'wide'].includes(raw.stickDeadzone3d)) {
             out.stickDeadzone3d = raw.stickDeadzone3d;
+        } else if (typeof raw.stickDeadzone3d === 'number' && Number.isFinite(raw.stickDeadzone3d)) {
+            out.stickDeadzone3d = Math.max(6, Math.min(24, Math.round(raw.stickDeadzone3d)));
         }
         if (typeof raw.cameraSensitivity3d === 'number' && Number.isFinite(raw.cameraSensitivity3d)) {
             out.cameraSensitivity3d = Math.max(0.5, Math.min(2.0, Math.round(raw.cameraSensitivity3d * 20) / 20));
@@ -844,14 +846,18 @@ Object.assign(UI, {
                                         <span id="settings-3d-sens-label" class="text-cyan-300 font-bold">${Math.round((s.cameraSensitivity3d || 1) * 100)}%</span>
                                     </div>
                                     <div class="flex items-center gap-2">
-                                        <input id="settings-3d-sens-range" type="range" min="50" max="200" step="25" value="${Math.round((s.cameraSensitivity3d || 1) * 100)}" class="w-full accent-[#39ff14] cursor-pointer">
+                                        <input id="settings-3d-sens-range" type="range" min="50" max="200" step="10" value="${Math.round((s.cameraSensitivity3d || 1) * 100)}" class="w-full accent-[#39ff14] cursor-pointer">
                                         <button type="button" id="btn-3d-invert-y" class="action-button pip-setting-btn shrink-0 ${s.invertCameraY3d ? 'border-yellow-400 text-yellow-300 bg-yellow-950/40 font-bold' : 'border-green-800 text-green-400'}">Y-ACHSE: ${s.invertCameraY3d ? 'UMGEKEHRT' : 'NORMAL'}</button>
                                     </div>
-                                    <div class="text-green-600 font-mono text-[11px]">Stick-Totzone (Touch-Genauigkeit):</div>
+                                    <div class="flex justify-between items-center text-[11px] font-mono">
+                                        <span class="text-green-600">Stick-Totzone (Touch-Genauigkeit):</span>
+                                        <span id="settings-3d-deadzone-label" class="text-cyan-300 font-bold">${typeof s.stickDeadzone3d === 'number' ? s.stickDeadzone3d : (s.stickDeadzone3d === 'tight' ? 8 : (s.stickDeadzone3d === 'wide' ? 22 : 14))} px</span>
+                                    </div>
+                                    <input id="settings-3d-deadzone-range" type="range" min="6" max="24" step="1" value="${typeof s.stickDeadzone3d === 'number' ? s.stickDeadzone3d : (s.stickDeadzone3d === 'tight' ? 8 : (s.stickDeadzone3d === 'wide' ? 22 : 14))}" class="w-full accent-[#39ff14] cursor-pointer">
                                     <div class="grid grid-cols-3 gap-1.5 sm:gap-2">
-                                        <button type="button" data-setting-deadzone3d="tight" class="action-button pip-setting-btn ${s.stickDeadzone3d === 'tight' ? 'border-green-400 text-[#39ff14] bg-green-950/60 font-bold' : 'border-green-800 text-green-500'}">ENG (8px)</button>
-                                        <button type="button" data-setting-deadzone3d="normal" class="action-button pip-setting-btn ${(s.stickDeadzone3d || 'normal') === 'normal' ? 'border-cyan-400 text-cyan-300 bg-cyan-950/50 font-bold' : 'border-cyan-800 text-cyan-500'}">NORMAL (14px)</button>
-                                        <button type="button" data-setting-deadzone3d="wide" class="action-button pip-setting-btn ${s.stickDeadzone3d === 'wide' ? 'border-yellow-400 text-yellow-300 bg-yellow-950/50 font-bold' : 'border-yellow-800 text-yellow-500'}">WEIT (22px)</button>
+                                        <button type="button" data-setting-deadzone3d="tight" class="action-button pip-setting-btn ${s.stickDeadzone3d === 'tight' || s.stickDeadzone3d === 8 ? 'border-green-400 text-[#39ff14] bg-green-950/60 font-bold' : 'border-green-800 text-green-500'}">ENG (8px)</button>
+                                        <button type="button" data-setting-deadzone3d="normal" class="action-button pip-setting-btn ${(s.stickDeadzone3d || 'normal') === 'normal' || s.stickDeadzone3d === 14 ? 'border-cyan-400 text-cyan-300 bg-cyan-950/50 font-bold' : 'border-cyan-800 text-cyan-500'}">NORMAL (14px)</button>
+                                        <button type="button" data-setting-deadzone3d="wide" class="action-button pip-setting-btn ${s.stickDeadzone3d === 'wide' || s.stickDeadzone3d === 22 ? 'border-yellow-400 text-yellow-300 bg-yellow-950/50 font-bold' : 'border-yellow-800 text-yellow-500'}">WEIT (22px)</button>
                                     </div>
                                 </div>
                                 <div class="text-green-600 font-mono text-[11px] pt-1.5 mt-1 border-t border-green-900/50">3D-Browser-Cache &amp; Vorladen (für schnelleren, ruckelfreien 3D-Start):</div>
@@ -1046,6 +1052,16 @@ Object.assign(UI, {
                     window.PipSettings.set('invertCameraY3d', next);
                     if (window.PipAudio) window.PipAudio.play('click');
                     renderBody();
+                };
+            }
+
+            const dzRange = box.querySelector('#settings-3d-deadzone-range');
+            const dzLabel = box.querySelector('#settings-3d-deadzone-label');
+            if (dzRange) {
+                dzRange.oninput = () => {
+                    const px = Math.max(6, Math.min(24, Math.round(Number(dzRange.value) || 14)));
+                    if (dzLabel) dzLabel.textContent = `${px} px`;
+                    window.PipSettings.set('stickDeadzone3d', px);
                 };
             }
 

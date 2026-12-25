@@ -5270,7 +5270,17 @@ class OverworldStageMethods {
             }
         }
 
-        const bob = isMoving ? Math.abs(Math.sin(timeMs * 0.015)) * 0.07 : Math.sin(timeMs * 0.003) * 0.015;
+        const pm = this._playerMotion || (this._playerMotion = { speed: 0, lastMovingMs: 0 });
+        if (isMoving) {
+            pm.speed = Math.min(1, pm.speed + (1 - pm.speed) * 0.38);
+            pm.lastMovingMs = timeMs;
+        } else {
+            pm.speed = pm.speed > 0.025 ? pm.speed * 0.80 : 0;
+        }
+        const stride = isMoving ? 1 : pm.speed;
+        const bob = stride > 0.02
+            ? Math.abs(Math.sin(timeMs * 0.015)) * 0.07 * stride + Math.sin(timeMs * 0.003) * 0.015 * (1 - stride)
+            : Math.sin(timeMs * 0.003) * 0.015;
 
         if (this.playerGroup) {
             this.playerGroup.position.set(wx, playerLift + bob, wz);
@@ -5279,14 +5289,19 @@ class OverworldStageMethods {
                 this.playerGroup.userData.contactShadow.position.y = 0.025 - bob;
             }
             if (this.playerGroup.userData.legL && this.playerGroup.userData.legR) {
-                const swing = isMoving ? Math.sin(timeMs * 0.02) * 0.55 : 0;
+                const swing = stride > 0.02 ? Math.sin(timeMs * 0.02) * 0.55 * stride : 0;
                 this.playerGroup.userData.legL.rotation.x = swing;
                 this.playerGroup.userData.legR.rotation.x = -swing;
             }
             if (this.playerGroup.userData.armL && this.playerGroup.userData.armR) {
-                const armSwing = isMoving ? Math.sin(timeMs * 0.02) * 0.32 : Math.sin(timeMs * 0.0028) * 0.04;
-                this.playerGroup.userData.armL.rotation.x = isMoving ? -armSwing : (-0.08 + armSwing);
-                this.playerGroup.userData.armR.rotation.x = isMoving ? (armSwing * 0.5) : (-0.05 - armSwing * 0.6);
+                const idleArm = Math.sin(timeMs * 0.0028) * 0.04;
+                const moveArm = Math.sin(timeMs * 0.02) * 0.32 * stride;
+                this.playerGroup.userData.armL.rotation.x = stride > 0.02
+                    ? (-moveArm * stride + (-0.08 + idleArm) * (1 - stride))
+                    : (-0.08 + idleArm);
+                this.playerGroup.userData.armR.rotation.x = stride > 0.02
+                    ? ((moveArm * 0.5) * stride + (-0.05 - idleArm * 0.6) * (1 - stride))
+                    : (-0.05 - idleArm * 0.6);
             }
         }
 
@@ -5294,12 +5309,12 @@ class OverworldStageMethods {
             const c = this.entityCache.companions[0];
             const hoverY = c.userData.isBot
                 ? Math.sin(timeMs * 0.005) * 0.08
-                : (isMoving ? Math.abs(Math.sin(timeMs * 0.015 + 0.8)) * 0.05 : Math.sin(timeMs * 0.003 + 0.5) * 0.012);
+                : (stride > 0.02 ? Math.abs(Math.sin(timeMs * 0.015 + 0.8)) * 0.05 * stride : Math.sin(timeMs * 0.003 + 0.5) * 0.012);
             const compLift = this._sampleTerrainHeight(vx - 0.05, vy + 0.95, game);
             c.position.set(wx - 0.55, compLift + hoverY, wz + 0.45);
             c.rotation.y = -(st.player.rot || 0);
             if (c.userData.isBot) {
-                c.rotation.x = isMoving ? -0.14 : Math.sin(timeMs * 0.0025) * 0.04;
+                c.rotation.x = stride > 0.02 ? (-0.14 * stride + Math.sin(timeMs * 0.0025) * 0.04 * (1 - stride)) : Math.sin(timeMs * 0.0025) * 0.04;
                 if (c.userData.thruster) {
                     const ts = 0.92 + Math.sin(timeMs * 0.018) * 0.14;
                     c.userData.thruster.scale.set(ts, ts, 1);
@@ -5307,24 +5322,24 @@ class OverworldStageMethods {
             } else {
                 c.rotation.x = 0;
                 if (c.userData.legL && c.userData.legR) {
-                    const cSwing = isMoving ? Math.sin(timeMs * 0.02 + 0.7) * 0.50 : 0;
+                    const cSwing = stride > 0.02 ? Math.sin(timeMs * 0.02 + 0.7) * 0.50 * stride : 0;
                     c.userData.legL.rotation.x = cSwing;
                     c.userData.legR.rotation.x = -cSwing;
                 }
                 if (c.userData.armL && c.userData.armR) {
-                    const ca = isMoving ? Math.sin(timeMs * 0.02 + 0.7) * 0.18 : Math.sin(timeMs * 0.0026) * 0.035;
+                    const ca = stride > 0.02 ? Math.sin(timeMs * 0.02 + 0.7) * 0.18 * stride : Math.sin(timeMs * 0.0026) * 0.035;
                     c.userData.armL.rotation.x = ca;
                     c.userData.armR.rotation.x = -ca * 0.6;
                 }
                 if (Array.isArray(c.userData.quadLegs)) {
-                    const trotAmp = isMoving ? 0.46 : 0;
+                    const trotAmp = 0.46 * stride;
                     for (const ql of c.userData.quadLegs) {
-                        ql.pivot.rotation.x = Math.sin(timeMs * 0.022 + ql.phase) * trotAmp;
+                        ql.pivot.rotation.x = trotAmp > 0.01 ? Math.sin(timeMs * 0.022 + ql.phase) * trotAmp : 0;
                     }
                 }
             }
             if (c.userData.tail) {
-                c.userData.tail.rotation.y = Math.sin(timeMs * (isMoving ? 0.022 : 0.014)) * 0.45;
+                c.userData.tail.rotation.y = Math.sin(timeMs * (stride > 0.25 ? 0.022 : 0.014)) * 0.45;
             }
         }
 
@@ -5720,8 +5735,9 @@ class OverworldStageMethods {
             this.orbit.targetX = camTargetX;
             this.orbit.targetZ = camTargetZ;
         } else {
-            this.orbit.targetX += (camTargetX - this.orbit.targetX) * 0.16;
-            this.orbit.targetZ += (camTargetZ - this.orbit.targetZ) * 0.16;
+            const camDamp = isMoving ? 0.16 : 0.11;
+            this.orbit.targetX += (camTargetX - this.orbit.targetX) * camDamp;
+            this.orbit.targetZ += (camTargetZ - this.orbit.targetZ) * camDamp;
         }
         const effYaw = camPose.effYaw;
         const horiz = Math.cos(camPitch) * camDist;
