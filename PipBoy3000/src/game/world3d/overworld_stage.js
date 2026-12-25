@@ -2669,6 +2669,38 @@ class OverworldStageMethods {
                     camp.position.set(wx, baseH, wz);
                     camp.userData.terrainEvent = { x: ev.x, y: ev.y, type: ev.type, id: ev.id };
                     this.staticGroup.add(camp);
+                } else if (ev.type === 'power_generator' || ev.type === 'energy_cache' || ev.type === 'sluice_valve' || ev.type === 'sluice_depot' || ev.type === 'signal_relay' || ev.type === 'signal_cache') {
+                    if (ev.hidden && !ev.triggered) continue;
+                    const pGrp = new THREE.Group();
+                    const pCols = {
+                        power_generator: [0x475569, 0xfacc15],
+                        energy_cache: [0x1e293b, 0x38bdf8],
+                        sluice_valve: [0x7c2d12, 0x22d3ee],
+                        sluice_depot: [0x334155, 0x34d399],
+                        signal_relay: [0x475569, 0xa855f7],
+                        signal_cache: [0x3f3f46, 0xfde047]
+                    }[ev.type];
+                    const box = new THREE.Mesh(
+                        new THREE.BoxGeometry(0.56, 0.44, 0.56),
+                        new THREE.MeshStandardMaterial({ color: ev.triggered ? 0x334155 : pCols[0], roughness: 0.72, metalness: 0.4, flatShading: true })
+                    );
+                    box.position.y = 0.22;
+                    box.castShadow = true;
+                    pGrp.add(box);
+                    if (!ev.triggered) {
+                        const orb = new THREE.Mesh(
+                            this._sharedGeo.beacon,
+                            new THREE.MeshStandardMaterial({ color: pCols[1], emissive: pCols[1], emissiveIntensity: 1.25 })
+                        );
+                        orb.scale.setScalar(0.6);
+                        orb.position.y = 0.56;
+                        pGrp.add(orb);
+                        this.entityCache.towerLights.push({ mesh: orb, baseY: 0.56, phase: ev.x + ev.y * 0.9 });
+                        this.entityCache.interactiveProps.push(pGrp);
+                    }
+                    pGrp.position.set(wx, baseH, wz);
+                    pGrp.userData.terrainEvent = { x: ev.x, y: ev.y, type: ev.type, id: ev.id };
+                    this.staticGroup.add(pGrp);
                 }
             }
         }
@@ -5938,6 +5970,12 @@ class OverworldStageMethods {
             plasma_relay: 0x38bdf8,
             biolum_spores: 0x22d3ee,
             wild_campfire: 0xf97316,
+            power_generator: 0xfacc15,
+            energy_cache: 0x38bdf8,
+            sluice_valve: 0x22d3ee,
+            sluice_depot: 0x34d399,
+            signal_relay: 0xa855f7,
+            signal_cache: 0xfde047,
             dungeon_switch: 0x39ff14
         };
         const col = colMap[kind] || 0x39ff14;

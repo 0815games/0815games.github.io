@@ -267,179 +267,52 @@
             try { navigator.vibrate(pattern); } catch (_) { /* ignore */ }
         },
         play: function(kind) {
-            switch (kind) {
-                case 'click':
-                    this._tone(880, 0.045, 'square', 0.045, 0, 620);
-                    break;
-                case 'open':
-                    this._tone(520, 0.06, 'triangle', 0.06, 0, 780);
-                    break;
-                case 'vats_open':
-                    this._tone(440, 0.06, 'square', 0.065, 0, 660);
-                    this._tone(880, 0.09, 'triangle', 0.075, 0.05, 1175);
-                    break;
-                case 'vats_lock':
-                    this._tone(1040, 0.025, 'square', 0.038, 0, 1240);
-                    break;
-                case 'shot_laser':
-                    this._tone(1320, 0.09, 'sawtooth', 0.075, 0, 320);
-                    this._tone(960, 0.07, 'sine', 0.04, 0.02, 240);
-                    this._noise(0.06, 'highpass', 2600, 0.04, 0, 900, 1.8);
-                    break;
-                case 'shot_plasma':
-                    this._tone(420, 0.12, 'sawtooth', 0.08, 0, 180);
-                    this._tone(840, 0.09, 'triangle', 0.06, 0.03, 520);
-                    this._noise(0.11, 'bandpass', 1800, 0.05, 0.01, 520, 2.5);
-                    break;
-                case 'shot_gun':
-                    this._noise(0.11, 'lowpass', 1250, 0.14, 0, 180, 0.8);
-                    this._tone(160, 0.09, 'triangle', 0.09, 0, 48);
-                    break;
-                case 'shot_melee':
-                    this._noise(0.08, 'bandpass', 1100, 0.075, 0, 340, 1.4);
-                    this._tone(310, 0.07, 'triangle', 0.055, 0, 110);
-                    break;
-                case 'explosion':
-                    this._noise(0.38, 'lowpass', 920, 0.18, 0, 95, 0.7);
-                    this._tone(115, 0.34, 'sine', 0.14, 0, 28);
-                    this.vibrate([30, 20, 45]);
-                    break;
-                case 'emp':
-                    this._noise(0.22, 'bandpass', 2600, 0.11, 0, 380, 3.0);
-                    this._tone(1560, 0.18, 'sawtooth', 0.08, 0, 190);
-                    this.vibrate([18, 18, 28]);
-                    break;
-                case 'hit':
-                    this._noise(0.07, 'lowpass', 720, 0.085, 0, 180);
-                    this._tone(210, 0.09, 'sawtooth', 0.08, 0, 95);
-                    this.vibrate(18);
-                    break;
-                case 'crit':
-                    this._noise(0.12, 'bandpass', 1400, 0.09, 0, 420);
-                    this._tone(340, 0.08, 'sawtooth', 0.10, 0, 680);
-                    this._tone(740, 0.14, 'square', 0.09, 0.07, 440);
-                    this.vibrate([22, 28, 42]);
-                    break;
-                case 'miss':
-                    this._noise(0.06, 'highpass', 1400, 0.03, 0, 600);
-                    this._tone(280, 0.10, 'sine', 0.045, 0, 140);
-                    break;
-                case 'damage':
-                    this._noise(0.12, 'lowpass', 580, 0.11, 0, 120);
-                    this._tone(140, 0.14, 'sawtooth', 0.09, 0, 65);
-                    this.vibrate(38);
-                    break;
-                case 'ping':
-                    this._tone(980, 0.07, 'sine', 0.06, 0, 1240);
-                    this._tone(1240, 0.11, 'sine', 0.04, 0.07, 980);
-                    this.vibrate(14);
-                    break;
-                case 'trade':
-                    this._tone(587, 0.08, 'triangle', 0.07, 0);
-                    this._tone(880, 0.12, 'triangle', 0.07, 0.07);
-                    break;
-                case 'quest':
-                    this._tone(523, 0.11, 'triangle', 0.08, 0);
-                    this._tone(659, 0.11, 'triangle', 0.08, 0.10);
-                    this._tone(784, 0.22, 'triangle', 0.09, 0.20);
-                    break;
-                case 'levelup':
-                    this._tone(440, 0.10, 'square', 0.07, 0);
-                    this._tone(554, 0.10, 'square', 0.07, 0.09);
-                    this._tone(659, 0.10, 'square', 0.07, 0.18);
-                    this._tone(880, 0.24, 'square', 0.08, 0.27);
-                    this.vibrate([20, 35, 20, 35]);
-                    break;
-                case 'gate':
-                    this._noise(0.42, 'lowpass', 340, 0.085, 0, 90);
-                    this._tone(95, 0.45, 'sawtooth', 0.08, 0, 58);
-                    this._tone(160, 0.25, 'triangle', 0.05, 0.22, 120);
-                    break;
-                case 'geiger':
-                    this._noise(0.012, 'highpass', 3200, 0.06, 0);
-                    this._noise(0.010, 'highpass', 3800, 0.05, 0.038);
-                    this._noise(0.014, 'highpass', 2900, 0.065, 0.095);
-                    this._noise(0.011, 'highpass', 3500, 0.045, 0.142);
-                    break;
-                case 'weather_rain':
-                    this._noise(0.45, 'bandpass', 1600, 0.035, 0, 1200, 0.7);
-                    break;
-                case 'weather_radstorm':
-                    this._noise(0.55, 'lowpass', 520, 0.07, 0, 180, 1.1);
-                    this._tone(72, 0.50, 'sine', 0.05, 0, 54);
-                    break;
-                case 'loot':
-                    this._tone(660, 0.07, 'triangle', 0.07, 0);
-                    this._tone(990, 0.12, 'triangle', 0.07, 0.06);
-                    break;
-                case 'campfire':
-                    this._noise(0.09, 'bandpass', 2400, 0.025, 0, 1600, 2.0);
-                    this._tone(320, 0.08, 'sine', 0.04, 0, 480);
-                    break;
-                case 'cook_sizzle':
-                    this._noise(0.26, 'bandpass', 3200, 0.04, 0, 2100, 1.8);
-                    this._noise(0.18, 'bandpass', 4200, 0.03, 0.22, 2600, 2.2);
-                    this._tone(240, 0.14, 'sine', 0.035, 0.04, 340);
-                    break;
-                case 'cook_burnt':
-                    this._noise(0.28, 'lowpass', 1800, 0.06, 0, 420, 1.2);
-                    this._tone(260, 0.14, 'sawtooth', 0.065, 0, 140);
-                    this._tone(145, 0.22, 'square', 0.055, 0.12, 92);
-                    break;
-                case 'craft':
-                    this._noise(0.06, 'bandpass', 1800, 0.05, 0, 900);
-                    this._tone(420, 0.06, 'triangle', 0.07, 0, 560);
-                    this._tone(680, 0.09, 'square', 0.06, 0.07, 880);
-                    break;
-                case 'ui':
-                    this._tone(920, 0.035, 'triangle', 0.04, 0, 740);
-                    break;
-                case 'heal':
-                    this._noise(0.18, 'highpass', 2400, 0.045, 0, 1200, 1.4);
-                    this._tone(523.25, 0.11, 'triangle', 0.055, 0.03, 659.25);
-                    this._tone(783.99, 0.18, 'sine', 0.05, 0.10, 987.77);
-                    this.vibrate([12, 24, 16]);
-                    break;
-                case 'companion_attack':
-                    this._noise(0.07, 'bandpass', 1500, 0.065, 0, 460, 1.5);
-                    this._tone(360, 0.08, 'sawtooth', 0.06, 0, 160);
-                    this._tone(540, 0.07, 'triangle', 0.045, 0.04, 720);
-                    this.vibrate(14);
-                    break;
-                case 'footstep':
-                    this._noise(0.035, 'lowpass', 720, 0.022, 0, 260, 0.9);
-                    break;
-                case 'footstep_water':
-                    this._noise(0.08, 'bandpass', 1900, 0.032, 0, 780, 1.6);
-                    this._tone(420, 0.05, 'sine', 0.015, 0.01, 240);
-                    break;
-                case 'footstep_stone':
-                    this._noise(0.028, 'bandpass', 1450, 0.026, 0, 520, 1.2);
-                    this._tone(190, 0.03, 'triangle', 0.016, 0, 110);
-                    break;
-                case 'cave_drip':
-                    this._tone(1180, 0.065, 'sine', 0.022, 0, 1740);
-                    this._tone(1680, 0.045, 'sine', 0.012, 0.08, 1220);
-                    break;
-                case 'wind_gust':
-                    this._noise(0.65, 'bandpass', 620, 0.026, 0, 290, 1.1);
-                    break;
-                case 'wind_breeze':
-                    this._noise(0.85, 'bandpass', 420, 0.015, 0, 220, 0.9);
-                    break;
-                case 'night_crickets':
-                    this._tone(3400, 0.032, 'sine', 0.012, 0, 3650);
-                    this._tone(3450, 0.032, 'sine', 0.011, 0.065, 3600);
-                    break;
-                case 'town_chatter':
-                    this._noise(0.32, 'bandpass', 760, 0.016, 0, 520, 1.6);
-                    this._tone(210, 0.06, 'triangle', 0.012, 0.08, 250);
-                    break;
-                case 'error':
-                    this._tone(190, 0.18, 'square', 0.08, 0, 130);
-                    break;
-                default:
-                    this._tone(660, 0.05, 'triangle', 0.05);
+            const P = {
+                click: [['t', 880, 0.045, 'square', 0.045, 0, 620]],
+                open: [['t', 520, 0.06, 'triangle', 0.06, 0, 780]],
+                vats_open: [['t', 440, 0.06, 'square', 0.065, 0, 660], ['t', 880, 0.09, 'triangle', 0.075, 0.05, 1175]],
+                vats_lock: [['t', 1040, 0.025, 'square', 0.038, 0, 1240]],
+                shot_laser: [['t', 1320, 0.09, 'sawtooth', 0.075, 0, 320], ['t', 960, 0.07, 'sine', 0.04, 0.02, 240], ['n', 0.06, 'highpass', 2600, 0.04, 0, 900, 1.8]],
+                shot_plasma: [['t', 420, 0.12, 'sawtooth', 0.08, 0, 180], ['t', 840, 0.09, 'triangle', 0.06, 0.03, 520], ['n', 0.11, 'bandpass', 1800, 0.05, 0.01, 520, 2.5]],
+                shot_gun: [['n', 0.11, 'lowpass', 1250, 0.14, 0, 180, 0.8], ['t', 160, 0.09, 'triangle', 0.09, 0, 48]],
+                shot_melee: [['n', 0.08, 'bandpass', 1100, 0.075, 0, 340, 1.4], ['t', 310, 0.07, 'triangle', 0.055, 0, 110]],
+                explosion: [['n', 0.38, 'lowpass', 920, 0.18, 0, 95, 0.7], ['t', 115, 0.34, 'sine', 0.14, 0, 28], ['v', [30, 20, 45]]],
+                emp: [['n', 0.22, 'bandpass', 2600, 0.11, 0, 380, 3.0], ['t', 1560, 0.18, 'sawtooth', 0.08, 0, 190], ['v', [18, 18, 28]]],
+                hit: [['n', 0.07, 'lowpass', 720, 0.085, 0, 180], ['t', 210, 0.09, 'sawtooth', 0.08, 0, 95], ['v', 18]],
+                crit: [['n', 0.12, 'bandpass', 1400, 0.09, 0, 420], ['t', 340, 0.08, 'sawtooth', 0.10, 0, 680], ['t', 740, 0.14, 'square', 0.09, 0.07, 440], ['v', [22, 28, 42]]],
+                miss: [['n', 0.06, 'highpass', 1400, 0.03, 0, 600], ['t', 280, 0.10, 'sine', 0.045, 0, 140]],
+                damage: [['n', 0.12, 'lowpass', 580, 0.11, 0, 120], ['t', 140, 0.14, 'sawtooth', 0.09, 0, 65], ['v', 38]],
+                ping: [['t', 980, 0.07, 'sine', 0.06, 0, 1240], ['t', 1240, 0.11, 'sine', 0.04, 0.07, 980], ['v', 14]],
+                trade: [['t', 587, 0.08, 'triangle', 0.07, 0], ['t', 880, 0.12, 'triangle', 0.07, 0.07]],
+                quest: [['t', 523, 0.11, 'triangle', 0.08, 0], ['t', 659, 0.11, 'triangle', 0.08, 0.10], ['t', 784, 0.22, 'triangle', 0.09, 0.20]],
+                levelup: [['t', 440, 0.10, 'square', 0.07, 0], ['t', 554, 0.10, 'square', 0.07, 0.09], ['t', 659, 0.10, 'square', 0.07, 0.18], ['t', 880, 0.24, 'square', 0.08, 0.27], ['v', [20, 35, 20, 35]]],
+                gate: [['n', 0.42, 'lowpass', 340, 0.085, 0, 90], ['t', 95, 0.45, 'sawtooth', 0.08, 0, 58], ['t', 160, 0.25, 'triangle', 0.05, 0.22, 120]],
+                geiger: [['n', 0.012, 'highpass', 3200, 0.06, 0], ['n', 0.010, 'highpass', 3800, 0.05, 0.038], ['n', 0.014, 'highpass', 2900, 0.065, 0.095], ['n', 0.011, 'highpass', 3500, 0.045, 0.142]],
+                weather_rain: [['n', 0.45, 'bandpass', 1600, 0.035, 0, 1200, 0.7]],
+                weather_radstorm: [['n', 0.55, 'lowpass', 520, 0.07, 0, 180, 1.1], ['t', 72, 0.50, 'sine', 0.05, 0, 54]],
+                loot: [['t', 660, 0.07, 'triangle', 0.07, 0], ['t', 990, 0.12, 'triangle', 0.07, 0.06]],
+                campfire: [['n', 0.09, 'bandpass', 2400, 0.025, 0, 1600, 2.0], ['t', 320, 0.08, 'sine', 0.04, 0, 480]],
+                cook_sizzle: [['n', 0.26, 'bandpass', 3200, 0.04, 0, 2100, 1.8], ['n', 0.18, 'bandpass', 4200, 0.03, 0.22, 2600, 2.2], ['t', 240, 0.14, 'sine', 0.035, 0.04, 340]],
+                cook_burnt: [['n', 0.28, 'lowpass', 1800, 0.06, 0, 420, 1.2], ['t', 260, 0.14, 'sawtooth', 0.065, 0, 140], ['t', 145, 0.22, 'square', 0.055, 0.12, 92]],
+                craft: [['n', 0.06, 'bandpass', 1800, 0.05, 0, 900], ['t', 420, 0.06, 'triangle', 0.07, 0, 560], ['t', 680, 0.09, 'square', 0.06, 0.07, 880]],
+                ui: [['t', 920, 0.035, 'triangle', 0.04, 0, 740]],
+                heal: [['n', 0.18, 'highpass', 2400, 0.045, 0, 1200, 1.4], ['t', 523.25, 0.11, 'triangle', 0.055, 0.03, 659.25], ['t', 783.99, 0.18, 'sine', 0.05, 0.10, 987.77], ['v', [12, 24, 16]]],
+                companion_attack: [['n', 0.07, 'bandpass', 1500, 0.065, 0, 460, 1.5], ['t', 360, 0.08, 'sawtooth', 0.06, 0, 160], ['t', 540, 0.07, 'triangle', 0.045, 0.04, 720], ['v', 14]],
+                footstep: [['n', 0.035, 'lowpass', 720, 0.022, 0, 260, 0.9]],
+                footstep_water: [['n', 0.08, 'bandpass', 1900, 0.032, 0, 780, 1.6], ['t', 420, 0.05, 'sine', 0.015, 0.01, 240]],
+                footstep_stone: [['n', 0.028, 'bandpass', 1450, 0.026, 0, 520, 1.2], ['t', 190, 0.03, 'triangle', 0.016, 0, 110]],
+                cave_drip: [['t', 1180, 0.065, 'sine', 0.022, 0, 1740], ['t', 1680, 0.045, 'sine', 0.012, 0.08, 1220]],
+                wind_gust: [['n', 0.65, 'bandpass', 620, 0.026, 0, 290, 1.1]],
+                wind_breeze: [['n', 0.85, 'bandpass', 420, 0.015, 0, 220, 0.9]],
+                night_crickets: [['t', 3400, 0.032, 'sine', 0.012, 0, 3650], ['t', 3450, 0.032, 'sine', 0.011, 0.065, 3600]],
+                town_chatter: [['n', 0.32, 'bandpass', 760, 0.016, 0, 520, 1.6], ['t', 210, 0.06, 'triangle', 0.012, 0.08, 250]],
+                error: [['t', 190, 0.18, 'square', 0.08, 0, 130]]
+            };
+            const ops = P[kind] || [['t', 660, 0.05, 'triangle', 0.05]];
+            for (const op of ops) {
+                if (op[0] === 't') this._tone(...op.slice(1));
+                else if (op[0] === 'n') this._noise(...op.slice(1));
+                else this.vibrate(op[1]);
             }
         },
         _lastAmbienceGeigerMs: 0,
@@ -779,179 +652,82 @@ Object.assign(UI, {
             const s = window.PipSettings.getAll();
             const volPct = Math.round(s.soundVolume * 100);
             const radioPct = Math.round((typeof s.radioVolume === 'number' ? s.radioVolume : 0.4) * 100);
-            const curTrack = (window.PipAudio && typeof window.PipAudio.getRadioTrack === 'function')
-                ? window.PipAudio.getRadioTrack()
-                : { name: 'Ödland-Blues (92.4 FM)' };
+            const curTrack = window.PipAudio?.getRadioTrack?.() || { name: 'Ödland-Blues (92.4 FM)' };
             const row = (key, label, desc, val) => `
                 <div class="pip-card flex items-center justify-between gap-3 p-3">
-                    <div class="min-w-0">
-                        <div class="text-green-300 font-bold text-base tracking-wide">${label}</div>
-                        <div class="text-green-600 font-mono text-xs">${desc}</div>
-                    </div>
-                    <button type="button" data-setting-toggle="${key}" class="action-button shrink-0 min-w-[74px] text-center text-sm ${val ? 'border-green-400 text-[#39ff14] bg-green-950/60' : 'border-red-700 text-red-400 bg-black'}">
-                        ${val ? 'EIN' : 'AUS'}
-                    </button>
+                    <div class="min-w-0"><div class="text-green-300 font-bold text-base tracking-wide">${label}</div><div class="text-green-600 font-mono text-xs">${desc}</div></div>
+                    <button type="button" data-setting-toggle="${key}" class="action-button shrink-0 min-w-[74px] text-center text-sm ${val ? 'border-green-400 text-[#39ff14] bg-green-950/60' : 'border-red-700 text-red-400 bg-black'}">${val ? 'EIN' : 'AUS'}</button>
                 </div>`;
+            const grp = (title, body) => `<div><div class="text-yellow-400 font-bold text-xs tracking-[0.2em] mb-2 uppercase">${title}</div><div class="space-y-2">${body}</div></div>`;
+            const card = (title, desc, body, descId = '') => `<div class="pip-card flex flex-col gap-2 p-3">${title ? `<div class="text-green-300 font-bold text-base tracking-wide">${title}</div>` : ''}${desc ? `<div ${descId ? `id="${descId}"` : ''} class="text-green-600 font-mono text-xs">${desc}</div>` : ''}${body}</div>`;
+            const dzVal = typeof s.stickDeadzone3d === 'number' ? s.stickDeadzone3d : (s.stickDeadzone3d === 'tight' ? 8 : (s.stickDeadzone3d === 'wide' ? 22 : 14));
+            const ctrlDesc = s.controls3dMode === 'autorun_cam' ? 'Lauf-Knopf halten / Auto-Lauf sperren; Kamera per Wischen drehen.' : (s.controls3dMode === 'tap_cam' ? 'Feld antippen zum Hinlaufen; Wischen dreht die 3D-Kamera.' : 'Touch-Standard: Linker Stick läuft stufenlos, rechts Kamera drehen.');
 
-            const canSwitchRenderMode = (typeof window !== 'undefined' && window.World3D && typeof window.World3D.canSwitchInGame === 'function')
-                ? window.World3D.canSwitchInGame()
-                : Boolean(typeof Game !== 'undefined' && Game.state && !Game.state.isGameOver && Game.state.view === 'map');
+            const canSwitchRenderMode = window.World3D?.canSwitchInGame?.() ?? Boolean(typeof Game !== 'undefined' && Game.state && !Game.state.isGameOver && Game.state.view === 'map');
             const renderModeDesc = canSwitchRenderMode
                 ? 'Wechsel zwischen Standard 2D und Experimentellem 3D. Beim Umschalten wird dein Spielstand gespeichert und das Spiel neu geladen.'
                 : '<span class="text-yellow-400">🔒 Wechsel nur in der Spielwelt (Karten-Ansicht, außerhalb von Kampf &amp; Minispielen) möglich.</span>';
 
             box.innerHTML = `
-                <div class="pip-header mb-3">
-                    <h2 class="pip-title">SYSTEM-EINSTELLUNGEN</h2>
-                </div>
+                <div class="pip-header mb-3"><h2 class="pip-title">SYSTEM-EINSTELLUNGEN</h2></div>
                 <div class="flex-1 overflow-y-auto custom-scrollbar space-y-4 pr-1 text-left">
-                    <div>
-                        <div class="text-yellow-400 font-bold text-xs tracking-[0.2em] mb-2 uppercase">Benachrichtigungen</div>
-                        <div class="space-y-2">
-                            ${row('notifications', 'HUD-BENACHRICHTIGUNGEN', 'Zeigt Meldungen & Funde als Popup oben rechts.', s.notifications)}
-                            ${row('questBanners', 'MISSIONS-BANNER', 'Große Einblendung beim Abschluss einer Mission.', s.questBanners)}
-                            ${row('socialPopups', 'FREUNDE-FUNK', 'Hinweise bei eingehenden Freundschaftsanfragen.', s.socialPopups)}
-                        </div>
-                    </div>
-                    <div>
-                        <div class="text-yellow-400 font-bold text-xs tracking-[0.2em] mb-2 uppercase">Töne & Audio</div>
-                        <div class="space-y-2">
-                            ${row('sound', 'PIP-BOY TÖNE', 'Synthetische Klick-, Kampf- und Signal-Töne.', s.sound)}
-                            ${row('haptics', 'VIBRATION / HAPTIK', 'Kurzes Vibrieren bei Treffern, Krits & Pings (Mobil).', s.haptics)}
-                            <div class="pip-card flex flex-col gap-2 p-3">
-                                <div class="flex justify-between items-center text-sm">
-                                    <span class="text-green-300 font-bold">SFX-LAUTSTÄRKE</span>
-                                    <span id="settings-vol-label" class="text-yellow-400 font-mono font-bold">${volPct}%</span>
-                                </div>
-                                <div class="flex items-center gap-3">
-                                    <input id="settings-vol-range" type="range" min="0" max="100" step="5" value="${volPct}" class="w-full accent-[#39ff14] cursor-pointer" ${s.sound ? '' : 'disabled'}>
-                                    <button type="button" id="btn-settings-test-sound" class="action-button shrink-0 text-xs px-2 py-1" ${s.sound ? '' : 'disabled'}>TEST</button>
-                                </div>
-                                <div class="flex justify-between items-center text-sm pt-1 border-t border-green-900/50">
-                                    <span class="text-green-300 font-bold">RADIO-LAUTSTÄRKE</span>
-                                    <span id="settings-radio-vol-label" class="text-cyan-300 font-mono font-bold">${radioPct}%</span>
-                                </div>
-                                <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
-                                    <input id="settings-radio-vol-range" type="range" min="0" max="100" step="5" value="${radioPct}" class="w-full min-w-0 accent-[#39ff14] cursor-pointer" ${s.sound ? '' : 'disabled'}>
-                                    <button type="button" id="btn-settings-radio-track" class="action-button pip-setting-btn shrink-0 w-full sm:w-auto sm:max-w-[235px] border-cyan-500 text-cyan-300" title="${curTrack.name}" ${s.sound ? '' : 'disabled'}><span class="block w-full truncate text-center">📻 ${curTrack.name}</span></button>
-                                </div>
+                    ${grp('Benachrichtigungen',
+                        row('notifications', 'HUD-BENACHRICHTIGUNGEN', 'Zeigt Meldungen & Funde als Popup oben rechts.', s.notifications) +
+                        row('questBanners', 'MISSIONS-BANNER', 'Große Einblendung beim Abschluss einer Mission.', s.questBanners) +
+                        row('socialPopups', 'FREUNDE-FUNK', 'Hinweise bei eingehenden Freundschaftsanfragen.', s.socialPopups)
+                    )}
+                    ${grp('Töne & Audio',
+                        row('sound', 'PIP-BOY TÖNE', 'Synthetische Klick-, Kampf- und Signal-Töne.', s.sound) +
+                        row('haptics', 'VIBRATION / HAPTIK', 'Kurzes Vibrieren bei Treffern, Krits & Pings (Mobil).', s.haptics) +
+                        card('', '', `
+                            <div class="flex justify-between items-center text-sm"><span class="text-green-300 font-bold">SFX-LAUTSTÄRKE</span><span id="settings-vol-label" class="text-yellow-400 font-mono font-bold">${volPct}%</span></div>
+                            <div class="flex items-center gap-3"><input id="settings-vol-range" type="range" min="0" max="100" step="5" value="${volPct}" class="w-full accent-[#39ff14] cursor-pointer" ${s.sound ? '' : 'disabled'}><button type="button" id="btn-settings-test-sound" class="action-button shrink-0 text-xs px-2 py-1" ${s.sound ? '' : 'disabled'}>TEST</button></div>
+                            <div class="flex justify-between items-center text-sm pt-1 border-t border-green-900/50"><span class="text-green-300 font-bold">RADIO-LAUTSTÄRKE</span><span id="settings-radio-vol-label" class="text-cyan-300 font-mono font-bold">${radioPct}%</span></div>
+                            <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3"><input id="settings-radio-vol-range" type="range" min="0" max="100" step="5" value="${radioPct}" class="w-full min-w-0 accent-[#39ff14] cursor-pointer" ${s.sound ? '' : 'disabled'}><button type="button" id="btn-settings-radio-track" class="action-button pip-setting-btn shrink-0 w-full sm:w-auto sm:max-w-[235px] border-cyan-500 text-cyan-300" title="${curTrack.name}" ${s.sound ? '' : 'disabled'}><span class="block w-full truncate text-center">📻 ${curTrack.name}</span></button></div>
+                        `)
+                    )}
+                    ${grp('Grafik & Effekte',
+                        card('KARTEN-ANSICHT (2D / 3D)', renderModeDesc, `<div class="grid grid-cols-2 gap-2">${seg('data-setting-rendermode', '2d', s.renderMode !== '3d', gOn, 'STANDARD 2D', !canSwitchRenderMode)}${seg('data-setting-rendermode', '3d', s.renderMode === '3d', cOn, 'EXPERIMENTELLES 3D (BETA)', !canSwitchRenderMode)}</div>`, 'settings-rendermode-desc') +
+                        card('3D-GRAFIKQUALITÄT', 'Steuert Schatten, Auflösung und Partikeldichte (sofort aktiv, ohne Neustart).', `
+                            <div class="grid grid-cols-3 gap-1.5 sm:gap-2">${seg('data-setting-quality3d', 'low', s.quality3d === 'low', gOn, 'LEISTUNG')}${seg('data-setting-quality3d', 'medium', (s.quality3d || 'medium') === 'medium', cOn, 'AUSGEWOGEN')}${seg('data-setting-quality3d', 'high', s.quality3d === 'high', yOn, 'ULTRA')}</div>
+                            <button type="button" data-setting-autoquality3d="1" class="action-button pip-setting-btn mt-1 ${s.autoQuality3d !== false ? gOn + ' font-bold' : 'border-green-800 text-green-500'}">AUTO-FPS-SKALIERUNG & LOD: ${s.autoQuality3d !== false ? 'AKTIV' : 'AUS'}</button>
+                            <div class="text-green-600 font-mono text-[11px] pt-1 border-t border-green-900/50">3D-Kameramodus auf der Sektorkarte (Taste V):</div>
+                            <div class="grid grid-cols-3 gap-1.5 sm:gap-2">${seg('data-setting-cam3d', 'iso', (s.camera3dPreset || 'iso') === 'iso', gOn, 'ISOMETRISCH')}${seg('data-setting-cam3d', 'chase', s.camera3dPreset === 'chase', cOn, 'VERFOLGER')}${seg('data-setting-cam3d', 'top', s.camera3dPreset === 'top', yOn, 'TAKTIK')}</div>
+                            <div class="text-green-600 font-mono text-[11px] pt-1.5 mt-1 border-t border-green-900/50">3D-Handysteuerung (Touch-Variante):</div>
+                            <div class="grid grid-cols-3 gap-1.5 sm:gap-2">${seg('data-setting-ctrl3d', 'stick_cam', (s.controls3dMode || 'stick_cam') === 'stick_cam', gOn, '🕹️ STICK + KAMERA')}${seg('data-setting-ctrl3d', 'autorun_cam', s.controls3dMode === 'autorun_cam', cOn, '🏃 LAUF + KAMERA')}${seg('data-setting-ctrl3d', 'tap_cam', s.controls3dMode === 'tap_cam', yOn, '👆 TIPP + KAMERA')}</div>
+                            <div class="text-[11px] font-mono text-green-400/85">${ctrlDesc}</div>
+                            <div class="pt-1.5 mt-1 border-t border-green-900/50 space-y-1.5">
+                                <div class="flex justify-between items-center text-[11px] font-mono"><span class="text-green-300 font-bold">3D-KAMERA-EMPFINDLICHKEIT</span><span id="settings-3d-sens-label" class="text-cyan-300 font-bold">${Math.round((s.cameraSensitivity3d || 1) * 100)}%</span></div>
+                                <div class="flex items-center gap-2"><input id="settings-3d-sens-range" type="range" min="50" max="200" step="10" value="${Math.round((s.cameraSensitivity3d || 1) * 100)}" class="w-full accent-[#39ff14] cursor-pointer"><button type="button" id="btn-3d-invert-y" class="action-button pip-setting-btn shrink-0 ${s.invertCameraY3d ? 'border-yellow-400 text-yellow-300 bg-yellow-950/40 font-bold' : 'border-green-800 text-green-400'}">Y-ACHSE: ${s.invertCameraY3d ? 'UMGEKEHRT' : 'NORMAL'}</button></div>
+                                <div class="flex justify-between items-center text-[11px] font-mono"><span class="text-green-600">Stick-Totzone (Touch-Genauigkeit):</span><span id="settings-3d-deadzone-label" class="text-cyan-300 font-bold">${dzVal} px</span></div>
+                                <input id="settings-3d-deadzone-range" type="range" min="6" max="24" step="1" value="${dzVal}" class="w-full accent-[#39ff14] cursor-pointer">
+                                <div class="grid grid-cols-3 gap-1.5 sm:gap-2">${seg('data-setting-deadzone3d', 'tight', s.stickDeadzone3d === 'tight' || s.stickDeadzone3d === 8, gOn, 'ENG (8px)')}${seg('data-setting-deadzone3d', 'normal', (s.stickDeadzone3d || 'normal') === 'normal' || s.stickDeadzone3d === 14, cOn, 'NORMAL (14px)')}${seg('data-setting-deadzone3d', 'wide', s.stickDeadzone3d === 'wide' || s.stickDeadzone3d === 22, yOn, 'WEIT (22px)')}</div>
                             </div>
-                        </div>
-                    </div>
-                    <div>
-                        <div class="text-yellow-400 font-bold text-xs tracking-[0.2em] mb-2 uppercase">Grafik & Effekte</div>
-                        <div class="space-y-2">
-                            <div class="pip-card flex flex-col gap-2 p-3">
-                                <div class="text-green-300 font-bold text-base tracking-wide">KARTEN-ANSICHT (2D / 3D)</div>
-                                <div id="settings-rendermode-desc" class="text-green-600 font-mono text-xs">${renderModeDesc}</div>
-                                <div class="grid grid-cols-2 gap-2">
-                                    ${seg('data-setting-rendermode', '2d', s.renderMode !== '3d', gOn, 'STANDARD 2D', !canSwitchRenderMode)}
-                                    ${seg('data-setting-rendermode', '3d', s.renderMode === '3d', cOn, 'EXPERIMENTELLES 3D (BETA)', !canSwitchRenderMode)}
-                                </div>
-                            </div>
-                            <div class="pip-card flex flex-col gap-2 p-3">
-                                <div class="text-green-300 font-bold text-base tracking-wide">3D-GRAFIKQUALITÄT</div>
-                                <div class="text-green-600 font-mono text-xs">Steuert Schatten, Auflösung und Partikeldichte (sofort aktiv, ohne Neustart).</div>
-                                <div class="grid grid-cols-3 gap-1.5 sm:gap-2">
-                                    ${seg('data-setting-quality3d', 'low', s.quality3d === 'low', gOn, 'LEISTUNG')}
-                                    ${seg('data-setting-quality3d', 'medium', (s.quality3d || 'medium') === 'medium', cOn, 'AUSGEWOGEN')}
-                                    ${seg('data-setting-quality3d', 'high', s.quality3d === 'high', yOn, 'ULTRA')}
-                                </div>
-                                <button type="button" data-setting-autoquality3d="1" class="action-button pip-setting-btn mt-1 ${s.autoQuality3d !== false ? gOn + ' font-bold' : 'border-green-800 text-green-500'}">AUTO-FPS-SKALIERUNG & LOD: ${s.autoQuality3d !== false ? 'AKTIV' : 'AUS'}</button>
-                                <div class="text-green-600 font-mono text-[11px] pt-1 border-t border-green-900/50">3D-Kameramodus auf der Sektorkarte (Taste V):</div>
-                                <div class="grid grid-cols-3 gap-1.5 sm:gap-2">
-                                    ${seg('data-setting-cam3d', 'iso', (s.camera3dPreset || 'iso') === 'iso', gOn, 'ISOMETRISCH')}
-                                    ${seg('data-setting-cam3d', 'chase', s.camera3dPreset === 'chase', cOn, 'VERFOLGER')}
-                                    ${seg('data-setting-cam3d', 'top', s.camera3dPreset === 'top', yOn, 'TAKTIK')}
-                                </div>
-                                <div class="text-green-600 font-mono text-[11px] pt-1.5 mt-1 border-t border-green-900/50">3D-Handysteuerung (Touch-Variante):</div>
-                                <div class="grid grid-cols-3 gap-1.5 sm:gap-2">
-                                    ${seg('data-setting-ctrl3d', 'stick_cam', (s.controls3dMode || 'stick_cam') === 'stick_cam', gOn, '🕹️ STICK + KAMERA')}
-                                    ${seg('data-setting-ctrl3d', 'autorun_cam', s.controls3dMode === 'autorun_cam', cOn, '🏃 LAUF + KAMERA')}
-                                    ${seg('data-setting-ctrl3d', 'tap_cam', s.controls3dMode === 'tap_cam', yOn, '👆 TIPP + KAMERA')}
-                                </div>
-                                <div class="text-[11px] font-mono text-green-400/85">${s.controls3dMode === 'autorun_cam' ? 'Lauf-Knopf halten / Auto-Lauf sperren; Kamera per Wischen drehen.' : (s.controls3dMode === 'tap_cam' ? 'Feld antippen zum Hinlaufen; Wischen dreht die 3D-Kamera.' : 'Touch-Standard: Linker Stick läuft stufenlos, rechts Kamera drehen.')}</div>
-                                <div class="pt-1.5 mt-1 border-t border-green-900/50 space-y-1.5">
-                                    <div class="flex justify-between items-center text-[11px] font-mono">
-                                        <span class="text-green-300 font-bold">3D-KAMERA-EMPFINDLICHKEIT</span>
-                                        <span id="settings-3d-sens-label" class="text-cyan-300 font-bold">${Math.round((s.cameraSensitivity3d || 1) * 100)}%</span>
-                                    </div>
-                                    <div class="flex items-center gap-2">
-                                        <input id="settings-3d-sens-range" type="range" min="50" max="200" step="10" value="${Math.round((s.cameraSensitivity3d || 1) * 100)}" class="w-full accent-[#39ff14] cursor-pointer">
-                                        <button type="button" id="btn-3d-invert-y" class="action-button pip-setting-btn shrink-0 ${s.invertCameraY3d ? 'border-yellow-400 text-yellow-300 bg-yellow-950/40 font-bold' : 'border-green-800 text-green-400'}">Y-ACHSE: ${s.invertCameraY3d ? 'UMGEKEHRT' : 'NORMAL'}</button>
-                                    </div>
-                                    <div class="flex justify-between items-center text-[11px] font-mono">
-                                        <span class="text-green-600">Stick-Totzone (Touch-Genauigkeit):</span>
-                                        <span id="settings-3d-deadzone-label" class="text-cyan-300 font-bold">${typeof s.stickDeadzone3d === 'number' ? s.stickDeadzone3d : (s.stickDeadzone3d === 'tight' ? 8 : (s.stickDeadzone3d === 'wide' ? 22 : 14))} px</span>
-                                    </div>
-                                    <input id="settings-3d-deadzone-range" type="range" min="6" max="24" step="1" value="${typeof s.stickDeadzone3d === 'number' ? s.stickDeadzone3d : (s.stickDeadzone3d === 'tight' ? 8 : (s.stickDeadzone3d === 'wide' ? 22 : 14))}" class="w-full accent-[#39ff14] cursor-pointer">
-                                    <div class="grid grid-cols-3 gap-1.5 sm:gap-2">
-                                        ${seg('data-setting-deadzone3d', 'tight', s.stickDeadzone3d === 'tight' || s.stickDeadzone3d === 8, gOn, 'ENG (8px)')}
-                                        ${seg('data-setting-deadzone3d', 'normal', (s.stickDeadzone3d || 'normal') === 'normal' || s.stickDeadzone3d === 14, cOn, 'NORMAL (14px)')}
-                                        ${seg('data-setting-deadzone3d', 'wide', s.stickDeadzone3d === 'wide' || s.stickDeadzone3d === 22, yOn, 'WEIT (22px)')}
-                                    </div>
-                                </div>
-                                <div class="text-green-600 font-mono text-[11px] pt-1.5 mt-1 border-t border-green-900/50">3D-Browser-Cache &amp; Vorladen (für schnelleren, ruckelfreien 3D-Start):</div>
-                                <div class="grid grid-cols-3 gap-1.5 sm:gap-2">
-                                    ${seg('data-setting-preload3d', 'off', s.preload3d === 'off', yOn, 'AUS')}
-                                    ${seg('data-setting-preload3d', 'wifi', (s.preload3d || 'wifi') === 'wifi', gOn, 'LEERLAUF')}
-                                    ${seg('data-setting-preload3d', 'always', s.preload3d === 'always', cOn, 'BEIM START')}
-                                </div>
-                                <div id="settings-3d-cache-status" class="text-[11px] font-mono text-cyan-300/90">⏳ 3D-Cache-Status wird geprüft…</div>
-                                <div class="grid grid-cols-2 gap-1.5 sm:gap-2">
-                                    <button type="button" id="btn-3d-warmup-now" class="action-button pip-setting-btn border-cyan-500 text-cyan-300 font-bold">⚡ 3D VORLADEN</button>
-                                    <button type="button" id="btn-3d-cache-clear" class="action-button pip-setting-btn border-red-800 text-red-400">🗑️ CACHE LEEREN</button>
-                                </div>
-                            </div>
-                            <div class="pip-card flex flex-col gap-2 p-3">
-                                <div class="text-green-300 font-bold text-base tracking-wide">PHOSPHOR-FARBSCHEMA</div>
-                                <div class="text-green-600 font-mono text-xs">Wähle die klassische Röhrenfarbe deines Pip-Boy.</div>
-                                <div class="grid grid-cols-3 gap-1.5 sm:gap-2">
-                                    ${seg('data-setting-theme', 'green', s.pipTheme === 'green', gOn, 'VAULT-GRÜN')}
-                                    ${seg('data-setting-theme', 'amber', s.pipTheme === 'amber', yOn, 'MOJAVE-AMBER')}
-                                    ${seg('data-setting-theme', 'cyan', s.pipTheme === 'cyan', cOn, 'VAULT-CYAN')}
-                                </div>
-                            </div>
-                            ${row('particles', 'PARTIKEL & WETTER', 'Asche, Regen, Rad-Stürme und Treffer-Funken.', s.particles)}
-                            ${row('crtEffects', 'CRT-BILDSCHIRM-EFFEKT', 'Scanlines und leichtes Röhrenmonitor-Flimmern.', s.crtEffects)}
-                            ${row('crtArtworkTint', 'CRT-ARTWORK-FILTER', 'Tönt alle Bilder klassisch in der Phosphor-Farbe ein.', s.crtArtworkTint)}
-                            ${row('animations', 'ANIMATIONEN & ÜBERGÄNGE', 'Vault-/Stadt-Sequenzen und Bildschirm-Rütteln.', s.animations)}
-                            ${row('dayNightLighting', 'TAG-/NACHT-LICHT & LAMPE', 'Dynamische Dunkelheit und Taschenlampenkegel.', s.dayNightLighting)}
-                            ${row('combatLog', 'V.A.T.S. KAMPF-LOG', 'Zeigt die Schadens- & Trefferleiste im Kampf standardmäßig an.', s.combatLog)}
-                        </div>
-                    </div>
-                    <div>
-                        <div class="text-yellow-400 font-bold text-xs tracking-[0.2em] mb-2 uppercase">Barrierefreiheit &amp; Lesbarkeit</div>
-                        <div class="space-y-2">
-                            <div class="pip-card flex flex-col gap-2 p-3">
-                                <div class="text-green-300 font-bold text-base tracking-wide">SCHRIFTGRÖSSE</div>
-                                <div class="text-green-600 font-mono text-xs">Skaliert Texte und Menüs für bessere Lesbarkeit.</div>
-                                <div class="grid grid-cols-3 gap-1.5 sm:gap-2">
-                                    ${seg('data-setting-fontsize', 'normal', s.fontSize === 'normal', gOn, 'NORMAL')}
-                                    ${seg('data-setting-fontsize', 'large', s.fontSize === 'large', gOn, 'GROSS (+12%)')}
-                                    ${seg('data-setting-fontsize', 'xlarge', s.fontSize === 'xlarge', gOn, 'EXTRA (+24%)')}
-                                </div>
-                            </div>
-                            ${row('highContrast', 'HOHER KONTRAST', 'Verstärkt Rahmen, Texthelligkeit und Fokus-Markierungen.', s.highContrast)}
-                        </div>
-                    </div>
-                    <div>
-                        <div class="text-yellow-400 font-bold text-xs tracking-[0.2em] mb-2 uppercase">Spielstand &amp; JSON-Backup</div>
-                        <div class="pip-card flex flex-col gap-2 p-3">
-                            <div class="text-green-600 font-mono text-xs">Sichere deinen Spielstand lokal als JSON-Datei oder stelle ein Backup wieder her.</div>
-                            <div class="grid grid-cols-2 gap-2">
-                                <button type="button" id="btn-save-export" class="action-button pip-setting-btn border-cyan-500 text-cyan-300 font-bold">💾 EXPORTIEREN</button>
-                                <button type="button" id="btn-save-import" class="action-button pip-setting-btn border-yellow-500 text-yellow-300 font-bold">📂 IMPORTIEREN</button>
-                            </div>
-                            <input id="input-save-import" type="file" accept="application/json,.json" class="hidden" aria-label="Spielstand-JSON importieren">
-                        </div>
-                    </div>
+                            <div class="text-green-600 font-mono text-[11px] pt-1.5 mt-1 border-t border-green-900/50">3D-Browser-Cache &amp; Vorladen (für schnelleren, ruckelfreien 3D-Start):</div>
+                            <div class="grid grid-cols-3 gap-1.5 sm:gap-2">${seg('data-setting-preload3d', 'off', s.preload3d === 'off', yOn, 'AUS')}${seg('data-setting-preload3d', 'wifi', (s.preload3d || 'wifi') === 'wifi', gOn, 'LEERLAUF')}${seg('data-setting-preload3d', 'always', s.preload3d === 'always', cOn, 'BEIM START')}</div>
+                            <div id="settings-3d-cache-status" class="text-[11px] font-mono text-cyan-300/90">⏳ 3D-Cache-Status wird geprüft…</div>
+                            <div class="grid grid-cols-2 gap-1.5 sm:gap-2"><button type="button" id="btn-3d-warmup-now" class="action-button pip-setting-btn border-cyan-500 text-cyan-300 font-bold">⚡ 3D VORLADEN</button><button type="button" id="btn-3d-cache-clear" class="action-button pip-setting-btn border-red-800 text-red-400">🗑️ CACHE LEEREN</button></div>
+                        `) +
+                        card('PHOSPHOR-FARBSCHEMA', 'Wähle die klassische Röhrenfarbe deines Pip-Boy.', `<div class="grid grid-cols-3 gap-1.5 sm:gap-2">${seg('data-setting-theme', 'green', s.pipTheme === 'green', gOn, 'VAULT-GRÜN')}${seg('data-setting-theme', 'amber', s.pipTheme === 'amber', yOn, 'MOJAVE-AMBER')}${seg('data-setting-theme', 'cyan', s.pipTheme === 'cyan', cOn, 'VAULT-CYAN')}</div>`) +
+                        row('particles', 'PARTIKEL & WETTER', 'Asche, Regen, Rad-Stürme und Treffer-Funken.', s.particles) +
+                        row('crtEffects', 'CRT-BILDSCHIRM-EFFEKT', 'Scanlines und leichtes Röhrenmonitor-Flimmern.', s.crtEffects) +
+                        row('crtArtworkTint', 'CRT-ARTWORK-FILTER', 'Tönt alle Bilder klassisch in der Phosphor-Farbe ein.', s.crtArtworkTint) +
+                        row('animations', 'ANIMATIONEN & ÜBERGÄNGE', 'Vault-/Stadt-Sequenzen und Bildschirm-Rütteln.', s.animations) +
+                        row('dayNightLighting', 'TAG-/NACHT-LICHT & LAMPE', 'Dynamische Dunkelheit und Taschenlampenkegel.', s.dayNightLighting) +
+                        row('combatLog', 'V.A.T.S. KAMPF-LOG', 'Zeigt die Schadens- & Trefferleiste im Kampf standardmäßig an.', s.combatLog)
+                    )}
+                    ${grp('Barrierefreiheit &amp; Lesbarkeit',
+                        card('SCHRIFTGRÖSSE', 'Skaliert Texte und Menüs für bessere Lesbarkeit.', `<div class="grid grid-cols-3 gap-1.5 sm:gap-2">${seg('data-setting-fontsize', 'normal', s.fontSize === 'normal', gOn, 'NORMAL')}${seg('data-setting-fontsize', 'large', s.fontSize === 'large', gOn, 'GROSS (+12%)')}${seg('data-setting-fontsize', 'xlarge', s.fontSize === 'xlarge', gOn, 'EXTRA (+24%)')}</div>`) +
+                        row('highContrast', 'HOHER KONTRAST', 'Verstärkt Rahmen, Texthelligkeit und Fokus-Markierungen.', s.highContrast)
+                    )}
+                    ${grp('Spielstand &amp; JSON-Backup',
+                        card('', 'Sichere deinen Spielstand lokal als JSON-Datei oder stelle ein Backup wieder her.', `<div class="grid grid-cols-2 gap-2"><button type="button" id="btn-save-export" class="action-button pip-setting-btn border-cyan-500 text-cyan-300 font-bold">💾 EXPORTIEREN</button><button type="button" id="btn-save-import" class="action-button pip-setting-btn border-yellow-500 text-yellow-300 font-bold">📂 IMPORTIEREN</button></div><input id="input-save-import" type="file" accept="application/json,.json" class="hidden" aria-label="Spielstand-JSON importieren">`)
+                    )}
                 </div>
                 <div class="flex gap-2 mt-4 pt-3 border-t border-green-900/60 shrink-0">
                     <button type="button" id="btn-settings-reset" class="action-button pip-setting-btn flex-1 text-yellow-400 border-yellow-600">STANDARD</button>
                     <button type="button" id="btn-settings-close" class="action-button pip-setting-btn flex-1 border-red-500 text-red-400">SCHLIESSEN (ESC)</button>
-                </div>
-            `;
+                </div>`;
 
             box.querySelectorAll('[data-setting-toggle]').forEach(btn => {
                 btn.onclick = () => {

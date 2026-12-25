@@ -334,6 +334,31 @@ window.TerrainSystem = {
             });
         }
 
+        // 8. Mehrstufige Umgebungsrätsel
+        const freeSpots = () => barrelCandidates.filter(c => !events.some(ev => Math.abs(ev.x - c.x) + Math.abs(ev.y - c.y) <= 3));
+        const addPair = (t1, p1, t2, p2, salt) => {
+            const aPool = freeSpots();
+            if (!aPool.length) return;
+            const a = aPool[this._hash2D(seed, sx, sy, salt) % aPool.length];
+            const bPool = aPool.filter(c => Math.abs(c.x - a.x) + Math.abs(c.y - a.y) >= 5);
+            const b = (bPool.length ? bPool : aPool.filter(c => c.x !== a.x || c.y !== a.y))[this._hash2D(seed, sx, sy, salt + 7) % Math.max(1, bPool.length || aPool.length - 1)];
+            if (!b || (b.x === a.x && b.y === a.y)) return;
+            events.push({ id: `${p1}_${sk}`, type: t1, x: a.x, y: a.y, linkId: `${p2}_${sk}`, triggered: false });
+            events.push({ id: `${p2}_${sk}`, type: t2, x: b.x, y: b.y, linkId: `${p1}_${sk}`, hidden: t2 === 'signal_cache', triggered: false });
+        };
+
+        const bBiome = state.currentBiome || 'wasteland';
+        const hasWater = map.some(r => r && r.includes('~'));
+        if (bBiome === 'glassed_crater' || bBiome === 'city' || (sx + sy >= 5 && (this._hash2D(seed, sx, sy, 163) % 100) < 65)) {
+            addPair('power_generator', 'pgen', 'energy_cache', 'ecache', 167);
+        }
+        if (bBiome === 'flooded_valley' || bBiome === 'swamp' || (hasWater && (this._hash2D(seed, sx, sy, 179) % 100) < 70)) {
+            addPair('sluice_valve', 'svalve', 'sluice_depot', 'sdepot', 181);
+        }
+        if (bBiome === 'glassed_crater' || bBiome === 'flooded_valley' || (this._hash2D(seed, sx, sy, 191) % 100) < 75) {
+            addPair('signal_relay', 'srelay', 'signal_cache', 'scache', 193);
+        }
+
         state.sectorTerrainEvents[sk] = events;
         return events;
     },
@@ -665,6 +690,99 @@ window.TerrainSystem = {
             return true;
         }
 
+        if (ev.type === 'power_generator' || ev.type === 'sluice_valve' || ev.type === 'signal_relay') {
+            const sk = `${Number(game.state.sector?.x || 0)},${Number(game.state.sector?.y || 0)}`;
+            if (!game.state.sectorPuzzleFlags || typeof game.state.sectorPuzzleFlags !== 'object') game.state.sectorPuzzleFlags = {};
+            const pf = game.state.sectorPuzzleFlags[sk] || (game.state.sectorPuzzleFlags[sk] = {});
+            const target = this.getSectorEvents(game.state).find(e => e && e.id === ev.linkId);
+            const coords = target ? `[${target.x},${target.y}]` : 'in der Nähe';
+            if (ev.type === 'power_generator') {
+                pf.powerOn = true;
+                if (typeof game.gainExp === 'function') game.gainExp(12);
+                if (typeof game.spawnParticle === 'function') game.spawnParticle(x, y, 'spark', 8);
+                if (typeof UI !== 'undefined' && UI.log) UI.log(`⚡ NOTSTROM-GENERATOR AKTIVIERT! Energie-Tresor ${coords} entriegelt (+12 XP).`, 'text-yellow-300 font-bold');
+                if (typeof UI !== 'undefined' && UI.showToast) UI.showToast(`⚡ Energie-Tresor ${coords} entriegelt!`);
+            } else if (ev.type === 'sluice_valve') {
+                pf.sluiceDrained = true;
+                if (typeof game.addRadiation === 'function' && (game.state.rads || 0) > 0) game.addRadiation(-12);
+                const map = game.state.currentMap;
+                if (target && Array.isArray(map)) {
+                    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+                        if (map[target.y + dy]?.[target.x + dx] === '~') map[target.y + dy][target.x + dx] = '+';
+                    }
+                    if (typeof game.renderStaticMap === 'function') game.renderStaticMap();
+                }
+                if (typeof game.gainExp === 'function') game.gainExp(12);
+                if (typeof UI !== 'undefined' && UI.log) UI.log(`🔧 SCHLEUSEN-VENTIL UMGELENKT! Wasser abgeleitet, Depot ${coords} frei (-12 RAD, +12 XP).`, 'text-cyan-300 font-bold');
+                if (typeof UI !== 'undefined' && UI.showToast) UI.showToast(`🔧 Schleusen-Depot ${coords} trockengelegt!`);
+            } else {
+                pf.signalLocked = true;
+                if (target) {
+                    target.hidden = false;
+                    if (typeof game.reveal === 'function') game.reveal(target.x, target.y, 4);
+                }
+                if (typeof game.gainExp === 'function') game.gainExp(12);
+                if (typeof UI !== 'undefined' && UI.log) UI.log(`📡 FUNK-PEILUNG ERFOLGREICH! Signal-Versteck bei ${coords} angepeilt (+12 XP).`, 'text-cyan-300 font-bold');
+                if (typeof UI !== 'undefined' && UI.showToast) UI.showToast(`📡 Funk-Versteck bei ${coords} geortet!`);
+            }
+            if (window.World3D?.triggerTerrainEventFx) window.World3D.triggerTerrainEventFx(x, y, ev.type);
+            if (window.PipAudio?.play) window.PipAudio.play('ui');
+            if (typeof game.saveGame === 'function') game.saveGame();
+            return true;
+        }
+
+        if (ev.type === 'energy_cache' || ev.type === 'sluice_depot' || ev.type === 'signal_cache') {
+            const sk = `${Number(game.state.sector?.x || 0)},${Number(game.state.sector?.y || 0)}`;
+            const pf = (game.state.sectorPuzzleFlags && game.state.sectorPuzzleFlags[sk]) || {};
+            const list = this.getSectorEvents(game.state);
+            const src = list.find(e => e && e.id === ev.linkId);
+            const uvOk = ev.type === 'signal_cache' && (ev.revealedByUv || (window.FlashlightSystem?.isUvActive?.(game.state) && Math.hypot((game.state.player?.x || x) - x, (game.state.player?.y || y) - y) <= window.FlashlightSystem.getUvRadius(game.state)));
+            const unlocked = ev.type === 'energy_cache' ? Boolean(pf.powerOn || src?.triggered)
+                : (ev.type === 'sluice_depot' ? Boolean(pf.sluiceDrained || src?.triggered)
+                : Boolean(pf.signalLocked || src?.triggered || uvOk));
+            if (!unlocked) {
+                ev.triggered = false;
+                const sc = src ? `[${src.x},${src.y}]` : 'im Sektor';
+                const msg = ev.type === 'energy_cache'
+                    ? `⚡ ENERGIE-TRESOR GESPERRT! Aktiviere erst den Notstrom-Generator ${sc}.`
+                    : (ev.type === 'sluice_depot'
+                        ? `🌊 SCHLEUSEN-DEPOT ÜBERFLUTET! Drehe erst das Ventil ${sc}.`
+                        : `📡 VERGRABENES SIGNAL-VERSTECK! Peile über Relais ${sc} oder UV-Scanner (Lampe St. 3).`);
+                if (ev.type === 'sluice_depot' && typeof game.addRadiation === 'function') game.addRadiation(4);
+                if (typeof UI !== 'undefined' && UI.log) UI.log(msg, 'text-amber-300 font-bold');
+                if (typeof UI !== 'undefined' && UI.showToast) UI.showToast(msg);
+                return false;
+            }
+            const lvl = Math.max(1, Number(game.state.lvl) || 1);
+            const give = typeof game.safeGiveItem === 'function' ? game.safeGiveItem.bind(game) : ((id, n) => game.addToInventory?.(id, n));
+            const capsGain = 20 + lvl * 4;
+            game.state.caps = (Number(game.state.caps) || 0) + capsGain;
+            let lootMsg = '';
+            if (ev.type === 'energy_cache') {
+                give('ammo_cell', 6); give('circuit', 1);
+                const rare = game.state.currentBiome === 'glassed_crater' && lvl >= 5 ? 'fusion_core' : 'nuclear_mat';
+                give(rare, 1);
+                if (window.SpecialAmmo) {
+                    const lk = window.SpecialAmmo.getNextLocked(game.state);
+                    if (lk) window.SpecialAmmo.unlockBlueprint(game.state, lk, 'Energie-Tresor');
+                }
+                lootMsg = `⚡ ENERGIE-TRESOR GEKNACKT! +${capsGain} KK, 6× Energiezellen, Schaltkreis & ${game.items?.[rare]?.name || rare}`;
+            } else if (ev.type === 'sluice_depot') {
+                give('radaway', 1); give('junk_metal', 2); give('copper', 1);
+                lootMsg = `🔧 SCHLEUSEN-DEPOT GEBORGEN! +${capsGain} KK, RadAway, 2× Schrottmetall & Kupfer`;
+            } else {
+                give('stimpack', 1); give('screws', 2); give('aluminum', 1);
+                lootMsg = `📡 FUNK-VERSTECK GEÖFFNET! +${capsGain} KK, Stimpack, 2× Schrauben & Aluminium`;
+            }
+            if (typeof game.gainExp === 'function') game.gainExp(26);
+            if (window.World3D?.triggerTerrainEventFx) window.World3D.triggerTerrainEventFx(x, y, ev.type);
+            if (window.PipAudio?.play) window.PipAudio.play('loot');
+            if (typeof UI !== 'undefined' && UI.log) UI.log(`${lootMsg} (+26 XP).`, 'text-[#39ff14] font-bold');
+            if (typeof UI !== 'undefined' && UI.showToast) UI.showToast(lootMsg);
+            if (typeof game.saveGame === 'function') game.saveGame();
+            return true;
+        }
+
         return false;
     },
 
@@ -676,6 +794,8 @@ window.TerrainSystem = {
         const biomeLabels = {
             wasteland: 'ÖDLAND',
             desert: 'GLÜHENDE WÜSTE',
+            glassed_crater: 'VERGLASTER KRATER',
+            flooded_valley: 'FLUT-TAL',
             forest: 'VERSTRAHLTER WALD',
             jungle: 'DSCHUNGEL-DICKICHT',
             swamp: 'TODESSUMPF',
@@ -696,9 +816,12 @@ window.TerrainSystem = {
         } else if (elev.isHighGround || biome === 'mountain') {
             pathD = 'M0,500 L0,350 L110,220 L215,285 L350,155 L475,270 L610,145 L745,255 L865,195 L1000,290 L1000,500 Z';
             accent = elev.isHighGround ? '#fde047' : '#94a3b8';
-        } else if (biome === 'desert') {
+        } else if (biome === 'desert' || biome === 'glassed_crater') {
             pathD = 'M0,500 L0,355 Q150,305 310,348 T640,325 T1000,345 L1000,500 Z';
             accent = '#f59e0b';
+        } else if (biome === 'flooded_valley') {
+            pathD = 'M0,500 L0,320 L80,320 L80,210 L150,210 L150,340 L310,340 L310,240 L370,240 L370,350 L620,350 L620,200 L690,200 L690,330 L1000,330 L1000,500 Z';
+            accent = '#38bdf8';
         } else if (biome === 'city' || biome === 'market' || biome === 'military' || biome === 'tower') {
             pathD = 'M0,500 L0,300 L50,300 L50,150 L80,150 L80,220 L150,220 L150,100 L200,100 L200,180 L250,180 L250,50 L300,50 L300,190 L380,190 L380,260 L450,260 L450,80 L520,80 L520,230 L600,230 L600,120 L680,120 L680,270 L750,270 L750,160 L850,160 L850,310 L950,310 L950,200 L1000,200 L1000,500 Z';
             accent = '#39ff14';

@@ -1,5 +1,34 @@
 // [TIMESTAMP] 2026-01-18 16:00:00 - ui_view_town.js - Camp Kit is now permanent (No Buy/Sell/Scrap)
 
+const _townDiv = (cls, html = '') => {
+    const d = document.createElement('div');
+    if (cls) d.className = cls;
+    if (html) d.innerHTML = html;
+    return d;
+};
+const _townBtn = (label, cls, fn) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = cls;
+    b.textContent = label;
+    if (fn) b.onclick = fn;
+    return b;
+};
+const _townCard = (conf, isGhost = false) => {
+    const full = isGhost ? conf.full : conf.type === 'trader';
+    const card = _townDiv(`pip-card cursor-pointer relative overflow-hidden group p-4 flex items-center gap-4 text-left min-h-[104px] ${isGhost ? 'border-purple-700/70 hover:border-purple-400' : ''} ${full ? (isGhost ? 'md:col-span-2' : 'md:col-span-2 min-h-[116px]') : ''}`);
+    card.setAttribute('role', 'button');
+    card.tabIndex = 0;
+    card.onclick = conf.onClick;
+    card.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); conf.onClick?.(); } };
+    const sz = !isGhost && conf.type === 'trader' ? 'w-16 h-16' : 'w-14 h-14';
+    const ico = conf.img
+        ? `<img src="${conf.img}" alt="" class="${sz} object-contain flex-shrink-0 z-10 relative artwork-soft">`
+        : `<div class="icon flex-shrink-0 text-4xl z-10 relative">${conf.icon}</div>`;
+    card.innerHTML = `${ico}<div class="flex flex-col z-10 relative min-w-0 pr-6"><span class="text-2xl font-bold ${isGhost ? 'text-purple-300' : 'text-yellow-400'} group-hover:text-[#39ff14] tracking-wider font-vt323 uppercase transition-colors">${conf.label}</span><span class="text-xs ${isGhost ? 'text-green-400/85' : 'text-green-400/80'} font-mono uppercase tracking-widest mt-1">${conf.sub}</span></div><div class="absolute right-4 text-2xl ${isGhost ? 'text-purple-500' : 'text-green-600'} group-hover:text-[#39ff14] group-hover:translate-x-1 transition-all">▶</div>`;
+    return card;
+};
+
 Object.assign(UI, {
     
     // Default Shop Menge & Modus
@@ -7,63 +36,36 @@ Object.assign(UI, {
     shopMode: 'buy',
 
     mountTown3dStage: function(wrapper, subView = 'city', cityId = null) {
-        if (!wrapper || typeof document === 'undefined') return null;
-        if (typeof window === 'undefined' || !window.World3D || typeof window.World3D.ensureReadyForScene !== 'function' || !window.World3D.isEnabled()) {
-            return null;
-        }
-        const cid = cityId || (Game?.state && Game.state.currentCityId) || 'rusty_springs';
-        const stageEl = document.createElement('div');
+        if (!wrapper || typeof document === 'undefined' || !window.World3D?.ensureReadyForScene || !window.World3D.isEnabled()) return null;
+        const cid = cityId || Game?.state?.currentCityId || 'rusty_springs';
+        const stageEl = _townDiv('hidden relative w-full h-32 sm:h-40 border border-green-700/80 bg-[#020a02] rounded overflow-hidden shrink-0 mb-2');
         stageEl.id = 'town-3d-stage';
-        stageEl.className = 'hidden relative w-full h-32 sm:h-40 border border-green-700/80 bg-[#020a02] rounded overflow-hidden shrink-0 mb-2';
         const header = wrapper.querySelector('.pip-header');
-        if (header && header.nextSibling) wrapper.insertBefore(stageEl, header.nextSibling);
+        if (header?.nextSibling) wrapper.insertBefore(stageEl, header.nextSibling);
         else wrapper.appendChild(stageEl);
-        const kind = subView === 'ghost_city' ? 'ghost_city' : 'town';
-        window.World3D.ensureReadyForScene(stageEl, kind, { cityId: cid, subView });
+        window.World3D.ensureReadyForScene(stageEl, subView === 'ghost_city' ? 'ghost_city' : 'town', { cityId: cid, subView });
         return stageEl;
     },
 
     openTownBuildingAction: function(action, cityId = null) {
         if (!action || typeof Game === 'undefined' || !Game.state) return false;
         const cid = cityId || Game.state.currentCityId || 'rusty_springs';
-        if (window.PipAudio && typeof window.PipAudio.play === 'function') window.PipAudio.play('click');
-        switch (action) {
-            case 'shop':
-                if (typeof this.renderShop === 'function') { this.renderShop(); return true; }
-                break;
-            case 'clinic':
-                if (typeof this.renderClinic === 'function') { this.renderClinic(); return true; }
-                break;
-            case 'crafting':
-                if (typeof this.renderCrafting === 'function') { this.renderCrafting(); return true; }
-                break;
-            case 'bounties':
-                if (typeof this.renderBountyBoard === 'function') { this.renderBountyBoard(); return true; }
-                break;
-            case 'companions':
-                if (typeof this.renderCompanions === 'function') { this.renderCompanions(); return true; }
-                break;
-            case 'caravan_travel':
-                if (typeof this.renderCaravanTravel === 'function') { this.renderCaravanTravel(cid); return true; }
-                break;
-            case 'citadel_arena':
-                if (typeof this.renderCitadelArena === 'function') { this.renderCitadelArena(); return true; }
-                break;
-            case 'town_square':
-                if (typeof this.renderTownSquare === 'function') { this.renderTownSquare(cid); return true; }
-                break;
-            case 'ghost_boss':
-                if (typeof window !== 'undefined' && window.World3D && window.World3D.isEnabled?.() && typeof window.World3D.syncScene === 'function') {
-                    window.World3D.syncScene('town', { cityId: 'ghost_city', subView: 'ghost_boss' });
-                }
-                if (typeof Game.startGhostCityBoss === 'function') { Game.startGhostCityBoss(); return true; }
-                break;
-            case 'ghost_scavenge':
-                if (typeof window !== 'undefined' && window.World3D && window.World3D.isEnabled?.() && typeof window.World3D.syncScene === 'function') {
-                    window.World3D.syncScene('town', { cityId: 'ghost_city', subView: 'ghost_scavenge' });
-                }
-                if (typeof Game.lootGhostCityLocker === 'function') { Game.lootGhostCityLocker(); return true; }
-                break;
+        window.PipAudio?.play?.('click');
+        const uiMap = {
+            shop: ['renderShop'], clinic: ['renderClinic'], crafting: ['renderCrafting'],
+            bounties: ['renderBountyBoard'], companions: ['renderCompanions'],
+            caravan_travel: ['renderCaravanTravel', cid], citadel_arena: ['renderCitadelArena'],
+            town_square: ['renderTownSquare', cid]
+        };
+        if (uiMap[action]) {
+            const [fn, arg] = uiMap[action];
+            if (typeof this[fn] === 'function') { this[fn](arg); return true; }
+            return false;
+        }
+        const ghostMap = { ghost_boss: 'startGhostCityBoss', ghost_scavenge: 'lootGhostCityLocker' };
+        if (ghostMap[action]) {
+            if (window.World3D?.isEnabled?.()) window.World3D.syncScene?.('town', { cityId: 'ghost_city', subView: action });
+            if (typeof Game[ghostMap[action]] === 'function') { Game[ghostMap[action]](); return true; }
         }
         return false;
     },
@@ -902,238 +904,156 @@ Object.assign(UI, {
         }
         wrapper.appendChild(header);
 
-        const grid = document.createElement('div');
-        grid.className = "grid grid-cols-1 md:grid-cols-2 gap-3 content-start pb-4";
+        const grid = _townDiv("grid grid-cols-1 md:grid-cols-2 gap-3 content-start pb-4");
+        const addCard = (conf) => grid.appendChild(_townCard(conf, false));
 
-        const createCard = (conf) => {
-            const card = document.createElement('div');
-            card.setAttribute('role', 'button');
-            card.tabIndex = 0;
-            let baseClass = "pip-card cursor-pointer relative overflow-hidden group p-4 flex items-center gap-4 text-left min-h-[104px]";
-            if (conf.type === 'trader') {
-                baseClass += " md:col-span-2 min-h-[116px]";
-            }
-
-            card.className = baseClass;
-            card.onclick = conf.onClick;
-            card.onkeydown = (e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    if (conf.onClick) conf.onClick();
-                }
-            };
-
-            const iconSize = conf.type === 'trader' ? 'w-16 h-16' : 'w-14 h-14';
-            const iconHtml = conf.img
-                ? `<img src="${conf.img}" alt="" class="${iconSize} object-contain flex-shrink-0 z-10 relative artwork-soft">`
-                : `<div class="icon flex-shrink-0 text-4xl z-10 relative">${conf.icon}</div>`;
-
-            card.innerHTML = `
-                ${iconHtml}
-                <div class="flex flex-col z-10 relative min-w-0 pr-6">
-                    <span class="text-2xl font-bold text-yellow-400 group-hover:text-[#39ff14] tracking-wider font-vt323 uppercase transition-colors">${conf.label}</span>
-                    <span class="text-xs text-green-400/80 font-mono uppercase tracking-widest mt-1">${conf.sub}</span>
-                </div>
-                <div class="absolute right-4 text-2xl text-green-600 group-hover:text-[#39ff14] group-hover:translate-x-1 transition-all">▶</div>
-            `;
-            return card;
-        };
-
-        grid.appendChild(createCard({
+        addCard({
             type: 'trader', img: "assets/town-trader.jpg", label: data.traderName, sub: data.traderSub,
-            onClick: () => { if(UI.renderShop) UI.renderShop(); }
-        }));
+            onClick: () => UI.renderShop?.()
+        });
 
         if (cid === 'rusty_springs') {
             const crateDone = Game.state._rustyCrateLvl === Game.state.lvl;
-            grid.appendChild(createCard({
+            addCard({
                 type: 'salvage_exchange', img: "assets/town-crate.jpg", label: "KARAWANEN-FUNDBÖRSE", sub: crateDone ? "Fracht für diese Stufe gesichert" : "Überraschungskiste: Material & +8 Ruf (30 KK)",
                 onClick: () => {
-                    if (Game.state._rustyCrateLvl === Game.state.lvl) {
-                        if (UI.log) UI.log('Die nächste Karawanen-Fracht trifft erst ab der nächsten Stufe ein.', 'text-yellow-300');
-                        return;
-                    }
-                    if ((Game.state.caps || 0) < 30) {
-                        if (UI.log) UI.log('Eine Karawanen-Fundkiste kostet 30 KK.', 'text-red-400');
-                        return;
-                    }
+                    if (Game.state._rustyCrateLvl === Game.state.lvl) return UI.log?.('Die nächste Karawanen-Fracht trifft erst ab der nächsten Stufe ein.', 'text-yellow-300');
+                    if ((Game.state.caps || 0) < 30) return UI.log?.('Eine Karawanen-Fundkiste kostet 30 KK.', 'text-red-400');
                     Game.state.caps -= 30;
                     Game.state._rustyCrateLvl = Game.state.lvl;
-                    if (typeof Game.safeGiveItem === 'function') {
-                        Game.safeGiveItem('junk_metal', 4);
-                        Game.safeGiveItem('screws', 3);
-                        Game.safeGiveItem('adhesive', 2);
-                    }
-                    if (typeof Game.gainExp === 'function') Game.gainExp(25);
-                    if (window.CityReputation) window.CityReputation.add(Game.state, 'rusty_springs', 8, 'Karawanen-Börse');
-                    if (typeof Game.saveGame === 'function') Game.saveGame();
-                    if (UI.log) UI.log('📦 Karawanen-Fundkiste gesichert: 4× Schrottmetall, 3× Schrauben, 2× Kleber & +25 XP!', 'text-[#39ff14] font-bold');
+                    Game.safeGiveItem?.('junk_metal', 4);
+                    Game.safeGiveItem?.('screws', 3);
+                    Game.safeGiveItem?.('adhesive', 2);
+                    Game.gainExp?.(25);
+                    window.CityReputation?.add(Game.state, 'rusty_springs', 8, 'Karawanen-Börse');
+                    Game.saveGame?.();
+                    UI.log?.('📦 Karawanen-Fundkiste gesichert: 4× Schrottmetall, 3× Schrauben, 2× Kleber & +25 XP!', 'text-[#39ff14] font-bold');
                     UI.renderCity('rusty_springs');
-                    if (typeof UI.update === 'function') UI.update();
+                    UI.update?.();
                 }
-            }));
+            });
         } else if (cid === 'new_arroyo') {
             const springCost = Math.max(1, Math.round(10 * svcFactor));
-            grid.appendChild(createCard({
+            addCard({
                 type: 'spring', img: "assets/town-spring.jpg", label: "OASEN-HEILQUELLE", sub: `Gereinigtes Wasser: +35 TP & -35 RAD (${springCost} KK)`,
                 onClick: () => {
-                    if ((Game.state.caps || 0) < springCost) {
-                        if (UI.log) UI.log(`Die Pflege der Oasen-Filter kostet ${springCost} KK.`, 'text-red-400');
-                        return;
-                    }
+                    if ((Game.state.caps || 0) < springCost) return UI.log?.(`Die Pflege der Oasen-Filter kostet ${springCost} KK.`, 'text-red-400');
                     Game.state.caps -= springCost;
                     Game.state.hp = Math.min(Game.state.maxHp || 100, (Game.state.hp || 0) + 35);
                     Game.state.rads = Math.max(0, (Game.state.rads || 0) - 35);
-                    if (typeof Game.saveGame === 'function') Game.saveGame();
-                    if (UI.log) UI.log('Klares Oasen-Wasser erfrischt dich (+35 TP, -35 RAD).', 'text-cyan-300 font-bold');
+                    Game.saveGame?.();
+                    UI.log?.('Klares Oasen-Wasser erfrischt dich (+35 TP, -35 RAD).', 'text-cyan-300 font-bold');
                     UI.renderCity(cid);
-                    if (typeof UI.update === 'function') UI.update();
+                    UI.update?.();
                 }
-            }));
+            });
             const harvested = Game.state._arroyoHarvestLvl === Game.state.lvl;
-            grid.appendChild(createCard({
+            addCard({
                 type: 'harvest', img: "assets/town-harvest.jpg", label: "HYDROPONIK-ERNTE", sub: harvested ? "Ernte für diese Stufe erledigt" : "Botanikern helfen: +1 Stimpack/RadAway, +25 XP & +12 Ruf",
                 onClick: () => {
-                    if (Game.state._arroyoHarvestLvl === Game.state.lvl) {
-                        if (UI.log) UI.log('Die Beete wachsen nach – ab nächster Stufe gibt es neue Arbeit.', 'text-yellow-300');
-                        return;
-                    }
+                    if (Game.state._arroyoHarvestLvl === Game.state.lvl) return UI.log?.('Die Beete wachsen nach – ab nächster Stufe gibt es neue Arbeit.', 'text-yellow-300');
                     Game.state._arroyoHarvestLvl = Game.state.lvl;
                     const item = Math.random() < 0.5 ? 'stimpack' : 'radaway';
-                    if (typeof Game.safeGiveItem === 'function') Game.safeGiveItem(item, 1);
-                    if (typeof Game.gainExp === 'function') Game.gainExp(25);
-                    if (window.CityReputation) window.CityReputation.add(Game.state, 'new_arroyo', 12, 'Ernte-Hilfe');
-                    if (typeof Game.saveGame === 'function') Game.saveGame();
-                    if (UI.log) UI.log(`Hydroponik-Ernte abgeschlossen: +1× ${item === 'stimpack' ? 'Stimpack' : 'RadAway'}, +25 XP!`, 'text-[#39ff14] font-bold');
+                    Game.safeGiveItem?.(item, 1);
+                    Game.gainExp?.(25);
+                    window.CityReputation?.add(Game.state, 'new_arroyo', 12, 'Ernte-Hilfe');
+                    Game.saveGame?.();
+                    UI.log?.(`Hydroponik-Ernte abgeschlossen: +1× ${item === 'stimpack' ? 'Stimpack' : 'RadAway'}, +25 XP!`, 'text-[#39ff14] font-bold');
                     UI.renderCity(cid);
-                    if (typeof UI.update === 'function') UI.update();
+                    UI.update?.();
                 }
-            }));
+            });
             const valveDone = Game.state._arroyoValveLvl === Game.state.lvl;
-            grid.appendChild(createCard({
+            addCard({
                 type: 'valve', img: "assets/town-valve.jpg", label: "SCHLEUSEN-VENTIL",
                 sub: valveDone ? "Filterdruck für diese Stufe kalibriert" : "Druck-Timing (Defusal): +30 XP, +12 Ruf & +1× RadAway",
                 onClick: () => {
-                    if (Game.state._arroyoValveLvl === Game.state.lvl) {
-                        if (UI.log) UI.log('Die Wasserfilter laufen bereits im grünen Bereich.', 'text-cyan-300');
-                        return;
-                    }
-                    if (typeof UI.startMinigame === 'function') {
-                        UI.startMinigame('defusal', () => {
-                            Game.state._arroyoValveLvl = Game.state.lvl;
-                            if (typeof Game.safeGiveItem === 'function') Game.safeGiveItem('radaway', 1);
-                            if (typeof Game.gainExp === 'function') Game.gainExp(30);
-                            if (window.CityReputation) window.CityReputation.add(Game.state, 'new_arroyo', 12, 'Schleusenwartung');
-                            if (typeof Game.saveGame === 'function') Game.saveGame();
-                            if (UI.log) UI.log('💧 Schleusenventil kalibriert! +1× RadAway, +30 XP & +12 Ruf!', 'text-cyan-300 font-bold');
-                            if (typeof UI.switchView === 'function') UI.switchView('city').then(() => { if (UI.renderCity) UI.renderCity('new_arroyo'); });
-                        }, () => {
-                            if (UI.log) UI.log('💥 Überdruck im Filter! Versuche es später erneut.', 'text-red-400');
-                            if (typeof UI.switchView === 'function') UI.switchView('city').then(() => { if (UI.renderCity) UI.renderCity('new_arroyo'); });
-                        });
-                    }
+                    if (Game.state._arroyoValveLvl === Game.state.lvl) return UI.log?.('Die Wasserfilter laufen bereits im grünen Bereich.', 'text-cyan-300');
+                    UI.startMinigame?.('defusal', () => {
+                        Game.state._arroyoValveLvl = Game.state.lvl;
+                        Game.safeGiveItem?.('radaway', 1);
+                        Game.gainExp?.(30);
+                        window.CityReputation?.add(Game.state, 'new_arroyo', 12, 'Schleusenwartung');
+                        Game.saveGame?.();
+                        UI.log?.('💧 Schleusenventil kalibriert! +1× RadAway, +30 XP & +12 Ruf!', 'text-cyan-300 font-bold');
+                        UI.switchView?.('city').then(() => UI.renderCity?.('new_arroyo'));
+                    }, () => {
+                        UI.log?.('💥 Überdruck im Filter! Versuche es später erneut.', 'text-red-400');
+                        UI.switchView?.('city').then(() => UI.renderCity?.('new_arroyo'));
+                    });
                 }
-            }));
+            });
         } else if (cid === 'steel_citadel') {
             const simCost = Math.max(1, Math.round(20 * svcFactor));
             const lvlTrained = Game.state._citadelTrainedLvl === Game.state.lvl;
-            grid.appendChild(createCard({
+            addCard({
                 type: 'sim', img: "assets/town-simulator.jpg", label: "TAKTIK-SIMULATOR", sub: lvlTrained ? "Übung für diese Stufe absolviert" : `Gefechtstraining: +45 XP (${simCost} KK)`,
                 onClick: () => {
-                    if (Game.state._citadelTrainedLvl === Game.state.lvl) {
-                        if (UI.log) UI.log('Der Simulator bietet erst auf der nächsten Stufe neue Daten.', 'text-yellow-300');
-                        return;
-                    }
-                    if ((Game.state.caps || 0) < simCost) {
-                        if (UI.log) UI.log(`Simulator-Nutzung kostet ${simCost} KK Energiegebühr.`, 'text-red-400');
-                        return;
-                    }
+                    if (Game.state._citadelTrainedLvl === Game.state.lvl) return UI.log?.('Der Simulator bietet erst auf der nächsten Stufe neue Daten.', 'text-yellow-300');
+                    if ((Game.state.caps || 0) < simCost) return UI.log?.(`Simulator-Nutzung kostet ${simCost} KK Energiegebühr.`, 'text-red-400');
                     Game.state.caps -= simCost;
                     Game.state._citadelTrainedLvl = Game.state.lvl;
-                    if (typeof Game.gainExp === 'function') Game.gainExp(45);
-                    if (window.CityReputation) window.CityReputation.add(Game.state, 'steel_citadel', 6, 'Taktik-Übung');
-                    if (typeof Game.saveGame === 'function') Game.saveGame();
-                    if (UI.log) UI.log('Zitadellen-Simulation abgeschlossen! (+45 XP)', 'text-[#39ff14] font-bold');
+                    Game.gainExp?.(45);
+                    window.CityReputation?.add(Game.state, 'steel_citadel', 6, 'Taktik-Übung');
+                    Game.saveGame?.();
+                    UI.log?.('Zitadellen-Simulation abgeschlossen! (+45 XP)', 'text-[#39ff14] font-bold');
                     UI.renderCity(cid);
-                    if (typeof UI.update === 'function') UI.update();
+                    UI.update?.();
                 }
-            }));
+            });
             const arenaDone = Game.state._citadelArenaLvl === Game.state.lvl;
-            grid.appendChild(createCard({
+            addCard({
                 type: 'arena', img: "assets/town-arena.jpg", label: "STÄHLERNER RING", sub: arenaDone ? "Sparring für diese Stufe absolviert" : "Übungsturnier: +65 KK, +45 XP & +15 Ruf",
-                onClick: () => { if (UI.renderCitadelArena) UI.renderCitadelArena(); }
-            }));
+                onClick: () => UI.renderCitadelArena?.()
+            });
             const relayDone = Game.state._citadelRelayLvl === Game.state.lvl;
-            grid.appendChild(createCard({
+            addCard({
                 type: 'relay', img: "assets/town-relay.jpg", label: "RELAIS-VERKABELUNG",
                 sub: relayDone ? "Verteiler für diese Stufe überbrückt" : "Schaltkreis-Puzzle: +45 KK, +35 XP, +10 Ruf & +1× Schaltkreis",
                 onClick: () => {
-                    if (Game.state._citadelRelayLvl === Game.state.lvl) {
-                        if (UI.log) UI.log('Der Energie-Verteiler der Zitadelle steht bereits voll unter Strom.', 'text-yellow-300');
-                        return;
-                    }
-                    if (typeof UI.startMinigame === 'function') {
-                        UI.startMinigame('wiring', () => {
-                            Game.state._citadelRelayLvl = Game.state.lvl;
-                            Game.state.caps = (Game.state.caps || 0) + 45;
-                            if (typeof Game.safeGiveItem === 'function') Game.safeGiveItem('circuit', 1);
-                            if (typeof Game.gainExp === 'function') Game.gainExp(35);
-                            if (window.CityReputation) window.CityReputation.add(Game.state, 'steel_citadel', 10, 'Relais-Wartung');
-                            if (typeof Game.saveGame === 'function') Game.saveGame();
-                            if (UI.log) UI.log('⚡ Zitadellen-Relais überbrückt! +45 KK, +1× Schaltkreis, +35 XP & +10 Ruf!', 'text-[#39ff14] font-bold');
-                            if (typeof UI.switchView === 'function') UI.switchView('city').then(() => { if (UI.renderCity) UI.renderCity('steel_citadel'); });
-                        }, () => {
-                            if (UI.log) UI.log('⚡ Kurzschluss beim Relais-Test! Versuche es erneut.', 'text-red-400');
-                            if (typeof UI.switchView === 'function') UI.switchView('city').then(() => { if (UI.renderCity) UI.renderCity('steel_citadel'); });
-                        }, Math.max(1, Math.min(8, Math.floor((Game.state.lvl || 1) / 3) + 2)));
-                    }
+                    if (Game.state._citadelRelayLvl === Game.state.lvl) return UI.log?.('Der Energie-Verteiler der Zitadelle steht bereits voll unter Strom.', 'text-yellow-300');
+                    UI.startMinigame?.('wiring', () => {
+                        Game.state._citadelRelayLvl = Game.state.lvl;
+                        Game.state.caps = (Game.state.caps || 0) + 45;
+                        Game.safeGiveItem?.('circuit', 1);
+                        Game.gainExp?.(35);
+                        window.CityReputation?.add(Game.state, 'steel_citadel', 10, 'Relais-Wartung');
+                        Game.saveGame?.();
+                        UI.log?.('⚡ Zitadellen-Relais überbrückt! +45 KK, +1× Schaltkreis, +35 XP & +10 Ruf!', 'text-[#39ff14] font-bold');
+                        UI.switchView?.('city').then(() => UI.renderCity?.('steel_citadel'));
+                    }, () => {
+                        UI.log?.('⚡ Kurzschluss beim Relais-Test! Versuche es erneut.', 'text-red-400');
+                        UI.switchView?.('city').then(() => UI.renderCity?.('steel_citadel'));
+                    }, Math.max(1, Math.min(8, Math.floor((Game.state.lvl || 1) / 3) + 2)));
                 }
-            }));
+            });
         }
 
-        grid.appendChild(createCard({
-            type: 'clinic', img: "assets/town-clinic.jpg", label: cid === 'steel_citadel' ? "ZITADELLEN-MEDBAY" : (cid === 'new_arroyo' ? "KRÄUTER-KLINIK" : "KLINIK"), sub: "Dr. Zimmermann · Vollheilung",
-            onClick: () => { if(UI.renderClinic) UI.renderClinic(); }
-        }));
-
-        grid.appendChild(createCard({
-            type: 'craft', img: "assets/town-workbench.jpg", label: cid === 'steel_citadel' ? "PANZER-WERKBANK" : "WERKBANK", sub: "Fertigen • Modden & Veredeln • Zerlegen",
-            onClick: () => { if(UI.renderCrafting) UI.renderCrafting(); }
-        }));
-
-        grid.appendChild(createCard({
-            type: 'square', img: "assets/town-square.jpg", label: "STADTPLATZ & BEWOHNER", sub: "Mit Siedlern reden • Gerüchte & Tipps",
-            onClick: () => { if(UI.renderTownSquare) UI.renderTownSquare(cid); }
-        }));
+        addCard({ type: 'clinic', img: "assets/town-clinic.jpg", label: cid === 'steel_citadel' ? "ZITADELLEN-MEDBAY" : (cid === 'new_arroyo' ? "KRÄUTER-KLINIK" : "KLINIK"), sub: "Dr. Zimmermann · Vollheilung", onClick: () => UI.renderClinic?.() });
+        addCard({ type: 'craft', img: "assets/town-workbench.jpg", label: cid === 'steel_citadel' ? "PANZER-WERKBANK" : "WERKBANK", sub: "Fertigen • Modden & Veredeln • Zerlegen", onClick: () => UI.renderCrafting?.() });
+        addCard({ type: 'square', img: "assets/town-square.jpg", label: "STADTPLATZ & BEWOHNER", sub: "Mit Siedlern reden • Gerüchte & Tipps", onClick: () => UI.renderTownSquare?.(cid) });
 
         if (window.BountyBoard) {
             const readyCount = window.BountyBoard.countClaimable(Game.state);
             const activeCount = window.BountyBoard.getBoard(Game.state).filter(c => c.status === 'active').length;
-            const subText = readyCount > 0
-                ? `★ ${readyCount} BELOHNUNG${readyCount > 1 ? 'EN' : ''} ABHOLBEREIT!`
-                : (activeCount > 0 ? `${activeCount} aktive Aufträge · 3 Aushänge` : '3 wechselnde Kopfgeld-Aufträge');
-            grid.appendChild(createCard({
-                type: 'bounty', img: "assets/town-bounty.jpg", label: "SCHWARZES BRETT", sub: subText,
-                onClick: () => { if(UI.renderBountyBoard) UI.renderBountyBoard(); }
-            }));
+            addCard({
+                type: 'bounty', img: "assets/town-bounty.jpg", label: "SCHWARZES BRETT",
+                sub: readyCount > 0 ? `★ ${readyCount} BELOHNUNG${readyCount > 1 ? 'EN' : ''} ABHOLBEREIT!` : (activeCount > 0 ? `${activeCount} aktive Aufträge · 3 Aushänge` : '3 wechselnde Kopfgeld-Aufträge'),
+                onClick: () => UI.renderBountyBoard?.()
+            });
         }
 
         if (window.CompanionSystem) {
             const activeComp = window.CompanionSystem.getActive(Game.state);
             const unlockedCount = window.CompanionSystem.getUnlocked(Game.state).length;
-            const compSub = activeComp
-                ? `${activeComp.icon} Aktiv: ${activeComp.name}`
-                : (unlockedCount > 0 ? `${unlockedCount} Gefährte(n) bereit` : 'Ödland-Begleiter rekrutieren');
-            grid.appendChild(createCard({
-                type: 'companion', img: "assets/town-companion.jpg", label: "BEGLEITER-TREFF", sub: compSub,
-                onClick: () => { if (UI.renderCompanions) UI.renderCompanions(); }
-            }));
+            addCard({
+                type: 'companion', img: "assets/town-companion.jpg", label: "BEGLEITER-TREFF",
+                sub: activeComp ? `${activeComp.icon} Aktiv: ${activeComp.name}` : (unlockedCount > 0 ? `${unlockedCount} Gefährte(n) bereit` : 'Ödland-Begleiter rekrutieren'),
+                onClick: () => UI.renderCompanions?.()
+            });
         }
 
-        grid.appendChild(createCard({
-            type: 'caravan_gate', img: "assets/town-caravan.jpg", label: "KARAWANEN-TOR", sub: "Schnellreise zwischen besuchten Siedlungen (ab 120 KK · Verbündete gratis)",
-            onClick: () => { if (UI.renderCaravanTravel) UI.renderCaravanTravel(cid); }
-        }));
+        addCard({ type: 'caravan_gate', img: "assets/town-caravan.jpg", label: "KARAWANEN-TOR", sub: "Schnellreise zwischen besuchten Siedlungen (ab 120 KK · Verbündete gratis)", onClick: () => UI.renderCaravanTravel?.(cid) });
 
         wrapper.appendChild(grid);
 
@@ -1198,82 +1118,27 @@ Object.assign(UI, {
         `;
         wrapper.appendChild(header);
 
-        const grid = document.createElement('div');
-        grid.className = "flex-1 overflow-y-auto custom-scrollbar grid grid-cols-1 md:grid-cols-2 gap-3 content-start pr-1 min-h-0 mt-2";
-
-        const makeGhostCard = (conf) => {
-            const card = document.createElement('div');
-            card.setAttribute('role', 'button');
-            card.tabIndex = 0;
-            card.className = `pip-card cursor-pointer relative overflow-hidden group p-4 flex items-center gap-4 text-left min-h-[104px] border-purple-700/70 hover:border-purple-400 ${conf.full ? 'md:col-span-2' : ''}`;
-            card.onclick = conf.onClick;
-            card.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); conf.onClick(); } };
-            const iconHtml = conf.img
-                ? `<img src="${conf.img}" alt="" class="w-14 h-14 object-contain flex-shrink-0 z-10 relative artwork-soft">`
-                : `<div class="icon flex-shrink-0 text-4xl z-10 relative">${conf.icon}</div>`;
-            card.innerHTML = `
-                ${iconHtml}
-                <div class="flex flex-col z-10 relative min-w-0 pr-6">
-                    <span class="text-2xl font-bold text-purple-300 group-hover:text-[#39ff14] tracking-wider font-vt323 uppercase transition-colors">${conf.label}</span>
-                    <span class="text-xs text-green-400/85 font-mono uppercase tracking-widest mt-1">${conf.sub}</span>
-                </div>
-                <div class="absolute right-4 text-2xl text-purple-500 group-hover:text-[#39ff14] group-hover:translate-x-1 transition-all">▶</div>
-            `;
-            return card;
-        };
-
-        grid.appendChild(makeGhostCard({
-            full: true, img: "assets/ghost-patrol.jpg", label: "NEBEL-PATROUILLE JAGEN",
-            sub: "Mutanten & Leuchtende Ghule im Ruinennebel stellen (+Nukleares Material & XP)",
-            onClick: () => { if (Game.startGhostCityPatrol) Game.startGhostCityPatrol(); }
-        }));
-
-        grid.appendChild(makeGhostCard({
-            img: "assets/ghost-reactor.jpg", label: "LEUCHTENDES REAKTOR-HERZ",
-            sub: bossDone ? "Aufseher für diese Stufe besiegt" : "Bosskampf: Der Leuchtende Aufseher (+180 KK, Fusionskern & +350 XP)",
-            onClick: () => { if (Game.startGhostCityBoss) Game.startGhostCityBoss(); }
-        }));
-
-        grid.appendChild(makeGhostCard({
-            img: "assets/ghost-terminal.jpg", label: "STIMMEN-TERMINAL HACKEN",
-            sub: termDone ? "Relais für diese Stufe entschlüsselt" : "Hacking-Minispiel: +95 KK, +120 XP, Schaltkreise & Stealth Boy",
-            onClick: () => { if (Game.runGhostCityTerminal) Game.runGhostCityTerminal(); }
-        }));
-
-        grid.appendChild(makeGhostCard({
-            img: "assets/ghost-lockers.jpg", label: "VERGESSENE SCHLIESSFÄCHER",
-            sub: lockDone ? "Schließfächer für diese Stufe geplündert" : "Schlossknacken: +60 KK, RadAway, Nukleares Material & Munition",
-            onClick: () => { if (Game.lootGhostCityLocker) Game.lootGhostCityLocker(); }
-        }));
-
-        grid.appendChild(makeGhostCard({
-            img: "assets/ghost-meds.jpg", label: "RAD-NOTVERSORGUNG",
-            sub: "Schnell-Menü öffnen (RadAway / Stimpacks im Inventar nutzen)",
-            onClick: () => { if (UI.switchView) UI.switchView('inventory'); }
-        }));
+        const grid = _townDiv("flex-1 overflow-y-auto custom-scrollbar grid grid-cols-1 md:grid-cols-2 gap-3 content-start pr-1 min-h-0 mt-2");
+        [
+            { full: true, img: "assets/ghost-patrol.jpg", label: "NEBEL-PATROUILLE JAGEN", sub: "Mutanten & Leuchtende Ghule im Ruinennebel stellen (+Nukleares Material & XP)", onClick: () => Game.startGhostCityPatrol?.() },
+            { img: "assets/ghost-reactor.jpg", label: "LEUCHTENDES REAKTOR-HERZ", sub: bossDone ? "Aufseher für diese Stufe besiegt" : "Bosskampf: Der Leuchtende Aufseher (+180 KK, Fusionskern & +350 XP)", onClick: () => Game.startGhostCityBoss?.() },
+            { img: "assets/ghost-terminal.jpg", label: "STIMMEN-TERMINAL HACKEN", sub: termDone ? "Relais für diese Stufe entschlüsselt" : "Hacking-Minispiel: +95 KK, +120 XP, Schaltkreise & Stealth Boy", onClick: () => Game.runGhostCityTerminal?.() },
+            { img: "assets/ghost-lockers.jpg", label: "VERGESSENE SCHLIESSFÄCHER", sub: lockDone ? "Schließfächer für diese Stufe geplündert" : "Schlossknacken: +60 KK, RadAway, Nukleares Material & Munition", onClick: () => Game.lootGhostCityLocker?.() },
+            { img: "assets/ghost-meds.jpg", label: "RAD-NOTVERSORGUNG", sub: "Schnell-Menü öffnen (RadAway / Stimpacks im Inventar nutzen)", onClick: () => UI.switchView?.('inventory') }
+        ].forEach(c => grid.appendChild(_townCard(c, true)));
 
         wrapper.appendChild(grid);
 
-        const footerActions = document.createElement('div');
-        footerActions.className = "flex flex-wrap gap-2 mt-3 shrink-0";
-        if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.isEnabled === 'function' && window.World3D.isEnabled() && window.TownHub) {
-            const walkGhostBtn = document.createElement('button');
-            walkGhostBtn.type = "button";
-            walkGhostBtn.id = "btn-enter-3d-ghost-walk";
-            walkGhostBtn.className = "action-button flex-1 border-[#39ff14] text-[#39ff14] font-bold";
-            walkGhostBtn.textContent = "🚶 IN 3D-RUINEN HERUMLAUFEN";
-            walkGhostBtn.onclick = () => {
+        const footerActions = _townDiv("flex flex-wrap gap-2 mt-3 shrink-0");
+        if (window.World3D?.isEnabled?.() && window.TownHub) {
+            const walkGhostBtn = _townBtn("🚶 IN 3D-RUINEN HERUMLAUFEN", "action-button flex-1 border-[#39ff14] text-[#39ff14] font-bold", () => {
                 const keepPos = window.TownHub.isActive(Game.state);
                 window.TownHub.enterHub(Game, 'ghost_city', { keepSavedPos: true, keepSectorCache: keepPos, keepPlayerPos: keepPos });
-            };
+            });
+            walkGhostBtn.id = "btn-enter-3d-ghost-walk";
             footerActions.appendChild(walkGhostBtn);
         }
-        const footerBtn = document.createElement('button');
-        footerBtn.type = "button";
-        footerBtn.className = "action-button flex-1 border-purple-500 text-purple-300";
-        footerBtn.textContent = "RUINENZENTRUM VERLASSEN";
-        footerBtn.onclick = () => { if (Game.leaveGhostCity) Game.leaveGhostCity(); else Game.leaveCity(); };
-        footerActions.appendChild(footerBtn);
+        footerActions.appendChild(_townBtn("RUINENZENTRUM VERLASSEN", "action-button flex-1 border-purple-500 text-purple-300", () => (Game.leaveGhostCity ? Game.leaveGhostCity() : Game.leaveCity())));
         wrapper.appendChild(footerActions);
 
         view.appendChild(wrapper);

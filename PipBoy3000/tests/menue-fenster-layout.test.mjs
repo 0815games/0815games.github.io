@@ -882,7 +882,7 @@ test('Bestiarium zeigt Monster-Bilder, V.A.T.S.-Anatomien, Endbosse und interakt
     const bossCards = monsterCards.filter(c => c.dataset.bossCard === 'true');
     const regCards = monsterCards.filter(c => c.dataset.bossCard !== 'true');
 
-    assert.equal(regCards.length, 19, 'Alle 19 Kreaturen sollten im Bestiarium erscheinen');
+    assert.equal(regCards.length, 20, 'Alle 20 Kreaturen sollten im Bestiarium erscheinen');
     assert.equal(bossCards.length, 5, 'Alle 5 Dungeon-Endbosse sollten im Bestiarium erscheinen');
     for (const card of regCards) {
       const img = card.querySelector('img[src^="assets/monsters/"]');

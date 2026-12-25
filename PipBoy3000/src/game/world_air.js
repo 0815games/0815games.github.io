@@ -21,7 +21,9 @@ Object.assign(Game, {
     // Nebelmeer und kein Hindernis.
     RAD_WOLKEN_JE_BIOM: {
         desert: 5,      // Die Glühende See - die Heimat der Wolken
+        glassed_crater: 4, // Verglaste Krater-Zone
         swamp: 3,       // Todes-Sümpfe
+        flooded_valley: 2, // Überflutetes Industrie-Tal
         forest: 2,      // Verstrahlter Wald
         jungle: 2,
         wasteland: 1,
@@ -686,7 +688,8 @@ window.WorldWeather = {
         clear: { id: 'clear', label: 'KLAR', icon: '☀️', color: 'text-[#39ff14]' },
         dust: { id: 'dust', label: 'STAUBWIND', icon: '🌬️', color: 'text-yellow-300' },
         rain: { id: 'rain', label: 'SCHAUER', icon: '🌧️', color: 'text-cyan-300' },
-        radstorm: { id: 'radstorm', label: 'RAD-STURM', icon: '☢️', color: 'text-lime-400' }
+        radstorm: { id: 'radstorm', label: 'RAD-STURM', icon: '☢️', color: 'text-lime-400' },
+        heatwave: { id: 'heatwave', label: 'HITZEWELLE', icon: '🔥', color: 'text-orange-400' }
     },
     NIGHT_START_MIN: 20 * 60, // 20:00
     NIGHT_END_MIN: 6 * 60,    // 06:00
@@ -801,6 +804,20 @@ window.WorldWeather = {
                 label: 'RAD-Sturm (-3 Sicht, -5% Treffer, -45% Gegner-Sicht)'
             };
         }
+        if (status.kind === 'heatwave') {
+            return {
+                kind: 'heatwave',
+                losRadiusMod: -1,
+                hitMod: -3,
+                radCloudDampen: 1,
+                enemySightMult: 0.90,
+                flashlightRangeMult: 1,
+                energyDmgMult: 1.15,
+                nearWater,
+                lightningEmpMult: Number((1 + waterBonus).toFixed(2)),
+                label: 'Hitzewelle (-1 Sicht, -3% Treffer, +15% Energie-DMG)'
+            };
+        }
         return {
             kind: 'clear',
             losRadiusMod: 0,
@@ -853,9 +870,21 @@ window.WorldWeather = {
 
     _rollNextWeather: function(biome) {
         const r = Math.random();
+        if (biome === 'glassed_crater') {
+            if (r < 0.42) return { kind: 'heatwave', turnsLeft: 12 + Math.floor(Math.random() * 8) };
+            if (r < 0.68) return { kind: 'radstorm', turnsLeft: 10 + Math.floor(Math.random() * 6) };
+            if (r < 0.86) return { kind: 'dust', turnsLeft: 10 + Math.floor(Math.random() * 6) };
+            return { kind: 'clear', turnsLeft: 10 + Math.floor(Math.random() * 6) };
+        }
+        if (biome === 'flooded_valley') {
+            if (r < 0.48) return { kind: 'rain', turnsLeft: 12 + Math.floor(Math.random() * 8) };
+            if (r < 0.66) return { kind: 'radstorm', turnsLeft: 9 + Math.floor(Math.random() * 5) };
+            return { kind: 'clear', turnsLeft: 14 + Math.floor(Math.random() * 8) };
+        }
         if (biome === 'desert') {
-            if (r < 0.24) return { kind: 'radstorm', turnsLeft: 10 + Math.floor(Math.random() * 6) };
-            if (r < 0.60) return { kind: 'dust', turnsLeft: 12 + Math.floor(Math.random() * 8) };
+            if (r < 0.22) return { kind: 'heatwave', turnsLeft: 11 + Math.floor(Math.random() * 7) };
+            if (r < 0.42) return { kind: 'radstorm', turnsLeft: 10 + Math.floor(Math.random() * 6) };
+            if (r < 0.74) return { kind: 'dust', turnsLeft: 12 + Math.floor(Math.random() * 8) };
             return { kind: 'clear', turnsLeft: 14 + Math.floor(Math.random() * 8) };
         }
         if (biome === 'swamp' || biome === 'jungle') {

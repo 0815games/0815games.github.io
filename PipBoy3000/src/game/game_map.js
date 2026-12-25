@@ -309,6 +309,13 @@ const SectorCreatures = {
             if (lvl >= 5) pool.push(monsters.superMutant, monsters.gunner);
             if (lvl >= 6) pool.push(monsters.centaur);
             if (lvl >= 8) pool.push(monsters.deathclaw);
+        } else if (biome === 'glassed_crater') {
+            pool = [monsters.radScorpion, monsters.gecko, monsters.centaur, monsters.rustMutant];
+            if (lvl >= 6) pool.push(monsters.protectron, monsters.cazador);
+            if (lvl >= 8) pool.push(monsters.sentryBot, monsters.deathclaw);
+        } else if (biome === 'flooded_valley') {
+            pool = [monsters.mirelurk, monsters.gulper, monsters.rustMutant, monsters.ghoul, monsters.bloatfly];
+            if (lvl >= 5) pool.push(monsters.protectron, monsters.superMutant);
         } else if (biome === 'desert') {
             pool = [monsters.radScorpion, monsters.raider, monsters.moleRat, monsters.gecko];
             if (lvl >= 5) pool.push(monsters.cazador);
@@ -1553,6 +1560,8 @@ Object.assign(Game, {
         if(bd === 'forest') zn = "Verstrahlter Wald";
         if(bd === 'swamp') zn = "Todes-Sümpfe";
         if(bd === 'desert') zn = "Die Glühende See";
+        if(bd === 'glassed_crater') zn = "Verglaste Krater-Zone";
+        if(bd === 'flooded_valley') zn = "Überflutetes Industrie-Tal";
         if(bd === 'mountain') zn = "Felsengebirge";
         if(bd === 'city') zn = "Zerfallene Stadt";
         if(bd === 'jungle') zn = "Überwucherter Dschungel";

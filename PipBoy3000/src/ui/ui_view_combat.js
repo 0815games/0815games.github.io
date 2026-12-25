@@ -4,7 +4,7 @@ Object.assign(UI, {
         if (!enemy) return null;
         const known = [
             'radRoach','moleRat','wildDog','raider','bloatfly','ghoul','mirelurk','radScorpion','yaoGuai','superMutant','deathclaw',
-            'gecko','protectron','cazador','nightstalker','gulper','centaur','gunner','sentryBot'
+            'gecko','protectron','cazador','nightstalker','gulper','centaur','gunner','sentryBot','rustMutant'
         ];
         if (enemy.id && known.includes(enemy.id)) return `assets/monsters/${enemy.id}.jpg`;
         const name = String(enemy.name || '').toLowerCase();
@@ -14,6 +14,7 @@ Object.assign(UI, {
             ['deathclaw', 'deathclaw'],
             ['wachbot', 'sentryBot'],
             ['sentry', 'sentryBot'],
+            ['rost-mutant', 'rustMutant'],
             ['protectron', 'protectron'],
             ['söldner', 'gunner'],
             ['gunner', 'gunner'],

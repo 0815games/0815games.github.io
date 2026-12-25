@@ -114,6 +114,10 @@ window.GameData.monsters = Object.assign(window.GameData.monsters || {}, {
     sentryBot: {
         name: "Wachbot", hp: 340, dmg: 52, xp: [360,520], loot: 65, minLvl: 9,
         drops: [ {id:'fusion_core', c: 0.45}, {id:'circuit', c: 0.8}, {id:'gold_circuit', c: 0.4}, {id:'copper', c: 0.5}, {id:'titanium', c: 0.55}, {id:'plastic', c: 0.45}, {id:'ammo_micro', c: 0.65}, {id:'ammo_cell', c: 0.5} ]
+    },
+    rustMutant: {
+        name: "Rost-Mutant", hp: 155, dmg: 27, xp: [145,215], loot: 22, minLvl: 5,
+        drops: [ {id:'junk_metal', c: 0.75}, {id:'screws', c: 0.45}, {id:'acid', c: 0.45}, {id:'copper', c: 0.35}, {id:'circuit', c: 0.3}, {id:'nuclear_mat', c: 0.22} ]
     }
 });
 

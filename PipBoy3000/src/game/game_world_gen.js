@@ -472,8 +472,9 @@ const WorldGen = window.WorldGen = {
         const urban = this.fbmNoise(gx * 0.0052 + 120, gy * 0.0052 + 120, seed + 313, 2);
         const elev = this.getElevationAtGlobal(gx, gy);
         const cr = this.getCraterInfo(gx, gy);
-        if (cr && cr.norm < 0.72) return 'desert';
+        if (cr && cr.norm < 0.78) return 'glassed_crater';
         if (elev > 0.77) return 'mountain';
+        if (urban > 0.62 && moisture > 0.56 && elev < 0.60) return 'flooded_valley';
         if (urban > 0.76 && heat < 0.72) return 'city';
         if (moisture > 0.58 && heat > 0.58) return 'jungle';
         if (moisture > 0.58 && heat >= 0.38 && heat <= 0.58) return 'swamp';
@@ -488,6 +489,15 @@ const WorldGen = window.WorldGen = {
                 || (this.locations.oasis && sx === this.locations.oasis.x && sy === this.locations.oasis.y)
                 || (this.locations.citadel && sx === this.locations.citadel.x && sy === this.locations.citadel.y)) {
                 return 'city';
+            }
+            if (this.locations.vault && sx === this.locations.vault.x && sy === this.locations.vault.y) {
+                return this.getBiomeAtGlobal(sx * 50 + 25, sy * 50 + 25);
+            }
+        }
+        this._ensureWorldFeatures(this._seed);
+        if (Array.isArray(this._craters)) {
+            for (const c of this._craters) {
+                if (Math.floor(c.cx / 50) === sx && Math.floor(c.cy / 50) === sy) return 'glassed_crater';
             }
         }
         return this.getBiomeAtGlobal(sx * 50 + 25, sy * 50 + 25);
@@ -568,8 +578,8 @@ const WorldGen = window.WorldGen = {
 
         const biome = this.getSectorBiome(sx, sy);
         let score = dist;
-        if (biome === 'desert') score += 2;
-        else if (biome === 'swamp' || biome === 'mountain' || biome === 'city' || biome === 'jungle') score += 1;
+        if (biome === 'desert' || biome === 'glassed_crater') score += 2;
+        else if (biome === 'swamp' || biome === 'mountain' || biome === 'city' || biome === 'jungle' || biome === 'flooded_valley') score += 1;
 
         if (score <= 2) {
             return { minLvl: 1, maxLvl: 2, tier: 'NIEDRIG', shortLabel: 'LVL 1-2', label: 'NIEDRIG (LVL 1–2)', color: '#39ff14', textClass: 'text-[#39ff14]' };
@@ -601,6 +611,8 @@ const WorldGen = window.WorldGen = {
 
         const biomeGround = (b, r1, r2) => {
             if (b === 'desert') return { ground: r1 > 0.88 ? ',' : '_', treeThresh: 0.025 };
+            if (b === 'glassed_crater') return { ground: r1 > 0.72 ? ',' : '_', treeThresh: 0.015 };
+            if (b === 'flooded_valley') return { ground: r1 > 0.55 ? ',' : '.', treeThresh: 0.09 };
             if (b === 'forest') return { ground: r1 > 0.86 ? '.' : '"', treeThresh: 0.40 };
             if (b === 'jungle') return { ground: r1 > 0.70 ? ';' : '"', treeThresh: 0.48 };
             if (b === 'swamp') return { ground: r1 > 0.82 ? '"' : ';', treeThresh: 0.26 };
@@ -650,6 +662,8 @@ const WorldGen = window.WorldGen = {
                     map[y][x] = '~';
                 } else if (crater && crater.norm < 0.22 && r2 < 0.12) {
                     map[y][x] = 'r';
+                } else if (tileBiome === 'glassed_crater' && r2 < 0.032 && !(x === 25 && y === 25)) {
+                    map[y][x] = 'r';
                 } else if (crater && crater.norm >= 0.80 && crater.norm <= 1.06 && r1 > 0.35) {
                     map[y][x] = r2 > 0.68 ? 'Y' : '^';
                 } else if (crater && crater.norm >= 0.70 && crater.norm < 0.80 && r1 > 0.25) {
@@ -683,8 +697,28 @@ const WorldGen = window.WorldGen = {
                 const gx = (sx * width) + x;
                 const gy = (sy * height) + y;
                 const ruinVal = this.valueNoise(gx * 0.05, gy * 0.05, worldSeed + 800);
-                const threshold = centerBiome === 'city' ? 0.66 : 0.79;
+                const threshold = (centerBiome === 'city' || centerBiome === 'flooded_valley') ? 0.66 : 0.79;
                 if (ruinVal > threshold) this.placeHouseRuin(map, x, y, sectorRand);
+            }
+        }
+
+        if (centerBiome === 'flooded_valley' && !isSettlementSector) {
+            const canals = [15, 33];
+            for (const cy of canals) {
+                for (let x = 4; x < width - 4; x++) {
+                    for (let dy = -1; dy <= 1; dy++) {
+                        const ty = cy + dy;
+                        if (ty !== 25 && (x !== 25 || ty !== 21) && !['C','O','Z','G','V'].includes(map[ty]?.[x])) {
+                            map[ty][x] = '~';
+                        }
+                    }
+                }
+                for (const bx of [12, 25, 38]) {
+                    for (let dy = -1; dy <= 1; dy++) {
+                        map[cy + dy][bx] = '+';
+                        if (bx + 1 < width - 3) map[cy + dy][bx + 1] = '+';
+                    }
+                }
             }
         }
 

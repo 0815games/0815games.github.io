@@ -146,7 +146,7 @@ window.FlashlightSystem = {
     scanHiddenNear: function(state) {
         const s = state || (typeof Game !== 'undefined' ? Game.state : null);
         const radius = this.getUvRadius(s);
-        const res = { radius, hiddenItems: [], caches: [], traps: [] };
+        const res = { radius, hiddenItems: [], caches: [], traps: [], puzzles: [] };
         if (!s || !s.player || radius <= 0) return res;
         const px = Number(s.player.x) || 0;
         const py = Number(s.player.y) || 0;
@@ -166,6 +166,10 @@ window.FlashlightSystem = {
             if (Math.hypot((ev.x || 0) - px, (ev.y || 0) - py) > radius) continue;
             if (ev.type === 'buried_cache') res.caches.push({ x: ev.x, y: ev.y, type: ev.type });
             else if (ev.type === 'toxic_barrel') res.traps.push({ x: ev.x, y: ev.y, type: ev.type });
+            else if (['power_generator','energy_cache','sluice_valve','sluice_depot','signal_relay','signal_cache'].includes(ev.type)) {
+                if (ev.type === 'signal_cache' && s.uvScannerOn) { ev.hidden = false; ev.revealedByUv = true; }
+                res.puzzles.push({ x: ev.x, y: ev.y, type: ev.type });
+            }
         }
         return res;
     },
@@ -180,7 +184,7 @@ window.FlashlightSystem = {
         s.uvScannerOn = !Boolean(s.uvScannerOn);
         const scan = s.uvScannerOn ? this.scanHiddenNear(s) : null;
         if (typeof UI !== 'undefined') {
-            const n = scan ? (scan.hiddenItems.length + scan.caches.length + scan.traps.length) : 0;
+            const n = scan ? (scan.hiddenItems.length + scan.caches.length + scan.traps.length + scan.puzzles.length) : 0;
             const msg = s.uvScannerOn ? `🔮 UV-Scanner EIN (${scan.radius}F${n > 0 ? ` · ${n} Funde` : ''})` : '🔦 UV-Scanner AUS';
             if (UI.log) UI.log(msg, s.uvScannerOn ? 'text-purple-300 font-bold' : 'text-green-400');
             if (UI.showToast) UI.showToast(msg);

@@ -3,6 +3,8 @@
 const BIOME_FLOOR_RGB = {
     wasteland: [34, 29, 24],
     desert: [88, 69, 36],
+    glassed_crater: [74, 48, 28],
+    flooded_valley: [34, 52, 56],
     forest: [24, 56, 24],
     jungle: [15, 62, 36],
     swamp: [31, 46, 25],
@@ -426,6 +428,27 @@ function _drawTerrainEventSprite(ctx, ev, ts, time, liftPx = 0) {
             ctx.fill();
             ctx.fillStyle = '#fde047';
             ctx.fillRect(cx - 1.5, cy - 3, 3, 4);
+        }
+    } else if (ev.type === 'power_generator' || ev.type === 'energy_cache' || ev.type === 'sluice_valve' || ev.type === 'sluice_depot' || ev.type === 'signal_relay' || ev.type === 'signal_cache') {
+        if (ev.hidden && !ev.triggered) { ctx.restore(); return; }
+        const pal = {
+            power_generator: ['#facc15', '#334155'],
+            energy_cache: ['#38bdf8', '#1e293b'],
+            sluice_valve: ['#22d3ee', '#7c2d12'],
+            sluice_depot: ['#34d399', '#334155'],
+            signal_relay: ['#a855f7', '#475569'],
+            signal_cache: ['#fde047', '#3f3f46']
+        }[ev.type];
+        ctx.fillStyle = ev.triggered ? '#334155' : pal[1];
+        ctx.fillRect(cx - 7, cy - 5, 14, 11);
+        ctx.strokeStyle = ev.triggered ? '#64748b' : pal[0];
+        ctx.lineWidth = 1.4;
+        ctx.strokeRect(cx - 7, cy - 5, 14, 11);
+        if (!ev.triggered) {
+            const p = 0.5 + Math.abs(Math.sin((time || 0) / 240 + ev.x)) * 0.5;
+            ctx.fillStyle = pal[0];
+            ctx.globalAlpha = p;
+            ctx.beginPath(); ctx.arc(cx, cy, 3, 0, Math.PI * 2); ctx.fill();
         }
     }
     ctx.restore();
@@ -3173,6 +3196,7 @@ Object.assign(Game, {
             scan.hiddenItems.forEach(h => drawUvMark(h.x, h.y, `rgba(192,132,252,${pulse.toFixed(2)})`, '✨'));
             scan.caches.forEach(c => drawUvMark(c.x, c.y, `rgba(250,204,21,${pulse.toFixed(2)})`, '⛏️'));
             scan.traps.forEach(t => drawUvMark(t.x, t.y, `rgba(248,113,113,${pulse.toFixed(2)})`, '☢️'));
+            (scan.puzzles || []).forEach(p => drawUvMark(p.x, p.y, `rgba(56,189,248,${pulse.toFixed(2)})`, p.type.includes('sluice') ? '🔧' : (p.type.includes('signal') ? '📡' : '⚡')));
         }
 
         if (typeof window !== 'undefined' && window.PipAudio && typeof window.PipAudio.tickAmbience === 'function') {
@@ -3509,7 +3533,7 @@ Object.assign(Game, {
         let archetype = 'beast';
         const cid = creature && creature.id ? String(creature.id) : '';
         if (cid === 'protectron' || cid === 'sentryBot') archetype = 'bot';
-        else if (cid === 'raider' || cid === 'gunner' || cid === 'ghoul' || cid === 'superMutant' || cid === 'centaur') archetype = 'humanoid';
+        else if (cid === 'raider' || cid === 'gunner' || cid === 'ghoul' || cid === 'superMutant' || cid === 'rustMutant' || cid === 'centaur') archetype = 'humanoid';
         else if (cid === 'radRoach' || cid === 'radScorpion' || cid === 'mirelurk' || cid === 'bloatfly' || cid === 'cazador') archetype = 'crawler';
         else if (cid) archetype = 'beast';
         else if (dt === 'tower' || dt === 'military') archetype = seed > 0.28 ? 'bot' : 'humanoid';
@@ -3586,8 +3610,8 @@ Object.assign(Game, {
             ctx.beginPath(); ctx.moveTo(-4, -7); ctx.lineTo(-6, -11); ctx.moveTo(4, -7); ctx.lineTo(6, -11); ctx.stroke();
         } else if (archetype === 'humanoid') {
             // Raider / Mutant / Ghul Silhouette mit Schulterplatten
-            const bodyCol = cid === 'ghoul' ? '#4d7c0f' : (cid === 'superMutant' ? '#3f6212' : (cid === 'gunner' ? '#1e3a8a' : '#7f1d1d'));
-            const rimCol = (cid === 'ghoul' || cid === 'superMutant') ? '#a3e635' : '#f87171';
+            const bodyCol = cid === 'ghoul' ? '#4d7c0f' : (cid === 'superMutant' ? '#3f6212' : (cid === 'rustMutant' ? '#9a3412' : (cid === 'gunner' ? '#1e3a8a' : '#7f1d1d')));
+            const rimCol = (cid === 'ghoul' || cid === 'superMutant') ? '#a3e635' : (cid === 'rustMutant' ? '#fb923c' : '#f87171');
             ctx.fillStyle = bodyCol;
             ctx.strokeStyle = rimCol;
             ctx.lineWidth = 1.3;

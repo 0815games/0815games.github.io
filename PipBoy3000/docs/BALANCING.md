@@ -3,7 +3,7 @@
 Erzeugt von `node tools/balance.mjs --write`. Nicht von Hand ändern —
 die Zahlen kommen aus dem gebauten Bündel und dem Quelltext.
 
-Stand: Version 15.69
+Stand: Version 15.70
 
 ## 1. Waffen
 
@@ -157,13 +157,13 @@ Alle 17 Perks werden im Code gelesen.
 
 | Wert | gelesen an | Anzahl | Boni aus Rüstung |
 |---|---|---:|---:|
-| STR | `src/game/game_combat.js:1191`<br>`src/ui/ui_desktop_dock.js:290`<br>`src/ui/ui_render_views.js:412`<br>`src/ui/ui_view_combat.js:828`<br>`src/ui/ui_view_town.js:1664` | 5 | 19 |
-| PER | `src/data/data_minigames.js:222`<br>`src/data/data_minigames.js:423`<br>`src/data/data_minigames.js:883`<br>`src/game/game_combat.js:340`<br>`src/game/game_combat.js:1048`<br>`src/game/game_combat.js:1457`<br>`src/ui/ui_view_combat.js:274` | 7 | 16 |
+| STR | `src/game/game_combat.js:1199`<br>`src/ui/ui_desktop_dock.js:290`<br>`src/ui/ui_render_views.js:412`<br>`src/ui/ui_view_combat.js:829`<br>`src/ui/ui_view_town.js:1529` | 5 | 19 |
+| PER | `src/data/data_minigames.js:222`<br>`src/data/data_minigames.js:423`<br>`src/data/data_minigames.js:883`<br>`src/game/game_combat.js:348`<br>`src/game/game_combat.js:1056`<br>`src/game/game_combat.js:1469`<br>`src/ui/ui_view_combat.js:275` | 7 | 16 |
 | END | `src/game/game_core.js:285`<br>`src/game/game_world_logic.js:838`<br>`src/ui/ui_render_views.js:415` | 3 | 76 |
-| CHA | `src/game/game_world_logic.js:929`<br>`src/game/world_air.js:647`<br>`src/ui/ui_render_views.js:416` | 3 | 3 |
-| INT | `src/data/data_minigames.js:106`<br>`src/data/data_minigames.js:528`<br>`src/data/data_minigames.js:703`<br>`src/game/game_core.js:476`<br>`src/game/game_inv_logic.js:1636`<br>`src/ui/ui_render_views.js:413` | 6 | 8 |
-| AGI | `src/data/data_minigames.js:422`<br>`src/game/game_combat.js:1695`<br>`src/game/game_combat.js:2051`<br>`src/ui/ui_render_views.js:414`<br>`src/ui/ui_view_town.js:1665` | 5 | 2 |
-| LUC | `src/data/data_minigames.js:349`<br>`src/data/data_minigames.js:884`<br>`src/game/game_combat.js:2012`<br>`src/game/game_core.js:291`<br>`src/ui/ui_render_minigames.js:370` | 5 | 2 |
+| CHA | `src/game/game_world_logic.js:929`<br>`src/game/world_air.js:649`<br>`src/ui/ui_render_views.js:416` | 3 | 3 |
+| INT | `src/data/data_minigames.js:106`<br>`src/data/data_minigames.js:528`<br>`src/data/data_minigames.js:703`<br>`src/game/game_core.js:476`<br>`src/game/game_inv_logic.js:1640`<br>`src/ui/ui_render_views.js:413` | 6 | 8 |
+| AGI | `src/data/data_minigames.js:422`<br>`src/game/game_combat.js:1707`<br>`src/game/game_combat.js:2063`<br>`src/ui/ui_render_views.js:414`<br>`src/ui/ui_view_town.js:1530` | 5 | 2 |
+| LUC | `src/data/data_minigames.js:349`<br>`src/data/data_minigames.js:884`<br>`src/game/game_combat.js:2024`<br>`src/game/game_core.js:291`<br>`src/ui/ui_render_minigames.js:370` | 5 | 2 |
 
 ## 5. Verbrauchsgüter
 
@@ -227,7 +227,7 @@ Roh essen heilt weniger und verstrahlt mehr — das ist die Entscheidung zwische
 | hacking | `src/game/game_map.js`<br>`src/ui/ui_render_minigames.js` |
 | lockpicking | `src/game/game_map.js`<br>`src/ui/ui_render_minigames.js` |
 | memory | `src/game/game_map.js`<br>`src/ui/ui_render_minigames.js` |
-| defusal | `src/game/game_world_logic.js`<br>`src/ui/ui_view_town.js`<br>`src/game/game_map.js`<br>`src/ui/ui_render_minigames.js` |
+| defusal | `src/game/game_world_logic.js`<br>`src/game/game_map.js`<br>`src/ui/ui_render_minigames.js` |
 | dice | `src/game/game_combat.js`<br>`src/ui/ui_render_minigames.js` |
 
 ## 7. Monster gegen Waffen
@@ -248,6 +248,7 @@ Treffer bis zum Kill bei 50 % Trefferchance (die Grundchance liegt bei 50 + PER�
 | Protectron | 110 | 18 | 90-140 | 110 | 28 | 20 | 12 | 6 | 4 |
 | Rad-Skorpion | 120 | 25 | 100-150 | 120 | 30 | 20 | 12 | 6 | 4 |
 | Nachtpirscher | 135 | 28 | 140-210 | 136 | 34 | 24 | 14 | 6 | 4 |
+| Rost-Mutant | 155 | 27 | 145-215 | 156 | 40 | 26 | 16 | 8 | 4 |
 | Schlinger | 160 | 26 | 145-210 | 160 | 40 | 28 | 16 | 8 | 4 |
 | Ödland-Söldner | 165 | 34 | 180-260 | 166 | 42 | 28 | 18 | 8 | 6 |
 | Zentaur | 175 | 32 | 170-250 | 176 | 44 | 30 | 18 | 8 | 6 |
@@ -264,7 +265,9 @@ Wandernde RAD-Wolken: 4 RAD je Feld, ein Wolkenzug alle
 | Biom | Wolken je Sektor |
 |---|---:|
 | desert | 5 |
+| glassed_crater | 4 |
 | swamp | 3 |
+| flooded_valley | 2 |
 | forest | 2 |
 | jungle | 2 |
 | wasteland | 1 |
@@ -286,7 +289,7 @@ kommt mit rund 16 RAD durch - etwa ein halbes RadAway.
 ## 10. Fazit
 
 Das Spiel hat 51 Waffen, 48 Rüstungsteile, 17 Perks,
-25 Verbrauchsgüter und 19 Monster.
+25 Verbrauchsgüter und 20 Monster.
 
 - ✓ Rüstung mindert Schaden
 - ✓ Buffs wirken

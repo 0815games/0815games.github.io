@@ -32,6 +32,15 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.70',
+    datum: '2026-11-24',
+    title: 'Monat 6 · Neue Biome, Rost-Mutant & Umwelt-Rätsel',
+    punkte: [
+      'Zwei Spezial-Biome (`glassed_crater` mit Hitzewellen/`+15%` Energie-DMG & `flooded_valley` mit Industrie-Stegen `+`) sowie neuer Gegner `rustMutant`.',
+      'Drei mehrstufige Umgebungsrätsel (`power_generator`→`energy_cache`, `sluice_valve`→`sluice_depot`, `signal_relay`→`signal_cache`) samt UV-Scanner-Ortung.'
+    ]
+  },
+  {
     version: '15.69',
     datum: '2026-11-24',
     title: 'Monat 5 · Begleiter-Tiefe, Ausrüstungsslots & Lebendige Fraktionen',
@@ -89,14 +98,6 @@ window.GameData.RELEASED_PATCHES = [
     title: 'Monat 1 · 3D-Pooling, 50+ FPS & PWA-Update-Flow',
     punkte: [
       '`FxMeshPool` & `radCloudGroup` für 3D-Partikel sowie Network-First PWA-Updates (`SKIP_WAITING`).'
-    ]
-  },
-  {
-    version: '15.62',
-    datum: '2026-11-24',
-    title: 'Monat 1 · 3D-/Touch-Ergonomie & Ruinen-Tooltips',
-    punkte: [
-      '3D-Empfindlichkeit/Y-Umkehr/Totzone sowie Entdeckungs-Logs & Ruinen-Tooltips (`#`, `=`).'
     ]
   },
   {

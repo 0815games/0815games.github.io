@@ -183,6 +183,13 @@ window.VatsSystem = {
             { key: 'arms', name: 'WAFFENLAFETTE', hitMod: 0.70, dmgMod: 0.95, armor: 0.25, critBonus: 0, effect: 'cripple_arm', tag: 'GESCHÜTZ (-FEIND-DMG)' },
             { key: 'core', name: 'FUSIONSKERN', hitMod: 0.42, dmgMod: 2.50, armor: 0, critBonus: 25, effect: 'core_overload', tag: 'SCHWACHSTELLE · 2.5x' },
             { key: 'legs', name: 'ANTRIEBSRÄDER', hitMod: 0.84, dmgMod: 0.85, armor: 0.20, critBonus: 0, effect: 'cripple_legs', tag: 'MOBILITÄT (-TREFFER)' }
+        ],
+        rustMutant: [
+            { key: 'head', name: 'KOPF', hitMod: 0.70, dmgMod: 1.80, armor: 0.08, critBonus: 12, tag: 'SCHWACHSTELLE · 1.8x' },
+            { key: 'shell', name: 'ROSTPANZER', hitMod: 1.10, dmgMod: 0.65, armor: 0.40, critBonus: 0, tag: 'KORRODIERTE PLATTE (40%)' },
+            { key: 'arms', name: 'ROHRZANGE', hitMod: 0.82, dmgMod: 0.95, armor: 0.15, critBonus: 0, effect: 'cripple_arm', tag: 'ENTWAFFNEN (-FEIND-DMG)' },
+            { key: 'weak', name: 'LECKER TANK', hitMod: 0.52, dmgMod: 2.05, armor: 0, critBonus: 20, tag: 'SCHWACHSTELLE · ++KRIT' },
+            { key: 'legs', name: 'BEINE', hitMod: 0.90, dmgMod: 0.85, armor: 0.12, critBonus: 0, effect: 'cripple_legs', tag: 'VERKRÜPPELN (-TREFFER)' }
         ]
     },
 
@@ -194,6 +201,7 @@ window.VatsSystem = {
         for (const [needle, id] of [
             ['todeskralle', 'deathclaw'], ['deathclaw', 'deathclaw'], ['matriarchin', 'deathclaw'],
             ['wachbot', 'sentryBot'], ['sentry', 'sentryBot'], ['koloss', 'sentryBot'],
+            ['rost-mutant', 'rustMutant'], ['rustmutant', 'rustMutant'],
             ['protectron', 'protectron'],
             ['söldner', 'gunner'], ['gunner', 'gunner'],
             ['zentaur', 'centaur'], ['centaur', 'centaur'],
@@ -1285,6 +1293,10 @@ window.Combat = {
                 if (wxEmp && Number(wxEmp.lightningEmpMult) > 1) {
                     dmg = Math.max(1, Math.floor(dmg * Number(wxEmp.lightningEmpMult)));
                     this.log(`⚡ NÄSSE-/PFÜTZEN-LEITUNG: +${Math.round((wxEmp.lightningEmpMult - 1) * 100)}% Blitz-/EMP-Schaden!`, 'text-cyan-300 text-xs font-bold');
+                }
+                if (wxEmp && Number(wxEmp.energyDmgMult) > 1) {
+                    dmg = Math.max(1, Math.floor(dmg * Number(wxEmp.energyDmgMult)));
+                    this.log(`🔥 HITZE-RESONANZ: +${Math.round((wxEmp.energyDmgMult - 1) * 100)}% Energie-Schaden!`, 'text-orange-300 text-xs font-bold');
                 }
             }
             if (isElectricWpn && dunAnom && dunAnom.id === 'overcharge_grid') {

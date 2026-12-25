@@ -240,6 +240,7 @@
                     centaur:      { habitat: 'Glühende See · Höhle · RAD-Zone', taktik: 'Spuck-Tentakel ausschalten; droppt Nukleares Material und RadAway.' },
                     gunner:       { habitat: 'Militärbunker · Funkturm · Stadt', taktik: 'Gut ausgerüsteter Schütze – Waffenarm oder Kopf priorisieren.' },
                     yaoGuai:      { habitat: 'Verstrahlter Wald · Gebirge', taktik: 'Enorme Nahkampfwucht; Pranken verkrüppeln und Stimpacks bereithalten.' },
+                    rustMutant:   { habitat: 'Überflutetes Industrie-Tal · Verglaster Krater', taktik: 'Rostpanzer blockt 40% Schaden – lecken Schulter-Tank anvisieren oder im Regen mit EMP/Blitz überladen.' },
                     sentryBot:    { habitat: 'Militärbunker · Funkturm', taktik: 'Schwere Panzerung! Fusionskern-Schwachstelle oder EMP-Überladung nutzen.' },
                     deathclaw:    { habitat: 'Funkturm · Gebirge · Endzone', taktik: 'Apex-Raubtier! Zuerst Beine verkrüppeln, dann Bauch oder Kopf mit AP-Munition.' }
                 };

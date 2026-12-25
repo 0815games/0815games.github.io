@@ -2,6 +2,14 @@
 window.GameData = window.GameData || {};
 window.GameData.PATCH_ARCHIVE = [
   {
+    version: '15.62',
+    datum: '2026-11-24',
+    title: 'Monat 1 · 3D-/Touch-Ergonomie & Ruinen-Tooltips',
+    punkte: [
+      '3D-Empfindlichkeit/Y-Umkehr/Totzone sowie Entdeckungs-Logs & Ruinen-Tooltips (`#`, `=`).'
+    ]
+  },
+  {
     version: '15.61',
     datum: '2026-11-24',
     title: 'Fraktions-Endgame-Quests, 3D-Dungeon-Anomalien, Plasma-Relais & Coop 2.0',
