@@ -743,67 +743,26 @@ Object.assign(UI, {
         Game.state.currentCityId = cid;
 
         const cityData = {
-            'rusty_springs': {
-                name: "RUSTY SPRINGS",
-                badge: "HANDELSZENTRUM",
-                pop: 142, sec: "HOCH", rad: "NIEDRIG",
-                traderName: "MOIRAS HANDELSPOSTEN",
-                traderSub: "Waffen • Munition • An- & Verkauf",
-                specialty: "Größtes Handelskreuz des Ödlands: breites Waffen-, Munitions- & Schrott-Sortiment plus exklusive Karawanen-Fundbörse (Material-Kiste 1× pro Level).",
-                activities: [
-                    "Moiras Handelsposten: Waffen, Munition & Werkzeuge an-/verkaufen (Ruf senkt Preise um bis zu 25%).",
-                    "Karawanen-Fundbörse: 1× pro Stufe Materialpaket (4× Schrottmetall, 3× Schrauben, 2× Kleber, +25 XP, +8 Ruf) für 30 KK.",
-                    "Klinik, Werkbank (Fertigen/Modden/Zerlegen), Stadtplatz, Schwarzes Brett (+15 Ruf/Auftrag), Begleiter-Treff & Karawanen-Tor."
-                ],
-                flairs: [
-                    "Die Luft riecht nach Rost, Schweiß und Ozon.",
-                    "Ein alter Generator brummt im Takt der Marktrufe.",
-                    "Karawanen-Treiber feilschen lautstark über Munition.",
-                    "Der sicherste Handelsplatz im zentralen Ödland.",
-                    "Metallplatten scheppern, als Schmiede Schrott einschmelzen."
-                ]
+            rusty_springs: {
+                name: "RUSTY SPRINGS", badge: "HANDELSZENTRUM", pop: 142, sec: "HOCH", rad: "NIEDRIG",
+                traderName: "MOIRAS HANDELSPOSTEN", traderSub: "Waffen • Munition • An- & Verkauf",
+                specialty: "Handelskreuz: breites Sortiment + Karawanen-Fundbörse (Materialpaket je Stufe).",
+                activities: ["Moiras Handelsposten (Ruf bis -25% Rabatt).", "Karawanen-Fundbörse: Schrott/Schrauben/Kleber (30 KK).", "Klinik, Werkbank, Stadtplatz, Brett, Begleiter & Karawanen."],
+                flairs: ["Die Luft riecht nach Rost, Schweiß und Ozon.", "Ein Generator brummt im Takt der Marktrufe.", "Karawanen-Treiber feilschen über Munition.", "Der sicherste Handelsplatz im zentralen Ödland."]
             },
-            'new_arroyo': {
-                name: "OASE NEU-ARROYO",
-                badge: "HYDROPONIK-ZUFLUCHT",
-                pop: 96, sec: "MITTEL", rad: "NULL",
-                traderName: "BOTANIK-BASAR",
-                traderSub: "Medizin • Proviant • Vorräte & Tausch",
-                specialty: "Strahlungsfreie Medizin- & Proviant-Oase: günstige Heilquelle (+35 TP & -35 RAD) und Hydroponik-Ernte (gratis Stimpack/RadAway + XP +12 Ruf je Stufe).",
-                activities: [
-                    "Botanik-Basar: Spezialisiert auf Heilmittel, RadAway, Nahrung & saubere Vorräte.",
-                    "Oasen-Heilquelle: Günstige Sofort-Erholung (+35 TP & -35 RAD, Basis 10 KK – halbiert ab Ruf Verbündeter).",
-                    "Hydroponik-Ernte: 1× pro Stufe kostenlos mitarbeiten für +1× Stimpack/RadAway, +25 XP & +12 Ruf.",
-                    "Kräuter-Klinik, Werkbank, Stadtplatz, Schwarzes Brett, Begleiter-Treff & Karawanen-Tor."
-                ],
-                flairs: [
-                    "Kühler Sprühnebel steigt aus den Gewächshaus-Kuppeln.",
-                    "Plätscherndes Wasser übertönt das Heulen des Ödlandwinds.",
-                    "Grüne Farne und saubere Luft geben neue Kraft.",
-                    "Kinder lachen am Brunnen, während Händler Körbe tragen.",
-                    "Ein ruhiges Refugium voller gereinigter Quellen."
-                ]
+            new_arroyo: {
+                name: "OASE NEU-ARROYO", badge: "HYDROPONIK-ZUFLUCHT", pop: 96, sec: "MITTEL", rad: "NULL",
+                traderName: "BOTANIK-BASAR", traderSub: "Medizin • Proviant • Vorräte & Tausch",
+                specialty: "Strahlungsfreie Oase: Heilquelle (+35 TP / -35 RAD) & Hydroponik-Ernte.",
+                activities: ["Botanik-Basar: Heilmittel, RadAway & Proviant.", "Oasen-Heilquelle (+35 TP / -35 RAD, ab 10 KK).", "Hydroponik-Ernte & Schleusen-Ventil je Stufe."],
+                flairs: ["Kühler Sprühnebel steigt aus den Kuppeln.", "Plätscherndes Wasser übertönt den Ödlandwind.", "Grüne Farne und saubere Luft geben Kraft.", "Ein ruhiges Refugium voller gereinigter Quellen."]
             },
-            'steel_citadel': {
-                name: "STAHL-ZITADELLE",
-                badge: "GEPANZERTE BASTION",
-                pop: 215, sec: "SEHR HOCH", rad: "NIEDRIG",
-                traderName: "ZITADELLEN-WAFFENKAMMER",
-                traderSub: "Rüstung • Energie-Munition • Mods & Handel",
-                specialty: "Militärische Hightech-Bastion: Energie-Waffen, Rüstungs-Mods, Taktik-Simulator (+45 XP/Stufe) und Stählerner Ring (Sparring: +65 KK, +45 XP, +15 Ruf).",
-                activities: [
-                    "Zitadellen-Waffenkammer: Fokus auf schwere Rüstung, Energie-Munition & Waffen-/Rüstungs-Mods.",
-                    "Taktik-Simulator: 1× pro Stufe Gefechtsübung für +45 XP & +6 Ruf (Basis 20 KK – mit Ruf rabattiert).",
-                    "Stählerner Ring: 1× pro Stufe 3-Runden-Übungsturnier um +65 KK, +45 XP & +15 Ruf.",
-                    "Zitadellen-Medbay, Panzer-Werkbank, Stadtplatz, Schwarzes Brett, Begleiter-Treff & Karawanen-Tor."
-                ],
-                flairs: [
-                    "Schwere Stiefel hallen über die Stahlstege der Bastion.",
-                    "Eine Radarschüssel surrt über dem Kommandoturm.",
-                    "Funkgeräte knistern mit Meldungen aus allen Sektoren.",
-                    "Techniker schrauben funkensprühend an alten Kampfanzügen.",
-                    "Unter den Panzertoren herrscht eiserne Ordnung."
-                ]
+            steel_citadel: {
+                name: "STAHL-ZITADELLE", badge: "GEPANZERTE BASTION", pop: 215, sec: "SEHR HOCH", rad: "NIEDRIG",
+                traderName: "ZITADELLEN-WAFFENKAMMER", traderSub: "Rüstung • Energie-Munition • Mods & Handel",
+                specialty: "Hightech-Bastion: Energie-Waffen, Taktik-Simulator & Stählerner Ring.",
+                activities: ["Zitadellen-Waffenkammer: Rüstung, Energie & Mods.", "Taktik-Simulator (+45 XP) & Stählerner Ring (+65 KK).", "Medbay, Panzer-Werkbank, Relais, Brett & Karawanen."],
+                flairs: ["Schwere Stiefel hallen über die Stahlstege.", "Eine Radarschüssel surrt über dem Kommandoturm.", "Techniker schrauben funkensprühend an Anzügen.", "Unter den Panzertoren herrscht eiserne Ordnung."]
             }
         };
 
@@ -823,6 +782,8 @@ Object.assign(UI, {
         const repPts = (window.CityReputation && typeof window.CityReputation.get === 'function') ? window.CityReputation.get(Game.state, cid) : 0;
         const repRank = (window.CityReputation && typeof window.CityReputation.getRank === 'function') ? window.CityReputation.getRank(Game.state, cid) : { label: 'FREMDER', color: 'text-green-500', shopFactor: 1, serviceFactor: 1, freeTravel: false };
         const faction = (window.CityReputation && typeof window.CityReputation.getFactionProfile === 'function') ? window.CityReputation.getFactionProfile(cid) : { name: 'Stadt-Fraktion', motto: '' };
+        const ctrlPct = window.CityReputation?.getFactionControl ? window.CityReputation.getFactionControl(Game.state, cid) : 25;
+        const ctrlTier = window.CityReputation?.getControlTier ? window.CityReputation.getControlTier(ctrlPct) : { label: 'UMKÄMPFT', color: 'text-green-400', extraDiscount: 1, eliteShop: false };
         const factionProg = (window.CityReputation && typeof window.CityReputation.getFactionProgress === 'function')
             ? window.CityReputation.getFactionProgress(Game.state, cid)
             : { completedCount: 0, totalCount: 2, activeQuest: null, title: null };
@@ -870,7 +831,7 @@ Object.assign(UI, {
                 <div class="bg-[#020d02] px-2 py-1 border border-green-800">SEC: <span class="text-[#39ff14] font-bold">${data.sec}</span></div>
                 <div class="bg-[#020d02] px-2 py-1 border border-green-800">RAD: <span class="text-yellow-400 font-bold">${data.rad}</span></div>
                 <div class="bg-[#020d02] px-2 py-1 border border-cyan-800">RUF: <span class="${repRank.color} font-bold">${repRank.label} (${repPts})</span></div>
-                <div class="bg-[#020d02] px-2 py-1 border border-yellow-700/80">FRAKTION: <span class="text-yellow-300 font-bold">${faction.name} · AUSBAU ${cityUpgLvl}/3</span></div>
+                <div class="bg-[#020d02] px-2 py-1 border border-yellow-700/80">FRAKTION: <span class="text-yellow-300 font-bold">${faction.name} · AUSBAU ${cityUpgLvl}/3</span> · KONTROLLE: <span class="${ctrlTier.color} font-bold">${ctrlPct}% (${ctrlTier.label})</span></div>
                 ${(typeof window !== 'undefined' && window.World3D && typeof window.World3D.isEnabled === 'function' && window.World3D.isEnabled() && window.TownHub) ? `<button type="button" id="btn-enter-3d-town-walk" class="ml-auto action-button px-2.5 py-0.5 text-xs border-[#39ff14] text-[#39ff14] font-bold">🚶 IN 3D-STADT HERUMLAUFEN</button>` : ''}
             </div>
 
@@ -1839,13 +1800,46 @@ Object.assign(UI, {
                 <div class="text-xs text-green-300/90">${comp.desc}</div>
                 ${comp.stage3Perk ? `<div class="text-[11px] font-mono ${loy.level >= 3 ? 'text-[#39ff14]' : 'text-green-700'}">${loy.level >= 3 ? '★ STUFE-3-PERK AKTIV:' : '○ AB STUFE 3:'} ${comp.stage3Perk}</div>` : ''}
                 ${masteryHtml}
+                <div data-comp-equip-box="${comp.id}"></div>
                 <div class="flex flex-wrap justify-between items-center pt-1.5 border-t border-green-900/50 gap-2">
                     <div class="text-[11px] ${isUnlocked ? 'text-cyan-300' : 'text-yellow-300/90'} font-mono">${questInfoHtml}</div>
                     <div class="flex flex-wrap gap-1.5" data-comp-btn="${comp.id}"></div>
                 </div>
             `;
+            const eqBox = card.querySelector(`[data-comp-equip-box="${comp.id}"]`);
+            if (isUnlocked && eqBox) {
+                const eq = window.CompanionSystem.getEquip(comp.id, Game.state);
+                const eqBonus = window.CompanionSystem.getEquipBonus(comp.id, Game.state);
+                const wpnOpts = inv.map((it, idx) => ({ it, idx, def: it && Game.items?.[it.id] })).filter(x => window.CompanionSystem.canEquipToCompanion(x.def) === 'weapon');
+                const armOpts = inv.map((it, idx) => ({ it, idx, def: it && Game.items?.[it.id] })).filter(x => window.CompanionSystem.canEquipToCompanion(x.def) === 'armor');
+                const mkSlot = (slot, label, eqItem, opts) => {
+                    const iName = eqItem ? ((eqItem.props?.name) || Game.items?.[eqItem.id]?.name || eqItem.id) : 'Keine';
+                    const selOpts = opts.map(o => `<option value="${o.idx}">${(o.it.props?.name) || o.def.name}</option>`).join('');
+                    return `<div class="flex flex-wrap items-center gap-1.5 text-[11px] font-mono bg-black/50 border border-green-900/70 px-2 py-1">
+                        <span class="text-green-400">${label}:</span> <span class="text-cyan-300 font-bold">${iName}</span>
+                        ${eqItem ? `<button type="button" data-comp-unequip="${comp.id}:${slot}" class="action-button text-[10px] px-1.5 py-0 border-yellow-600 text-yellow-300">ABLEGEN</button>` : ''}
+                        ${opts.length ? `<select data-comp-pick="${comp.id}:${slot}" class="bg-[#020e02] border border-green-700 text-green-300 text-[10px] px-1 py-0.5"><option value="">+ Ausrüsten…</option>${selOpts}</select>` : ''}
+                    </div>`;
+                };
+                eqBox.className = 'flex flex-col gap-1 pt-1 border-t border-green-900/40';
+                eqBox.innerHTML = `${mkSlot('weapon', '⚔️ WAFFE', eq.weapon, wpnOpts)}${mkSlot('armor', '🛡️ RÜSTUNG', eq.armor, armOpts)}`
+                    + ((eqBonus.dmgBonus || eqBonus.defReduction) ? `<div class="text-[10px] font-mono text-[#39ff14]">AUSRÜSTUNGS-BONUS: +${eqBonus.dmgBonus} DMG · +${Math.round(eqBonus.defReduction * 100)}% Schutz · +${eqBonus.slotBonus} Slot</div>` : '');
+                eqBox.querySelectorAll('[data-comp-unequip]').forEach(b => {
+                    b.onclick = () => { const [cid, sl] = b.dataset.compUnequip.split(':'); window.CompanionSystem.unequipItem(cid, sl); UI.renderCompanions(); };
+                });
+                eqBox.querySelectorAll('[data-comp-pick]').forEach(sel => {
+                    sel.onchange = () => { if (sel.value !== '') { window.CompanionSystem.equipItem(comp.id, Number(sel.value)); UI.renderCompanions(); } };
+                });
+            }
             const btnBox = card.querySelector(`[data-comp-btn="${comp.id}"]`);
             if (isUnlocked) {
+                const talkBtn = document.createElement('button');
+                talkBtn.type = 'button';
+                talkBtn.dataset.compTalk = comp.id;
+                talkBtn.className = 'action-button text-xs px-2.5 py-1 border-amber-500 text-amber-300';
+                talkBtn.textContent = '💬 GESPRÄCH';
+                talkBtn.onclick = () => { window.CompanionSystem.talkAtCampfire(comp.id, Game.state); UI.renderCompanions(); };
+                btnBox.appendChild(talkBtn);
                 const btn = document.createElement('button');
                 btn.type = 'button';
                 btn.className = `action-button text-xs px-3 py-1 font-bold ${isActive ? 'border-yellow-500 text-yellow-300' : ''}`;
@@ -2042,6 +2036,53 @@ Object.assign(UI, {
             }
             list.appendChild(card);
         });
+
+        if (window.CityReputation && typeof window.CityReputation.getFactionOps === 'function') {
+            const fProf = window.CityReputation.getFactionProfile(cid);
+            const fCtrl = window.CityReputation.getFactionControl(Game.state, cid);
+            const fTier = window.CityReputation.getControlTier(fCtrl);
+            const fOps = window.CityReputation.getFactionOps(Game.state, cid);
+            const fSec = document.createElement('div');
+            fSec.id = 'faction-ops-section';
+            fSec.className = 'space-y-2 pt-2';
+            fSec.innerHTML = `<div class="text-xs text-cyan-300 font-bold tracking-widest uppercase border-b border-cyan-900 pb-1 flex justify-between">
+                <span>⚑ FRAKTIONS-OPERATIONEN: ${fProf.name}</span>
+                <span class="${fTier.color}">KONTROLLE: ${fCtrl}% (${fTier.label})</span>
+            </div>`;
+            fOps.forEach(op => {
+                const prog = window.CityReputation.getFactionOpProgress(op, Game.state);
+                const ready = op.status === 'active' && prog >= op.max;
+                const oc = document.createElement('div');
+                oc.className = `border p-2.5 flex flex-col gap-1.5 ${ready ? 'border-yellow-400 bg-yellow-950/20' : (op.status === 'active' ? 'border-cyan-500 bg-[#020d02]' : 'border-green-800 bg-[#020d02]')}`;
+                oc.innerHTML = `
+                    <div class="flex justify-between items-center gap-2">
+                        <div>
+                            <div class="font-bold font-vt323 text-base text-[#39ff14]">${op.title}</div>
+                            <div class="text-[11px] text-green-300/85">${op.desc}</div>
+                        </div>
+                        <span class="text-[10px] font-mono px-2 py-0.5 border border-cyan-700 text-cyan-300">${op.status === 'active' ? `${prog}/${op.max}` : 'OFFEN'}</span>
+                    </div>
+                    <div class="flex justify-between items-center text-[11px] font-mono text-yellow-300">
+                        <span>+${op.reward.caps} KK · +${op.reward.xp} XP · +${op.reward.rep} Ruf · +${op.reward.control}% Kontrolle</span>
+                        <span data-fop-btn="${op.id}"></span>
+                    </div>`;
+                const fb = oc.querySelector(`[data-fop-btn="${op.id}"]`);
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = `action-button text-xs px-2.5 py-0.5 font-bold ${ready ? 'border-yellow-400 text-yellow-300' : ''}`;
+                if (op.status !== 'active') {
+                    b.textContent = 'ANNEHMEN';
+                    b.onclick = () => { window.CityReputation.acceptFactionOp(cid, op.id); UI.renderBountyBoard(); };
+                    fb.appendChild(b);
+                } else if (ready) {
+                    b.textContent = 'ABGEBEN ★';
+                    b.onclick = () => { window.CityReputation.claimFactionOp(cid, op.id); UI.renderBountyBoard(); };
+                    fb.appendChild(b);
+                }
+                fSec.appendChild(oc);
+            });
+            list.appendChild(fSec);
+        }
 
         if (window.WastelandApex && Array.isArray(window.WastelandApex.BOSSES)) {
             const apexHead = document.createElement('div');
@@ -2251,6 +2292,19 @@ Object.assign(UI, {
         if(!container) return;
         container.innerHTML = '';
 
+        const cid = Game.state.currentCityId || 'rusty_springs';
+        if (window.CityReputation && typeof window.CityReputation.ensureEliteStock === 'function') {
+            window.CityReputation.ensureEliteStock(Game.state, cid);
+            const ctrl = window.CityReputation.getFactionControl(Game.state, cid);
+            if (ctrl >= 50) {
+                const fName = window.CityReputation.getFactionProfile(cid).name;
+                const badge = document.createElement('div');
+                badge.id = 'shop-faction-control-banner';
+                badge.className = 'mb-2 px-2.5 py-1.5 border border-yellow-600/80 bg-yellow-950/20 text-xs font-mono text-yellow-300';
+                badge.textContent = `⚑ ${fName} (${ctrl}% Kontrolle): -10% Fraktions-Rabatt aktiv${ctrl >= 75 ? ' · Elite-Ausrüstung freigeschaltet!' : ''}`;
+                container.appendChild(badge);
+            }
+        }
         const stock = Game.state.shop.stock || {};
         const myCaps = Game.state.caps;
 

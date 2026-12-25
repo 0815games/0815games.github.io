@@ -185,6 +185,16 @@ Object.assign(UI, {
         // statusBox reference already defined above, reusing it if visible
         if(statusBox) {
             statusBox.textContent = `${tierInfo.title} (Lvl ${lvl}/${maxLvl}). Heilung ${Math.floor(healPct)}%${tierInfo.radCleanse > 0 ? ` · -${tierInfo.radCleanse} RAD-Wäscher` : ''}.`;
+            const actComp = window.CompanionSystem?.getActive ? window.CompanionSystem.getActive(Game.state) : null;
+            if (actComp && typeof window.CompanionSystem.talkAtCampfire === 'function') {
+                const tb = document.createElement('button');
+                tb.type = 'button';
+                tb.id = 'camp-companion-talk-btn';
+                tb.className = 'action-button text-[11px] px-2 py-0.5 ml-2 border-amber-500 text-amber-300';
+                tb.textContent = `💬 Lagerfeuer-Plausch (${actComp.name.split(' ')[0]})`;
+                tb.onclick = () => window.CompanionSystem.talkAtCampfire(actComp.id, Game.state);
+                statusBox.appendChild(tb);
+            }
         }
 
         const modPanel = document.getElementById('camp-modules-panel');

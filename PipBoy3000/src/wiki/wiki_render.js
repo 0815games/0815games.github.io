@@ -1309,6 +1309,286 @@
                 container.insertBefore(leerHinweis, ersteSektion);
             }
         },
+
+        _renderHighscoreBox: function(scores, overlay) {
+            scores.sort((a, b) => (b.lvl || 0) - (a.lvl || 0) || (b.xp || 0) - (a.xp || 0));
+            const box = document.createElement('div');
+            box.className = "pip-modal-box max-w-2xl h-full max-h-full flex flex-col relative pointer-events-auto p-4";
+            box.onclick = (e) => e.stopPropagation();
+
+            const closeBtn = document.createElement('button');
+            closeBtn.type = "button";
+            closeBtn.className = "action-button w-full mt-3 shrink-0";
+            closeBtn.textContent = "SCHLIESSEN (ESC)";
+            closeBtn.onclick = function() { UI.leaveDialog(); };
+
+            const totalLegends = scores.length;
+            const fallenCount = scores.filter(s => s && s.status === 'dead').length;
+            const maxLvl = scores.reduce((mx, s) => Math.max(mx, Number((s && s.lvl) || 0)), 0);
+            const totalBosses = scores.reduce((sum, s) => sum + Number((s && s.bossesKilled) || 0), 0);
+
+            box.innerHTML = `
+                <div class="pip-header"><h2 class="pip-title">VAULT LEGENDS · RUHMESHALLE</h2></div>
+                <div id="vault-legends-summary" class="grid grid-cols-4 gap-1.5 text-center text-[11px] font-mono border border-green-900/70 bg-green-950/20 p-1.5 mb-2 shrink-0">
+                    <div><div class="text-green-600 text-[9px]">LEGENDEN</div><div class="text-[#39ff14] font-bold">${totalLegends}</div></div>
+                    <div><div class="text-green-600 text-[9px]">GEFALLEN</div><div class="text-red-400 font-bold">${fallenCount}</div></div>
+                    <div><div class="text-green-600 text-[9px]">MAX LVL</div><div class="text-yellow-300 font-bold">${maxLvl}</div></div>
+                    <div><div class="text-green-600 text-[9px]">BOSSE</div><div class="text-amber-300 font-bold">${totalBosses}</div></div>
+                </div>
+                <div id="vault-legends-filters" class="flex gap-1.5 mb-2 shrink-0 text-[11px] font-mono">
+                    <button type="button" data-legend-filter="all" class="legend-filter-btn flex-1 border border-[#39ff14] bg-green-950/40 text-[#39ff14] font-bold py-1">ALLE (${totalLegends})</button>
+                    <button type="button" data-legend-filter="alive" class="legend-filter-btn flex-1 border border-green-900 text-green-400 py-1">🟢 LEBEND (${totalLegends - fallenCount})</button>
+                    <button type="button" data-legend-filter="dead" class="legend-filter-btn flex-1 border border-green-900 text-red-400 py-1">💀 GEFALLEN (${fallenCount})</button>
+                </div>
+                <div class="flex justify-between mb-2 text-xs text-green-400 uppercase font-bold px-2 shrink-0">
+                    <span class="w-7">#</span>
+                    <span class="flex-1 cursor-pointer hover:text-yellow-400" onclick="UI.renderHighscoreList('name')">NAME</span>
+                    <span class="w-12 text-right cursor-pointer hover:text-yellow-400" onclick="UI.renderHighscoreList('lvl')">LVL</span>
+                    <span class="w-14 text-right cursor-pointer hover:text-yellow-400" onclick="UI.renderHighscoreList('kills')">KILLS</span>
+                    <span class="w-14 text-right cursor-pointer hover:text-yellow-400" onclick="UI.renderHighscoreList('bosses')">BOSSE</span>
+                    <span class="w-20 text-right cursor-pointer hover:text-yellow-400" onclick="UI.renderHighscoreList('xp')">EXP</span>
+                </div>
+                <div id="highscore-list" class="flex-1 overflow-y-auto pr-2 custom-scrollbar min-h-0 border-b border-green-900/50 mb-2"></div>
+            `;
+            box.appendChild(closeBtn);
+
+            const listContainer = box.querySelector('#highscore-list');
+            if (listContainer) listContainer.dataset.rawScores = JSON.stringify(scores);
+            let activeSort = 'lvl';
+            let activeFilter = 'all';
+
+            UI.renderHighscoreList = (sortBy) => {
+                if (sortBy) activeSort = sortBy;
+                const container = document.getElementById('highscore-list');
+                if (!container) return;
+                let data = JSON.parse(container.dataset.rawScores || '[]');
+                if (activeFilter === 'alive') data = data.filter(e => e && e.status !== 'dead');
+                else if (activeFilter === 'dead') data = data.filter(e => e && e.status === 'dead');
+
+                if (activeSort === 'name') data.sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
+                else if (activeSort === 'lvl') data.sort((a, b) => (b.lvl || 0) - (a.lvl || 0) || (b.xp || 0) - (a.xp || 0));
+                else if (activeSort === 'kills') data.sort((a, b) => (b.kills || 0) - (a.kills || 0) || (b.lvl || 0) - (a.lvl || 0));
+                else if (activeSort === 'bosses') data.sort((a, b) => (b.bossesKilled || 0) - (a.bossesKilled || 0) || (b.lvl || 0) - (a.lvl || 0));
+                else if (activeSort === 'xp') data.sort((a, b) => (b.xp || 0) - (a.xp || 0));
+
+                container.innerHTML = '';
+                if (data.length === 0) {
+                    const empty = document.createElement('div');
+                    empty.className = 'text-green-700 text-sm font-mono py-4 text-center';
+                    empty.textContent = 'Keine Einträge für diesen Filter.';
+                    container.appendChild(empty);
+                    return;
+                }
+                data.forEach((entry, idx) => {
+                    const isDead = entry.status === 'dead';
+                    const isTop3 = idx < 3 && activeFilter === 'all';
+                    const row = document.createElement('div');
+                    row.className = "py-2 border-b border-green-900/30 " + (isTop3 ? "text-yellow-400 font-bold bg-yellow-900/10 " : (isDead ? "text-gray-400 italic " : "text-green-400 "));
+                    const icon = isDead ? '💀' : (isTop3 ? '🏆' : '🟢');
+                    const topLine = document.createElement('div');
+                    topLine.className = 'flex justify-between items-center text-base px-1';
+                    const mk = (cls, txt) => { const s = document.createElement('span'); s.className = cls; s.textContent = String(txt); return s; };
+                    topLine.append(
+                        mk('w-7 opacity-50', idx + 1),
+                        mk('flex-1 truncate pr-2', `${icon} ${entry.name || 'Unknown'}`),
+                        mk('w-12 text-right', entry.lvl || 1),
+                        mk('w-14 text-right', entry.kills || 0),
+                        mk('w-14 text-right text-red-300', entry.bossesKilled || 0),
+                        mk('w-20 text-right font-mono text-sm opacity-80', entry.xp || 0)
+                    );
+                    row.appendChild(topLine);
+                    const metaBits = [];
+                    if (entry.hardcoreMode) metaBits.push('💀 HARTER MODUS');
+                    if (entry.seal) metaBits.push(String(entry.seal));
+                    if (Number.isFinite(entry.badgesCount)) metaBits.push(`Abzeichen ${entry.badgesCount}/${entry.badgesTotal || 12}`);
+                    if (Number(entry.dungeonsCleared) > 0) metaBits.push(`Dungeons ${entry.dungeonsCleared}`);
+                    if (isDead && entry.deathCause) metaBits.push(`Ursache: ${entry.deathCause}`);
+                    if (metaBits.length > 0) {
+                        const subLine = document.createElement('div');
+                        subLine.className = `text-[10px] font-mono pl-8 pr-2 truncate ${isDead ? 'text-red-400/85' : 'text-green-500/80'}`;
+                        subLine.textContent = metaBits.join(' · ');
+                        row.appendChild(subLine);
+                    }
+                    container.appendChild(row);
+                });
+            };
+
+            box.querySelectorAll('.legend-filter-btn').forEach(btn => {
+                btn.onclick = () => {
+                    activeFilter = btn.dataset.legendFilter || 'all';
+                    box.querySelectorAll('.legend-filter-btn').forEach(b => {
+                        const active = (b.dataset.legendFilter || 'all') === activeFilter;
+                        b.className = active
+                            ? 'legend-filter-btn flex-1 border border-[#39ff14] bg-green-950/40 text-[#39ff14] font-bold py-1'
+                            : 'legend-filter-btn flex-1 border border-green-900 text-green-400 py-1';
+                    });
+                    UI.renderHighscoreList();
+                };
+            });
+
+            overlay.innerHTML = '';
+            overlay.appendChild(box);
+            UI.renderHighscoreList('lvl');
+        },
+
+        _drawVaultBoyImpl: function(canvasId) {
+            const canvas = document.getElementById(canvasId);
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) return;
+            const w = canvas.width, h = canvas.height;
+            ctx.clearRect(0, 0, w, h);
+            const st = (typeof Game !== 'undefined' && Game.state) ? Game.state : {};
+            const eq = st.equip || {};
+            const cx = w / 2, cy = h / 2 - 4;
+            const hpRatio = Math.max(0, Math.min(1, Number(st.hp ?? 100) / Math.max(1, Number(st.maxHp ?? 100))));
+            const radRatio = Math.max(0, Math.min(1, Number(st.rads || 0) / Math.max(1, Number(st.maxHp ?? 100))));
+            ctx.save();
+            const safeStrokeRect = (x, y, rw, rh) => {
+                if (typeof ctx.strokeRect === 'function') ctx.strokeRect(x, y, rw, rh);
+                else { ctx.beginPath(); ctx.rect(x, y, rw, rh); ctx.stroke(); }
+            };
+            const bgGrad = typeof ctx.createRadialGradient === 'function' ? ctx.createRadialGradient(cx, cy, 12, cx, cy, 126) : null;
+            if (bgGrad) {
+                bgGrad.addColorStop(0, 'rgba(57, 255, 20, 0.16)');
+                bgGrad.addColorStop(0.65, 'rgba(10, 48, 12, 0.08)');
+                bgGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+                ctx.fillStyle = bgGrad;
+                ctx.fillRect(0, 0, w, h);
+            }
+            ctx.strokeStyle = 'rgba(57, 255, 20, 0.12)';
+            ctx.lineWidth = 1;
+            for (let y = 12; y < h; y += 14) { ctx.beginPath(); ctx.moveTo(8, y); ctx.lineTo(w - 8, y); ctx.stroke(); }
+            ctx.strokeStyle = 'rgba(57, 255, 20, 0.28)';
+            if (typeof ctx.setLineDash === 'function') ctx.setLineDash([4, 4]);
+            ctx.beginPath(); ctx.arc(cx, cy - 6, 94, 0, Math.PI * 2); ctx.stroke();
+            if (typeof ctx.setLineDash === 'function') ctx.setLineDash([]);
+            ctx.strokeStyle = 'rgba(57, 255, 20, 0.55)';
+            ctx.fillStyle = 'rgba(57, 255, 20, 0.1)';
+            ctx.beginPath();
+            if (typeof ctx.ellipse === 'function') ctx.ellipse(cx, cy + 106, 62, 13, 0, 0, Math.PI * 2);
+            else { ctx.save(); ctx.translate(cx, cy + 106); if (typeof ctx.scale === 'function') ctx.scale(1, 0.22); ctx.arc(0, 0, 62, 0, Math.PI * 2); ctx.restore(); }
+            ctx.fill(); ctx.stroke();
+            ctx.strokeStyle = hpRatio > 0.35 ? 'rgba(57, 255, 20, 0.55)' : 'rgba(239, 68, 68, 0.75)';
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.moveTo(10, cy + 126); ctx.lineTo(cx - 48, cy + 126); ctx.lineTo(cx - 38, cy + 114);
+            ctx.lineTo(cx - 30, cy + 134); ctx.lineTo(cx - 20, cy + 106); ctx.lineTo(cx - 10, cy + 136);
+            ctx.lineTo(cx, cy + 126); ctx.lineTo(w - 10, cy + 126);
+            ctx.stroke();
+            const armorGlow = radRatio > 0.25 ? '#eab308' : '#39ff14';
+            ctx.strokeStyle = '#39ff14';
+            ctx.fillStyle = 'rgba(57, 255, 20, 0.16)';
+            ctx.lineWidth = 2.1; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+            ctx.shadowColor = 'rgba(57, 255, 20, 0.45)'; ctx.shadowBlur = 8;
+            const isHeavy = Boolean(eq.body && ['power_armor', 'power_armor_t51', 'combat_armor', 'metal_armor', 'synth_armor'].includes(eq.body.id));
+            const hasBody = Boolean(eq.body && eq.body.id);
+            if (eq.back && eq.back.id) {
+                ctx.save(); ctx.fillStyle = 'rgba(34, 211, 238, 0.18)'; ctx.strokeStyle = '#22d3ee';
+                ctx.beginPath();
+                if (typeof ctx.roundRect === 'function') ctx.roundRect(cx - 42, cy - 40, 22, 62, 5);
+                else ctx.rect(cx - 42, cy - 40, 22, 62);
+                ctx.fill(); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(cx - 34, cy - 40); ctx.lineTo(cx - 34, cy - 64); ctx.stroke();
+                ctx.restore();
+            }
+            const drawLeg = (side) => {
+                const sx = side < 0 ? -1 : 1;
+                ctx.fillStyle = hasBody ? 'rgba(57, 255, 20, 0.18)' : 'rgba(57, 255, 20, 0.11)';
+                ctx.beginPath();
+                ctx.moveTo(cx + sx * 4, cy + 28); ctx.lineTo(cx + sx * 21, cy + 28); ctx.lineTo(cx + sx * 25, cy + 62);
+                ctx.lineTo(cx + sx * 22, cy + 92); ctx.lineTo(cx + sx * 9, cy + 92); ctx.lineTo(cx + sx * 6, cy + 56);
+                ctx.closePath(); ctx.fill(); ctx.stroke();
+                ctx.fillStyle = 'rgba(57, 255, 20, 0.35)';
+                ctx.fillRect(cx + sx * 12 - 5, cy + 56, 10, 9);
+            };
+            drawLeg(-1); drawLeg(1);
+            const hasBoots = Boolean(eq.feet && eq.feet.id);
+            ctx.fillStyle = hasBoots ? 'rgba(250, 204, 21, 0.3)' : 'rgba(57, 255, 20, 0.25)';
+            ctx.strokeStyle = hasBoots ? '#facc15' : '#39ff14';
+            ctx.beginPath(); ctx.moveTo(cx - 24, cy + 92); ctx.lineTo(cx - 8, cy + 92); ctx.lineTo(cx - 8, cy + 103); ctx.lineTo(cx - 31, cy + 103); ctx.closePath(); ctx.fill(); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(cx + 8, cy + 92); ctx.lineTo(cx + 24, cy + 92); ctx.lineTo(cx + 31, cy + 103); ctx.lineTo(cx + 8, cy + 103); ctx.closePath(); ctx.fill(); ctx.stroke();
+            ctx.strokeStyle = '#39ff14';
+            const shW = isHeavy ? 32 : (hasBody ? 27 : 24);
+            ctx.fillStyle = isHeavy ? 'rgba(57, 255, 20, 0.24)' : 'rgba(57, 255, 20, 0.14)';
+            ctx.beginPath();
+            ctx.moveTo(cx - shW, cy - 36); ctx.lineTo(cx - 12, cy - 42); ctx.lineTo(cx + 12, cy - 42);
+            ctx.lineTo(cx + shW, cy - 36); ctx.lineTo(cx + 22, cy + 28); ctx.lineTo(cx - 22, cy + 28);
+            ctx.closePath(); ctx.fill(); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(cx - 18, cy - 22); ctx.lineTo(cx + 18, cy - 22); ctx.moveTo(cx, cy - 40); ctx.lineTo(cx, cy + 18); ctx.stroke();
+            ctx.fillStyle = '#062006'; ctx.fillRect(cx - 23, cy + 18, 46, 9); safeStrokeRect(cx - 23, cy + 18, 46, 9);
+            ctx.fillStyle = '#facc15'; ctx.fillRect(cx - 5, cy + 19, 10, 7);
+            if (isHeavy) {
+                ctx.fillStyle = 'rgba(57, 255, 20, 0.25)';
+                ctx.beginPath(); ctx.arc(cx - 32, cy - 32, 11, Math.PI * 0.9, Math.PI * 2.1); ctx.fill(); ctx.stroke();
+                ctx.beginPath(); ctx.arc(cx + 32, cy - 32, 11, Math.PI * 0.9, Math.PI * 2.1); ctx.fill(); ctx.stroke();
+            }
+            ctx.fillStyle = eq.arms && eq.arms.id ? 'rgba(57, 255, 20, 0.25)' : 'rgba(57, 255, 20, 0.13)';
+            ctx.beginPath(); ctx.moveTo(cx - shW, cy - 32); ctx.lineTo(cx - 46, cy - 8); ctx.lineTo(cx - 36, cy + 16);
+            ctx.lineTo(cx - 24, cy + 10); ctx.lineTo(cx - 34, cy - 8); ctx.lineTo(cx - 22, cy - 22); ctx.closePath(); ctx.fill(); ctx.stroke();
+            ctx.save(); ctx.fillStyle = '#031503'; ctx.strokeStyle = '#facc15'; ctx.fillRect(cx - 48, cy - 4, 15, 11);
+            safeStrokeRect(cx - 48, cy - 4, 15, 11); ctx.fillStyle = '#39ff14'; ctx.fillRect(cx - 45, cy - 1, 7, 5); ctx.restore();
+            ctx.beginPath(); ctx.moveTo(cx + shW, cy - 32); ctx.lineTo(cx + 48, cy - 12); ctx.lineTo(cx + 56, cy - 34);
+            ctx.lineTo(cx + 46, cy - 38); ctx.lineTo(cx + 39, cy - 19); ctx.lineTo(cx + 22, cy - 22); ctx.closePath(); ctx.fill(); ctx.stroke();
+            if (eq.weapon && eq.weapon.id && eq.weapon.id !== 'fists') {
+                ctx.save(); ctx.strokeStyle = '#facc15'; ctx.fillStyle = 'rgba(250, 204, 21, 0.3)';
+                ctx.shadowColor = '#facc15'; ctx.lineWidth = 2.2;
+                const wId = String(eq.weapon.id);
+                if (wId.includes('rifle') || wId.includes('shotgun') || wId.includes('plasma') || wId.includes('laser') || wId.includes('minigun') || wId.includes('gauss')) {
+                    ctx.fillRect(cx + 42, cy - 42, 34, 8); safeStrokeRect(cx + 42, cy - 42, 34, 8);
+                    ctx.beginPath(); ctx.moveTo(cx + 76, cy - 38); ctx.lineTo(cx + 92, cy - 38); ctx.stroke();
+                    ctx.fillStyle = '#22d3ee';
+                    if (wId.includes('plasma') || wId.includes('laser') || wId.includes('gauss')) ctx.fillRect(cx + 56, cy - 40, 10, 4);
+                } else if (wId.includes('blade') || wId.includes('sword') || wId.includes('bat') || wId.includes('hammer') || wId.includes('knife') || wId.includes('sledge')) {
+                    ctx.beginPath(); ctx.moveTo(cx + 52, cy - 35); ctx.lineTo(cx + 76, cy - 72); ctx.lineWidth = 4; ctx.stroke();
+                } else {
+                    ctx.fillRect(cx + 49, cy - 44, 20, 7); safeStrokeRect(cx + 49, cy - 44, 20, 7); ctx.fillRect(cx + 49, cy - 37, 6, 8);
+                }
+                ctx.restore();
+            }
+            ctx.fillStyle = 'rgba(57, 255, 20, 0.14)'; ctx.fillRect(cx - 7, cy - 48, 14, 8);
+            ctx.beginPath(); ctx.arc(cx, cy - 72, 23, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            if (eq.head && eq.head.id) {
+                if (eq.head.id === 'gas_mask') {
+                    ctx.fillStyle = '#041a04';
+                    ctx.beginPath(); ctx.arc(cx - 8, cy - 74, 6.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+                    ctx.beginPath(); ctx.arc(cx + 8, cy - 74, 6.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+                    ctx.fillStyle = 'rgba(34, 211, 238, 0.45)';
+                    ctx.beginPath(); ctx.arc(cx - 8, cy - 74, 4, 0, Math.PI * 2); ctx.fill();
+                    ctx.beginPath(); ctx.arc(cx + 8, cy - 74, 4, 0, Math.PI * 2); ctx.fill();
+                    ctx.fillStyle = '#39ff14';
+                    ctx.beginPath(); ctx.arc(cx, cy - 58, 7, 0, Math.PI * 2); ctx.stroke();
+                } else {
+                    ctx.strokeStyle = armorGlow; ctx.fillStyle = 'rgba(57, 255, 20, 0.22)';
+                    ctx.beginPath(); ctx.arc(cx, cy - 74, 26, Math.PI * 0.98, Math.PI * 2.02); ctx.fill(); ctx.stroke();
+                    ctx.fillStyle = 'rgba(250, 204, 21, 0.55)'; ctx.fillRect(cx - 15, cy - 77, 30, 8); safeStrokeRect(cx - 15, cy - 77, 30, 8);
+                }
+            } else {
+                ctx.fillStyle = 'rgba(57, 255, 20, 0.35)';
+                ctx.beginPath(); ctx.moveTo(cx - 21, cy - 78);
+                if (typeof ctx.quadraticCurveTo === 'function') {
+                    ctx.quadraticCurveTo(cx - 10, cy - 103, cx + 14, cy - 92);
+                    ctx.quadraticCurveTo(cx + 24, cy - 86, cx + 21, cy - 74);
+                } else {
+                    ctx.lineTo(cx - 10, cy - 98); ctx.lineTo(cx + 14, cy - 92); ctx.lineTo(cx + 21, cy - 74);
+                }
+                ctx.lineTo(cx + 12, cy - 82); ctx.lineTo(cx - 12, cy - 82); ctx.closePath(); ctx.fill(); ctx.stroke();
+                ctx.fillStyle = '#39ff14';
+                ctx.beginPath(); ctx.arc(cx - 8, cy - 73, 2.2, 0, Math.PI * 2); ctx.fill();
+                ctx.beginPath(); ctx.arc(cx + 8, cy - 73, 2.2, 0, Math.PI * 2); ctx.fill();
+                ctx.beginPath(); ctx.arc(cx, cy - 66, 9, 0.2 * Math.PI, 0.8 * Math.PI); ctx.stroke();
+            }
+            const comp = (window.CompanionSystem && typeof window.CompanionSystem.getActive === 'function')
+                ? window.CompanionSystem.getActive(Game.state) : null;
+            if (comp) {
+                ctx.save(); ctx.strokeStyle = '#22d3ee'; ctx.fillStyle = 'rgba(34, 211, 238, 0.22)';
+                ctx.shadowColor = '#22d3ee'; ctx.font = 'bold 11px VT323, monospace'; ctx.textAlign = 'center';
+                ctx.beginPath(); ctx.arc(cx - 72, cy + 70, 13, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+                ctx.fillStyle = '#67e8f9'; ctx.fillText(comp.icon || '★', cx - 72, cy + 74);
+                ctx.fillText(comp.id.toUpperCase(), cx - 72, cy + 96); ctx.restore();
+            }
+            ctx.restore();
+        },
     });
     if (typeof window !== 'undefined') window.WikiRenderLoaded = true;
 })();

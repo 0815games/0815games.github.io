@@ -1015,96 +1015,50 @@ Object.assign(UI, {
                 };
             });
 
-            box.querySelectorAll('[data-setting-quality3d]').forEach(btn => {
-                btn.onclick = () => {
-                    const q = btn.getAttribute('data-setting-quality3d');
-                    const next = ['low', 'medium', 'high'].includes(q) ? q : 'medium';
-                    window.PipSettings.set('quality3d', next);
-                    if (window.World3D && typeof window.World3D.applyQuality === 'function') {
-                        window.World3D.applyQuality(next);
-                    }
-                    if (window.PipAudio) window.PipAudio.play('click');
-                    renderBody();
-                };
+            const bindSeg = (attr, key, mapFn, extraFn) => {
+                box.querySelectorAll(`[${attr}]`).forEach(btn => {
+                    btn.onclick = () => {
+                        const next = mapFn(btn.getAttribute(attr));
+                        window.PipSettings.set(key, next);
+                        if (extraFn) extraFn(next);
+                        if (window.PipAudio) window.PipAudio.play('click');
+                        renderBody();
+                    };
+                });
+            };
+            bindSeg('data-setting-quality3d', 'quality3d', q => ['low', 'medium', 'high'].includes(q) ? q : 'medium', q => window.World3D?.applyQuality?.(q));
+            bindSeg('data-setting-autoquality3d', 'autoQuality3d', () => window.PipSettings.get('autoQuality3d') === false, v => window.World3D?.setAutoQuality?.(v));
+            bindSeg('data-setting-cam3d', 'camera3dPreset', r => ['iso', 'chase', 'top'].includes(r) ? r : 'iso', v => window.World3D?.setCameraPreset?.(v, { fromSettings: true }));
+            bindSeg('data-setting-ctrl3d', 'controls3dMode', r => ['stick_cam', 'autorun_cam', 'tap_cam'].includes(r) ? r : 'stick_cam', () => UI?.sync3dTouchControls?.());
+            bindSeg('data-setting-deadzone3d', 'stickDeadzone3d', r => ['tight', 'normal', 'wide'].includes(r) ? r : 'normal');
+            bindSeg('data-setting-preload3d', 'preload3d', r => ['off', 'wifi', 'always'].includes(r) ? r : 'wifi', v => {
+                if (v === 'off') window.World3D?.stopBackgroundPreload?.();
+                else window.World3D?.scheduleBackgroundPreload?.({ delayMs: v === 'always' ? 100 : 1200 });
             });
+            bindSeg('data-setting-theme', 'pipTheme', v => v);
+            bindSeg('data-setting-fontsize', 'fontSize', v => v);
 
-            box.querySelectorAll('[data-setting-autoquality3d]').forEach(btn => {
-                btn.onclick = () => {
-                    const next = window.PipSettings.get('autoQuality3d') === false;
-                    window.PipSettings.set('autoQuality3d', next);
-                    if (window.World3D && typeof window.World3D.setAutoQuality === 'function') {
-                        window.World3D.setAutoQuality(next);
-                    }
-                    if (window.PipAudio) window.PipAudio.play('click');
-                    renderBody();
+            const bindRange = (id, lblId, key, scale = 1, fmt = v => `${v}%`, min = -1e9, max = 1e9) => {
+                const inp = box.querySelector(id), lbl = box.querySelector(lblId);
+                if (inp) inp.oninput = () => {
+                    const raw = Math.max(min, Math.min(max, Number(inp.value) * scale));
+                    if (lbl) lbl.textContent = fmt(raw);
+                    window.PipSettings.set(key, raw);
                 };
-            });
-
-            box.querySelectorAll('[data-setting-cam3d]').forEach(btn => {
-                btn.onclick = () => {
-                    const raw = btn.getAttribute('data-setting-cam3d');
-                    const next = ['iso', 'chase', 'top'].includes(raw) ? raw : 'iso';
-                    window.PipSettings.set('camera3dPreset', next);
-                    if (window.World3D && typeof window.World3D.setCameraPreset === 'function') {
-                        window.World3D.setCameraPreset(next, { fromSettings: true });
-                    }
-                    if (window.PipAudio) window.PipAudio.play('click');
-                    renderBody();
-                };
-            });
-
-            box.querySelectorAll('[data-setting-ctrl3d]').forEach(btn => {
-                btn.onclick = () => {
-                    const raw = btn.getAttribute('data-setting-ctrl3d');
-                    const next = ['stick_cam', 'autorun_cam', 'tap_cam'].includes(raw) ? raw : 'stick_cam';
-                    window.PipSettings.set('controls3dMode', next);
-                    if (typeof UI !== 'undefined' && typeof UI.sync3dTouchControls === 'function') {
-                        UI.sync3dTouchControls();
-                    }
-                    if (window.PipAudio) window.PipAudio.play('click');
-                    renderBody();
-                };
-            });
-
-            const sensRange = box.querySelector('#settings-3d-sens-range');
-            const sensLabel = box.querySelector('#settings-3d-sens-label');
-            if (sensRange) {
-                sensRange.oninput = () => {
-                    const v = Math.max(0.5, Math.min(2.0, Number(sensRange.value) / 100));
-                    if (sensLabel) sensLabel.textContent = `${Math.round(v * 100)}%`;
-                    window.PipSettings.set('cameraSensitivity3d', v);
-                };
-            }
+            };
+            bindRange('#settings-3d-sens-range', '#settings-3d-sens-label', 'cameraSensitivity3d', 0.01, v => `${Math.round(v * 100)}%`, 0.5, 2);
+            bindRange('#settings-3d-deadzone-range', '#settings-3d-deadzone-label', 'stickDeadzone3d', 1, v => `${Math.round(v)} px`, 6, 24);
+            bindRange('#settings-vol-range', '#settings-vol-label', 'soundVolume', 0.01, v => `${Math.round(v * 100)}%`);
+            bindRange('#settings-radio-vol-range', '#settings-radio-vol-label', 'radioVolume', 0.01, v => `${Math.round(v * 100)}%`);
 
             const invertYBtn = box.querySelector('#btn-3d-invert-y');
             if (invertYBtn) {
                 invertYBtn.onclick = () => {
-                    const next = !window.PipSettings.get('invertCameraY3d');
-                    window.PipSettings.set('invertCameraY3d', next);
+                    window.PipSettings.set('invertCameraY3d', !window.PipSettings.get('invertCameraY3d'));
                     if (window.PipAudio) window.PipAudio.play('click');
                     renderBody();
                 };
             }
-
-            const dzRange = box.querySelector('#settings-3d-deadzone-range');
-            const dzLabel = box.querySelector('#settings-3d-deadzone-label');
-            if (dzRange) {
-                dzRange.oninput = () => {
-                    const px = Math.max(6, Math.min(24, Math.round(Number(dzRange.value) || 14)));
-                    if (dzLabel) dzLabel.textContent = `${px} px`;
-                    window.PipSettings.set('stickDeadzone3d', px);
-                };
-            }
-
-            box.querySelectorAll('[data-setting-deadzone3d]').forEach(btn => {
-                btn.onclick = () => {
-                    const raw = btn.getAttribute('data-setting-deadzone3d');
-                    const next = ['tight', 'normal', 'wide'].includes(raw) ? raw : 'normal';
-                    window.PipSettings.set('stickDeadzone3d', next);
-                    if (window.PipAudio) window.PipAudio.play('click');
-                    renderBody();
-                };
-            });
 
             const refresh3dCacheStatus = async () => {
                 const statusEl = box.querySelector('#settings-3d-cache-status');
@@ -1115,56 +1069,27 @@ Object.assign(UI, {
                 }
                 const info = await window.World3D.getCacheStatus().catch(() => null);
                 if (!statusEl.isConnected || !info) return;
-                if (info.cached && info.warmed) {
-                    statusEl.textContent = `✓ Im Browser-Cache (${info.cacheName}) & vorgeladen (${info.warmupMs} ms)`;
-                    statusEl.className = 'text-[11px] font-mono text-[#39ff14] font-bold';
-                } else if (info.cached) {
-                    statusEl.textContent = `💾 Im Browser-Cache (${info.cacheName}) — Texturen warten auf Start`;
-                    statusEl.className = 'text-[11px] font-mono text-cyan-300';
-                } else if (info.warmed) {
-                    statusEl.textContent = `⚡ Engine im Arbeitsspeicher vorgeladen (${info.warmupMs} ms)`;
-                    statusEl.className = 'text-[11px] font-mono text-cyan-300';
-                } else {
-                    statusEl.textContent = '⏳ Noch nicht im Browser-Cache — wird bei Bedarf oder per Klick vorgeladen';
-                    statusEl.className = 'text-[11px] font-mono text-green-500';
-                }
+                const map = info.cached && info.warmed
+                    ? [`✓ Im Cache (${info.cacheName}) & vorgeladen (${info.warmupMs} ms)`, 'text-[#39ff14] font-bold']
+                    : (info.cached ? [`💾 Im Cache (${info.cacheName})`, 'text-cyan-300']
+                    : (info.warmed ? [`⚡ Vorgeladen (${info.warmupMs} ms)`, 'text-cyan-300']
+                    : ['⏳ Noch nicht im Browser-Cache', 'text-green-500']));
+                statusEl.textContent = map[0];
+                statusEl.className = `text-[11px] font-mono ${map[1]}`;
             };
             refresh3dCacheStatus();
-
-            box.querySelectorAll('[data-setting-preload3d]').forEach(btn => {
-                btn.onclick = () => {
-                    const raw = btn.getAttribute('data-setting-preload3d');
-                    const next = ['off', 'wifi', 'always'].includes(raw) ? raw : 'wifi';
-                    window.PipSettings.set('preload3d', next);
-                    if (window.World3D && typeof window.World3D.scheduleBackgroundPreload === 'function') {
-                        if (next === 'off' && typeof window.World3D.stopBackgroundPreload === 'function') {
-                            window.World3D.stopBackgroundPreload();
-                        } else {
-                            window.World3D.scheduleBackgroundPreload({ delayMs: next === 'always' ? 100 : 1200 });
-                        }
-                    }
-                    if (window.PipAudio) window.PipAudio.play('click');
-                    renderBody();
-                };
-            });
 
             const warmBtn = box.querySelector('#btn-3d-warmup-now');
             if (warmBtn) {
                 warmBtn.onclick = async () => {
                     const statusEl = box.querySelector('#settings-3d-cache-status');
-                    warmBtn.disabled = true;
-                    warmBtn.textContent = '⏳ LADE 3D…';
-                    if (statusEl) statusEl.textContent = '⏳ Lade 3D-Engine in Browser-Cache & wärme Texturen vor…';
+                    warmBtn.disabled = true; warmBtn.textContent = '⏳ LADE 3D…';
+                    if (statusEl) statusEl.textContent = '⏳ Lade 3D-Engine in Cache…';
                     try {
-                        if (window.World3D && typeof window.World3D.warmup === 'function') {
-                            await window.World3D.warmup({ force: true, compileShaders: true });
-                        }
+                        if (window.World3D?.warmup) await window.World3D.warmup({ force: true, compileShaders: true });
                         if (window.PipAudio) window.PipAudio.play('loot');
                     } finally {
-                        if (warmBtn.isConnected) {
-                            warmBtn.disabled = false;
-                            warmBtn.textContent = '⚡ 3D VORLADEN';
-                        }
+                        if (warmBtn.isConnected) { warmBtn.disabled = false; warmBtn.textContent = '⚡ 3D VORLADEN'; }
                         await refresh3dCacheStatus();
                     }
                 };
@@ -1173,109 +1098,46 @@ Object.assign(UI, {
             const clearCacheBtn = box.querySelector('#btn-3d-cache-clear');
             if (clearCacheBtn) {
                 clearCacheBtn.onclick = async () => {
-                    if (window.World3D && typeof window.World3D.clearCache === 'function') {
-                        await window.World3D.clearCache();
-                    }
-                    if (window.PipAudio) window.PipAudio.play('click');
+                    await window.World3D?.clearCache?.();
+                    window.PipAudio?.play('click');
                     await refresh3dCacheStatus();
                 };
             }
 
-            box.querySelectorAll('[data-setting-theme]').forEach(btn => {
-                btn.onclick = () => {
-                    const theme = btn.getAttribute('data-setting-theme');
-                    window.PipSettings.set('pipTheme', theme);
-                    if (window.PipAudio) window.PipAudio.play('click');
-                    renderBody();
-                };
-            });
-
-            box.querySelectorAll('[data-setting-fontsize]').forEach(btn => {
-                btn.onclick = () => {
-                    const sz = btn.getAttribute('data-setting-fontsize');
-                    window.PipSettings.set('fontSize', sz);
-                    if (window.PipAudio) window.PipAudio.play('click');
-                    renderBody();
-                };
-            });
-
             const exportBtn = box.querySelector('#btn-save-export');
-            if (exportBtn) {
-                exportBtn.onclick = () => {
-                    if (window.PipSaveBackup) window.PipSaveBackup.exportToFile();
-                };
-            }
+            if (exportBtn) exportBtn.onclick = () => window.PipSaveBackup?.exportToFile();
 
-            const importBtn = box.querySelector('#btn-save-import');
-            const importInput = box.querySelector('#input-save-import');
+            const importBtn = box.querySelector('#btn-save-import'), importInput = box.querySelector('#input-save-import');
             if (importBtn && importInput) {
                 importBtn.onclick = () => importInput.click();
                 importInput.onchange = () => {
-                    const file = importInput.files && importInput.files[0];
+                    const file = importInput.files?.[0];
                     if (!file) return;
                     const reader = new FileReader();
-                    reader.onload = () => {
-                        if (window.PipSaveBackup) window.PipSaveBackup.importFromText(String(reader.result || ''));
-                    };
+                    reader.onload = () => window.PipSaveBackup?.importFromText(String(reader.result || ''));
                     reader.readAsText(file);
                 };
             }
 
-            const range = box.querySelector('#settings-vol-range');
-            const volLabel = box.querySelector('#settings-vol-label');
-            if (range) {
-                range.oninput = () => {
-                    const v = Number(range.value) / 100;
-                    if (volLabel) volLabel.textContent = `${range.value}%`;
-                    window.PipSettings.set('soundVolume', v);
-                };
-            }
-
-            const radioRange = box.querySelector('#settings-radio-vol-range');
-            const radioVolLabel = box.querySelector('#settings-radio-vol-label');
-            if (radioRange) {
-                radioRange.oninput = () => {
-                    const v = Number(radioRange.value) / 100;
-                    if (radioVolLabel) radioVolLabel.textContent = `${radioRange.value}%`;
-                    window.PipSettings.set('radioVolume', v);
-                };
-            }
-
             const trackBtn = box.querySelector('#btn-settings-radio-track');
-            if (trackBtn) {
-                trackBtn.onclick = () => {
-                    if (window.PipAudio && typeof window.PipAudio.nextRadioTrack === 'function') {
-                        window.PipAudio.nextRadioTrack();
-                        window.PipAudio.play('click');
-                        renderBody();
-                    }
-                };
-            }
+            if (trackBtn) trackBtn.onclick = () => { if (window.PipAudio?.nextRadioTrack) { window.PipAudio.nextRadioTrack(); window.PipAudio.play('click'); renderBody(); } };
 
             const testBtn = box.querySelector('#btn-settings-test-sound');
-            if (testBtn) {
-                testBtn.onclick = () => {
-                    if (window.PipAudio) window.PipAudio.play('quest');
-                };
-            }
+            if (testBtn) testBtn.onclick = () => window.PipAudio?.play('quest');
 
             const resetBtn = box.querySelector('#btn-settings-reset');
             if (resetBtn) {
                 resetBtn.onclick = () => {
                     const activeRenderMode = window.PipSettings.get('renderMode');
                     window.PipSettings.reset();
-                    if (typeof Game !== 'undefined' && Game.state && activeRenderMode === '3d') {
-                        window.PipSettings.set('renderMode', activeRenderMode);
-                    }
-                    if (window.PipAudio) window.PipAudio.play('click');
+                    if (typeof Game !== 'undefined' && Game.state && activeRenderMode === '3d') window.PipSettings.set('renderMode', activeRenderMode);
+                    window.PipAudio?.play('click');
                     renderBody();
                 };
             }
 
             const closeBtn = box.querySelector('#btn-settings-close');
-            if (closeBtn) {
-                closeBtn.onclick = () => this.leaveDialog();
-            }
+            if (closeBtn) closeBtn.onclick = () => this.leaveDialog();
         };
 
         renderBody();

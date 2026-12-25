@@ -1950,6 +1950,12 @@ window.Combat = {
                 window.BountyBoard.onDailyProgress('kills', 1);
                 if (this.enemy && this.enemy.isBoss) window.BountyBoard.onDailyProgress('boss_kill', 1);
             }
+            if (window.CityReputation && typeof window.CityReputation.onFactionOpProgress === 'function' && Game.state) {
+                window.CityReputation.onFactionOpProgress('escort', 1, Game.state);
+                if (['raider', 'protectron', 'superMutant', 'ghoul'].includes(mobId) || (Game.state.dungeonLevel || 0) > 0) {
+                    window.CityReputation.onFactionOpProgress('sabotage', 1, Game.state);
+                }
+            }
             if (this.enemy && this.enemy.isBoss && Game.state) {
                 if (!Game.state.statsLog) Game.state.statsLog = {};
                 Game.state.statsLog.bossesKilled = (Number(Game.state.statsLog.bossesKilled) || 0) + 1;

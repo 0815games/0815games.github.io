@@ -32,20 +32,29 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.69',
+    datum: '2026-11-24',
+    title: 'Monat 5 · Begleiter-Tiefe, Ausrüstungsslots & Lebendige Fraktionen',
+    punkte: [
+      'Begleiter-Ausrüstung, Lagerfeuer-Dialoge & Quests (`CompanionSystem`): Waffen-/Rüstungsslots, `talkAtCampfire` & 3 Quests (`q_bond_rex/ede/boone`).',
+      'Lebendige Fraktionen (`CityReputation`): Eskort-, Schmuggel- & Sabotage-Aufträge steigern Sektor-Kontrolle (`50%+` -10% Rabatt, `75%+` Eliteware).'
+    ]
+  },
+  {
     version: '15.68',
     datum: '2026-11-24',
     title: 'Monat 4 · Handwerk 2.0, Spezial-Munition, Bauplan-Jagd & UV-Scanner',
     punkte: [
-      'Spezial-Munition (`AP`, `EMP`, `BRAND`) & Bauplan-Jagd: An der Werkbank craftbar (`SpecialAmmo`), im V.A.T.S. direkt umschaltbar; `EMP` & `BRAND` als Tresor-/Versteck-Baupläne in der Welt findbar.',
-      'UV-/Scanner-Modus (`FlashlightSystem` Stufe 3–4) & Quickbar-Waffenwechsel: Deckt versteckte Items, vergrabene Verstecke und Fallen in 2D/3D auf; schneller 1-Tap-Waffenwechsel in der Schnellleiste.'
+      'Spezial-Munition (`AP`, `EMP`, `BRAND`) an der Werkbank craftbar & im V.A.T.S. umschaltbar; Baupläne in Truhen & Verstecken.',
+      'UV-/Scanner (`FlashlightSystem` Stufe 3–4) markiert Verstecke/Fallen in 2D/3D; 1-Tap-Waffenwechsel in `#hud-quickbar`.'
     ]
   },
   {
     version: '15.67',
     datum: '2026-11-24',
-    title: 'Monat 3 Abschluss · Belebte Städte, Karawanen-Kurs & Wetter-Audio',
+    title: 'Monat 3 · Belebte Städte, Karawanen-Kurs & Wetter-Audio',
     punkte: [
-      'Belebte Städte in 2D/3D (`TownHub`), Karawanen-Etappenstatus auf der Weltkarte (`WorldGen.getCaravanRouteStatus`) und Wind-/Nacht-/Stadt-Audioebenen (`PipAudio.tickAmbience`).'
+      'Stadt-Patrouillen (`TownHub.stepPatrols`) in 2D/3D, Karawanen-Etappen auf der Weltkarte & `PipAudio.tickAmbience`.'
     ]
   },
   {
@@ -53,62 +62,49 @@ window.GameData.RELEASED_PATCHES = [
     datum: '2026-11-24',
     title: 'Monat 3 · Tag-/Nacht-Ökologie (Sporen, Lagerfeuer & Mutanten)',
     punkte: [
-      'Biolumineszente Sporen (`biolum_spores`) mit Nacht-Leuchtbonus, interaktive Wildnis-Lagerfeuer (`wild_campfire`) und nachtaktive Jäger (`+1` Aggro).'
+      'Biolumineszente Sporen (`biolum_spores`), Wildnis-Lagerfeuer (`wild_campfire`) & nachtaktive Jäger (`+1` Aggro).'
     ]
   },
   {
     version: '15.65',
     datum: '2026-11-24',
-    title: 'Monat 2 · Granaten-Wurfbogen, Projektil-Flugbahnen & Gegner-Taktik',
+    title: 'Monat 2 · Granaten-Wurfbogen, Flugbahnen & Gegner-Taktik',
     punkte: [
-      'Granaten-Wurfbogen & AoE-Splash: `VatsSystem.getGrenadePreview()` skaliert Wurfweite & Splash (`40 %` gegen bis zu 2 nahe Kreaturen); Beams zielen direkt per `--vats-ang`, Granaten zeichnen `.vats-vfx-arc`.',
-      'Dynamische Gegner-Taktik: Nicht-Boss-Gegner unter `<= 28 % TP` weichen einmalig `+2` Felder zurück in Deckung (`-12 %` Treffer, blockiert bei Bein-Verkrüppelung); agile Gegner flankieren.'
+      '`VatsSystem.getGrenadePreview()` mit AoE-Splash (`40 %`), `--vats-ang`-Beams & `.vats-vfx-arc`-Flugbahnen.',
+      'Nicht-Boss-Gegner unter `<= 28 % TP` weichen zurück (`-12 %` Treffer); agile Gegner flankieren.'
     ]
   },
   {
     version: '15.64',
     datum: '2026-11-24',
-    title: 'Monat 1/2 · 3D-Schieberegler, weiches Abbremsen, Reichweiten & Deckung',
+    title: 'Monat 1/2 · 3D-Schieberegler, Abbremsen, Reichweiten & Deckung',
     punkte: [
-      '3D-Schieberegler & Abbremsen: Stick-Totzone (`6–24 px`), `10 %`-Empfindlichkeitsregler und Ease-Out-Quart-Auslauf in 2D/3D.',
-      'V.A.T.S.-Reichweiten & Deckung: Schrot stark nah (`1–2`), Präzision fern (`3+`); Terrain-Deckung (`-12 %` bis `-20 %` Feindtreffer).'
+      'Stick-Totzone (`6–24 px`), `10 %`-Empfindlichkeitsregler & Ease-Out-Quart-Auslauf in 2D/3D.',
+      'V.A.T.S.-Reichweiten (Schrot nah, Präzision fern) & Terrain-Deckung (`-12 %` bis `-20 %` Feindtreffer).'
     ]
   },
   {
     version: '15.63',
     datum: '2026-11-24',
-    title: 'Monat 1 · 3D-Mesh-/Textur-Pooling, 50+ FPS & PWA-Update-Flow',
+    title: 'Monat 1 · 3D-Pooling, 50+ FPS & PWA-Update-Flow',
     punkte: [
-      '`FxMeshPool` & `radCloudGroup`: Recycelt Schrittstaub-, Funken-, Sporen- & Regen-Meshes und spart Per-Frame-Allokationen ein.',
-      'PWA-Update-Flow & 2D/3D-Wechsel: Network-First für `build.json`/`manifest.webmanifest`, `SKIP_WAITING` und sauberes WebGL-Context-Unmounting.'
+      '`FxMeshPool` & `radCloudGroup` für 3D-Partikel sowie Network-First PWA-Updates (`SKIP_WAITING`).'
     ]
   },
   {
     version: '15.62',
     datum: '2026-11-24',
-    title: 'Monat 1 · 3D-/Touch-Ergonomie, Gegner-Sichtbarkeit & Ruinen-Tooltips',
+    title: 'Monat 1 · 3D-/Touch-Ergonomie & Ruinen-Tooltips',
     punkte: [
-      '3D-Touch-Ergonomie: Einstellbare Empfindlichkeit (`50–200 %`), Y-Umkehr, 3 Totzonen, Safe-Area-Schutz & `#world3d-ctrl-btn`.',
-      'Gegner-Verfolgung & Tooltips: Klare Log-Meldungen bei Entdeckung/Spurverlust sowie Tooltips für Hausruinen (`#`) und Straßen (`=`).'
-    ]
-  },
-  {
-    version: '15.61',
-    datum: '2026-11-24',
-    title: 'Fraktions-Endgame-Quests, 3D-Dungeon-Anomalien, Plasma-Relais & Coop 2.0',
-    punkte: [
-      '6 Fraktions-Quests (`guild`, `oasis`, `steel`) mit Ehrentiteln, `plasma_relay`, Dungeon-Anomalien & `#hud-anomaly-badge`.',
-      'Coop 2.0 Boss-Phasen (`⚡ SCHWACHSTELLE`, `💨 AUSWEICHEN`), Trupp-Kombo und 3D-Browser-Cache (`pipboy3000-3d-*`) mit Shader-Warmup.'
+      '3D-Empfindlichkeit/Y-Umkehr/Totzone sowie Entdeckungs-Logs & Ruinen-Tooltips (`#`, `=`).'
     ]
   },
   {
     version: '15.00',
     datum: '2026-11-24',
-    title: 'Großes Content-, Inventar-, Upgrade- & Modding-Update (4-stelliges Versionsschema)',
+    title: 'Content-, Inventar-, Upgrade- & Modding-Update',
     punkte: [
-      'Inventar-Gruppierung in 10 Sektionen, 9 Filter-Tabs & 4 Sortiermodi (inkl. Desktop-Dock).',
-      'Massiver Content-Ausbau: 14 neue Waffen, 12 Rüstungsteile (`ranger`, `synth`, `t51_power`), 6 Upgrade-Materialien, 21 Rezepte & 42 neue Icons.',
-      '`EquipmentUpgrade` `+1..+5`, `WeaponMods.MAX_MODS = 4`, `ArmorMods.MAX_MODS = 3` und 4-stelliges Versionsschema (`15.00`).'
+      '10 Inventar-Sektionen, 14 Waffen, 12 Rüstungsteile, `EquipmentUpgrade` `+1..+5`, 4 Waffen-Mods & 4-stelliges Versionsschema.'
     ]
   }
 

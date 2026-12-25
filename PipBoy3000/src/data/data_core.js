@@ -279,6 +279,18 @@ window.GameData.questDefs = [
         type: "legendary_forge", target: "any", navTarget: "city", amount: 1, minLvl: 5, reward: { xp: 450, caps: 250, items: [{id:'super_stimpack', c:1}] }
     },
     {
+        id: "q_bond_rex", title: "Rex: Verlorenes Rudel", desc: "Erlege 3 Wilde Hunde mit Rex an deiner Seite, um sein Vertrauen und ein Kampfmesser-Geschirr zu gewinnen.",
+        type: "kill_with_companion", companionId: "rex", target: "wildDog", preReq: "q_companion_dog", amount: 3, minLvl: 3, bondCompanion: "rex", reward: { xp: 160, caps: 100, items: [{id:'knife', c:1}] }
+    },
+    {
+        id: "q_bond_ede", title: "ED-E: Alte Frequenzen", desc: "Zerstöre 2 Protectrons mit ED-E als Begleiter, um sein altes Schutz-Modul auszulesen.",
+        type: "kill_with_companion", companionId: "ede", target: "protectron", preReq: "q_companion_ed", amount: 2, minLvl: 5, bondCompanion: "ede", reward: { xp: 220, caps: 140, items: [{id:'laser_pistol', c:1}] }
+    },
+    {
+        id: "q_bond_boone", title: "Boone: Schattenspuren", desc: "Schalte 4 Raider mit Boone aus, um eine präzise Jagdausrüstung aus seinem Versteck zu bergen.",
+        type: "kill_with_companion", companionId: "boone", target: "raider", preReq: "q_companion_boone", amount: 4, minLvl: 6, bondCompanion: "boone", reward: { xp: 260, caps: 180, items: [{id:'hunting_rifle', c:1}] }
+    },
+    {
         id: "q_loyalty_rex", title: "Rex: Blutspur der Alphabestien", desc: "Erlege 2 Yao Guai mit Rex als aktivem Begleiter, um seinen Meister-Instinkt zu wecken.",
         type: "kill_with_companion", companionId: "rex", target: "yaoGuai", preReq: "q_companion_dog", amount: 2, minLvl: 6, masteryCompanion: "rex", reward: { xp: 500, caps: 300, items: [{id:'legendary_part', c:1}] }
     },

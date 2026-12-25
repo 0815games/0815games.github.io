@@ -780,6 +780,9 @@ window.Game = {
                 if (def.masteryCompanion && window.CompanionSystem && typeof window.CompanionSystem.unlockMastery === 'function') {
                     window.CompanionSystem.unlockMastery(def.masteryCompanion);
                 }
+                if (def.bondCompanion && window.CompanionSystem && typeof window.CompanionSystem.addBondXp === 'function') {
+                    window.CompanionSystem.addBondXp(def.bondCompanion, 3, 'Begleiter-Quest');
+                }
                 if(typeof UI !== 'undefined' && UI.showQuestComplete) UI.showQuestComplete(def);
             }
             if (Array.isArray(this.state.pinnedQuestIds)) {
@@ -870,13 +873,16 @@ window.Game = {
             stock['emp_grenade'] = 1 + Math.floor(Math.random() * 2);
             stock['stealth_boy'] = 1;
             this.state.shop.merchantCaps = (700 + tierBonus * 250) + Math.floor(Math.random() * (800 + tierBonus * 200));
-            this.state.shop.stock = stock; this.state.shop.nextRestock = now + 3600000;
+            this.state.shop.stock = stock; this.state.shop._eliteUnlocked = {}; this.state.shop.nextRestock = now + 3600000;
             if(typeof UI !== 'undefined') UI.log("Händler hat neue Ware.", "text-green-500");
         }
         // Alte Händlerbestände einmalig um die neuen Waren ergänzen, ohne ausverkaufte Ware aufzufüllen.
         const stock = this.state.shop.stock || (this.state.shop.stock = {});
         for (const id of ['camp_kit', 'junk_metal', 'cloth', 'duct_tape', 'screws', 'gears', 'adhesive', 'springs', 'circuit', 'nuclear_mat', 'aluminum', 'copper', 'ceramic', 'ballistic_fiber', 'plastic', 'tin_can']) {
             if (stock[id] === undefined) stock[id] = id === 'camp_kit' ? 1 : 10;
+        }
+        if (window.CityReputation && typeof window.CityReputation.ensureEliteStock === 'function') {
+            window.CityReputation.ensureEliteStock(this.state, this.state.currentCityId);
         }
     },
 

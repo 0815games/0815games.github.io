@@ -174,7 +174,8 @@ test('Start-Build-Grid nutzt 2-Spalten-Landscape und Hologramm unterstützt T-51
   const html = readFileSync(join(ROOT, 'index.html'), 'utf8');
   assert.match(html, /id="new-char-special-rows"[^>]*sm:grid-cols-2/);
 
-  const viewsJs = readFileSync(join(ROOT, 'src', 'ui', 'ui_render_views.js'), 'utf8');
+  const viewsJs = readFileSync(join(ROOT, 'src', 'ui', 'ui_render_views.js'), 'utf8')
+    + '\n' + readFileSync(join(ROOT, 'src', 'wiki', 'wiki_render.js'), 'utf8');
   assert.match(viewsJs, /power_armor_t51.*synth_armor|synth_armor.*power_armor_t51/);
 });
 
