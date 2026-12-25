@@ -20,6 +20,10 @@
 
 # CHANGELOG
 
+## v15.63 (Monat 1 · 3D-Mesh-/Textur-Pooling, 50+ FPS-Feinschliff & PWA-Update-Flow, 2026-11-24)
+- **3D-Mesh-/Textur-Pooling & 50+ FPS-Optimierung (`src/game/world3d/perf_manager.js`, `gfx_pipeline.js`, `palette.js`, `overworld_stage.js`, `world3d_engine.js`)**: `FxMeshPool` recycelt Partikel-Meshes (`stepDust`, `ambientSpark`, `rainSplash`), `createContactShadowMesh` teilt Geometrie & Material per Cache, RAD-Wolken wandern in eigener `radCloudGroup` ohne `dynamicGroup`-Neuaufbau und `_updateAtmosphere` arbeitet ohne Per-Frame-`THREE.Color`-Allokationen.
+- **PWA-Update-Flow & 2D/3D-Wechsel (`shell/sw.js`, `src/ui/ui_update.js`, `src/game/world3d_bridge.js`)**: `build.json` umgeht den SW-Cache, `manifest.webmanifest` nutzt Network-First, erkannte Updates triggern `reg.update()` + `SKIP_WAITING` und `switchModeWithSaveAndReload` räumt 3D sauber auf bzw. wärmt den 3D-Cache vor.
+
 ## v15.62 (Monat 1 · 3D-/Touch-Ergonomie, Gegner-Sichtbarkeit & Hausruinen-Tooltips, 2026-11-24)
 - **3D-Touch-Ergonomie & Kamera-Feinjustierung (`src/ui/ui_settings.js`, `src/ui/ui_input.js`, `src/game/world3d/overworld_stage.js`, `shell/style.css`)**: Einstellbare 3D-Kamera-Empfindlichkeit (`cameraSensitivity3d`: `50 %–200 %`), Y-Achsen-Umkehr (`invertCameraY3d`), drei Stick-Totzonen (`stickDeadzone3d`: `tight`/`normal`/`wide`), Haptik beim Richtungswechsel, Safe-Area-Abstände sowie der Touch-Schnellschalter `#world3d-ctrl-btn` direkt auf der 3D-Bühne.
 - **Gegner-Verfolgung & Hausruinen-Klarheit (`src/game/game_map.js`, `src/ui/ui_input.js`)**: Klare Status-Meldungen bei Verfolgungsbeginn und -abbruch sowie eindeutige Karten-Tooltips für Hausruinen (`#`), alte Straßen (`=`) und verfolgende Gegner (`M`).
@@ -283,7 +287,7 @@
 ## v15.12 (Kampf-Reload-Rettung, Cache-Busting & CRT-Monitor-Politur, 2026-11-24)
 - **Kampf-Reload-Schwarzbild behoben (`src/game/game_core.js`, `src/ui/ui_render_core.js`, `src/game/game_combat.js`)**: `Game.init()` prüft beim Laden gespeicherte aktive Kämpfe (`view === 'combat'` mit lebendem Gegner) und stellt die Kampfansicht samt V.A.T.S.-Zustand wieder her, statt `UI.switchView('map')` in `UI.isCombatLocked('map')` mit leerem/schwarzem `#view-container` zu blockieren; verwaiste oder fehlgeschlagene Kampf-Saves setzen sauber auf `'map'` zurück.
 - **`UI.switchView` & `Combat.start` abgesichert**: Bei leerem `#view-container` während aktiver Kampfsperre lenkt `UI.switchView` auf `'combat'` um und liefert explizite `true`/`false`-Rückgaben; `Combat.start` räumt bei fehlgeschlagenem View-Wechsel `Game.state.view`/`enemy` sowie `Combat.enemy` wieder auf.
-- **Cache-Busting (`15.12`) & Firebase-Rules-Test-Pfad**: Version `15.12` erzwingt frische `style.css?v=15.62`/`sw.js`-Caches (Behebung von gestylten CRT-Header-Restcaches auf iOS Safari) und `firebase/rules-test/guest-save-integration.test.mjs` verweist korrigiert auf `../../src/coop/coop_guards.js`.
+- **Cache-Busting (`15.12`) & Firebase-Rules-Test-Pfad**: Version `15.12` erzwingt frische `style.css?v=15.63`/`sw.js`-Caches (Behebung von gestylten CRT-Header-Restcaches auf iOS Safari) und `firebase/rules-test/guest-save-integration.test.mjs` verweist korrigiert auf `../../src/coop/coop_guards.js`.
 
 ## v15.11 (Aufgeräumtes Karten-HUD, Radar-Weltkarte, 60-FPS-Schleife, Mobil-V.A.T.S., Weltkarten-Buttons & Perk-Scrollschutz, 2026-11-24)
 - **Sektor-HUD rechts am Radar & Radar-Tap (`src/ui/ui_render_core.js`, `src/game/game_render.js`, `src/ui/ui_input.js`, `shell/style.css`)**: `.sector-hud-top` (`#val-sector-display` + `#nav-pfeil`) sitzt kompakt unter dem Sektor-Radar oben rechts und gibt die obere Bildschirmmitte frei; ein Klick/Tap aufs Radar (`UI._isClientInRadar`) öffnet direkt die Weltkarte (`UI.switchView('worldmap')`).

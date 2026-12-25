@@ -1,6 +1,17 @@
-// Historisches Patch-Archiv (v11–v15.51) – wird bei Bedarf nachgeladen.
+// Historisches Patch-Archiv (v11–v15.52) – wird bei Bedarf nachgeladen.
 window.GameData = window.GameData || {};
 window.GameData.PATCH_ARCHIVE = [
+  {
+    version: '15.52',
+    datum: '2026-11-24',
+    title: 'Bugfix: iOS Safari 3D-Darstellung, Ladebildschirm, Menü-Steuerung & Theme-Screenshots',
+    punkte: [
+      'iPhone/iPad Safari 3D-Stabilität (`src/game/world3d/scenes_diorama.js`, `gfx_pipeline.js`, `world3d_engine.js`, `game_core.js`): `isMobileSafari()` erkennt iOS/iPadOS Safari und deaktiviert in den Qualitätsstufen *Sparsam* & *Ausgewogen* automatisiert schwere Offscreen-Render-Targets (Bloom-Composer, `PMREMGenerator`-Environment, Shadow-Maps, MSAA) bei gedeckeltem `pixelRatio` (`<= 1.05`); `createBloomComposer` nutzt unter Safari zudem `UnsignedByteType` statt `HalfFloatType` (verhindert schwarze WebGL2-Render-Targets), `ResizeObserver` & `webglcontextlost`-Fallback schützen `#world3d-canvas`, und `drawLoop()` legt nach schweren Frames eine kurze Event-Loop-Pause für Touch-Eingaben ein.',
+      'Responsiver Ladebildschirm mit Pip-Boy-Uplink-Grafik (`src/ui/ui_core.js`): `showLoadingSequence()` verhindert doppelte Overlays, skaliert per `min(94vw, 38rem)` sauber auf Handy & Desktop, zeigt ein Inline-Pip-Boy-Uplink-CRT-SVG, erkennt langsame Verbindungen (`navigator.connection` / `.reduced-fx`) für gedrosselte Animationen und ergänzt einen Skip-Button (`WEITER ›`) plus `2.8 s`-Sicherheits-Timeout.',
+      'Burger-Menü, Menü-Lock & Einstellungs-Buttons (`src/ui/ui_input.js`, `ui_render_core.js`, `ui_settings.js`, `shell/style.css`): Capture-`pointerdown`-Listener schließen `#main-nav` auf iOS Safari & Desktop auch bei geöffnetem Charakter-Menü per Tipp außerhalb; `getMenuLockReason()` heilt verwaiste `Game.state.inDialog`-Flags ohne sichtbares Overlay; `#btn-settings-radio-track` und alle Einstellungs-Buttons nutzen `.pip-setting-btn` + inneres Trunkierungs-`<span>` gegen Textabschneiden.',
+      'Bug-Report-Screenshots in aktiver Theme-Farbe (`src/ui/ui_bug_report.js`): Sowohl SVG-`foreignObject`-Rasterisierung als auch der Hybrid-Canvas-Fallback übernehmen nun automatisch das eingestellte Pip-Boy-Farbschema (`green`, `amber`, `cyan`).'
+    ]
+  },
   {
     version: '15.51',
     datum: '2026-11-24',

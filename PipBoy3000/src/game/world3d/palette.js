@@ -403,7 +403,13 @@ export function createSharedAssets() {
             cactusArm: new THREE.CylinderGeometry(0.06, 0.068, 0.36, 6),
             shroomStem: new THREE.CylinderGeometry(0.032, 0.048, 0.24, 6),
             shroomCap: new THREE.ConeGeometry(0.18, 0.14, 7),
-            hydrantBody: new THREE.CylinderGeometry(0.075, 0.09, 0.34, 7)
+            hydrantBody: new THREE.CylinderGeometry(0.075, 0.09, 0.34, 7),
+            stepDustPuff: new THREE.DodecahedronGeometry(0.08, 0),
+            sparkOct: new THREE.OctahedronGeometry(0.048, 0),
+            rainSplashRing: new THREE.RingGeometry(0.05, 0.09, 12),
+            threatRing: new THREE.RingGeometry(0.30, 0.44, 18),
+            alertBar: new THREE.BoxGeometry(0.08, 0.28, 0.08),
+            alertDot: new THREE.BoxGeometry(0.08, 0.08, 0.08)
         },
         mat: {
             water: waterMat,

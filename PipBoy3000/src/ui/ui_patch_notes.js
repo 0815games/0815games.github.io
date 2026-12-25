@@ -32,6 +32,15 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.63',
+    datum: '2026-11-24',
+    title: 'Monat 1 · 3D-Mesh-/Textur-Pooling, 50+ FPS-Feinschliff & PWA-Update-Flow',
+    punkte: [
+      '3D-Mesh-/Textur-Pooling & 50+ FPS-Optimierung (`src/game/world3d/perf_manager.js`, `gfx_pipeline.js`, `palette.js`, `overworld_stage.js`, `world3d_engine.js`): Neuer `FxMeshPool` recycelt Schrittstaub-, Funken-, Sporen- und Regenspritzer-Meshes statt pro Frame neue Geometrien/Materialien anzulegen; Kontaktschatten (`createContactShadowMesh`) nutzen einen gemeinsamen Textur-/Material-Cache, wandernde RAD-Wolken aktualisieren in eigener `radCloudGroup` ohne `dynamicGroup`-Neuaufbau und `_updateAtmosphere` spart Per-Frame-Color-Allokationen ein (inkl. Pool-Telemetrie in `getPerfStats()`).',
+      'Sauberer PWA-Update-Flow & 2D/3D-Wechsel (`shell/sw.js`, `src/ui/ui_update.js`, `src/game/world3d_bridge.js`): Der Service Worker umgeht `build.json` konsequent per Netzwerk und lädt `manifest.webmanifest` Network-First; bei erkannten Updates stößt `ui_update.js` `reg.update()` bzw. `SKIP_WAITING` an, und `World3D.switchModeWithSaveAndReload()` entlädt WebGL-Kontexte vor 2D-Wechsel bzw. wärmt `world3d.js` beim 3D-Wechsel vor.'
+    ]
+  },
+  {
     version: '15.62',
     datum: '2026-11-24',
     title: 'Monat 1 · 3D-/Touch-Ergonomie, Gegner-Sichtbarkeit & Hausruinen-Tooltips',
@@ -128,17 +137,6 @@ window.GameData.RELEASED_PATCHES = [
       'Live-3D-Sektor-Kompass & Navigations-Peilung (`src/game/world3d/atmosphere_cam.js`, `world3d_engine.js`): Direkt über dem 3D-Kamera-Umschalter zeigt die neue Kompass-Pill `#world3d-compass-btn` eine drehende Nord-Nadel (`N`) sowie bei aktivem `Navigation`-Marker eine laufende Richtungspeilung (`➤ [x,y]`) relativ zur aktuellen 3D-Kamera; ein Tipp auf die Pill richtet die Kamera sofort wieder nach Norden aus.',
       'Dynamische 3D-Welt-Event-Landmarks im Sektor & Weltkarten-Tooltip (`src/game/world3d_engine.js`): Aktive `SectorEvents` (`sector_vertibird`, `sector_caravan`, `sector_emp`) erscheinen beim Betreten des Sektors jetzt direkt als eigene 3D-Szenen (abgestürzter Vertibird mit Notfunk-Leuchtfeuer, liegengebliebener Karawanenwagen mit Laterne oder knisternder EMP-Relais-Pylon mit Plasmaring) und werden beim Hover auf dem 3D-Weltkarten-Hologramm im Tooltip benannt.',
       'Organisches 3D-Lagerfeuer-, Laternen- & Fackelflackern (`computeCampFlickerIntensity`): Zelt-Lagerfeuer, Straßenlaternen bei Nacht und Dungeon-Feuer flackern nun zweiharmonisch-weich und berücksichtigen die Einstellung für reduzierte Animationen.'
-    ]
-  },
-  {
-    version: '15.52',
-    datum: '2026-11-24',
-    title: 'Bugfix: iOS Safari 3D-Darstellung, Ladebildschirm, Menü-Steuerung & Theme-Screenshots',
-    punkte: [
-      'iPhone/iPad Safari 3D-Stabilität (`src/game/world3d/scenes_diorama.js`, `gfx_pipeline.js`, `world3d_engine.js`, `game_core.js`): `isMobileSafari()` erkennt iOS/iPadOS Safari und deaktiviert in den Qualitätsstufen *Sparsam* & *Ausgewogen* automatisiert schwere Offscreen-Render-Targets (Bloom-Composer, `PMREMGenerator`-Environment, Shadow-Maps, MSAA) bei gedeckeltem `pixelRatio` (`<= 1.05`); `createBloomComposer` nutzt unter Safari zudem `UnsignedByteType` statt `HalfFloatType` (verhindert schwarze WebGL2-Render-Targets), `ResizeObserver` & `webglcontextlost`-Fallback schützen `#world3d-canvas`, und `drawLoop()` legt nach schweren Frames eine kurze Event-Loop-Pause für Touch-Eingaben ein.',
-      'Responsiver Ladebildschirm mit Pip-Boy-Uplink-Grafik (`src/ui/ui_core.js`): `showLoadingSequence()` verhindert doppelte Overlays, skaliert per `min(94vw, 38rem)` sauber auf Handy & Desktop, zeigt ein Inline-Pip-Boy-Uplink-CRT-SVG, erkennt langsame Verbindungen (`navigator.connection` / `.reduced-fx`) für gedrosselte Animationen und ergänzt einen Skip-Button (`WEITER ›`) plus `2.8 s`-Sicherheits-Timeout.',
-      'Burger-Menü, Menü-Lock & Einstellungs-Buttons (`src/ui/ui_input.js`, `ui_render_core.js`, `ui_settings.js`, `shell/style.css`): Capture-`pointerdown`-Listener schließen `#main-nav` auf iOS Safari & Desktop auch bei geöffnetem Charakter-Menü per Tipp außerhalb; `getMenuLockReason()` heilt verwaiste `Game.state.inDialog`-Flags ohne sichtbares Overlay; `#btn-settings-radio-track` und alle Einstellungs-Buttons nutzen `.pip-setting-btn` + inneres Trunkierungs-`<span>` gegen Textabschneiden.',
-      'Bug-Report-Screenshots in aktiver Theme-Farbe (`src/ui/ui_bug_report.js`): Sowohl SVG-`foreignObject`-Rasterisierung als auch der Hybrid-Canvas-Fallback übernehmen nun automatisch das eingestellte Pip-Boy-Farbschema (`green`, `amber`, `cyan`).'
     ]
   },
   {

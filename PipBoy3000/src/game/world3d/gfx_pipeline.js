@@ -683,15 +683,33 @@ export function createSkyDomeMesh(radius = 88, uniforms = SKY_DOME_UNIFORMS) {
     return mesh;
 }
 
+const _contactShadowCache = new Map();
+
+export function getContactShadowCacheAssets() {
+    const out = [];
+    for (const entry of _contactShadowCache.values()) {
+        if (entry && entry.geo) out.push(entry.geo);
+        if (entry && entry.mat) out.push(entry.mat);
+    }
+    return out;
+}
+
 export function createContactShadowMesh(radius = 0.34, opacity = 0.36) {
-    const geo = new THREE.CircleGeometry(radius, 16);
-    const mat = new THREE.MeshBasicMaterial({
-        color: 0x020617,
-        transparent: true,
-        opacity,
-        depthWrite: false
-    });
-    const m = new THREE.Mesh(geo, mat);
+    const key = `${Number(radius).toFixed(2)}:${Number(opacity).toFixed(2)}`;
+    let entry = _contactShadowCache.get(key);
+    if (!entry) {
+        entry = {
+            geo: new THREE.CircleGeometry(radius, 16),
+            mat: new THREE.MeshBasicMaterial({
+                color: 0x020617,
+                transparent: true,
+                opacity,
+                depthWrite: false
+            })
+        };
+        _contactShadowCache.set(key, entry);
+    }
+    const m = new THREE.Mesh(entry.geo, entry.mat);
     m.rotation.x = -Math.PI / 2;
     m.position.y = 0.025;
     m.renderOrder = 2;
