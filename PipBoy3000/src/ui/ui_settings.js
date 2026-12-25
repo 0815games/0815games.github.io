@@ -26,13 +26,16 @@
         autoQuality3d: true,
         camera3dPreset: 'iso',
         controls3dMode: 'stick_cam',
+        cameraSensitivity3d: 1.0,
+        stickDeadzone3d: 'normal',
+        invertCameraY3d: false,
         preload3d: 'wifi'
     };
 
     function sanitize(raw) {
         const out = { ...DEFAULTS };
         if (!raw || typeof raw !== 'object') return out;
-        for (const key of ['notifications', 'questBanners', 'socialPopups', 'combatLog', 'sound', 'haptics', 'particles', 'crtEffects', 'crtArtworkTint', 'highContrast', 'animations', 'dayNightLighting', 'autoQuality3d']) {
+        for (const key of ['notifications', 'questBanners', 'socialPopups', 'combatLog', 'sound', 'haptics', 'particles', 'crtEffects', 'crtArtworkTint', 'highContrast', 'animations', 'dayNightLighting', 'autoQuality3d', 'invertCameraY3d']) {
             if (typeof raw[key] === 'boolean') out[key] = raw[key];
         }
         if (['green', 'amber', 'cyan'].includes(raw.pipTheme)) {
@@ -49,6 +52,12 @@
         }
         if (['stick_cam', 'autorun_cam', 'tap_cam'].includes(raw.controls3dMode)) {
             out.controls3dMode = raw.controls3dMode;
+        }
+        if (['tight', 'normal', 'wide'].includes(raw.stickDeadzone3d)) {
+            out.stickDeadzone3d = raw.stickDeadzone3d;
+        }
+        if (typeof raw.cameraSensitivity3d === 'number' && Number.isFinite(raw.cameraSensitivity3d)) {
+            out.cameraSensitivity3d = Math.max(0.5, Math.min(2.0, Math.round(raw.cameraSensitivity3d * 20) / 20));
         }
         if (['off', 'wifi', 'always'].includes(raw.preload3d)) {
             out.preload3d = raw.preload3d;
@@ -829,6 +838,22 @@ Object.assign(UI, {
                                     <button type="button" data-setting-ctrl3d="tap_cam" class="action-button pip-setting-btn ${s.controls3dMode === 'tap_cam' ? 'border-yellow-400 text-yellow-300 bg-yellow-950/50 font-bold' : 'border-yellow-800 text-yellow-500'}">👆 TIPP + KAMERA</button>
                                 </div>
                                 <div class="text-[11px] font-mono text-green-400/85">${s.controls3dMode === 'autorun_cam' ? 'Lauf-Knopf halten / Auto-Lauf sperren; Kamera per Wischen drehen.' : (s.controls3dMode === 'tap_cam' ? 'Feld antippen zum Hinlaufen; Wischen dreht die 3D-Kamera.' : 'Touch-Standard: Linker Stick läuft stufenlos, rechts Kamera drehen.')}</div>
+                                <div class="pt-1.5 mt-1 border-t border-green-900/50 space-y-1.5">
+                                    <div class="flex justify-between items-center text-[11px] font-mono">
+                                        <span class="text-green-300 font-bold">3D-KAMERA-EMPFINDLICHKEIT</span>
+                                        <span id="settings-3d-sens-label" class="text-cyan-300 font-bold">${Math.round((s.cameraSensitivity3d || 1) * 100)}%</span>
+                                    </div>
+                                    <div class="flex items-center gap-2">
+                                        <input id="settings-3d-sens-range" type="range" min="50" max="200" step="25" value="${Math.round((s.cameraSensitivity3d || 1) * 100)}" class="w-full accent-[#39ff14] cursor-pointer">
+                                        <button type="button" id="btn-3d-invert-y" class="action-button pip-setting-btn shrink-0 ${s.invertCameraY3d ? 'border-yellow-400 text-yellow-300 bg-yellow-950/40 font-bold' : 'border-green-800 text-green-400'}">Y-ACHSE: ${s.invertCameraY3d ? 'UMGEKEHRT' : 'NORMAL'}</button>
+                                    </div>
+                                    <div class="text-green-600 font-mono text-[11px]">Stick-Totzone (Touch-Genauigkeit):</div>
+                                    <div class="grid grid-cols-3 gap-1.5 sm:gap-2">
+                                        <button type="button" data-setting-deadzone3d="tight" class="action-button pip-setting-btn ${s.stickDeadzone3d === 'tight' ? 'border-green-400 text-[#39ff14] bg-green-950/60 font-bold' : 'border-green-800 text-green-500'}">ENG (8px)</button>
+                                        <button type="button" data-setting-deadzone3d="normal" class="action-button pip-setting-btn ${(s.stickDeadzone3d || 'normal') === 'normal' ? 'border-cyan-400 text-cyan-300 bg-cyan-950/50 font-bold' : 'border-cyan-800 text-cyan-500'}">NORMAL (14px)</button>
+                                        <button type="button" data-setting-deadzone3d="wide" class="action-button pip-setting-btn ${s.stickDeadzone3d === 'wide' ? 'border-yellow-400 text-yellow-300 bg-yellow-950/50 font-bold' : 'border-yellow-800 text-yellow-500'}">WEIT (22px)</button>
+                                    </div>
+                                </div>
                                 <div class="text-green-600 font-mono text-[11px] pt-1.5 mt-1 border-t border-green-900/50">3D-Browser-Cache &amp; Vorladen (für schnelleren, ruckelfreien 3D-Start):</div>
                                 <div class="grid grid-cols-3 gap-1.5 sm:gap-2">
                                     <button type="button" data-setting-preload3d="off" class="action-button pip-setting-btn ${s.preload3d === 'off' ? 'border-yellow-400 text-yellow-300 bg-yellow-950/40 font-bold' : 'border-green-800 text-green-500'}">AUS</button>
@@ -999,6 +1024,36 @@ Object.assign(UI, {
                     if (typeof UI !== 'undefined' && typeof UI.sync3dTouchControls === 'function') {
                         UI.sync3dTouchControls();
                     }
+                    if (window.PipAudio) window.PipAudio.play('click');
+                    renderBody();
+                };
+            });
+
+            const sensRange = box.querySelector('#settings-3d-sens-range');
+            const sensLabel = box.querySelector('#settings-3d-sens-label');
+            if (sensRange) {
+                sensRange.oninput = () => {
+                    const v = Math.max(0.5, Math.min(2.0, Number(sensRange.value) / 100));
+                    if (sensLabel) sensLabel.textContent = `${Math.round(v * 100)}%`;
+                    window.PipSettings.set('cameraSensitivity3d', v);
+                };
+            }
+
+            const invertYBtn = box.querySelector('#btn-3d-invert-y');
+            if (invertYBtn) {
+                invertYBtn.onclick = () => {
+                    const next = !window.PipSettings.get('invertCameraY3d');
+                    window.PipSettings.set('invertCameraY3d', next);
+                    if (window.PipAudio) window.PipAudio.play('click');
+                    renderBody();
+                };
+            }
+
+            box.querySelectorAll('[data-setting-deadzone3d]').forEach(btn => {
+                btn.onclick = () => {
+                    const raw = btn.getAttribute('data-setting-deadzone3d');
+                    const next = ['tight', 'normal', 'wide'].includes(raw) ? raw : 'normal';
+                    window.PipSettings.set('stickDeadzone3d', next);
                     if (window.PipAudio) window.PipAudio.play('click');
                     renderBody();
                 };

@@ -237,6 +237,21 @@ class OverworldStageMethods {
         };
         stage.appendChild(camBtn);
 
+        const ctrlBtn = document.createElement('button');
+        ctrlBtn.id = 'world3d-ctrl-btn';
+        ctrlBtn.type = 'button';
+        ctrlBtn.className = 'no-joystick hidden absolute bottom-[6.75rem] right-3 z-20 px-2.5 py-0.5 bg-black/85 border border-cyan-400/75 rounded-full text-[11px] font-mono text-cyan-200 shadow-[0_0_8px_rgba(34,211,238,0.25)] cursor-pointer hover:border-yellow-400 hover:text-yellow-300';
+        ctrlBtn.title = '3D-Handysteuerung wechseln';
+        ctrlBtn.setAttribute('aria-label', '3D-Handysteuerung wechseln');
+        ctrlBtn.textContent = '🕹️ STICK';
+        ctrlBtn.onclick = (ev) => {
+            ev.stopPropagation();
+            if (typeof UI !== 'undefined' && typeof UI.cycle3dControlMode === 'function') {
+                UI.cycle3dControlMode();
+            }
+        };
+        stage.appendChild(ctrlBtn);
+
         const hint = document.createElement('div');
         hint.className = 'hidden md:flex items-center gap-2 absolute top-2 left-1/2 -translate-x-1/2 z-10 px-2.5 py-0.5 bg-black/75 border border-green-800/70 rounded-full text-[11px] font-mono text-green-300/90 pointer-events-none whitespace-nowrap';
         hint.textContent = 'Ziehen: Kamera · Scrollen: Zoom · V: Kamera-Modus · Klick: Laufen';
@@ -922,8 +937,13 @@ class OverworldStageMethods {
                     const nowDrag = Date.now();
                     this._lastInteractionMs = nowDrag;
                     this._lastManualOrbitMs = nowDrag;
-                    this.orbit.yaw -= dx * 0.008;
-                    this.orbit.pitch = Math.max(0.32, Math.min(1.28, this.orbit.pitch + dy * 0.006));
+                    const sensRaw = (typeof window !== 'undefined' && window.PipSettings && typeof window.PipSettings.get === 'function')
+                        ? Number(window.PipSettings.get('cameraSensitivity3d') || 1)
+                        : 1;
+                    const sens = (Number.isFinite(sensRaw) && sensRaw >= 0.5 && sensRaw <= 2.5) ? sensRaw : 1;
+                    const invertY = Boolean(typeof window !== 'undefined' && window.PipSettings && typeof window.PipSettings.get === 'function' && window.PipSettings.get('invertCameraY3d'));
+                    this.orbit.yaw -= dx * 0.008 * sens;
+                    this.orbit.pitch = Math.max(0.32, Math.min(1.28, this.orbit.pitch + dy * 0.006 * sens * (invertY ? -1 : 1)));
                 }
                 this.pointer.lastX = e.clientX;
                 this.pointer.lastY = e.clientY;

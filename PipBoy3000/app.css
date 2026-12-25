@@ -240,6 +240,9 @@
 .bottom-\[4\.75rem\] {
     bottom: 4.75rem
 }
+.bottom-\[6\.75rem\] {
+    bottom: 6.75rem
+}
 .left-0 {
     left: 0px
 }
@@ -1527,6 +1530,9 @@
 }
 .border-cyan-400\/70 {
     border-color: rgb(34 211 238 / 0.7)
+}
+.border-cyan-400\/75 {
+    border-color: rgb(34 211 238 / 0.75)
 }
 .border-cyan-400\/80 {
     border-color: rgb(34 211 238 / 0.8)
@@ -3582,6 +3588,11 @@
 }
 .shadow-\[0_0_8px_rgba\(250\2c 204\2c 21\2c 0\.35\)\] {
     --tw-shadow: 0 0 8px rgba(250,204,21,0.35);
+    --tw-shadow-colored: 0 0 8px var(--tw-shadow-color);
+    box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)
+}
+.shadow-\[0_0_8px_rgba\(34\2c 211\2c 238\2c 0\.25\)\] {
+    --tw-shadow: 0 0 8px rgba(34,211,238,0.25);
     --tw-shadow-colored: 0 0 8px var(--tw-shadow-color);
     box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)
 }

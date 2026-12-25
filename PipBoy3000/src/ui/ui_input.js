@@ -981,10 +981,20 @@ Object.assign(UI, {
                 const icon = (mInfo.isBoss || mInfo.isLegendary) ? '👑' : '⚠️';
                 const lv = mInfo.level ? ` · Lv.${mInfo.level}` : '';
                 const tag = mInfo.isBoss ? ' (BOSS)' : (mInfo.isLegendary ? ' (LEGENDÄR)' : '');
-                const alertTxt = mInfo.alerted ? ' · 🔥 ALARMIERT' : '';
+                const alertTxt = mInfo.alerted ? ' · 🔥 ALARMIERT — VERFOLGT DICH (Sichtlinie/Abstand brechen)' : ' · 👁️ Patrouille (Sichtkegel)';
                 return { label: `${icon} ${mInfo.name || 'Gegner'}${lv}${tag}${alertTxt}`, interactive: true };
             }
             return { label: '⚠️ Gegner', interactive: true };
+        }
+        if (t === '#') {
+            const inDungeon = (Game.state.dungeonLevel || 0) > 0;
+            return {
+                label: inDungeon ? '🧱 Dungeon-Mauer (unpassierbar)' : '🏚️ Hausruine / Mauer (unpassierbar · Sichtschutz)',
+                interactive: false
+            };
+        }
+        if (t === '=') {
+            return { label: '🛣️ Alte Straße', interactive: false };
         }
         const doorDungeonMap = { S: 'market', A: 'military', R: 'raider', K: 'tower' };
         const labels = {
@@ -1626,6 +1636,37 @@ Object.assign(UI, {
         return ['stick_cam', 'autorun_cam', 'tap_cam'].includes(mode) ? mode : 'stick_cam';
     },
 
+    get3dStickDeadzonePx: function() {
+        const dz = (typeof window !== 'undefined' && window.PipSettings && typeof window.PipSettings.get === 'function')
+            ? window.PipSettings.get('stickDeadzone3d')
+            : 'normal';
+        if (dz === 'tight') return 8;
+        if (dz === 'wide') return 22;
+        return 14;
+    },
+
+    cycle3dControlMode: function() {
+        const order = ['stick_cam', 'autorun_cam', 'tap_cam'];
+        const cur = this.get3dControlMode();
+        const next = order[(order.indexOf(cur) + 1) % order.length];
+        if (typeof window !== 'undefined' && window.PipSettings && typeof window.PipSettings.set === 'function') {
+            window.PipSettings.set('controls3dMode', next);
+        }
+        this.sync3dTouchControls();
+        const labels = {
+            stick_cam: '🕹️ Stick + Kamera',
+            autorun_cam: '🏃 Lauf-Knopf + Kamera',
+            tap_cam: '👆 Feld antippen + Kamera'
+        };
+        if (typeof this.log === 'function') {
+            this.log(`3D-Handysteuerung: ${labels[next] || next}`, 'text-cyan-300');
+        }
+        if (typeof window !== 'undefined' && window.PipAudio && typeof window.PipAudio.play === 'function') {
+            window.PipAudio.play('ui');
+        }
+        return next;
+    },
+
     isTouchDevice: function() {
         if (this._seenTouchInput) return true;
         if (typeof window === 'undefined') return false;
@@ -1728,14 +1769,24 @@ Object.assign(UI, {
                 const dy = clientY - cy;
                 const dist = Math.hypot(dx, dy);
                 const maxR = 34;
+                const deadzone = this.get3dStickDeadzonePx();
                 const ratio = dist > maxR && dist > 0 ? (maxR / dist) : 1;
                 if (knob) knob.style.transform = `translate(${dx * ratio}px, ${dy * ratio}px)`;
-                if (dist < 14) {
+                const prevX = st.dir.x;
+                const prevY = st.dir.y;
+                if (dist < deadzone) {
                     st.dir = { x: 0, y: 0 };
                 } else if (Math.abs(dx) > Math.abs(dy)) {
                     st.dir = { x: dx > 0 ? 1 : -1, y: 0 };
                 } else {
                     st.dir = { x: 0, y: dy > 0 ? 1 : -1 };
+                }
+                if (pad && pad.dataset) {
+                    pad.dataset.dir = st.dir.x > 0 ? 'E' : (st.dir.x < 0 ? 'W' : (st.dir.y > 0 ? 'S' : (st.dir.y < 0 ? 'N' : '')));
+                }
+                if ((st.dir.x !== prevX || st.dir.y !== prevY) && (st.dir.x !== 0 || st.dir.y !== 0)
+                    && typeof window !== 'undefined' && window.PipAudio && typeof window.PipAudio.vibrate === 'function') {
+                    window.PipAudio.vibrate(8);
                 }
             };
 
@@ -1762,6 +1813,7 @@ Object.assign(UI, {
                     st.stickActive = false;
                     st.stickId = null;
                     st.dir = { x: 0, y: 0 };
+                    if (pad.dataset) pad.dataset.dir = '';
                     if (knob) knob.style.transform = 'translate(0px, 0px)';
                 };
                 pad.addEventListener('pointerup', endStick);
@@ -1809,11 +1861,19 @@ Object.assign(UI, {
 
     sync3dTouchControls: function() {
         if (typeof document === 'undefined') return;
-        const root = document.getElementById('touch-3d-controls');
-        if (!root) return;
         const mode = this.get3dControlMode();
         const isMap = Boolean(typeof Game !== 'undefined' && Game.state && Game.state.view === 'map' && !Game.state.inDialog && !Game.state.isGameOver);
-        const showOverlay = isMap && this.isTouchDevice() && mode !== 'tap_cam';
+        const touch = this.isTouchDevice();
+        const ctrlBtn = document.getElementById('world3d-ctrl-btn');
+        if (ctrlBtn) {
+            const labels = { stick_cam: '🕹️ STICK', autorun_cam: '🏃 LAUF', tap_cam: '👆 TIPP' };
+            ctrlBtn.textContent = labels[mode] || '🕹️ STICK';
+            ctrlBtn.dataset.controls3dMode = mode;
+            ctrlBtn.classList.toggle('hidden', !(isMap && touch));
+        }
+        const root = document.getElementById('touch-3d-controls');
+        if (!root) return;
+        const showOverlay = isMap && touch && mode !== 'tap_cam';
         root.classList.toggle('hidden', !showOverlay);
         const stickPad = document.getElementById('touch-3d-stick-pad');
         const runPanel = document.getElementById('touch-3d-run-panel');

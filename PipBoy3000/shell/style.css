@@ -4076,8 +4076,8 @@ body.reduced-fx .pip-cook-ember {
 }
 #touch-3d-stick-pad {
     position: absolute;
-    left: 14px;
-    bottom: 16px;
+    left: calc(14px + env(safe-area-inset-left, 0px));
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
     width: 112px;
     height: 112px;
     border-radius: 9999px;
@@ -4089,6 +4089,14 @@ body.reduced-fx .pip-cook-ember {
     display: flex;
     align-items: center;
     justify-content: center;
+    transition: border-color 0.12s ease, box-shadow 0.12s ease;
+}
+#touch-3d-stick-pad[data-dir="N"],
+#touch-3d-stick-pad[data-dir="S"],
+#touch-3d-stick-pad[data-dir="E"],
+#touch-3d-stick-pad[data-dir="W"] {
+    border-color: rgba(57, 255, 20, 0.88);
+    box-shadow: 0 0 20px rgba(57, 255, 20, 0.34), inset 0 0 14px rgba(57, 255, 20, 0.24);
 }
 #touch-3d-stick-knob {
     width: 46px;
@@ -4102,8 +4110,8 @@ body.reduced-fx .pip-cook-ember {
 }
 #touch-3d-run-panel {
     position: absolute;
-    left: 14px;
-    bottom: 18px;
+    left: calc(14px + env(safe-area-inset-left, 0px));
+    bottom: calc(18px + env(safe-area-inset-bottom, 0px));
     display: flex;
     flex-direction: column;
     gap: 8px;

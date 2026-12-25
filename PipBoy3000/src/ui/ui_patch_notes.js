@@ -32,6 +32,15 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.62',
+    datum: '2026-11-24',
+    title: 'Monat 1 · 3D-/Touch-Ergonomie, Gegner-Sichtbarkeit & Hausruinen-Tooltips',
+    punkte: [
+      '3D-Touch-Ergonomie & Kamera-Feinjustierung (`src/ui/ui_settings.js`, `src/ui/ui_input.js`, `src/game/world3d/overworld_stage.js`, `shell/style.css`): Einstellbare 3D-Kamera-Empfindlichkeit (`50 %–200 %`), Y-Achsen-Umkehr (`invertCameraY3d`), drei wählbare Stick-Totzonen (`ENG 8px` / `NORMAL 14px` / `WEIT 22px`), haptisches Richtungs-Feedback, `safe-area-inset`-Schutz für iPhone/Android sowie der schnelle Touch-Umschalter `#world3d-ctrl-btn` direkt auf der 3D-Bühne.',
+      'Gegner-Verfolgung & Hausruinen-Klarheit (`src/game/game_map.js`, `src/ui/ui_input.js`): Klare Status-Meldungen im Log, wenn Gegner dich entdecken bzw. nach Sichtverlust/Revier-Leash die Verfolgung abbrechen, plus eindeutige Karten-Tooltips für Hausruinen (`#`), alte Straßen (`=`) und verfolgende Gegner (`M`).'
+    ]
+  },
+  {
     version: '15.61',
     datum: '2026-11-24',
     title: 'Fraktions-Endgame-Quests, 3D-Dungeon-Anomalien, Plasma-Relais & Coop 2.0 Boss-Phasen',
@@ -130,16 +139,6 @@ window.GameData.RELEASED_PATCHES = [
       'Responsiver Ladebildschirm mit Pip-Boy-Uplink-Grafik (`src/ui/ui_core.js`): `showLoadingSequence()` verhindert doppelte Overlays, skaliert per `min(94vw, 38rem)` sauber auf Handy & Desktop, zeigt ein Inline-Pip-Boy-Uplink-CRT-SVG, erkennt langsame Verbindungen (`navigator.connection` / `.reduced-fx`) für gedrosselte Animationen und ergänzt einen Skip-Button (`WEITER ›`) plus `2.8 s`-Sicherheits-Timeout.',
       'Burger-Menü, Menü-Lock & Einstellungs-Buttons (`src/ui/ui_input.js`, `ui_render_core.js`, `ui_settings.js`, `shell/style.css`): Capture-`pointerdown`-Listener schließen `#main-nav` auf iOS Safari & Desktop auch bei geöffnetem Charakter-Menü per Tipp außerhalb; `getMenuLockReason()` heilt verwaiste `Game.state.inDialog`-Flags ohne sichtbares Overlay; `#btn-settings-radio-track` und alle Einstellungs-Buttons nutzen `.pip-setting-btn` + inneres Trunkierungs-`<span>` gegen Textabschneiden.',
       'Bug-Report-Screenshots in aktiver Theme-Farbe (`src/ui/ui_bug_report.js`): Sowohl SVG-`foreignObject`-Rasterisierung als auch der Hybrid-Canvas-Fallback übernehmen nun automatisch das eingestellte Pip-Boy-Farbschema (`green`, `amber`, `cyan`).'
-    ]
-  },
-  {
-    version: '15.51',
-    datum: '2026-11-24',
-    title: 'Monat 2 · Taktische 3D-Kameramodi, Sturm-Gewitter & Hologramm-Events',
-    punkte: [
-      'Drei taktische 3D-Sektor-Kameramodi (`src/game/world3d/atmosphere_cam.js`, `world3d_engine.js`, `world3d_bridge.js`, `ui_settings.js`, `ui_input.js`): Auf der 3D-Sektorkarte per Pill `#world3d-cam-btn`, Taste `V` oder in den Einstellungen sofort zwischen **ISOMETRISCH** (`iso`), nahem **VERFOLGER** (`chase` mit weicher Blickrichtungs-Nachführung) und hoher **TAKTIK-ÜBERSICHT** (`top`) wechseln; `0` setzt Zoom & Winkel aufs aktive Preset zurück.',
-      'Dynamische Radsturm- & Gewitter-Blitze (`stepWeatherLightning`): Bei Regen und Radstürmen im Freien erhellen kurze Doppel-Blitze (eisblau bzw. giftgrün) Himmel, Umgebungslicht, Rim-Light & Bloom und lösen rate-limitierte Wind-/Donner-Akzente aus.',
-      'Lager-Schutzkuppel & 3D-Weltkarten-Events: Aufgebaute Zelt-Lager tragen eine bei Nacht & Sturm sanft schimmernde Perimeter-Schutzkuppel, und das 3D-Weltkarten-Hologramm hebt aktive Sektor-Events (`SectorEvents`) farblich sowie reaktiv bei Lager-/Event-Änderungen hervor.'
     ]
   },
   {

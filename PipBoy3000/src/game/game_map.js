@@ -779,6 +779,7 @@ const SectorCreatures = {
                 inSightCone = dot >= -0.25;
             }
 
+            const wasAlerted = Boolean(m.alerted);
             const seesPlayer = hasLos && (m.alerted || inSightCone || dist <= 2);
             if (seesPlayer) {
                 if (homeDist > leashLimit) {
@@ -800,6 +801,11 @@ const SectorCreatures = {
                     m.lastSeenX = null;
                     m.lastSeenY = null;
                 }
+            }
+            if (!wasAlerted && m.alerted && typeof UI !== 'undefined' && typeof UI.log === 'function') {
+                UI.log(`⚠️ ${m.name || 'Gegner'} hat dich entdeckt und verfolgt dich! (Sichtlinie oder Distanz brechen)`, 'text-red-400');
+            } else if (wasAlerted && !m.alerted && typeof UI !== 'undefined' && typeof UI.log === 'function') {
+                UI.log(`💨 ${m.name || 'Gegner'} verliert deine Spur und kehrt zu seinem Revier zurück.`, 'text-green-400');
             }
 
             const isPursuing = Boolean(m.alerted);
