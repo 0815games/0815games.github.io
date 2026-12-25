@@ -2,6 +2,15 @@
 window.GameData = window.GameData || {};
 window.GameData.PATCH_ARCHIVE = [
   {
+    version: '15.60',
+    datum: '2026-11-24',
+    title: 'Monat 3 · app.js Code-Splitting, Wiki-Lazy-Chunk & PWA-Polish',
+    punkte: [
+      'Ödland-Handbuch als Lazy-Chunk `wiki.js` und älteres Änderungsprotokoll in `patch_notes_archive.js` ausgelagert (> 200 kB Entlastung).',
+      'Arcade-Portal & PWA: `pageshow`-Reset, Live-Offline-Status, Prefetch, Manifest-Shortcuts & `SKIP_WAITING`.'
+    ]
+  },
+  {
     version: '15.59',
     datum: '2026-11-24',
     title: 'Monat 3 Teil 1 — Coop-Session-Entflechtung, Coop 2.0 Taktik-Pings & Mobile-3D-CI',

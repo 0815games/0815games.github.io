@@ -2071,6 +2071,16 @@ Object.assign(Game, {
                 const itemName = this.items[item.id] ? this.items[item.id].name : item.id.toUpperCase();
                 lootMsg += `<span class="text-yellow-400 font-bold font-mono">> + ${item.count}x ${itemName}</span><br>`;
             });
+            if (window.SpecialAmmo && typeof window.SpecialAmmo.getNextLocked === 'function') {
+                const lockedKind = window.SpecialAmmo.getNextLocked(this.state);
+                const bpChance = ((this.state.dungeonLevel || 0) > 0 || this.state.currentBiome === 'city') ? 0.35 : 0.20;
+                if (lockedKind && Math.random() < bpChance) {
+                    const bpRes = window.SpecialAmmo.unlockBlueprint(this.state, lockedKind, 'Tresor-Truhe');
+                    if (bpRes && bpRes.unlockedNow && bpRes.spec) {
+                        lootMsg += `<span class="text-amber-300 font-bold font-mono">> 📜 BAUPLAN ENTDECKT: ${bpRes.spec.icon} ${bpRes.spec.name}</span><br>`;
+                    }
+                }
+            }
             lootMsg += "</div>";
             
             if(typeof UI !== 'undefined' && UI.showInfoDialog) {

@@ -32,23 +32,28 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.68',
+    datum: '2026-11-24',
+    title: 'Monat 4 · Handwerk 2.0, Spezial-Munition, Bauplan-Jagd & UV-Scanner',
+    punkte: [
+      'Spezial-Munition (`AP`, `EMP`, `BRAND`) & Bauplan-Jagd: An der Werkbank craftbar (`SpecialAmmo`), im V.A.T.S. direkt umschaltbar; `EMP` & `BRAND` als Tresor-/Versteck-Baupläne in der Welt findbar.',
+      'UV-/Scanner-Modus (`FlashlightSystem` Stufe 3–4) & Quickbar-Waffenwechsel: Deckt versteckte Items, vergrabene Verstecke und Fallen in 2D/3D auf; schneller 1-Tap-Waffenwechsel in der Schnellleiste.'
+    ]
+  },
+  {
     version: '15.67',
     datum: '2026-11-24',
-    title: 'Monat 3 Abschluss · Belebte Städte, Karawanen-Kurs & Wetter-/Wind-Audio',
+    title: 'Monat 3 Abschluss · Belebte Städte, Karawanen-Kurs & Wetter-Audio',
     punkte: [
-      'Belebte Städte & Patrouillen (`src/game/game_town_hub.js`, `game_map.js`, `game_render.js`, `world3d/overworld_stage.js`): Wachen, Händler und Bürger patrouillieren nun sichtbar in 2D und 3D durch Rusty Springs, Oase Neu-Arroyo und die Stahl-Zitadelle.',
-      'Karawanen-Kurs & Weltkarten-Anzeige (`src/game/game_world_gen.js`, `src/ui/ui_view_world.js`): `WorldGen.getCaravanRouteStatus` zeigt das nächste Karawanen-Etappenziel samt Restzeit direkt auf der Weltkarte.',
-      'Wetter-, Wind- & Stadt-Audioebenen (`src/ui/ui_settings.js`): `PipAudio.tickAmbience` ergänzt WebAudio-Synth-Schichten für `wind_gust` bei Staubwind (`dust`), `wind_breeze`, nächtliches Zirpen (`night_crickets`) und Stadt-Gemurmel (`town_chatter`).'
+      'Belebte Städte in 2D/3D (`TownHub`), Karawanen-Etappenstatus auf der Weltkarte (`WorldGen.getCaravanRouteStatus`) und Wind-/Nacht-/Stadt-Audioebenen (`PipAudio.tickAmbience`).'
     ]
   },
   {
     version: '15.66',
     datum: '2026-11-24',
-    title: 'Monat 3 · Lebendige Welt & Atmosphäre 2.0 (Tag-/Nacht-Ökologie)',
+    title: 'Monat 3 · Tag-/Nacht-Ökologie (Sporen, Lagerfeuer & Mutanten)',
     punkte: [
-      'Biolumineszente Sporen & Taschenlampen-Nachtbonus (`src/game/game_terrain.js`, `game_render.js`, `world3d/overworld_stage.js`, `src/ui/ui_input.js`): In Wald-, Sumpf- und Ödland-Sektoren spawnen nun leuchtende Sporen-Cluster (`biolum_spores`), die im Taschenlampen-Kegel und bei Nacht kräftig aufglühen und beim Ernten nachts extra `Nukleares Material`, `+14 KK` sowie `+18 XP` liefern.',
-      'Wildnis-Lagerfeuer-Begegnungen (`wild_campfire`): Zufällige Späher-Lagerfeuer in der Wildnis wärmen Verletzte auf (`+18 TP`, `-15 RAD`), teilen Proviant (`Oasen-Kräutertee` / `Gecko-Steak`) und decken die umliegende Sektorkarte auf (`+12 XP`) – in 2D und 3D direkt interaktiv.',
-      'Nachtaktive Mutanten-Ökologie (`src/game/game_map.js`): Nachtaktive Raubtiere (`Ghul`, `Nachtpirscher`, `Rad-Skorpion`, `Yao Guai`, `Todeskralle`) pirschen nachts mit erweiterter Wahrnehmung (`+1` Feld `aggroRange`), während tagaktive Kleintiere nachts scheuer bleiben (`-1` Feld).'
+      'Biolumineszente Sporen (`biolum_spores`) mit Nacht-Leuchtbonus, interaktive Wildnis-Lagerfeuer (`wild_campfire`) und nachtaktive Jäger (`+1` Aggro).'
     ]
   },
   {
@@ -94,15 +99,6 @@ window.GameData.RELEASED_PATCHES = [
     punkte: [
       '6 Fraktions-Quests (`guild`, `oasis`, `steel`) mit Ehrentiteln, `plasma_relay`, Dungeon-Anomalien & `#hud-anomaly-badge`.',
       'Coop 2.0 Boss-Phasen (`⚡ SCHWACHSTELLE`, `💨 AUSWEICHEN`), Trupp-Kombo und 3D-Browser-Cache (`pipboy3000-3d-*`) mit Shader-Warmup.'
-    ]
-  },
-  {
-    version: '15.60',
-    datum: '2026-11-24',
-    title: 'Monat 3 · app.js Code-Splitting, Wiki-Lazy-Chunk & PWA-Polish',
-    punkte: [
-      'Ödland-Handbuch als Lazy-Chunk `wiki.js` und älteres Änderungsprotokoll in `patch_notes_archive.js` ausgelagert (> 200 kB Entlastung).',
-      'Arcade-Portal & PWA: `pageshow`-Reset, Live-Offline-Status, Prefetch, Manifest-Shortcuts & `SKIP_WAITING`.'
     ]
   },
   {

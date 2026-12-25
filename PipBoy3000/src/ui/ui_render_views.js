@@ -71,6 +71,26 @@ Object.assign(UI, {
         return true;
     },
 
+    cycleQuickWeapon: function() {
+        if (window.CoopWalkActionGuard?.isBlocked()) return false;
+        if (!Game || !Game.state || !Array.isArray(Game.state.inventory)) return false;
+        const curId = Game.state.equip && Game.state.equip.weapon ? Game.state.equip.weapon.id : 'fists';
+        const candidates = [];
+        Game.state.inventory.forEach((it, idx) => {
+            const def = it && Game.items ? Game.items[it.id] : null;
+            if (def && def.type === 'weapon' && it.id !== 'fists') candidates.push({ idx, it, def });
+        });
+        if (candidates.length === 0) {
+            if (typeof UI.showToast === 'function') UI.showToast('⚔️ Keine weitere Waffe im Rucksack.');
+            return false;
+        }
+        const pick = candidates.find(c => c.it.id !== curId) || candidates[0];
+        if (typeof Game.useItem === 'function') Game.useItem(pick.idx);
+        if (typeof UI.updateQuickbar === 'function') UI.updateQuickbar();
+        if (typeof UI.showToast === 'function') UI.showToast(`⚔️ Waffe: ${pick.it.name || pick.def.name}`);
+        return true;
+    },
+
     updateQuickbar: function() {
         const bar = document.getElementById('hud-quickbar');
         if (!bar || !Game || !Game.state) return;
@@ -81,34 +101,26 @@ Object.assign(UI, {
         const radCnt = countOf('radaway');
         const radioOn = (typeof window !== 'undefined' && window.PipAudio && typeof window.PipAudio.isRadioOn === 'function')
             ? window.PipAudio.isRadioOn() : false;
+        const uvUnlocked = (typeof window !== 'undefined' && window.FlashlightSystem && typeof window.FlashlightSystem.isUvUnlocked === 'function')
+            ? window.FlashlightSystem.isUvUnlocked(Game.state) : false;
+        const uvOn = uvUnlocked && window.FlashlightSystem.isUvActive(Game.state);
+        const hasAltWeapon = inv.some(i => i && Game.items && Game.items[i.id] && Game.items[i.id].type === 'weapon' && i.id !== 'fists');
+        const curWpnName = (Game.state.equip && Game.state.equip.weapon && (Game.state.equip.weapon.name || Game.state.equip.weapon.id)) || 'Fäuste';
         const sectorDanger = Game.state.sectorDanger
             || ((typeof WorldGen !== 'undefined' && typeof WorldGen.getSectorDanger === 'function' && Game.state.sector)
                 ? WorldGen.getSectorDanger(Game.state.sector.x, Game.state.sector.y)
                 : { shortLabel: 'LVL 1-2', label: 'NIEDRIG (LVL 1–2)', color: '#39ff14', textClass: 'text-[#39ff14]' });
 
-        bar.innerHTML = `
-            <span class="hud-quickbar-badge px-2 py-1 text-xs font-mono font-bold border bg-black/85 rounded ${sectorDanger.textClass || 'text-[#39ff14]'}" style="border-color:${sectorDanger.color || '#39ff14'};" title="Gegner-Level in diesem Sektor: ${sectorDanger.label || sectorDanger.shortLabel}">
-                ☠ ${sectorDanger.shortLabel || 'LVL 1-2'}
-            </span>
-            <button type="button" data-quickbar-item="${stimId}" ${stimCnt > 0 ? '' : 'disabled'}
-                onclick="UI.quickUseItem('${stimId}')"
-                title="${stimId === 'super_stimpack' ? 'Super-Stimpack' : 'Stimpack'} (${stimCnt})"
-                class="hud-quickbar-btn px-2 py-1 text-xs font-mono font-bold border rounded bg-black/85 transition-colors ${stimCnt > 0 ? 'border-green-500 text-[#39ff14] hover:bg-green-950/80' : 'border-green-900/50 text-green-800 opacity-50 cursor-not-allowed'}">
-                <span class="hud-qb-icon" aria-hidden="true">💉</span><span class="hud-qb-label">+${stimId === 'super_stimpack' ? 'S-STIM' : 'STIM'}</span> (${stimCnt})
-            </button>
-            <button type="button" data-quickbar-item="radaway" ${radCnt > 0 ? '' : 'disabled'}
-                onclick="UI.quickUseItem('radaway')"
-                title="RadAway (${radCnt})"
-                class="hud-quickbar-btn px-2 py-1 text-xs font-mono font-bold border rounded bg-black/85 transition-colors ${radCnt > 0 ? 'border-yellow-600 text-yellow-300 hover:bg-yellow-950/70' : 'border-green-900/50 text-green-800 opacity-50 cursor-not-allowed'}">
-                <span class="hud-qb-icon" aria-hidden="true">☢️</span><span class="hud-qb-label">RAD-AW</span> (${radCnt})
-            </button>
-            <button type="button" data-quickbar-radio="1"
-                onclick="if(window.PipAudio){window.PipAudio.toggleRadio(); UI.updateQuickbar();}"
-                title="${radioOn ? 'Radio ausschalten' : 'Radio einschalten'}"
-                class="hud-quickbar-btn px-2 py-1 text-xs font-mono font-bold border rounded bg-black/85 transition-colors ${radioOn ? 'border-cyan-400 text-cyan-300' : 'border-green-800 text-green-500 hover:border-green-500'}">
-                ♪<span class="hud-qb-label">${radioOn ? ' RADIO EIN' : ' RADIO'}</span>
-            </button>
-        `;
+        const qb = (attr, oc, title, cls, icon, label, dis = false) =>
+            `<button type="button" ${attr} ${dis ? 'disabled' : ''} onclick="${oc}" title="${title}" class="hud-quickbar-btn px-2 py-1 text-xs font-mono font-bold border rounded bg-black/85 transition-colors ${cls}"><span class="hud-qb-icon" aria-hidden="true">${icon}</span><span class="hud-qb-label">${label}</span></button>`;
+        const offCls = 'border-green-900/50 text-green-800 opacity-50 cursor-not-allowed';
+
+        bar.innerHTML = `<span class="hud-quickbar-badge px-2 py-1 text-xs font-mono font-bold border bg-black/85 rounded ${sectorDanger.textClass || 'text-[#39ff14]'}" style="border-color:${sectorDanger.color || '#39ff14'};" title="Gegner-Level in diesem Sektor: ${sectorDanger.label || sectorDanger.shortLabel}">☠ ${sectorDanger.shortLabel || 'LVL 1-2'}</span>` +
+            qb(`data-quickbar-item="${stimId}"`, `UI.quickUseItem('${stimId}')`, `${stimId === 'super_stimpack' ? 'Super-Stimpack' : 'Stimpack'} (${stimCnt})`, stimCnt > 0 ? 'border-green-500 text-[#39ff14] hover:bg-green-950/80' : offCls, '💉', `+${stimId === 'super_stimpack' ? 'S-STIM' : 'STIM'} (${stimCnt})`, stimCnt <= 0) +
+            qb('data-quickbar-item="radaway"', `UI.quickUseItem('radaway')`, `RadAway (${radCnt})`, radCnt > 0 ? 'border-yellow-600 text-yellow-300 hover:bg-yellow-950/70' : offCls, '☢️', `RAD-AW (${radCnt})`, radCnt <= 0) +
+            qb('data-quickbar-weapon="1"', 'UI.cycleQuickWeapon()', `Waffenwechsel (${curWpnName})`, hasAltWeapon ? 'border-amber-500 text-amber-300 hover:bg-amber-950/70' : offCls, '⚔️', ' WAFFE', !hasAltWeapon) +
+            (uvUnlocked ? qb('data-quickbar-uv="1"', 'if(window.FlashlightSystem)window.FlashlightSystem.toggleUvScanner(Game.state,Game)', 'UV-Scanner', uvOn ? 'border-purple-400 text-purple-200 bg-purple-950/70' : 'border-purple-800 text-purple-400 hover:border-purple-400', '🔮', uvOn ? ' UV EIN' : ' UV') : '') +
+            qb('data-quickbar-radio="1"', 'if(window.PipAudio){window.PipAudio.toggleRadio();UI.updateQuickbar();}', radioOn ? 'Radio aus' : 'Radio ein', radioOn ? 'border-cyan-400 text-cyan-300' : 'border-green-800 text-green-500 hover:border-green-500', '♪', radioOn ? ' RADIO EIN' : ' RADIO');
         const mapView = bar.closest ? bar.closest('#map-view') : document.getElementById('map-view');
         if (mapView) {
             if (mapView.classList) {

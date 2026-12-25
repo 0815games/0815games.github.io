@@ -624,6 +624,7 @@ Object.assign(UI, {
             if (d.hitPenalty > 0) tags.push(`<span class="vats-chip-badge border border-yellow-500 bg-black/85 text-yellow-200 px-2 py-0.5">👁️ FEIND-TREFFER -${d.hitPenalty}%</span>`);
             if (d.dmgMult && d.dmgMult < 1) tags.push(`<span class="vats-chip-badge border border-yellow-500 bg-black/85 text-yellow-200 px-2 py-0.5">💥 FEIND-DMG ${Math.round(d.dmgMult * 100)}%</span>`);
             if (d.bleedTurns > 0) tags.push(`<span class="vats-chip-badge border border-red-500 bg-red-950/55 text-red-200 px-2 py-0.5">🩸 BLUTET (-${d.bleedDmg} TP ×${d.bleedTurns})</span>`);
+            if ((d.burnTurns || 0) > 0) tags.push(`<span class="vats-chip-badge border border-orange-500 bg-orange-950/55 text-orange-200 px-2 py-0.5">🔥 BRENNT (-${d.burnDmg} TP ×${d.burnTurns})</span>`);
             if ((d.stunnedTurns || 0) > 0) tags.push(`<span class="vats-chip-badge border border-cyan-400 bg-cyan-950/55 text-cyan-200 px-2 py-0.5">⚡ BETÄUBT</span>`);
             if ((d.enemyCoverTurns || 0) > 0) tags.push(`<span class="vats-chip-badge border border-amber-400 bg-amber-950/55 text-amber-200 px-2 py-0.5">🛡️ GEGNER IN DECKUNG (-12%)</span>`);
             if (d.guaranteedFlee) tags.push(`<span class="vats-chip-badge border border-green-400 bg-black/85 text-[#39ff14] px-2 py-0.5">💨 FLUCHT 100%</span>`);
@@ -711,6 +712,23 @@ Object.assign(UI, {
             ];
             const disabled = (typeof Combat !== 'undefined' && (Combat.ended || Combat.turn !== 'player')) ? 'disabled' : '';
             const btns = [];
+            if (window.SpecialAmmo && typeof Combat !== 'undefined' && Combat.getSafeWeapon && Combat.getWeaponStats) {
+                const cWpn = Combat.getSafeWeapon();
+                const cStats = cWpn ? Combat.getWeaponStats(cWpn) : null;
+                if (cStats && cStats.ammoType) {
+                    const activeSa = window.SpecialAmmo.getActive(Game.state);
+                    const availSa = ['ap', 'emp', 'incendiary'].filter(k => window.SpecialAmmo.getCount(Game.state, k) > 0);
+                    if (availSa.length > 0) {
+                        btns.push(`<button type="button" data-special-ammo="" ${disabled} onclick="Combat.setSpecialAmmo(null)" class="vats-tac-btn border ${!activeSa ? 'border-[#39ff14] text-[#39ff14] bg-green-950/70 font-bold' : 'border-green-800 text-green-400 bg-black/90'} shrink-0">STD</button>`);
+                        for (const k of availSa) {
+                            const sp = window.SpecialAmmo.TYPES[k];
+                            const cnt = window.SpecialAmmo.getCount(Game.state, k);
+                            const on = activeSa === k;
+                            btns.push(`<button type="button" data-special-ammo="${k}" ${disabled} onclick="Combat.setSpecialAmmo('${k}')" title="${sp.name}: ${sp.desc}" class="vats-tac-btn border-2 ${on ? 'border-amber-300 text-amber-200 bg-amber-950/70 font-bold' : 'border-amber-700/70 text-amber-300 bg-black/90'} shrink-0">${sp.icon} ${sp.shortLabel} (${cnt})</button>`);
+                        }
+                    }
+                }
+            }
             for (const t of tacticalIds) {
                 const count = Game.state.inventory.filter(i => i && i.id === t.id).reduce((s, i) => s + (Number(i.count) || 0), 0);
                 if (count <= 0) continue;

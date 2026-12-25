@@ -769,6 +769,12 @@ Object.assign(UI, {
         box.className = 'pip-modal-box max-w-lg max-h-[85vh] flex flex-col pointer-events-auto';
         box.onclick = (e) => e.stopPropagation();
 
+        const seg = (attr, val, on, cls, label, dis = false) =>
+            `<button type="button" ${attr}="${val}" ${dis ? 'disabled' : ''} class="action-button pip-setting-btn ${on ? cls + ' font-bold' : 'border-green-800 text-green-500'} ${dis ? 'opacity-50 cursor-not-allowed' : ''}">${label}</button>`;
+        const gOn = 'border-green-400 text-[#39ff14] bg-green-950/60';
+        const cOn = 'border-cyan-400 text-cyan-300 bg-cyan-950/50';
+        const yOn = 'border-yellow-400 text-yellow-300 bg-yellow-950/50';
+
         const renderBody = () => {
             const s = window.PipSettings.getAll();
             const volPct = Math.round(s.soundVolume * 100);
@@ -839,30 +845,30 @@ Object.assign(UI, {
                                 <div class="text-green-300 font-bold text-base tracking-wide">KARTEN-ANSICHT (2D / 3D)</div>
                                 <div id="settings-rendermode-desc" class="text-green-600 font-mono text-xs">${renderModeDesc}</div>
                                 <div class="grid grid-cols-2 gap-2">
-                                    <button type="button" data-setting-rendermode="2d" ${canSwitchRenderMode ? '' : 'disabled'} class="action-button pip-setting-btn ${s.renderMode !== '3d' ? 'border-green-400 text-[#39ff14] bg-green-950/60 font-bold' : 'border-green-800 text-green-500'} ${canSwitchRenderMode ? '' : 'opacity-50 cursor-not-allowed'}">STANDARD 2D</button>
-                                    <button type="button" data-setting-rendermode="3d" ${canSwitchRenderMode ? '' : 'disabled'} class="action-button pip-setting-btn ${s.renderMode === '3d' ? 'border-cyan-400 text-cyan-300 bg-cyan-950/50 font-bold' : 'border-cyan-800 text-cyan-500'} ${canSwitchRenderMode ? '' : 'opacity-50 cursor-not-allowed'}">EXPERIMENTELLES 3D (BETA)</button>
+                                    ${seg('data-setting-rendermode', '2d', s.renderMode !== '3d', gOn, 'STANDARD 2D', !canSwitchRenderMode)}
+                                    ${seg('data-setting-rendermode', '3d', s.renderMode === '3d', cOn, 'EXPERIMENTELLES 3D (BETA)', !canSwitchRenderMode)}
                                 </div>
                             </div>
                             <div class="pip-card flex flex-col gap-2 p-3">
                                 <div class="text-green-300 font-bold text-base tracking-wide">3D-GRAFIKQUALITÄT</div>
                                 <div class="text-green-600 font-mono text-xs">Steuert Schatten, Auflösung und Partikeldichte (sofort aktiv, ohne Neustart).</div>
                                 <div class="grid grid-cols-3 gap-1.5 sm:gap-2">
-                                    <button type="button" data-setting-quality3d="low" class="action-button pip-setting-btn ${s.quality3d === 'low' ? 'border-green-400 text-[#39ff14] bg-green-950/60 font-bold' : 'border-green-800 text-green-500'}">LEISTUNG</button>
-                                    <button type="button" data-setting-quality3d="medium" class="action-button pip-setting-btn ${(s.quality3d || 'medium') === 'medium' ? 'border-cyan-400 text-cyan-300 bg-cyan-950/50 font-bold' : 'border-cyan-800 text-cyan-500'}">AUSGEWOGEN</button>
-                                    <button type="button" data-setting-quality3d="high" class="action-button pip-setting-btn ${s.quality3d === 'high' ? 'border-yellow-400 text-yellow-300 bg-yellow-950/50 font-bold' : 'border-yellow-800 text-yellow-500'}">ULTRA</button>
+                                    ${seg('data-setting-quality3d', 'low', s.quality3d === 'low', gOn, 'LEISTUNG')}
+                                    ${seg('data-setting-quality3d', 'medium', (s.quality3d || 'medium') === 'medium', cOn, 'AUSGEWOGEN')}
+                                    ${seg('data-setting-quality3d', 'high', s.quality3d === 'high', yOn, 'ULTRA')}
                                 </div>
-                                <button type="button" data-setting-autoquality3d="1" class="action-button pip-setting-btn mt-1 ${s.autoQuality3d !== false ? 'border-green-400 text-[#39ff14] bg-green-950/60 font-bold' : 'border-green-800 text-green-500'}">AUTO-FPS-SKALIERUNG & LOD: ${s.autoQuality3d !== false ? 'AKTIV' : 'AUS'}</button>
+                                <button type="button" data-setting-autoquality3d="1" class="action-button pip-setting-btn mt-1 ${s.autoQuality3d !== false ? gOn + ' font-bold' : 'border-green-800 text-green-500'}">AUTO-FPS-SKALIERUNG & LOD: ${s.autoQuality3d !== false ? 'AKTIV' : 'AUS'}</button>
                                 <div class="text-green-600 font-mono text-[11px] pt-1 border-t border-green-900/50">3D-Kameramodus auf der Sektorkarte (Taste V):</div>
                                 <div class="grid grid-cols-3 gap-1.5 sm:gap-2">
-                                    <button type="button" data-setting-cam3d="iso" class="action-button pip-setting-btn ${(s.camera3dPreset || 'iso') === 'iso' ? 'border-green-400 text-[#39ff14] bg-green-950/60 font-bold' : 'border-green-800 text-green-500'}">ISOMETRISCH</button>
-                                    <button type="button" data-setting-cam3d="chase" class="action-button pip-setting-btn ${s.camera3dPreset === 'chase' ? 'border-cyan-400 text-cyan-300 bg-cyan-950/50 font-bold' : 'border-cyan-800 text-cyan-500'}">VERFOLGER</button>
-                                    <button type="button" data-setting-cam3d="top" class="action-button pip-setting-btn ${s.camera3dPreset === 'top' ? 'border-yellow-400 text-yellow-300 bg-yellow-950/50 font-bold' : 'border-yellow-800 text-yellow-500'}">TAKTIK</button>
+                                    ${seg('data-setting-cam3d', 'iso', (s.camera3dPreset || 'iso') === 'iso', gOn, 'ISOMETRISCH')}
+                                    ${seg('data-setting-cam3d', 'chase', s.camera3dPreset === 'chase', cOn, 'VERFOLGER')}
+                                    ${seg('data-setting-cam3d', 'top', s.camera3dPreset === 'top', yOn, 'TAKTIK')}
                                 </div>
                                 <div class="text-green-600 font-mono text-[11px] pt-1.5 mt-1 border-t border-green-900/50">3D-Handysteuerung (Touch-Variante):</div>
                                 <div class="grid grid-cols-3 gap-1.5 sm:gap-2">
-                                    <button type="button" data-setting-ctrl3d="stick_cam" class="action-button pip-setting-btn ${(s.controls3dMode || 'stick_cam') === 'stick_cam' ? 'border-green-400 text-[#39ff14] bg-green-950/60 font-bold' : 'border-green-800 text-green-500'}">🕹️ STICK + KAMERA</button>
-                                    <button type="button" data-setting-ctrl3d="autorun_cam" class="action-button pip-setting-btn ${s.controls3dMode === 'autorun_cam' ? 'border-cyan-400 text-cyan-300 bg-cyan-950/50 font-bold' : 'border-cyan-800 text-cyan-500'}">🏃 LAUF + KAMERA</button>
-                                    <button type="button" data-setting-ctrl3d="tap_cam" class="action-button pip-setting-btn ${s.controls3dMode === 'tap_cam' ? 'border-yellow-400 text-yellow-300 bg-yellow-950/50 font-bold' : 'border-yellow-800 text-yellow-500'}">👆 TIPP + KAMERA</button>
+                                    ${seg('data-setting-ctrl3d', 'stick_cam', (s.controls3dMode || 'stick_cam') === 'stick_cam', gOn, '🕹️ STICK + KAMERA')}
+                                    ${seg('data-setting-ctrl3d', 'autorun_cam', s.controls3dMode === 'autorun_cam', cOn, '🏃 LAUF + KAMERA')}
+                                    ${seg('data-setting-ctrl3d', 'tap_cam', s.controls3dMode === 'tap_cam', yOn, '👆 TIPP + KAMERA')}
                                 </div>
                                 <div class="text-[11px] font-mono text-green-400/85">${s.controls3dMode === 'autorun_cam' ? 'Lauf-Knopf halten / Auto-Lauf sperren; Kamera per Wischen drehen.' : (s.controls3dMode === 'tap_cam' ? 'Feld antippen zum Hinlaufen; Wischen dreht die 3D-Kamera.' : 'Touch-Standard: Linker Stick läuft stufenlos, rechts Kamera drehen.')}</div>
                                 <div class="pt-1.5 mt-1 border-t border-green-900/50 space-y-1.5">
@@ -880,16 +886,16 @@ Object.assign(UI, {
                                     </div>
                                     <input id="settings-3d-deadzone-range" type="range" min="6" max="24" step="1" value="${typeof s.stickDeadzone3d === 'number' ? s.stickDeadzone3d : (s.stickDeadzone3d === 'tight' ? 8 : (s.stickDeadzone3d === 'wide' ? 22 : 14))}" class="w-full accent-[#39ff14] cursor-pointer">
                                     <div class="grid grid-cols-3 gap-1.5 sm:gap-2">
-                                        <button type="button" data-setting-deadzone3d="tight" class="action-button pip-setting-btn ${s.stickDeadzone3d === 'tight' || s.stickDeadzone3d === 8 ? 'border-green-400 text-[#39ff14] bg-green-950/60 font-bold' : 'border-green-800 text-green-500'}">ENG (8px)</button>
-                                        <button type="button" data-setting-deadzone3d="normal" class="action-button pip-setting-btn ${(s.stickDeadzone3d || 'normal') === 'normal' || s.stickDeadzone3d === 14 ? 'border-cyan-400 text-cyan-300 bg-cyan-950/50 font-bold' : 'border-cyan-800 text-cyan-500'}">NORMAL (14px)</button>
-                                        <button type="button" data-setting-deadzone3d="wide" class="action-button pip-setting-btn ${s.stickDeadzone3d === 'wide' || s.stickDeadzone3d === 22 ? 'border-yellow-400 text-yellow-300 bg-yellow-950/50 font-bold' : 'border-yellow-800 text-yellow-500'}">WEIT (22px)</button>
+                                        ${seg('data-setting-deadzone3d', 'tight', s.stickDeadzone3d === 'tight' || s.stickDeadzone3d === 8, gOn, 'ENG (8px)')}
+                                        ${seg('data-setting-deadzone3d', 'normal', (s.stickDeadzone3d || 'normal') === 'normal' || s.stickDeadzone3d === 14, cOn, 'NORMAL (14px)')}
+                                        ${seg('data-setting-deadzone3d', 'wide', s.stickDeadzone3d === 'wide' || s.stickDeadzone3d === 22, yOn, 'WEIT (22px)')}
                                     </div>
                                 </div>
                                 <div class="text-green-600 font-mono text-[11px] pt-1.5 mt-1 border-t border-green-900/50">3D-Browser-Cache &amp; Vorladen (für schnelleren, ruckelfreien 3D-Start):</div>
                                 <div class="grid grid-cols-3 gap-1.5 sm:gap-2">
-                                    <button type="button" data-setting-preload3d="off" class="action-button pip-setting-btn ${s.preload3d === 'off' ? 'border-yellow-400 text-yellow-300 bg-yellow-950/40 font-bold' : 'border-green-800 text-green-500'}">AUS</button>
-                                    <button type="button" data-setting-preload3d="wifi" class="action-button pip-setting-btn ${(s.preload3d || 'wifi') === 'wifi' ? 'border-green-400 text-[#39ff14] bg-green-950/60 font-bold' : 'border-green-800 text-green-500'}">LEERLAUF</button>
-                                    <button type="button" data-setting-preload3d="always" class="action-button pip-setting-btn ${s.preload3d === 'always' ? 'border-cyan-400 text-cyan-300 bg-cyan-950/50 font-bold' : 'border-cyan-800 text-cyan-500'}">BEIM START</button>
+                                    ${seg('data-setting-preload3d', 'off', s.preload3d === 'off', yOn, 'AUS')}
+                                    ${seg('data-setting-preload3d', 'wifi', (s.preload3d || 'wifi') === 'wifi', gOn, 'LEERLAUF')}
+                                    ${seg('data-setting-preload3d', 'always', s.preload3d === 'always', cOn, 'BEIM START')}
                                 </div>
                                 <div id="settings-3d-cache-status" class="text-[11px] font-mono text-cyan-300/90">⏳ 3D-Cache-Status wird geprüft…</div>
                                 <div class="grid grid-cols-2 gap-1.5 sm:gap-2">
@@ -901,9 +907,9 @@ Object.assign(UI, {
                                 <div class="text-green-300 font-bold text-base tracking-wide">PHOSPHOR-FARBSCHEMA</div>
                                 <div class="text-green-600 font-mono text-xs">Wähle die klassische Röhrenfarbe deines Pip-Boy.</div>
                                 <div class="grid grid-cols-3 gap-1.5 sm:gap-2">
-                                    <button type="button" data-setting-theme="green" class="action-button pip-setting-btn ${s.pipTheme === 'green' ? 'border-green-400 text-[#39ff14] bg-green-950/60 font-bold' : 'border-green-800 text-green-500'}">VAULT-GRÜN</button>
-                                    <button type="button" data-setting-theme="amber" class="action-button pip-setting-btn ${s.pipTheme === 'amber' ? 'border-yellow-400 text-yellow-300 bg-yellow-950/50 font-bold' : 'border-yellow-800 text-yellow-500'}">MOJAVE-AMBER</button>
-                                    <button type="button" data-setting-theme="cyan" class="action-button pip-setting-btn ${s.pipTheme === 'cyan' ? 'border-cyan-400 text-cyan-300 bg-cyan-950/50 font-bold' : 'border-cyan-800 text-cyan-500'}">VAULT-CYAN</button>
+                                    ${seg('data-setting-theme', 'green', s.pipTheme === 'green', gOn, 'VAULT-GRÜN')}
+                                    ${seg('data-setting-theme', 'amber', s.pipTheme === 'amber', yOn, 'MOJAVE-AMBER')}
+                                    ${seg('data-setting-theme', 'cyan', s.pipTheme === 'cyan', cOn, 'VAULT-CYAN')}
                                 </div>
                             </div>
                             ${row('particles', 'PARTIKEL & WETTER', 'Asche, Regen, Rad-Stürme und Treffer-Funken.', s.particles)}
@@ -921,9 +927,9 @@ Object.assign(UI, {
                                 <div class="text-green-300 font-bold text-base tracking-wide">SCHRIFTGRÖSSE</div>
                                 <div class="text-green-600 font-mono text-xs">Skaliert Texte und Menüs für bessere Lesbarkeit.</div>
                                 <div class="grid grid-cols-3 gap-1.5 sm:gap-2">
-                                    <button type="button" data-setting-fontsize="normal" class="action-button pip-setting-btn ${s.fontSize === 'normal' ? 'border-green-400 text-[#39ff14] bg-green-950/60 font-bold' : 'border-green-800 text-green-500'}">NORMAL</button>
-                                    <button type="button" data-setting-fontsize="large" class="action-button pip-setting-btn ${s.fontSize === 'large' ? 'border-green-400 text-[#39ff14] bg-green-950/60 font-bold' : 'border-green-800 text-green-500'}">GROSS (+12%)</button>
-                                    <button type="button" data-setting-fontsize="xlarge" class="action-button pip-setting-btn ${s.fontSize === 'xlarge' ? 'border-green-400 text-[#39ff14] bg-green-950/60 font-bold' : 'border-green-800 text-green-500'}">EXTRA (+24%)</button>
+                                    ${seg('data-setting-fontsize', 'normal', s.fontSize === 'normal', gOn, 'NORMAL')}
+                                    ${seg('data-setting-fontsize', 'large', s.fontSize === 'large', gOn, 'GROSS (+12%)')}
+                                    ${seg('data-setting-fontsize', 'xlarge', s.fontSize === 'xlarge', gOn, 'EXTRA (+24%)')}
                                 </div>
                             </div>
                             ${row('highContrast', 'HOHER KONTRAST', 'Verstärkt Rahmen, Texthelligkeit und Fokus-Markierungen.', s.highContrast)}

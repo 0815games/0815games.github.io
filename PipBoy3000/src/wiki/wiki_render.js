@@ -1172,7 +1172,143 @@
                     if (options.searchTerm) applyQuestFilter();
                 }
             }
-        }
+        },
+
+        aktiviereHandbuchInteraktion: function(container) {
+            if (!container) return;
+            const kapitelTitel = Array.from(container.querySelectorAll('h2.handbuch-kapitel-titel'));
+            if (kapitelTitel.length === 0) return;
+
+            const sektionen = [];
+            kapitelTitel.forEach((h2, idx) => {
+                const details = document.createElement('details');
+                details.className = 'handbuch-kapitel border border-green-800/80 bg-black/70 mb-2.5 transition-colors open:border-green-500/80';
+                details.open = idx < 2;
+                details.dataset.kapitelIndex = String(idx);
+
+                const summary = document.createElement('summary');
+                summary.className = 'cursor-pointer list-none flex items-center justify-between gap-2 px-3 py-2 bg-green-950/35 hover:bg-green-900/40 select-none';
+                const titelSpan = document.createElement('span');
+                titelSpan.className = 'text-base sm:text-lg font-bold text-[#39ff14] tracking-wide';
+                titelSpan.textContent = h2.textContent.trim();
+                const toggleIcon = document.createElement('span');
+                toggleIcon.className = 'text-xs font-mono text-yellow-400 border border-green-800 px-1.5 py-0.5 shrink-0';
+                toggleIcon.textContent = details.open ? '−' : '+';
+                summary.appendChild(titelSpan);
+                summary.appendChild(toggleIcon);
+                details.appendChild(summary);
+
+                const body = document.createElement('div');
+                body.className = 'px-3 py-2.5 text-sm text-green-100 leading-relaxed border-t border-green-900/70';
+
+                let cursor = h2.nextSibling;
+                const knoten = [];
+                while (cursor) {
+                    const next = cursor.nextSibling;
+                    if (cursor.nodeType === 1 && (cursor.matches('h2.handbuch-kapitel-titel') || cursor.classList.contains('handbuch-footer'))) {
+                        break;
+                    }
+                    knoten.push(cursor);
+                    cursor = next;
+                }
+                knoten.forEach(node => {
+                    if (node.nodeType === 1 && node.tagName === 'HR' && !node.nextSibling) return;
+                    body.appendChild(node);
+                });
+                details.appendChild(body);
+                h2.replaceWith(details);
+
+                details.addEventListener('toggle', () => {
+                    toggleIcon.textContent = details.open ? '−' : '+';
+                });
+
+                sektionen.push({
+                    details,
+                    title: titelSpan.textContent,
+                    searchText: (titelSpan.textContent + ' ' + body.textContent).toLowerCase()
+                });
+            });
+
+            const leitstand = document.createElement('div');
+            leitstand.className = 'handbuch-leitstand border border-green-700 bg-black/85 p-3 mb-3 space-y-2.5';
+            const kopf = document.createElement('div');
+            kopf.className = 'flex flex-col sm:flex-row gap-2 sm:items-center sm:justify-between';
+            const suchInput = document.createElement('input');
+            suchInput.type = 'search';
+            suchInput.placeholder = 'HANDBUCH DURCHSUCHEN (Z.B. V.A.T.S., MOD, KARAWANE, KOOP)...';
+            suchInput.className = 'w-full sm:flex-1 bg-black border border-green-600 px-2.5 py-1.5 text-xs sm:text-sm text-[#39ff14] placeholder-green-700 font-mono focus:outline-none focus:border-yellow-400';
+
+            const aktionen = document.createElement('div');
+            aktionen.className = 'flex items-center gap-1.5 shrink-0 flex-wrap';
+            const statusBadge = document.createElement('span');
+            statusBadge.className = 'text-[11px] font-mono text-yellow-300 border border-green-800 bg-green-950/40 px-2 py-1';
+            statusBadge.textContent = `${sektionen.length} / ${sektionen.length} KAPITEL`;
+            const btnAuf = document.createElement('button');
+            btnAuf.type = 'button';
+            btnAuf.className = 'text-[11px] font-mono border border-green-600 text-green-300 hover:bg-green-900/50 px-2 py-1';
+            btnAuf.textContent = 'ALLE AUF';
+            const btnZu = document.createElement('button');
+            btnZu.type = 'button';
+            btnZu.className = 'text-[11px] font-mono border border-green-800 text-green-400 hover:bg-green-900/50 px-2 py-1';
+            btnZu.textContent = 'ALLE ZU';
+
+            aktionen.appendChild(statusBadge);
+            aktionen.appendChild(btnAuf);
+            aktionen.appendChild(btnZu);
+            kopf.appendChild(suchInput);
+            kopf.appendChild(aktionen);
+            leitstand.appendChild(kopf);
+
+            const chips = document.createElement('div');
+            chips.className = 'flex flex-wrap gap-1.5';
+            sektionen.forEach((sec) => {
+                const chip = document.createElement('button');
+                chip.type = 'button';
+                chip.className = 'text-[11px] font-mono border border-green-800 bg-green-950/30 text-green-300 hover:border-yellow-400 hover:text-yellow-300 px-2 py-1 transition-colors text-left';
+                const kurz = sec.title.replace(/^[^\wÄÖÜäöüß]*\s*/, '').split('(')[0].trim();
+                chip.textContent = kurz.length > 26 ? kurz.slice(0, 25) + '…' : kurz;
+                chip.addEventListener('click', () => {
+                    sec.details.classList.remove('hidden');
+                    sec.details.open = true;
+                    if (typeof sec.details.scrollIntoView === 'function') {
+                        sec.details.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                    }
+                });
+                chips.appendChild(chip);
+            });
+            leitstand.appendChild(chips);
+
+            const leerHinweis = document.createElement('div');
+            leerHinweis.className = 'hidden text-center text-yellow-400 border border-yellow-700/70 bg-black/70 p-3 text-sm font-mono';
+            leerHinweis.textContent = 'Keine passenden Handbuch-Kapitel gefunden.';
+
+            btnAuf.addEventListener('click', () => {
+                sektionen.forEach(s => { if (!s.details.classList.contains('hidden')) s.details.open = true; });
+            });
+            btnZu.addEventListener('click', () => {
+                sektionen.forEach(s => { s.details.open = false; });
+            });
+            suchInput.addEventListener('input', () => {
+                const q = suchInput.value.trim().toLowerCase();
+                let treffer = 0;
+                sektionen.forEach((sec, i) => {
+                    const passt = !q || sec.searchText.includes(q);
+                    sec.details.classList.toggle('hidden', !passt);
+                    if (passt) {
+                        treffer++;
+                        sec.details.open = q ? true : i < 2;
+                    }
+                });
+                statusBadge.textContent = `${treffer} / ${sektionen.length} KAPITEL`;
+                leerHinweis.classList.toggle('hidden', treffer > 0);
+            });
+
+            const ersteSektion = sektionen[0]?.details;
+            if (ersteSektion) {
+                container.insertBefore(leitstand, ersteSektion);
+                container.insertBefore(leerHinweis, ersteSektion);
+            }
+        },
     });
     if (typeof window !== 'undefined') window.WikiRenderLoaded = true;
 })();

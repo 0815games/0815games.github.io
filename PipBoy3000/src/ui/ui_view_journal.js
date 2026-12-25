@@ -149,83 +149,50 @@ Object.assign(UI, {
 
     renderNotebook: function(container) {
         const list = container || document.getElementById('quest-list');
-        if (!list || !Game || !Game.state) return;
-        if (!Array.isArray(Game.state.notebook)) Game.state.notebook = [];
+        const st = typeof Game !== 'undefined' && Game && Game.state;
+        if (!list || !st) return;
+        const notes = Array.isArray(st.notebook) ? st.notebook : (st.notebook = []);
         list.innerHTML = '';
-
         const form = document.createElement('div');
         form.className = 'border border-green-800 bg-black/70 p-2.5 flex flex-col sm:flex-row gap-2';
-        form.innerHTML = `
-            <input type="text" id="notebook-custom-input" maxlength="140" placeholder="Eigene Notiz ins Pip-Boy-Notizbuch schreiben..." class="flex-1 bg-[#021202] border border-green-700 text-green-200 px-2.5 py-1.5 text-sm font-mono focus:outline-none focus:border-[#39ff14]">
-            <button type="button" id="notebook-custom-add" class="action-button px-3 py-1 text-xs font-bold border-[#39ff14] text-[#39ff14] shrink-0">+ NOTIEREN</button>
-        `;
+        form.innerHTML = `<input type="text" id="notebook-custom-input" maxlength="140" placeholder="Eigene Notiz ins Pip-Boy-Notizbuch schreiben..." class="flex-1 bg-[#021202] border border-green-700 text-green-200 px-2.5 py-1.5 text-sm font-mono focus:outline-none focus:border-[#39ff14]"><button type="button" id="notebook-custom-add" class="action-button px-3 py-1 text-xs font-bold border-[#39ff14] text-[#39ff14] shrink-0">+ NOTIEREN</button>`;
         form.querySelector('#notebook-custom-add').onclick = () => {
-            const inp = form.querySelector('#notebook-custom-input');
-            const val = inp ? inp.value.trim() : '';
+            const val = (form.querySelector('#notebook-custom-input')?.value || '').trim();
             if (!val) return;
             if (typeof Game.addNotebookNote === 'function') {
-                Game.addNotebookNote({
-                    id: `custom_${Date.now()}`,
-                    title: 'Eigene Notiz',
-                    text: val,
-                    sectorX: Game.state.sector ? Game.state.sector.x : null,
-                    sectorY: Game.state.sector ? Game.state.sector.y : null,
-                    source: 'Eigener Eintrag',
-                    category: 'notiz'
-                });
+                Game.addNotebookNote({ id: `custom_${Date.now()}`, title: 'Eigene Notiz', text: val, sectorX: st.sector ? st.sector.x : null, sectorY: st.sector ? st.sector.y : null, source: 'Eigener Eintrag', category: 'notiz' });
                 if (typeof Game.saveGame === 'function') Game.saveGame();
             }
             this.renderQuests('notebook');
         };
         list.appendChild(form);
-
-        const notes = Game.state.notebook;
-        if (notes.length === 0) {
-            const empty = document.createElement('div');
-            empty.className = 'border border-green-900 bg-black/60 p-4 text-center text-sm text-green-500 italic';
-            empty.textContent = 'Noch keine Notizen vorhanden. Frage Ödland-Wanderer, Siedler oder Karawanen-Späher nach Gerüchten!';
-            list.appendChild(empty);
+        if (!notes.length) {
+            list.insertAdjacentHTML('beforeend', '<div class="border border-green-900 bg-black/60 p-4 text-center text-sm text-green-500 italic">Noch keine Notizen vorhanden. Frage Ödland-Wanderer, Siedler oder Karawanen-Späher nach Gerüchten!</div>');
             return;
         }
-
+        const esc = s => String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
         notes.forEach((note, idx) => {
             if (!note) return;
-            const hasCoords = Number.isInteger(note.sectorX) && Number.isInteger(note.sectorY);
-            const sk = hasCoords ? `${note.sectorX},${note.sectorY}` : null;
-            const discovered = !!(sk && Game.state.discoveredPOIs && Array.isArray(Game.state.discoveredPOIs[sk]) && Game.state.discoveredPOIs[sk].length > 0);
+            const hasC = Number.isInteger(note.sectorX) && Number.isInteger(note.sectorY);
+            const sk = hasC ? `${note.sectorX},${note.sectorY}` : null;
+            const disc = !!(sk && st.discoveredPOIs?.[sk]?.length);
             const card = document.createElement('div');
             card.className = 'border border-green-700 bg-[#020d02] p-3 space-y-1.5';
-            const esc = (s) => String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-            card.innerHTML = `
-                <div class="flex items-start justify-between gap-2">
-                    <div class="min-w-0">
-                        <div class="text-[10px] font-mono text-cyan-400 uppercase tracking-wider">${esc(note.source)}</div>
-                        <div class="text-lg font-vt323 text-yellow-300 leading-tight">${esc(note.title)}</div>
-                    </div>
-                    <div class="flex items-center gap-1.5 shrink-0">
-                        ${hasCoords ? `<span class="text-xs font-mono px-1.5 py-0.5 border ${discovered ? 'border-green-500 text-[#39ff14]' : 'border-yellow-600 text-yellow-300'}">${discovered ? '✓ ENTDECKT' : `[${note.sectorX},${note.sectorY}]`}</span>` : ''}
-                        <button type="button" data-note-del="${idx}" class="action-button px-2 py-0.5 text-[11px] border-red-800 text-red-400" style="min-height: 1.6rem; margin: 0;" title="Eintrag löschen">✕</button>
-                    </div>
-                </div>
-                <div class="text-sm text-green-200/90 leading-snug">${esc(note.text)}</div>
-                ${hasCoords ? `<div class="flex justify-end pt-1"><button type="button" data-note-nav="${idx}" class="action-button px-2.5 py-1 text-xs border-[#39ff14] text-[#39ff14]" style="min-height: 1.75rem; margin: 0;">🎯 ANPEILEN [${note.sectorX},${note.sectorY}]</button></div>` : ''}
-            `;
+            card.innerHTML = `<div class="flex items-start justify-between gap-2"><div class="min-w-0"><div class="text-[10px] font-mono text-cyan-400 uppercase tracking-wider">${esc(note.source)}</div><div class="text-lg font-vt323 text-yellow-300 leading-tight">${esc(note.title)}</div></div><div class="flex items-center gap-1.5 shrink-0">${hasC ? `<span class="text-xs font-mono px-1.5 py-0.5 border ${disc ? 'border-green-500 text-[#39ff14]' : 'border-yellow-600 text-yellow-300'}">${disc ? '✓ ENTDECKT' : `[${note.sectorX},${note.sectorY}]`}</span>` : ''}<button type="button" data-note-del="${idx}" class="action-button px-2 py-0.5 text-[11px] border-red-800 text-red-400" style="min-height:1.6rem;margin:0" title="Eintrag löschen">✕</button></div></div><div class="text-sm text-green-200/90 leading-snug">${esc(note.text)}</div>${hasC ? `<div class="flex justify-end pt-1"><button type="button" data-note-nav="${idx}" class="action-button px-2.5 py-1 text-xs border-[#39ff14] text-[#39ff14]" style="min-height:1.75rem;margin:0">🎯 ANPEILEN [${note.sectorX},${note.sectorY}]</button></div>` : ''}`;
             card.querySelector(`[data-note-del="${idx}"]`).onclick = () => {
-                Game.state.notebook.splice(idx, 1);
+                st.notebook.splice(idx, 1);
                 if (typeof Game.saveGame === 'function') Game.saveGame();
                 this.renderQuests('notebook');
             };
             const navBtn = card.querySelector(`[data-note-nav="${idx}"]`);
-            if (navBtn) {
-                navBtn.onclick = () => {
-                    if (typeof Navigation !== 'undefined' && typeof Navigation.setzen === 'function') {
-                        Navigation.setzen(note.sectorX, note.sectorY);
-                        Navigation.aktualisiere();
-                    }
-                    if (typeof UI.log === 'function') UI.log(`Notizbuch-Ziel gesetzt: [${note.sectorX}, ${note.sectorY}]`, 'text-[#39ff14]');
-                    UI.switchView('worldmap');
-                };
-            }
+            if (navBtn) navBtn.onclick = () => {
+                if (typeof Navigation !== 'undefined' && typeof Navigation.setzen === 'function') {
+                    Navigation.setzen(note.sectorX, note.sectorY);
+                    Navigation.aktualisiere();
+                }
+                if (typeof UI.log === 'function') UI.log(`Notizbuch-Ziel gesetzt: [${note.sectorX}, ${note.sectorY}]`, 'text-[#39ff14]');
+                UI.switchView('worldmap');
+            };
             list.appendChild(card);
         });
     },

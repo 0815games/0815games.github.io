@@ -318,34 +318,20 @@ Object.assign(UI, {
             const tutCard = document.createElement('section');
             tutCard.id = 'workbench-tutorial-panel';
             tutCard.className = 'border-2 border-cyan-500/80 bg-[#01100e] p-3 mb-2 space-y-2 text-xs font-mono';
+            const tutStep = (done, title, body, extra = '') => `<div class="flex items-start justify-between gap-2 border border-green-900/70 bg-black/50 p-2"><div class="flex items-start gap-2"><span class="${done ? 'text-[#39ff14]' : 'text-yellow-400'} font-bold shrink-0">${done ? '✔' : '○'}</span><div><span class="text-yellow-300 font-bold">${title}</span> ${body}</div></div>${extra}</div>`;
             tutCard.innerHTML = `
                 <div class="flex flex-wrap items-center justify-between gap-2 border-b border-cyan-900 pb-1.5">
                     <div class="font-bold text-cyan-300 text-sm tracking-wider uppercase">🔧 WERKBANK- &amp; MODDING-TUTORIAL</div>
                     <span class="text-[11px] bg-cyan-950 border border-cyan-700 text-yellow-300 px-2 py-0.5">${doneTotal}/4 SCHRITTE</span>
                 </div>
                 <div class="space-y-1.5 leading-relaxed text-green-200/90">
-                    <div class="flex items-start gap-2 border border-green-900/70 bg-black/50 p-2">
-                        <span class="${step1Done ? 'text-[#39ff14]' : 'text-yellow-400'} font-bold shrink-0">${step1Done ? '✔' : '○'}</span>
-                        <div><span class="text-yellow-300 font-bold">1. Ausrüstung bereitlegen:</span> Rüste eine Waffe (keine Fäuste) oder Rüstung/Rucksack aus bzw. trage sie im Rucksack. Jede Karte zeigt ihre Kategorie (<span class="text-cyan-300">BALLISTIK / ENERGIE / NAHKAMPF / RÜSTUNG / RUCKSACK</span>).</div>
-                    </div>
-                    <div class="flex items-start justify-between gap-2 border border-green-900/70 bg-black/50 p-2">
-                        <div class="flex items-start gap-2">
-                            <span class="${step2Done ? 'text-[#39ff14]' : 'text-yellow-400'} font-bold shrink-0">${step2Done ? '✔' : '○'}</span>
-                            <div><span class="text-yellow-300 font-bold">2. Mod-Teile beschaffen:</span> Stelle Mods im Reiter <span class="text-[#39ff14] font-bold">HERSTELLEN</span> selbst her, kaufe sie bei <span class="text-cyan-300">Fahrenden Karawanen (N)</span> oder plündere sie von <span class="text-red-300">Dungeon-Ebene-3-Bossen</span>.</div>
-                        </div>
-                        ${tab !== 'create' ? `<button type="button" class="action-button text-[11px] px-2 py-1 shrink-0" onclick="if(Game.state)Game.state._workbenchTutManual=undefined; UI.renderCrafting('create')">→ HERSTELLEN</button>` : ''}
-                    </div>
-                    <div class="flex items-start gap-2 border border-green-900/70 bg-black/50 p-2">
-                        <span class="${step3Done ? 'text-[#39ff14]' : 'text-yellow-400'} font-bold shrink-0">${step3Done ? '✔' : '○'}</span>
-                        <div><span class="text-yellow-300 font-bold">3. Einbauen, Aufrüsten &amp; Set-Synergie:</span> Waffen tragen bis zu <span class="text-[#39ff14]">4 Mods</span> (je 1× pro Slot: Lauf, Visier, Magazin, Verschluss/Spule, Klinge, Griff). Ab <span class="text-cyan-300">2 Mods = ABGESTIMMT</span>, ab <span class="text-cyan-300">3 Mods = FEINABGESTIMMT</span>, ab <span class="text-cyan-300">4 Mods = MEISTERWERK (+15% DMG, +5% Treffer)</span>. Rüstung &amp; Rucksäcke tragen <span class="text-cyan-300">3 Mods</span>. Zusätzlich kannst du jede Waffe, Rüstung &amp; jeden Rucksack von <span class="text-yellow-300">+0 bis +5</span> aufrüsten! <span class="text-yellow-200">Mod-Ausbau ist 100 % verlustfrei!</span></div>
-                    </div>
-                    <div class="flex items-start gap-2 border border-yellow-900/70 bg-black/50 p-2">
-                        <span class="${step4Done ? 'text-[#39ff14]' : 'text-yellow-400'} font-bold shrink-0">${step4Done ? '✔' : '○'}</span>
-                        <div><span class="text-yellow-300 font-bold">4. Legendäre Veredelung (★):</span> Mit <span class="text-yellow-300">1× Legendäres Modul</span> (vorhanden: ${legModCount}) + <span class="text-yellow-300">200 KK</span> prägst du im Abschnitt unten einen dauerhaften Legendär-Affix auf — vorhandene Mods bleiben erhalten!</div>
-                    </div>
+                    ${tutStep(step1Done, '1. Ausrüstung bereitlegen:', 'Waffe (keine Fäuste) oder Rüstung/Rucksack ausrüsten bzw. mitführen (<span class="text-cyan-300">BALLISTIK / ENERGIE / NAHKAMPF / RÜSTUNG / RUCKSACK</span>).')}
+                    ${tutStep(step2Done, '2. Mod-Teile beschaffen:', 'Mods unter <span class="text-[#39ff14] font-bold">HERSTELLEN</span> fertigen, bei <span class="text-cyan-300">Karawanen (N)</span> kaufen oder von <span class="text-red-300">Dungeon-Bossen</span> plündern.', tab !== 'create' ? `<button type="button" class="action-button text-[11px] px-2 py-1 shrink-0" onclick="if(Game.state)Game.state._workbenchTutManual=undefined; UI.renderCrafting('create')">→ HERSTELLEN</button>` : '')}
+                    ${tutStep(step3Done, '3. Einbauen, Aufrüsten &amp; Set-Synergie:', 'Waffen: bis <span class="text-[#39ff14]">4 Mods</span> (ab 2/3/4 = <span class="text-cyan-300">ABGESTIMMT / FEINABGESTIMMT / MEISTERWERK</span>); Rüstung: <span class="text-cyan-300">3 Mods</span>; Upgrades <span class="text-yellow-300">+0..+5</span>. <span class="text-yellow-200">Ausbau 100 % verlustfrei!</span>')}
+                    ${tutStep(step4Done, '4. Legendäre Veredelung (★):', `Mit <span class="text-yellow-300">1× Legendäres Modul</span> (${legModCount}) + <span class="text-yellow-300">200 KK</span> prägst du einen dauerhaften Affix auf.`)}
                 </div>
                 <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-cyan-900/70">
-                    ${tab !== 'mod' ? `<button type="button" class="action-button text-[11px] px-2.5 py-1 border-cyan-500 text-cyan-300" onclick="if(Game.state)Game.state._workbenchTutManual=true; UI.renderCrafting('mod')">→ ZUM MODDEN-REITER</button>` : '<span class="text-[11px] text-cyan-400/90">Tipp: Über ❓ TUTORIAL im Kopf jederzeit wieder aufrufbar.</span>'}
+                    ${tab !== 'mod' ? `<button type="button" class="action-button text-[11px] px-2.5 py-1 border-cyan-500 text-cyan-300" onclick="if(Game.state)Game.state._workbenchTutManual=true; UI.renderCrafting('mod')">→ ZUM MODDEN-REITER</button>` : '<span class="text-[11px] text-cyan-400/90">Über ❓ TUTORIAL jederzeit aufrufbar.</span>'}
                     <button type="button" id="workbench-tutorial-dismiss" class="action-button text-[11px] px-2.5 py-1 border-green-600 text-green-300">VERSTANDEN / AUSBLENDEN</button>
                 </div>
             `;
@@ -403,6 +389,35 @@ Object.assign(UI, {
                     </div>
                 `;
                 listContent.appendChild(flCard);
+            }
+
+            if (typeof window !== 'undefined' && window.SpecialAmmo && Game && Game.state) {
+                const saCard = document.createElement('div');
+                saCard.id = 'workbench-special-ammo-card';
+                saCard.className = 'border-2 border-amber-500/70 bg-[#0d0802] p-3 rounded space-y-2';
+                const rowsHtml = ['ap', 'emp', 'incendiary'].map(k => {
+                    const spec = window.SpecialAmmo.TYPES[k];
+                    const unlocked = window.SpecialAmmo.isUnlocked(Game.state, k);
+                    const count = window.SpecialAmmo.getCount(Game.state, k);
+                    const chk = window.SpecialAmmo.canCraft(Game.state, k, Game);
+                    const reqHtml = Object.entries(spec.req).map(([mId, need]) => {
+                        const have = (Game.state.inventory || []).filter(i => i && i.id === mId).reduce((s, i) => s + (Number(i.count) || 0), 0);
+                        const nm = (Game.items && Game.items[mId] && Game.items[mId].name) || mId;
+                        return `<span class="${have >= need ? 'text-[#39ff14]' : 'text-red-400'}">${need}× ${nm} (${have}/${need})</span>`;
+                    }).join(' · ');
+                    const rightHtml = !unlocked
+                        ? `<span class="px-2 py-1 text-[11px] font-mono border border-amber-700/70 text-amber-300 bg-black/70">🔒 BAUPLAN-JAGD (Tresor/Versteck)</span>`
+                        : `<button type="button" data-craft-special="${k}" ${chk.ok ? '' : 'disabled'} onclick="Game.craftSpecialAmmo('${k}')" class="action-button px-2.5 py-1 text-xs font-bold border ${chk.ok ? 'border-amber-400 text-amber-200 bg-amber-950/60 hover:bg-amber-400 hover:text-black' : 'border-green-900 text-green-700 opacity-60 cursor-not-allowed'}">+${spec.batch} FERTIGEN</button>`;
+                    return `<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border border-amber-900/60 bg-black/60 px-2.5 py-2">
+                        <div class="min-w-0">
+                            <div class="text-xs font-bold text-amber-200">${spec.icon} ${spec.name} <span class="text-[#39ff14] font-mono">(Bestand: ${count})</span></div>
+                            <div class="text-[11px] text-green-300/90 font-mono">${spec.desc} · ${reqHtml}</div>
+                        </div>
+                        <div class="shrink-0">${rightHtml}</div>
+                    </div>`;
+                }).join('');
+                saCard.innerHTML = `<div class="text-xs font-bold tracking-widest uppercase text-amber-300">🎯 SPEZIAL-MUNITION (HANDWERK 2.0 · WERKSTATT)</div>${rowsHtml}`;
+                listContent.appendChild(saCard);
             }
 
             const recipes = Game.recipes || [];
@@ -582,234 +597,83 @@ Object.assign(UI, {
                 </div>`;
             };
 
-            const wMaxMods = (window.WeaponMods && window.WeaponMods.MAX_MODS) || 4;
-            const wSecTitle = document.createElement('div');
-            wSecTitle.className = 'text-xs text-yellow-400 font-bold tracking-widest uppercase border-b border-green-900 pb-1';
-            wSecTitle.textContent = `🔫 WAFFEN-MODDING & UPGRADES (bis ${wMaxMods} Mods · +0..+5)`;
-            listContent.appendChild(wSecTitle);
-
             let firstModPreview = null;
-            if (weapons.length === 0) {
-                const emptyW = document.createElement('div');
-                emptyW.className = 'text-center text-green-700 p-3 border border-green-900 bg-[#020a02] text-xs';
-                emptyW.textContent = 'Keine moddbare Waffe ausgerüstet oder im Rucksack (Fäuste sind nicht moddbar).';
-                listContent.appendChild(emptyW);
-            } else {
-                weapons.forEach(entry => {
-                    const w = entry.item;
-                    const def = Game.items[w.id] || {};
-                    const stats = (typeof Combat !== 'undefined' && Combat.getWeaponStats) ? Combat.getWeaponStats(w) : { dmg: def.baseDmg || 2 };
-                    const wName = (w.props && w.props.name) || w.name || def.name || w.id;
-                    const upgLvl = window.EquipmentUpgrade ? window.EquipmentUpgrade.getLevel(w) : 0;
-                    const installed = w.mods && typeof w.mods === 'object' ? Object.entries(w.mods).filter(([, v]) => !!v) : [];
-
-                    const card = document.createElement('div');
-                    card.className = "border-2 border-green-700 bg-[#020d02] p-3 space-y-2";
-                    const wMeta = `DMG ${stats.dmg || def.baseDmg || 2} · Mods ${installed.length}/${wMaxMods}`;
-                    if (!firstModPreview) firstModPreview = { def: { ...def, id: w.id }, item: w, meta: wMeta };
-                    card.onmouseenter = () => UI.previewCraftingItem3d({ ...def, id: w.id }, w, wMeta);
-
-                    const installedHtml = installed.length === 0
-                        ? `<div class="text-xs text-green-700 italic">Noch keine Mods verbaut (0/${wMaxMods} Slots belegt)</div>`
-                        : installed.map(([slot, mId]) => {
-                            const mDef = Game.items[mId] || { name: mId };
-                            const slotName = (window.WeaponMods && window.WeaponMods.SLOT_LABELS[slot]) || slot;
-                            return `<div class="flex items-center justify-between gap-2 bg-black/60 border border-green-800 px-2 py-1 text-xs">
-                                <div class="min-w-0">
-                                    <div class="text-[#39ff14] font-bold truncate">[${slotName}] ${mDef.name}</div>
-                                    ${mDef.vatsAbility ? `<div class="text-[10px] text-yellow-400/90 truncate">V.A.T.S.: ${mDef.vatsAbility}</div>` : ''}
-                                </div>
-                                <button type="button" class="text-red-400 hover:text-red-300 border border-red-800 px-2 py-0.5 shrink-0 font-bold"
-                                    onclick="window.WeaponMods.removeMod('${entry.targetType}', ${entry.targetIndex}, '${slot}'); UI.renderCrafting('mod');">AUSBAUEN</button>
-                            </div>`;
-                        }).join('');
-
-                    const wCatRaw = (window.WeaponMods && window.WeaponMods.getWeaponCategory) ? window.WeaponMods.getWeaponCategory(w.id) : null;
-                    const wCatLabel = wCatRaw === 'energy' ? 'ENERGIE' : (wCatRaw === 'melee' ? 'NAHKAMPF' : 'BALLISTIK');
-                    const compatibleMods = modsInInv.filter(m => window.WeaponMods && window.WeaponMods.isCompatible(w, m.def));
-                    const availHtml = compatibleMods.length === 0
-                        ? `<div class="text-xs text-green-700">${modsInInv.length === 0
-                            ? 'Keine Waffen-Mods im Rucksack — fertige welche unter HERSTELLEN oder kaufe sie bei Karawanen (N).'
-                            : `Kein Mod im Rucksack passt zu ${wCatLabel} (z. B. Klinge = Nahkampf, Spule = Energie, Verschluss = Ballistik).`}</div>`
-                        : compatibleMods.map(m => {
-                            const hasInSlot = w.mods && w.mods[m.def.modSlot];
-                            const fullSlots = !hasInSlot && installed.length >= wMaxMods;
-                            const label = hasInSlot ? 'ERSETZEN' : 'EINBAUEN';
-                            return `<div class="flex items-center justify-between gap-2 bg-[#011401] border border-green-700/70 px-2 py-1.5 text-xs">
-                                <div class="flex items-center gap-2 min-w-0">
-                                    ${UI.itemSymbol(m.item.id, 'weapon_mod', 'klein')}
-                                    <div class="min-w-0">
-                                        <div class="text-yellow-300 font-bold truncate">${m.def.name} (x${m.item.count})</div>
-                                        <div class="text-[10px] text-green-400/80 truncate">${m.def.vatsAbility ? 'V.A.T.S.: ' + m.def.vatsAbility : m.def.desc}</div>
-                                    </div>
-                                </div>
-                                <button type="button" class="action-button px-2.5 py-1 text-xs font-bold shrink-0" ${fullSlots ? 'disabled' : ''}
-                                    onclick="window.WeaponMods.installMod('${entry.targetType}', ${entry.targetIndex}, ${m.idx}); UI.renderCrafting('mod');">${label}</button>
-                            </div>`;
-                        }).join('');
-
-                    card.innerHTML = `
-                        <div class="flex items-center justify-between gap-2 border-b border-green-900 pb-2">
-                            <div class="flex items-center gap-2 min-w-0">
-                                ${UI.itemSymbol(w.id, 'weapon', 'mittel')}
-                                <div class="min-w-0">
-                                    <div class="font-bold text-lg text-yellow-400 truncate">${wName} ${entry.equipped ? '<span class="text-xs text-[#39ff14]">[AUSGERÜSTET]</span>' : ''}</div>
-                                    <div class="text-xs text-green-400 font-mono">DMG: <span class="text-[#39ff14] font-bold">${stats.dmg}</span> | STUFE: <span class="text-cyan-300">+${upgLvl}</span> | MODS: ${installed.length}/${wMaxMods} | <span class="text-cyan-300">${wCatLabel}</span></div>
-                                    ${w.props && w.props.modSynergy ? `<div class="text-[10px] text-cyan-300 font-mono">★ SYNERGIE: ${w.props.modSynergy}</div>` : ''}
-                                    ${w.props && w.props.legendaryLabel ? `<div class="text-[10px] text-yellow-300 font-mono">🌟 ${w.props.legendaryLabel}: ${w.props.legendaryDesc || ''}</div>` : ''}
-                                </div>
-                            </div>
-                        </div>
-                        ${buildUpgradeBox(w, entry.targetType, entry.targetIndex)}
-                        <div class="space-y-1">${installedHtml}</div>
-                        <div class="pt-1 border-t border-green-900/60 space-y-1">${availHtml}</div>
-                    `;
-                    listContent.appendChild(card);
-                });
-            }
+            const modRow = (borderCls, leftHtml, btnHtml) => `<div class="flex items-center justify-between gap-2 ${borderCls} px-2 py-1 text-xs">${leftHtml}${btnHtml}</div>`;
+            const renderModCard = (entry, isWpn) => {
+                const it = entry.item, def = Game.items[it.id] || {};
+                const modApi = isWpn ? window.WeaponMods : window.ArmorMods;
+                const maxM = (modApi && modApi.MAX_MODS) || (isWpn ? 4 : 3);
+                const installed = it.mods && typeof it.mods === 'object' ? Object.entries(it.mods).filter(([, v]) => !!v) : [];
+                const nm = (it.props && it.props.name) || it.name || def.name || it.id;
+                const upgLvl = window.EquipmentUpgrade ? window.EquipmentUpgrade.getLevel(it) : 0;
+                const targetArg = entry.targetType === 'equip' ? (isWpn ? 0 : `'${entry.targetIndex}'`) : entry.targetIndex;
+                const statVal = isWpn
+                    ? (((typeof Combat !== 'undefined' && Combat.getWeaponStats) ? Combat.getWeaponStats(it).dmg : 0) || def.baseDmg || 2)
+                    : ((typeof it.def === 'number' ? it.def : (def.def || 0)) + ((it.props && it.props.modDef) || 0) + ((it.props && it.props.upgradeDef) || 0) + ((it.props && it.props.legendaryDef) || 0));
+                const statLbl = isWpn ? 'DMG' : 'DEF';
+                const catLabel = isWpn
+                    ? ((modApi && modApi.getWeaponCategory && modApi.getWeaponCategory(it.id)) === 'energy' ? 'ENERGIE' : (modApi?.getWeaponCategory?.(it.id) === 'melee' ? 'NAHKAMPF' : 'BALLISTIK'))
+                    : (entry.slot === 'back' ? 'RUCKSACK' : 'RÜSTUNG');
+                const meta = `${statLbl} ${statVal} · Mods ${installed.length}/${maxM}`;
+                if (!firstModPreview) firstModPreview = { def: { ...def, id: it.id }, item: it, meta };
+                const card = document.createElement('div');
+                card.className = `border-2 ${isWpn ? 'border-green-700' : 'border-cyan-800/80'} bg-[#020d02] p-3 space-y-2`;
+                card.onmouseenter = () => UI.previewCraftingItem3d({ ...def, id: it.id }, it, meta);
+                const apiName = isWpn ? 'WeaponMods' : 'ArmorMods';
+                const installedHtml = !installed.length
+                    ? `<div class="text-xs text-green-700 italic">Noch keine ${isWpn ? '' : 'Rüstungs-'}Mods verbaut (0/${maxM})</div>`
+                    : installed.map(([slot, mId]) => {
+                        const mDef = Game.items[mId] || { name: mId };
+                        const sLbl = (modApi && modApi.SLOT_LABELS[slot]) || slot;
+                        const sub = isWpn ? (mDef.vatsAbility ? `<div class="text-[10px] text-yellow-400/90 truncate">V.A.T.S.: ${mDef.vatsAbility}</div>` : '') : `<div class="text-[10px] text-cyan-300/90 truncate">${mDef.desc || ''}</div>`;
+                        return modRow(`bg-black/60 border ${isWpn ? 'border-green-800' : 'border-cyan-900'}`, `<div class="min-w-0"><div class="text-[#39ff14] font-bold truncate">[${sLbl}] ${mDef.name}</div>${sub}</div>`, `<button type="button" class="text-red-400 hover:text-red-300 border border-red-800 px-2 py-0.5 shrink-0 font-bold" onclick="window.${apiName}.removeMod('${entry.targetType}',${targetArg},'${slot}');UI.renderCrafting('mod')">AUSBAUEN</button>`);
+                    }).join('');
+                const pool = isWpn ? modsInInv : armorModsInInv;
+                const compat = pool.filter(m => modApi && modApi.isCompatible(it, m.def));
+                const availHtml = !compat.length
+                    ? `<div class="text-xs text-green-700">${!isWpn ? 'Keine passenden Rüstungs-Mods im Rucksack (Tab HERSTELLEN).' : (pool.length === 0 ? 'Keine Waffen-Mods im Rucksack — fertige welche unter HERSTELLEN oder kaufe sie bei Karawanen (N).' : `Kein Mod im Rucksack passt zu ${catLabel} (z. B. Klinge = Nahkampf, Spule = Energie, Verschluss = Ballistik).`)}</div>`
+                    : compat.map(m => {
+                        const hasInSlot = it.mods && it.mods[m.def.modSlot], full = !hasInSlot && installed.length >= maxM;
+                        const lbl = hasInSlot ? 'ERSETZEN' : (isWpn ? 'EINBAUEN' : 'MONTIEREN');
+                        const sub = isWpn && m.def.vatsAbility ? 'V.A.T.S.: ' + m.def.vatsAbility : m.def.desc;
+                        return modRow(`bg-[#011401] border ${isWpn ? 'border-green-700/70' : 'border-cyan-700/70'} py-1.5`, `<div class="flex items-center gap-2 min-w-0">${UI.itemSymbol(m.item.id, isWpn ? 'weapon_mod' : 'armor_mod', 'klein')}<div class="min-w-0"><div class="text-yellow-300 font-bold truncate">${m.def.name} (x${m.item.count})</div><div class="text-[10px] text-green-400/80 truncate">${sub}</div></div></div>`, `<button type="button" class="action-button px-2.5 py-1 text-xs font-bold shrink-0" ${full ? 'disabled' : ''} onclick="window.${apiName}.installMod('${entry.targetType}',${targetArg},${m.idx});UI.renderCrafting('mod')">${lbl}</button>`);
+                    }).join('');
+                card.innerHTML = `<div class="flex items-center justify-between gap-2 border-b border-green-900 pb-2"><div class="flex items-center gap-2 min-w-0">${UI.itemSymbol(it.id, isWpn ? 'weapon' : entry.slot, 'mittel')}<div class="min-w-0"><div class="font-bold text-lg ${isWpn ? 'text-yellow-400' : 'text-cyan-300'} truncate">${nm} ${entry.equipped ? '<span class="text-xs text-[#39ff14]">[AUSGERÜSTET]</span>' : ''}</div><div class="text-xs text-green-400 font-mono">${statLbl}: <span class="text-[#39ff14] font-bold">${statVal}</span> | STUFE: <span class="text-cyan-300">+${upgLvl}</span> | MODS: ${installed.length}/${maxM} | <span class="text-cyan-300">${catLabel}</span></div>${isWpn && it.props?.modSynergy ? `<div class="text-[10px] text-cyan-300 font-mono">★ SYNERGIE: ${it.props.modSynergy}</div>` : ''}${it.props?.legendaryLabel ? `<div class="text-[10px] text-yellow-300 font-mono">🌟 ${it.props.legendaryLabel}: ${it.props.legendaryDesc || ''}</div>` : ''}</div></div></div>${buildUpgradeBox(it, entry.targetType, targetArg)}<div class="space-y-1">${installedHtml}</div><div class="pt-1 border-t border-green-900/60 space-y-1">${availHtml}</div>`;
+                listContent.appendChild(card);
+            };
+            const wMaxMods = (window.WeaponMods && window.WeaponMods.MAX_MODS) || 4;
+            listContent.insertAdjacentHTML('beforeend', `<div class="text-xs text-yellow-400 font-bold tracking-widest uppercase border-b border-green-900 pb-1">🔫 WAFFEN-MODDING & UPGRADES (bis ${wMaxMods} Mods · +0..+5)</div>`);
+            if (!weapons.length) listContent.insertAdjacentHTML('beforeend', '<div class="text-center text-green-700 p-3 border border-green-900 bg-[#020a02] text-xs">Keine moddbare Waffe ausgerüstet oder im Rucksack (Fäuste sind nicht moddbar).</div>');
+            else weapons.forEach(entry => renderModCard(entry, true));
 
             const aMaxMods = (window.ArmorMods && window.ArmorMods.MAX_MODS) || 3;
-            const aSecTitle = document.createElement('div');
-            aSecTitle.className = 'text-xs text-cyan-300 font-bold tracking-widest uppercase border-b border-green-900 pt-3 pb-1';
-            aSecTitle.textContent = `🛡️ RÜSTUNGS- & RUCKSACK-MODDING & UPGRADES (bis ${aMaxMods} Mods · +0..+5)`;
-            listContent.appendChild(aSecTitle);
-
-            if (armors.length === 0) {
-                const emptyA = document.createElement('div');
-                emptyA.className = 'text-center text-green-700 p-3 border border-green-900 bg-[#020a02] text-xs';
-                emptyA.textContent = 'Keine Rüstung oder Rucksack vorhanden.';
-                listContent.appendChild(emptyA);
-            } else {
-                armors.forEach(entry => {
-                    const a = entry.item;
-                    const def = Game.items[a.id] || {};
-                    const aName = (a.props && a.props.name) || a.name || def.name || a.id;
-                    const upgLvl = window.EquipmentUpgrade ? window.EquipmentUpgrade.getLevel(a) : 0;
-                    const installed = a.mods && typeof a.mods === 'object' ? Object.entries(a.mods).filter(([, v]) => !!v) : [];
-                    const totalDef = (typeof a.def === 'number' ? a.def : (def.def || 0)) + ((a.props && a.props.modDef) || 0) + ((a.props && a.props.upgradeDef) || 0) + ((a.props && a.props.legendaryDef) || 0);
-                    const targetArg = entry.targetType === 'equip' ? `'${entry.targetIndex}'` : entry.targetIndex;
-
-                    const card = document.createElement('div');
-                    card.className = 'border-2 border-cyan-800/80 bg-[#020d02] p-3 space-y-2';
-                    const aMeta = `DEF ${totalDef} · Mods ${installed.length}/${aMaxMods}`;
-                    if (!firstModPreview) firstModPreview = { def: { ...def, id: a.id }, item: a, meta: aMeta };
-                    card.onmouseenter = () => UI.previewCraftingItem3d({ ...def, id: a.id }, a, aMeta);
-
-                    const installedHtml = installed.length === 0
-                        ? `<div class="text-xs text-green-700 italic">Noch keine Rüstungs-Mods verbaut (0/${aMaxMods})</div>`
-                        : installed.map(([slot, mId]) => {
-                            const mDef = Game.items[mId] || { name: mId };
-                            const slotName = (window.ArmorMods && window.ArmorMods.SLOT_LABELS[slot]) || slot;
-                            return `<div class="flex items-center justify-between gap-2 bg-black/60 border border-cyan-900 px-2 py-1 text-xs">
-                                <div class="min-w-0">
-                                    <div class="text-[#39ff14] font-bold truncate">[${slotName}] ${mDef.name}</div>
-                                    <div class="text-[10px] text-cyan-300/90 truncate">${mDef.desc || ''}</div>
-                                </div>
-                                <button type="button" class="text-red-400 hover:text-red-300 border border-red-800 px-2 py-0.5 shrink-0 font-bold"
-                                    onclick="window.ArmorMods.removeMod('${entry.targetType}', ${targetArg}, '${slot}'); UI.renderCrafting('mod');">AUSBAUEN</button>
-                            </div>`;
-                        }).join('');
-
-                    const compatibleAMods = armorModsInInv.filter(m => window.ArmorMods && window.ArmorMods.isCompatible(a, m.def));
-                    const availAHtml = compatibleAMods.length === 0
-                        ? '<div class="text-xs text-green-800">Keine passenden Rüstungs-Mods im Rucksack (Tab HERSTELLEN).</div>'
-                        : compatibleAMods.map(m => {
-                            const hasInSlot = a.mods && a.mods[m.def.modSlot];
-                            const fullSlots = !hasInSlot && installed.length >= aMaxMods;
-                            const label = hasInSlot ? 'ERSETZEN' : 'MONTIEREN';
-                            return `<div class="flex items-center justify-between gap-2 bg-[#011401] border border-cyan-700/70 px-2 py-1.5 text-xs">
-                                <div class="flex items-center gap-2 min-w-0">
-                                    ${UI.itemSymbol(m.item.id, 'armor_mod', 'klein')}
-                                    <div class="min-w-0">
-                                        <div class="text-yellow-300 font-bold truncate">${m.def.name} (x${m.item.count})</div>
-                                        <div class="text-[10px] text-green-400/80 truncate">${m.def.desc}</div>
-                                    </div>
-                                </div>
-                                <button type="button" class="action-button px-2.5 py-1 text-xs font-bold shrink-0" ${fullSlots ? 'disabled' : ''}
-                                    onclick="window.ArmorMods.installMod('${entry.targetType}', ${targetArg}, ${m.idx}); UI.renderCrafting('mod');">${label}</button>
-                            </div>`;
-                        }).join('');
-
-                    const aCatLabel = entry.slot === 'back' ? 'RUCKSACK' : 'RÜSTUNG';
-                    card.innerHTML = `
-                        <div class="flex items-center justify-between gap-2 border-b border-green-900 pb-2">
-                            <div class="flex items-center gap-2 min-w-0">
-                                ${UI.itemSymbol(a.id, entry.slot, 'mittel')}
-                                <div class="min-w-0">
-                                    <div class="font-bold text-lg text-cyan-300 truncate">${aName} ${entry.equipped ? '<span class="text-xs text-[#39ff14]">[AUSGERÜSTET]</span>' : ''}</div>
-                                    <div class="text-xs text-green-400 font-mono">DEF: <span class="text-[#39ff14] font-bold">${totalDef}</span> | STUFE: <span class="text-cyan-300">+${upgLvl}</span> | MODS: ${installed.length}/${aMaxMods} | <span class="text-cyan-300">${aCatLabel}</span></div>
-                                    ${a.props && a.props.legendaryLabel ? `<div class="text-[10px] text-yellow-300 font-mono">🌟 ${a.props.legendaryLabel}: ${a.props.legendaryDesc || ''}</div>` : ''}
-                                </div>
-                            </div>
-                        </div>
-                        ${buildUpgradeBox(a, entry.targetType, targetArg)}
-                        <div class="space-y-1">${installedHtml}</div>
-                        <div class="pt-1 border-t border-green-900/60 space-y-1">${availAHtml}</div>
-                    `;
-                    listContent.appendChild(card);
-                });
-            }
+            listContent.insertAdjacentHTML('beforeend', `<div class="text-xs text-cyan-300 font-bold tracking-widest uppercase border-b border-green-900 pt-3 pb-1">🛡️ RÜSTUNGS- & RUCKSACK-MODDING & UPGRADES (bis ${aMaxMods} Mods · +0..+5)</div>`);
+            if (!armors.length) listContent.insertAdjacentHTML('beforeend', '<div class="text-center text-green-700 p-3 border border-green-900 bg-[#020a02] text-xs">Keine Rüstung oder Rucksack vorhanden.</div>');
+            else armors.forEach(entry => renderModCard(entry, false));
 
             if (window.LegendaryForge) {
                 const modCount = window.LegendaryForge.getModuleCount(Game.state);
                 const canAffordForge = modCount >= 1 && (Game.state.caps || 0) >= window.LegendaryForge.CAPS_COST;
-                const fTitle = document.createElement('div');
-                fTitle.className = 'text-xs text-yellow-300 font-bold tracking-widest uppercase border-b border-yellow-800 pt-3 pb-1';
-                fTitle.textContent = `🌟 LEGENDÄRE VEREDELUNG (1× Legendäres Modul [vorhanden: ${modCount}] + ${window.LegendaryForge.CAPS_COST} KK)`;
-                listContent.appendChild(fTitle);
-
+                listContent.insertAdjacentHTML('beforeend', `<div class="text-xs text-yellow-300 font-bold tracking-widest uppercase border-b border-yellow-800 pt-3 pb-1">🌟 LEGENDÄRE VEREDELUNG (1× Legendäres Modul [vorhanden: ${modCount}] + ${window.LegendaryForge.CAPS_COST} KK)</div>`);
                 const forgeBox = document.createElement('div');
                 forgeBox.id = 'legendary-forge-panel';
                 forgeBox.className = 'border border-yellow-700/80 bg-[#0d0901] p-3 space-y-1.5';
-                const forgeRows = [
-                    ...weapons.map(entry => {
-                        const w = entry.item;
-                        const def = Game.items[w.id] || {};
-                        const nm = (w.props && w.props.name) || w.name || def.name || w.id;
-                        const hasAffix = Boolean(w.props && w.props.legendaryAffix);
-                        return `<div class="flex items-center justify-between gap-2 text-xs bg-black/60 border border-yellow-900/60 px-2 py-1.5">
-                            <div class="min-w-0">
-                                <div class="text-yellow-300 font-bold truncate">⚔️ ${nm}</div>
-                                <div class="text-[10px] text-green-400/80 truncate">${hasAffix ? `${w.props.legendaryLabel} (${w.props.legendaryDesc})` : 'Noch nicht veredelt — verleiht zufälligen Legendär-Affix'}</div>
-                            </div>
-                            <button type="button" class="action-button px-2.5 py-1 text-xs font-bold border-yellow-500 text-yellow-300 shrink-0" ${canAffordForge ? '' : 'disabled'}
-                                onclick="window.LegendaryForge.forgeWeapon('${entry.targetType}', ${entry.targetIndex}); UI.renderCrafting('mod');">${hasAffix ? 'NEU ROLLEN ★' : 'VEREDELN ★'}</button>
-                        </div>`;
-                    }),
-                    ...armors.map(entry => {
-                        const a = entry.item;
-                        const def = Game.items[a.id] || {};
-                        const nm = (a.props && a.props.name) || a.name || def.name || a.id;
-                        const hasAffix = Boolean(a.props && a.props.legendaryAffix);
-                        const targetArg = entry.targetType === 'equip' ? `'${entry.targetIndex}'` : entry.targetIndex;
-                        return `<div class="flex items-center justify-between gap-2 text-xs bg-black/60 border border-yellow-900/60 px-2 py-1.5">
-                            <div class="min-w-0">
-                                <div class="text-cyan-300 font-bold truncate">🛡️ ${nm}</div>
-                                <div class="text-[10px] text-green-400/80 truncate">${hasAffix ? `${a.props.legendaryLabel} (${a.props.legendaryDesc})` : 'Noch nicht veredelt — verleiht Legendär-Schutzbonus'}</div>
-                            </div>
-                            <button type="button" class="action-button px-2.5 py-1 text-xs font-bold border-yellow-500 text-yellow-300 shrink-0" ${canAffordForge ? '' : 'disabled'}
-                                onclick="window.LegendaryForge.forgeArmor('${entry.targetType}', ${targetArg}); UI.renderCrafting('mod');">${hasAffix ? 'NEU ROLLEN ★' : 'VEREDELN ★'}</button>
-                        </div>`;
-                    })
-                ];
-                forgeBox.innerHTML = forgeRows.length > 0
-                    ? forgeRows.join('')
-                    : '<div class="text-xs text-yellow-600">Keine veredelbare Waffe oder Rüstung vorhanden.</div>';
+                const forgeRow = (entry, isWpn) => {
+                    const it = entry.item, def = Game.items[it.id] || {}, nm = it.props?.name || it.name || def.name || it.id, hasAffix = Boolean(it.props?.legendaryAffix);
+                    const tArg = isWpn ? entry.targetIndex : (entry.targetType === 'equip' ? `'${entry.targetIndex}'` : entry.targetIndex);
+                    const sub = hasAffix ? `${it.props.legendaryLabel} (${it.props.legendaryDesc})` : (isWpn ? 'Noch nicht veredelt — verleiht zufälligen Legendär-Affix' : 'Noch nicht veredelt — verleiht Legendär-Schutzbonus');
+                    return modRow('bg-black/60 border border-yellow-900/60 py-1.5', `<div class="min-w-0"><div class="${isWpn ? 'text-yellow-300' : 'text-cyan-300'} font-bold truncate">${isWpn ? '⚔️' : '🛡️'} ${nm}</div><div class="text-[10px] text-green-400/80 truncate">${sub}</div></div>`, `<button type="button" class="action-button px-2.5 py-1 text-xs font-bold border-yellow-500 text-yellow-300 shrink-0" ${canAffordForge ? '' : 'disabled'} onclick="window.LegendaryForge.${isWpn ? 'forgeWeapon' : 'forgeArmor'}('${entry.targetType}',${tArg});UI.renderCrafting('mod')">${hasAffix ? 'NEU ROLLEN ★' : 'VEREDELN ★'}</button>`);
+                };
+                const forgeRows = [...weapons.map(e => forgeRow(e, true)), ...armors.map(e => forgeRow(e, false))];
+                forgeBox.innerHTML = forgeRows.length ? forgeRows.join('') : '<div class="text-xs text-yellow-600">Keine veredelbare Waffe oder Rüstung vorhanden.</div>';
                 listContent.appendChild(forgeBox);
             }
 
             if (modsInInv.length > 0 || armorModsInInv.length > 0) {
                 const spareBox = document.createElement('div');
                 spareBox.className = 'border border-green-900 bg-[#010901] p-3 mt-3 space-y-1.5';
-                spareBox.innerHTML = `<div class="text-xs text-yellow-400 font-bold uppercase tracking-wider">Übrige Mods im Rucksack zerlegen</div>` +
-                    modsInInv.map(m => `<div class="flex items-center justify-between gap-2 text-xs bg-black/50 border border-green-900/60 px-2 py-1">
-                        <span class="text-green-300 truncate">${m.def.name} (x${m.item.count})</span>
-                        <button type="button" class="text-yellow-400 border border-yellow-700 px-2 py-0.5 shrink-0 font-bold" onclick="window.WeaponMods.scrapMod(${m.idx}); UI.renderCrafting('mod');">ZERLEGEN</button>
-                    </div>`).join('') +
-                    armorModsInInv.map(m => `<div class="flex items-center justify-between gap-2 text-xs bg-black/50 border border-cyan-900/60 px-2 py-1">
-                        <span class="text-cyan-300 truncate">${m.def.name} (x${m.item.count})</span>
-                        <button type="button" class="text-yellow-400 border border-yellow-700 px-2 py-0.5 shrink-0 font-bold" onclick="window.ArmorMods.scrapMod(${m.idx}); UI.renderCrafting('mod');">ZERLEGEN</button>
-                    </div>`).join('');
+                const spareRow = (m, isWpn) => modRow(`bg-black/50 border ${isWpn ? 'border-green-900/60' : 'border-cyan-900/60'}`, `<span class="${isWpn ? 'text-green-300' : 'text-cyan-300'} truncate">${m.def.name} (x${m.item.count})</span>`, `<button type="button" class="text-yellow-400 border border-yellow-700 px-2 py-0.5 shrink-0 font-bold" onclick="window.${isWpn ? 'WeaponMods' : 'ArmorMods'}.scrapMod(${m.idx});UI.renderCrafting('mod')">ZERLEGEN</button>`);
+                spareBox.innerHTML = `<div class="text-xs text-yellow-400 font-bold uppercase tracking-wider">Übrige Mods im Rucksack zerlegen</div>` + modsInInv.map(m => spareRow(m, true)).join('') + armorModsInInv.map(m => spareRow(m, false)).join('');
                 listContent.appendChild(spareBox);
             }
             if (firstModPreview && typeof UI.previewCraftingItem3d === 'function') {

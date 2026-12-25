@@ -3023,10 +3023,13 @@ Object.assign(Game, {
             const wideR = Math.round((flSpecBeam.twoDRangePx || 310) * 0.72) * zoom;
             const beamR = (flSpecBeam.twoDRangePx || 310) * zoom;
             const beamSpread = flSpecBeam.twoDSpread || (Math.PI / 3);
+            const uvOn2d = Boolean(typeof window !== 'undefined' && window.FlashlightSystem && window.FlashlightSystem.isUvActive && window.FlashlightSystem.isUvActive(this.state));
+            const wideRgb = uvOn2d ? '192, 132, 252' : '210, 255, 200';
+            const beamRgb = uvOn2d ? '216, 180, 254' : '255, 255, 200';
             
             const wideGrad = ctx.createRadialGradient(0, 0, 12 * zoom, 0, 0, wideR);
-            wideGrad.addColorStop(0, `rgba(210, 255, 200, ${darkness * (usedCutoutMask ? 0.14 : 0.25)})`);
-            wideGrad.addColorStop(1, 'rgba(210, 255, 200, 0)');
+            wideGrad.addColorStop(0, `rgba(${wideRgb}, ${darkness * (usedCutoutMask ? 0.14 : 0.25)})`);
+            wideGrad.addColorStop(1, `rgba(${wideRgb}, 0)`);
             ctx.fillStyle = wideGrad;
             ctx.beginPath();
             ctx.moveTo(0, 0);
@@ -3034,8 +3037,8 @@ Object.assign(Game, {
             ctx.fill();
 
             const beamGrad = ctx.createRadialGradient(0, 0, 10 * zoom, 0, 0, beamR);
-            beamGrad.addColorStop(0, `rgba(255, 255, 200, ${darkness * (usedCutoutMask ? 0.26 : 0.62)})`);
-            beamGrad.addColorStop(1, 'rgba(255, 255, 200, 0)');
+            beamGrad.addColorStop(0, `rgba(${beamRgb}, ${darkness * (usedCutoutMask ? 0.26 : 0.62)})`);
+            beamGrad.addColorStop(1, `rgba(${beamRgb}, 0)`);
             
             ctx.fillStyle = beamGrad;
             ctx.beginPath();
@@ -3147,6 +3150,29 @@ Object.assign(Game, {
             const navPx = ((visualPos.x * this.TILE + this.TILE / 2) - Math.floor(this.camera.x)) * zoom;
             const navPy = ((visualPos.y * this.TILE + this.TILE / 2) - Math.floor(this.camera.y)) * zoom;
             Navigation.zeichneSpielerPfeil(ctx, navPx, navPy);
+        }
+
+        if (typeof window !== 'undefined' && window.FlashlightSystem && window.FlashlightSystem.isUvActive && window.FlashlightSystem.isUvActive(this.state)) {
+            const scan = window.FlashlightSystem.scanHiddenNear(this.state);
+            const pulse = 0.55 + Math.abs(Math.sin((time || 0) / 260)) * 0.45;
+            const drawUvMark = (gx, gy, col, label) => {
+                const sx = ((gx * this.TILE + this.TILE / 2) - Math.floor(this.camera.x)) * zoom;
+                const sy = ((gy * this.TILE + this.TILE / 2) - Math.floor(this.camera.y)) * zoom;
+                ctx.save();
+                ctx.strokeStyle = col;
+                ctx.lineWidth = Math.max(1.5, 2 * zoom);
+                ctx.beginPath();
+                ctx.arc(sx, sy, (10 + pulse * 4) * zoom, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.fillStyle = col;
+                ctx.font = `bold ${Math.round(11 * zoom)}px VT323, monospace`;
+                ctx.textAlign = 'center';
+                ctx.fillText(label, sx, sy - 12 * zoom);
+                ctx.restore();
+            };
+            scan.hiddenItems.forEach(h => drawUvMark(h.x, h.y, `rgba(192,132,252,${pulse.toFixed(2)})`, '✨'));
+            scan.caches.forEach(c => drawUvMark(c.x, c.y, `rgba(250,204,21,${pulse.toFixed(2)})`, '⛏️'));
+            scan.traps.forEach(t => drawUvMark(t.x, t.y, `rgba(248,113,113,${pulse.toFixed(2)})`, '☢️'));
         }
 
         if (typeof window !== 'undefined' && window.PipAudio && typeof window.PipAudio.tickAmbience === 'function') {

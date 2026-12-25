@@ -5469,6 +5469,13 @@ class OverworldStageMethods {
             const flSpec = (typeof window !== 'undefined' && window.FlashlightSystem && typeof window.FlashlightSystem.getSpec === 'function')
                 ? window.FlashlightSystem.getSpec(st)
                 : { spotDistance: 14, spotAngle: Math.PI / 3.4, coneLengthScale: 1, coneWidthScale: 1 };
+            const uvActive3d = Boolean(typeof window !== 'undefined' && window.FlashlightSystem && window.FlashlightSystem.isUvActive && window.FlashlightSystem.isUvActive(st));
+            if (this.flashlight.color && typeof this.flashlight.color.setHex === 'function') {
+                this.flashlight.color.setHex(uvActive3d ? 0xc084fc : 0xfff5d6);
+            }
+            if (uvActive3d && (this.flashlight.intensity || 0) < 1.8) {
+                this.flashlight.intensity = 1.8;
+            }
             if (typeof this.flashlight.distance === 'number') {
                 this.flashlight.distance = flSpec.spotDistance * flashRangeMult;
             }
@@ -5482,6 +5489,9 @@ class OverworldStageMethods {
             if (this.flashConeMesh) {
                 const flashOn = this.flashlight.intensity > 0.05;
                 this.flashConeMesh.visible = flashOn;
+                if (this.flashConeMesh.material && this.flashConeMesh.material.color && typeof this.flashConeMesh.material.color.setHex === 'function') {
+                    this.flashConeMesh.material.color.setHex(uvActive3d ? 0xc084fc : 0xfff3c4);
+                }
                 if (flashOn) {
                     this.flashConeMesh.position.set(wx, playerLift + 0.12, wz);
                     this.flashConeMesh.rotation.y = -pRot;

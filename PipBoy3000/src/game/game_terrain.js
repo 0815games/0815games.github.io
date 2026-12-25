@@ -424,6 +424,12 @@ window.TerrainSystem = {
             if (game.items && game.items[itemId] && game.items[itemId].name) {
                 itemLabel = `${itemQty}× ${game.items[itemId].name}`;
             }
+            if (typeof window !== 'undefined' && window.SpecialAmmo && h % 3 === 0) {
+                const nextLocked = window.SpecialAmmo.isUnlocked(game.state, 'incendiary')
+                    ? window.SpecialAmmo.getNextLocked(game.state)
+                    : 'incendiary';
+                if (nextLocked) window.SpecialAmmo.unlockBlueprint(game.state, nextLocked, 'Bergfuß-Versteck');
+            }
             if (typeof game.gainExp === 'function') game.gainExp(10);
             if (typeof game.spawnParticle === 'function') game.spawnParticle(x, y, 'rubble', 8);
             if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.triggerTerrainEventFx === 'function') {
@@ -564,6 +570,9 @@ window.TerrainSystem = {
                 }
             }
             if (typeof game.gainExp === 'function') game.gainExp(25 + shocked * 8);
+            if (typeof window !== 'undefined' && window.SpecialAmmo && !window.SpecialAmmo.isUnlocked(game.state, 'emp')) {
+                window.SpecialAmmo.unlockBlueprint(game.state, 'emp', 'Plasma-Relais');
+            }
             if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.triggerTerrainEventFx === 'function') {
                 window.World3D.triggerTerrainEventFx(x, y, 'plasma_relay');
             }

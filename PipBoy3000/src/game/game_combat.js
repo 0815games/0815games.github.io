@@ -665,7 +665,15 @@ window.Combat = {
     turn: 'player', 
     ended: false,
     distance: 1,
-    logData: [], 
+    logData: [],
+
+    setSpecialAmmo: function(kind) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return;
+        if (typeof Game === 'undefined' || !Game.state || !window.SpecialAmmo) return null;
+        const next = window.SpecialAmmo.setActive(Game.state, kind);
+        if (typeof this.render === 'function') this.render();
+        return next;
+    }, 
 
     RANGED_ENEMY_IDS: new Set(['raider', 'gunner', 'superMutant', 'protectron', 'sentryBot', 'bloatfly']),
     FAST_MELEE_IDS: new Set(['wildDog', 'deathclaw', 'cazador', 'nightstalker', 'gecko']),
@@ -1148,6 +1156,13 @@ window.Combat = {
              }
         }
 
+        const activeSpecAmmo = (stats.ammoType && window.SpecialAmmo)
+            ? window.SpecialAmmo.getActive(Game.state)
+            : null;
+        if (activeSpecAmmo) {
+            window.SpecialAmmo.consume(Game.state, activeSpecAmmo);
+        }
+
         const roll = Math.random() * 100;
 
         if (typeof window !== 'undefined' && window.PipAudio && typeof window.PipAudio.play === 'function') {
@@ -1196,9 +1211,25 @@ window.Combat = {
                 const sniperLvl = Game.getPerkLevel('sniper');
                 if (sniperLvl > 0) dmg *= (1 + sniperLvl * 0.10);
             }
-            if (pMod.effectiveArmor > 0) dmg *= (1 - pMod.effectiveArmor);
+            if (pMod.effectiveArmor > 0) {
+                const effArm = activeSpecAmmo === 'ap' ? pMod.effectiveArmor * 0.35 : pMod.effectiveArmor;
+                dmg *= (1 - effArm);
+            }
+            if (activeSpecAmmo === 'ap') {
+                dmg *= 1.15;
+                this.log('🔩 PANZERBRECHEND (AP): 65 % Rüstung durchschlagen (+15 % DMG)!', 'text-amber-300 text-xs font-bold');
+            } else if (activeSpecAmmo === 'incendiary') {
+                dmg *= 1.18;
+            }
             if (pMod.dmgMultExtra && pMod.dmgMultExtra !== 1) dmg *= pMod.dmgMultExtra;
             if (pMod.vsRobotMult && pMod.vsRobotMult !== 1) dmg *= pMod.vsRobotMult;
+            if (activeSpecAmmo === 'emp') {
+                const eIdSpec = window.VatsSystem ? window.VatsSystem.resolveEnemyId(this.enemy) : (this.enemy.id || '');
+                if (eIdSpec === 'protectron' || eIdSpec === 'sentryBot' || this.enemy.bossDungeonType === 'military') {
+                    dmg *= 1.50;
+                    this.log('⚡ EMP-LADUNG: +50 % Spezialschaden gegen Robotik!', 'text-cyan-300 text-xs font-bold');
+                }
+            }
             if (isRanged && window.VatsSystem && typeof window.VatsSystem.getRangeModifiers === 'function') {
                 const rangeMod = window.VatsSystem.getRangeModifiers(wpn, Math.max(1, Number(this.distance || 1)));
                 if (rangeMod && Number.isFinite(rangeMod.dmgMult) && rangeMod.dmgMult !== 1) {
@@ -1311,6 +1342,17 @@ window.Combat = {
                     this.enemy._vatsDebuffs.stunnedTurns = Math.max(this.enemy._vatsDebuffs.stunnedTurns || 0, 1);
                     this.log('❄️ KRYO-SCHOCK! Gegner eingefroren & betäubt!', 'text-cyan-300 font-bold');
                 }
+            }
+            if (activeSpecAmmo === 'emp' && this.enemy.hp > 0) {
+                this.enemy._vatsDebuffs.hitPenalty = Math.min(45, (this.enemy._vatsDebuffs.hitPenalty || 0) + 15);
+                if (Math.random() < 0.45) {
+                    this.enemy._vatsDebuffs.stunnedTurns = Math.max(this.enemy._vatsDebuffs.stunnedTurns || 0, 1);
+                    this.log('⚡ EMP-KURZSCHLUSS! Gegner 1 Runde betäubt!', 'text-cyan-300 font-bold');
+                }
+            } else if (activeSpecAmmo === 'incendiary' && this.enemy.hp > 0) {
+                this.enemy._vatsDebuffs.burnDmg = Math.max(this.enemy._vatsDebuffs.burnDmg || 0, 10);
+                this.enemy._vatsDebuffs.burnTurns = Math.max(this.enemy._vatsDebuffs.burnTurns || 0, 2);
+                this.log('🔥 BRAND-GESCHOSS! Ziel brennt (10 TP/Zug für 2 Züge).', 'text-orange-300 font-bold');
             }
             const debuffs = this.enemy._vatsDebuffs;
             if (part.effect && !debuffs.crippledParts.includes(part.key)) {
@@ -1581,6 +1623,15 @@ window.Combat = {
                 this.enemy.hp -= debuffs.bleedDmg;
                 debuffs.bleedTurns -= 1;
                 this.log(`🩸 Blutung: ${this.enemy.name} verliert ${debuffs.bleedDmg} TP`, 'text-red-400 text-xs');
+                if (this.enemy.hp <= 0) {
+                    this.win();
+                    return;
+                }
+            }
+            if (debuffs.burnTurns > 0 && debuffs.burnDmg > 0) {
+                this.enemy.hp -= debuffs.burnDmg;
+                debuffs.burnTurns -= 1;
+                this.log(`🔥 Brandschaden: ${this.enemy.name} verliert ${debuffs.burnDmg} TP`, 'text-orange-400 text-xs');
                 if (this.enemy.hp <= 0) {
                     this.win();
                     return;

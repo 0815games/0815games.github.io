@@ -1,22 +1,22 @@
 {
-  "version": "15.67",
+  "version": "15.68",
   "scripts": 54,
   "bytes": {
-    "js": 2025640,
-    "admin": 498621,
-    "patchArchive": 169782,
-    "wiki": 84908,
-    "world3d": 1061470,
-    "css": 112096,
+    "js": 2022152,
+    "admin": 504770,
+    "patchArchive": 170148,
+    "wiki": 89128,
+    "world3d": 1061978,
+    "css": 113218,
     "styleCss": 135152,
     "html": 59567
   },
   "sha256": {
-    "js": "cf67d75046d298d8",
-    "patchArchive": "6f6b1a0bc5d63a39",
-    "wiki": "348629e259b5b194",
-    "world3d": "6feb72fd7edfadaa",
-    "css": "59fb245269835525",
+    "js": "b980b904fb717d0d",
+    "patchArchive": "1b9757e1d438d782",
+    "wiki": "754beb5b591416c5",
+    "world3d": "b65601fb41fab986",
+    "css": "ba18263ec0d306ca",
     "styleCss": "5fb28245129692eb"
   }
 }

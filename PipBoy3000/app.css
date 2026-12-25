@@ -1470,6 +1470,10 @@
 .border-\[\#39ff14\]\/85 {
     border-color: rgb(57 255 20 / 0.85)
 }
+.border-amber-300 {
+    --tw-border-opacity: 1;
+    border-color: rgb(252 211 77 / var(--tw-border-opacity, 1))
+}
 .border-amber-400 {
     --tw-border-opacity: 1;
     border-color: rgb(251 191 36 / var(--tw-border-opacity, 1))
@@ -1477,6 +1481,9 @@
 .border-amber-500 {
     --tw-border-opacity: 1;
     border-color: rgb(245 158 11 / var(--tw-border-opacity, 1))
+}
+.border-amber-500\/70 {
+    border-color: rgb(245 158 11 / 0.7)
 }
 .border-amber-500\/80 {
     border-color: rgb(245 158 11 / 0.8)
@@ -1721,6 +1728,10 @@
 .border-green-950\/80 {
     border-color: rgb(5 46 22 / 0.8)
 }
+.border-orange-500 {
+    --tw-border-opacity: 1;
+    border-color: rgb(249 115 22 / var(--tw-border-opacity, 1))
+}
 .border-orange-700 {
     --tw-border-opacity: 1;
     border-color: rgb(194 65 12 / var(--tw-border-opacity, 1))
@@ -1728,6 +1739,10 @@
 .border-pink-400 {
     --tw-border-opacity: 1;
     border-color: rgb(244 114 182 / var(--tw-border-opacity, 1))
+}
+.border-purple-400 {
+    --tw-border-opacity: 1;
+    border-color: rgb(192 132 252 / var(--tw-border-opacity, 1))
 }
 .border-purple-500 {
     --tw-border-opacity: 1;
@@ -1744,6 +1759,10 @@
 }
 .border-purple-700\/70 {
     border-color: rgb(126 34 206 / 0.7)
+}
+.border-purple-800 {
+    --tw-border-opacity: 1;
+    border-color: rgb(107 33 168 / var(--tw-border-opacity, 1))
 }
 .border-purple-800\/50 {
     border-color: rgb(107 33 168 / 0.5)
@@ -2128,6 +2147,10 @@
     --tw-bg-opacity: 1;
     background-color: rgb(13 4 20 / var(--tw-bg-opacity, 1))
 }
+.bg-\[\#0d0802\] {
+    --tw-bg-opacity: 1;
+    background-color: rgb(13 8 2 / var(--tw-bg-opacity, 1))
+}
 .bg-\[\#0d0901\] {
     --tw-bg-opacity: 1;
     background-color: rgb(13 9 1 / var(--tw-bg-opacity, 1))
@@ -2220,6 +2243,9 @@
 }
 .bg-amber-950\/60 {
     background-color: rgb(69 26 3 / 0.6)
+}
+.bg-amber-950\/70 {
+    background-color: rgb(69 26 3 / 0.7)
 }
 .bg-black {
     --tw-bg-opacity: 1;
@@ -2412,6 +2438,12 @@
 }
 .bg-green-950\/90 {
     background-color: rgb(5 46 22 / 0.9)
+}
+.bg-orange-950\/55 {
+    background-color: rgb(67 20 7 / 0.55)
+}
+.bg-purple-950\/70 {
+    background-color: rgb(59 7 100 / 0.7)
 }
 .bg-red-400 {
     --tw-bg-opacity: 1;
@@ -3086,6 +3118,10 @@
 .text-lime-400 {
     --tw-text-opacity: 1;
     color: rgb(163 230 53 / var(--tw-text-opacity, 1))
+}
+.text-orange-200 {
+    --tw-text-opacity: 1;
+    color: rgb(254 215 170 / var(--tw-text-opacity, 1))
 }
 .text-orange-300 {
     --tw-text-opacity: 1;
@@ -3906,8 +3942,15 @@
     --tw-bg-opacity: 1;
     background-color: rgb(57 255 20 / var(--tw-bg-opacity, 1))
 }
+.hover\:bg-amber-400:hover {
+    --tw-bg-opacity: 1;
+    background-color: rgb(251 191 36 / var(--tw-bg-opacity, 1))
+}
 .hover\:bg-amber-900\/40:hover {
     background-color: rgb(120 53 15 / 0.4)
+}
+.hover\:bg-amber-950\/70:hover {
+    background-color: rgb(69 26 3 / 0.7)
 }
 .hover\:bg-cyan-400:hover {
     --tw-bg-opacity: 1;

@@ -124,8 +124,152 @@ window.FlashlightSystem = {
         s.flashlightLevel = check.next.level;
         if (typeof UI !== 'undefined' && UI.log) {
             UI.log(`🔦 Taschenlampe auf Stufe ${check.next.level}/4 aufgerüstet: ${check.next.name}!`, 'text-[#39ff14] font-bold');
+            if (check.next.level === 3) {
+                UI.log('🔮 UV-/Scanner-Modus freigeschaltet! Deckt Verstecke & Fallen in der Schnellleiste auf.', 'text-purple-300 font-bold');
+            }
         }
+        if (typeof UI !== 'undefined' && typeof UI.updateQuickbar === 'function') UI.updateQuickbar();
         if (g && typeof g.saveGame === 'function') g.saveGame();
+        return true;
+    },
+    isUvUnlocked: function(state) {
+        return this.getLevel(state) >= 3;
+    },
+    isUvActive: function(state) {
+        const s = state || (typeof Game !== 'undefined' ? Game.state : null);
+        return this.isUvUnlocked(s) && Boolean(s && s.uvScannerOn);
+    },
+    getUvRadius: function(state) {
+        const lvl = this.getLevel(state);
+        return lvl >= 4 ? 7 : (lvl >= 3 ? 5 : 0);
+    },
+    scanHiddenNear: function(state) {
+        const s = state || (typeof Game !== 'undefined' ? Game.state : null);
+        const radius = this.getUvRadius(s);
+        const res = { radius, hiddenItems: [], caches: [], traps: [] };
+        if (!s || !s.player || radius <= 0) return res;
+        const px = Number(s.player.x) || 0;
+        const py = Number(s.player.y) || 0;
+        if (s.hiddenItems && typeof s.hiddenItems === 'object') {
+            for (const [key, itemId] of Object.entries(s.hiddenItems)) {
+                const parts = key.split(',');
+                const x = Number(parts[0]), y = Number(parts[1]);
+                if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+                if (Math.hypot(x - px, y - py) <= radius) res.hiddenItems.push({ x, y, itemId, key });
+            }
+        }
+        const evs = (typeof window !== 'undefined' && window.TerrainSystem && typeof window.TerrainSystem.getSectorEvents === 'function')
+            ? window.TerrainSystem.getSectorEvents(s)
+            : (Array.isArray(s.sectorEvents) ? s.sectorEvents : []);
+        for (const ev of evs) {
+            if (!ev || ev.triggered) continue;
+            if (Math.hypot((ev.x || 0) - px, (ev.y || 0) - py) > radius) continue;
+            if (ev.type === 'buried_cache') res.caches.push({ x: ev.x, y: ev.y, type: ev.type });
+            else if (ev.type === 'toxic_barrel') res.traps.push({ x: ev.x, y: ev.y, type: ev.type });
+        }
+        return res;
+    },
+    toggleUvScanner: function(state, gameObj) {
+        const s = state || (typeof Game !== 'undefined' ? Game.state : null);
+        const g = gameObj || (typeof Game !== 'undefined' ? Game : null);
+        if (!s) return false;
+        if (!this.isUvUnlocked(s)) {
+            if (typeof UI !== 'undefined' && UI.showToast) UI.showToast('🔮 UV-Scanner ab Lampe Stufe 3!');
+            return false;
+        }
+        s.uvScannerOn = !Boolean(s.uvScannerOn);
+        const scan = s.uvScannerOn ? this.scanHiddenNear(s) : null;
+        if (typeof UI !== 'undefined') {
+            const n = scan ? (scan.hiddenItems.length + scan.caches.length + scan.traps.length) : 0;
+            const msg = s.uvScannerOn ? `🔮 UV-Scanner EIN (${scan.radius}F${n > 0 ? ` · ${n} Funde` : ''})` : '🔦 UV-Scanner AUS';
+            if (UI.log) UI.log(msg, s.uvScannerOn ? 'text-purple-300 font-bold' : 'text-green-400');
+            if (UI.showToast) UI.showToast(msg);
+            if (typeof UI.updateQuickbar === 'function') UI.updateQuickbar();
+        }
+        if (g && g.draw) g.draw();
+        if (g && g.saveGame) g.saveGame();
+        return s.uvScannerOn;
+    }
+};
+
+window.SpecialAmmo = {
+    TYPES: {
+        ap: { id: 'ap', name: 'Panzerbrechend (AP)', shortLabel: 'AP', icon: '🔩', batch: 10, minLvl: 2, unlockedByDefault: true, req: { junk_metal: 2, gunpowder: 1, screws: 1 }, armorBypass: 0.65, dmgMult: 1.15, desc: 'Ignoriert 65 % Rüstung (+15 % DMG).' },
+        emp: { id: 'emp', name: 'EMP-Ladung', shortLabel: 'EMP', icon: '⚡', batch: 8, minLvl: 3, unlockedByDefault: false, req: { circuit: 1, copper: 1, ammo_cell: 4 }, robotMult: 1.50, stunChance: 0.45, desc: '+50 % vs Robotik & 45 % Betäubung.' },
+        incendiary: { id: 'incendiary', name: 'Brand-Geschosse', shortLabel: 'BRAND', icon: '🔥', batch: 8, minLvl: 3, unlockedByDefault: false, req: { gunpowder: 2, oil: 1, adhesive: 1 }, dmgMult: 1.18, burnDmg: 10, burnTurns: 2, desc: '+18 % DMG & 2×10 Brandschaden.' }
+    },
+    isUnlocked: function(s, k) {
+        const sp = this.TYPES[k];
+        if (!sp) return false;
+        if (sp.unlockedByDefault) return true;
+        s = s || (typeof Game !== 'undefined' ? Game.state : null);
+        return Boolean(s && Array.isArray(s.unlockedSpecialAmmo) && s.unlockedSpecialAmmo.includes(k));
+    },
+    unlockBlueprint: function(s, k, src = 'Welt-Fund') {
+        s = s || (typeof Game !== 'undefined' ? Game.state : null);
+        const sp = this.TYPES[k];
+        if (!s || !sp) return { unlockedNow: false, spec: null };
+        if (!Array.isArray(s.unlockedSpecialAmmo)) s.unlockedSpecialAmmo = [];
+        if (sp.unlockedByDefault || s.unlockedSpecialAmmo.includes(k)) return { unlockedNow: false, spec: sp };
+        s.unlockedSpecialAmmo.push(k);
+        if (typeof UI !== 'undefined') {
+            if (UI.log) UI.log(`📜 BAUPLAN (${src}): ${sp.icon} ${sp.name} freigeschaltet!`, 'text-amber-300 font-bold');
+            if (UI.showToast) UI.showToast(`📜 Bauplan: ${sp.name}`);
+        }
+        return { unlockedNow: true, spec: sp };
+    },
+    getNextLocked: function(s) { return ['emp', 'incendiary'].find(k => !this.isUnlocked(s, k)) || null; },
+    getCount: function(s, k) {
+        s = s || (typeof Game !== 'undefined' ? Game.state : null);
+        return (s && s.specialAmmo) ? Math.max(0, Math.floor(Number(s.specialAmmo[k]) || 0)) : 0;
+    },
+    getActive: function(s) {
+        s = s || (typeof Game !== 'undefined' ? Game.state : null);
+        return (s && s.activeSpecialAmmo && this.TYPES[s.activeSpecialAmmo] && this.getCount(s, s.activeSpecialAmmo) > 0) ? s.activeSpecialAmmo : null;
+    },
+    setActive: function(s, k) {
+        s = s || (typeof Game !== 'undefined' ? Game.state : null);
+        if (!s) return null;
+        s.activeSpecialAmmo = (k && this.TYPES[k] && this.getCount(s, k) > 0) ? k : null;
+        return s.activeSpecialAmmo;
+    },
+    canCraft: function(s, k, g) {
+        s = s || (typeof Game !== 'undefined' ? Game.state : null);
+        g = g || (typeof Game !== 'undefined' ? Game : null);
+        const sp = this.TYPES[k];
+        if (!s || !sp) return { ok: false, reason: 'invalid', missing: [] };
+        if (!this.isUnlocked(s, k)) return { ok: false, reason: 'blueprint', spec: sp, missing: [] };
+        if (Number(s.lvl || 1) < (sp.minLvl || 1)) return { ok: false, reason: 'level', spec: sp, minLvl: sp.minLvl, missing: [] };
+        const inv = Array.isArray(s.inventory) ? s.inventory : [];
+        const missing = Object.entries(sp.req || {}).reduce((acc, [id, need]) => {
+            const have = inv.filter(it => it && it.id === id).reduce((a, it) => a + (Number(it.count) || 0), 0);
+            if (have < need) acc.push({ id, name: g?.items?.[id]?.name || id, have, need });
+            return acc;
+        }, []);
+        return { ok: missing.length === 0, reason: missing.length ? 'materials' : 'ready', spec: sp, missing };
+    },
+    craft: function(s, k, g) {
+        s = s || (typeof Game !== 'undefined' ? Game.state : null);
+        g = g || (typeof Game !== 'undefined' ? Game : null);
+        const chk = this.canCraft(s, k, g);
+        if (!chk.ok || !chk.spec) return false;
+        for (const [id, n] of Object.entries(chk.spec.req || {})) if (g && g.removeFromInventory) g.removeFromInventory(id, n);
+        if (!s.specialAmmo || typeof s.specialAmmo !== 'object') s.specialAmmo = {};
+        s.specialAmmo[k] = this.getCount(s, k) + chk.spec.batch;
+        if (!s.activeSpecialAmmo) s.activeSpecialAmmo = k;
+        if (typeof UI !== 'undefined') {
+            if (UI.log) UI.log(`${chk.spec.icon} +${chk.spec.batch}× ${chk.spec.name} (${s.specialAmmo[k]})`, 'text-[#39ff14] font-bold');
+            if (UI.showToast) UI.showToast(`${chk.spec.icon} +${chk.spec.batch}× ${chk.spec.shortLabel}`);
+        }
+        if (g && g.saveGame) g.saveGame();
+        return true;
+    },
+    consume: function(s, k) {
+        s = s || (typeof Game !== 'undefined' ? Game.state : null);
+        const cur = this.getCount(s, k);
+        if (!s || !k || !this.TYPES[k] || cur <= 0) { if (s && s.activeSpecialAmmo === k) s.activeSpecialAmmo = null; return false; }
+        s.specialAmmo[k] = cur - 1;
+        if (s.specialAmmo[k] <= 0 && s.activeSpecialAmmo === k) s.activeSpecialAmmo = null;
         return true;
     }
 };
@@ -1046,6 +1190,22 @@ Object.assign(Game, {
             UI.renderCrafting('create');
         }
         return ok;
+    },
+
+    craftSpecialAmmo: function(kind) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return;
+        if (!this.state || !window.SpecialAmmo) return false;
+        const ok = window.SpecialAmmo.craft(this.state, kind, this);
+        if (ok && typeof UI !== 'undefined' && typeof UI.renderCrafting === 'function' && this.state.view === 'crafting') {
+            UI.renderCrafting('create');
+        }
+        return ok;
+    },
+
+    toggleUvScanner: function() {
+        if (window.CoopWalkActionGuard?.isBlocked()) return;
+        if (!this.state || !window.FlashlightSystem) return false;
+        return window.FlashlightSystem.toggleUvScanner(this.state, this);
     },
 
     _getItemKnowKey: function(itemOrId, propsArg) {
