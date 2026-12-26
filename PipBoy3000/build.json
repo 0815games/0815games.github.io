@@ -1,8 +1,8 @@
 {
-  "version": "15.77",
+  "version": "15.78",
   "scripts": 45,
   "bytes": {
-    "js": 1616510,
+    "js": 1623721,
     "admin": 519670,
     "patchArchive": 172073,
     "wiki": 102706,
@@ -11,12 +11,12 @@
     "viewsSocial": 182563,
     "workerWorld": 35768,
     "world3d": 1063727,
-    "css": 115165,
+    "css": 115439,
     "styleCss": 136220,
     "html": 61573
   },
   "sha256": {
-    "js": "7d2150a0b42a8492",
+    "js": "a64ab672d6a4f718",
     "patchArchive": "aa8d3045c482450f",
     "wiki": "976611ee45413006",
     "viewsTown": "c0105ffdb8162747",
@@ -24,7 +24,7 @@
     "viewsSocial": "cd24415a38e6fb71",
     "workerWorld": "514cf7c2088de05a",
     "world3d": "e5ccda5661a4314f",
-    "css": "34022b942dab5f7d",
+    "css": "1e3e16a2f2b69b2e",
     "styleCss": "612fa57398e816e8"
   }
 }

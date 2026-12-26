@@ -32,6 +32,16 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.78',
+    datum: '2026-11-24',
+    title: 'Inventar-Quick-Toggles, Dock-Suche, Weltkarten-Ortsfilter & Biome-Cache',
+    punkte: [
+      'Inventar-Quick-Toggles & Desktop-Dock-Suche (`templates/inventory.html`, `ui_view_inv.js`, `ui_desktop_dock.js`): Neue Sofortfilter `▲ UPGRADES (N)` und `★ NEU (N)` im Rucksack sowie kompakte Live-Suche (`#dock-inv-search`) samt `⚡`-Stapelknopf direkt im Desktop-Seiten-Dock.',
+      'Weltkarten-Ortsfilter (`templates/worldmap.html`, `ui_view_world.js`): Das Ortsfenster (`BEKANNTE ORTE`) erhält eine Suchleiste, Kategorie-Tabs (`ALLE`, `STÄDTE/CAMP`, `DUNGEONS`, `EREIGNISSE`) und eine Distanz-Sortierung ab aktuellem Ziel bzw. Sektor.',
+      '2.5D-Biome-Lookup-Cache (`game_render.js`): Sektorübergreifende Biom-Übergänge werden pro Sektor einmalig zwischengespeichert (`_getDominantBiomeCached`), sodass `Game.draw()` bei Grass-/Baum-Feldern und Uferlinien ohne wiederkehrende Pro-Frame-Neuberechnung rendert.'
+    ]
+  },
+  {
     version: '15.77',
     datum: '2026-11-24',
     title: 'Inventar-Komfort 2.0, Dungeon-Vorabladen & V.A.T.S.-Kurztasten',

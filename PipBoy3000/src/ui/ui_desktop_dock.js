@@ -31,6 +31,7 @@
             ? readPref(STORAGE_TAB_KEY, 'quests')
             : 'quests',
         invFilter: 'all',
+        invSearch: '',
         isOpen: readPref(STORAGE_OPEN_KEY, '1') !== '0',
         _lastRenderAt: 0,
         _lastSignature: '',
@@ -115,6 +116,30 @@
             this.render(true);
         },
 
+        setInvSearch: function(query) {
+            this.invSearch = String(query || '');
+            this.render(true);
+        },
+
+        clearInvSearch: function() {
+            this.invSearch = '';
+            this.render(true);
+            const inp = typeof document !== 'undefined' ? document.getElementById('dock-inv-search') : null;
+            if (inp && typeof inp.focus === 'function') inp.focus();
+        },
+
+        stackItems: function() {
+            if (typeof UI !== 'undefined' && typeof UI.stackInventoryItems === 'function') {
+                UI.stackInventoryItems();
+            } else if (typeof Game !== 'undefined' && typeof Game.ordneInventarStapel === 'function') {
+                if (Game.ordneInventarStapel()) {
+                    Game.isDirty = true;
+                    if (typeof Game.syncAmmo === 'function') Game.syncAmmo();
+                }
+            }
+            this.render(true);
+        },
+
         _syncMapCanvas: function() {
             if (typeof Game === 'undefined' || !Game.state || Game.state.view !== 'map') return;
             const refresh = () => {
@@ -184,9 +209,23 @@
                     ? `<div class="border border-yellow-500/70 bg-yellow-950/40 text-yellow-300 text-sm font-mono font-bold px-2.5 py-1.5 rounded mb-2 text-center">🔒 INTERAKTION AKTIV — Menüs gesperrt</div>`
                     : '');
 
+            const activeSearchFocused = typeof document !== 'undefined' && document.activeElement && document.activeElement.id === 'dock-inv-search';
+            const selStart = activeSearchFocused ? document.activeElement.selectionStart : null;
+            const selEnd = activeSearchFocused ? document.activeElement.selectionEnd : null;
+
             if (this.activeTab === 'quests') body.innerHTML = combatBanner + this._renderQuestsHtml(isLocked);
             else if (this.activeTab === 'char') body.innerHTML = combatBanner + this._renderCharHtml(isLocked);
             else body.innerHTML = combatBanner + this._renderInvHtml(isLocked);
+
+            if (activeSearchFocused && this.activeTab === 'inv') {
+                const inp = document.getElementById('dock-inv-search');
+                if (inp && typeof inp.focus === 'function') {
+                    inp.focus();
+                    if (typeof selStart === 'number' && typeof inp.setSelectionRange === 'function') {
+                        try { inp.setSelectionRange(selStart, selEnd ?? selStart); } catch (_) {}
+                    }
+                }
+            }
         },
 
         _renderQuestsHtml: function(inCombat = false) {
@@ -365,7 +404,14 @@
             };
 
             const eqUids = new Set(Object.values(st.equip || {}).filter(Boolean).map(e => e.uid || e.id));
-            const filtered = inv.filter(filterMatch).slice(0, 45);
+            const searchLow = String(this.invSearch || '').trim().toLowerCase();
+            const searchMatch = (it) => {
+                if (!searchLow) return true;
+                const def = (Game.items && Game.items[it.id]) || {};
+                const hay = `${it.props?.name || it.name || def.name || ''} ${it.id || ''} ${it.type || def.type || ''}`.toLowerCase();
+                return hay.includes(searchLow);
+            };
+            const filtered = inv.filter((it) => filterMatch(it) && searchMatch(it)).slice(0, 45);
 
             const rows = filtered.length ? filtered.map((it) => {
                 const def = (Game.items && Game.items[it.id]) || {};
@@ -383,9 +429,11 @@
                 const upgHtml = upg ? `<span class="text-xs font-mono font-bold text-[#39ff14] bg-green-950/90 border border-green-600 px-1 rounded shrink-0" title="${escapeHtml(upg.title)}">${escapeHtml(upg.label)}</span>` : '';
 
                 return `<div class="flex items-center justify-between gap-1.5 px-2 py-1.5 border ${isEquipped ? 'border-yellow-500/80 bg-yellow-950/20' : 'border-green-900/70 bg-black/55'} rounded"><div class="min-w-0 flex-1"><div class="flex items-center gap-1 min-w-0"><span class="text-sm font-bold ${isEquipped ? 'text-yellow-300' : 'text-green-200'} truncate">${escapeHtml(name)}</span>${cnt > 1 ? `<span class="text-green-400 font-mono text-xs shrink-0">×${cnt}</span>` : ''}${upgHtml}</div><div class="text-xs font-mono text-green-400 uppercase">${escapeHtml(t)}</div></div>${actionLabel && !isEquipped ? `<button type="button" ${disAttr} onclick="UI.DesktopDock.actItem('${uidArg}')" class="text-xs px-2 py-0.5 border border-green-600 text-[#39ff14] ${inCombat ? disCls : 'hover:bg-[#39ff14] hover:text-black'} rounded shrink-0 font-bold">${actionLabel}</button>` : (isEquipped ? `<span class="text-xs text-yellow-400 font-mono shrink-0">AKTIV</span>` : '')}</div>`;
-            }).join('') : `<div class="text-sm text-green-400 font-mono text-center p-3 border border-green-900/50 rounded">Keine Gegenstände in dieser Kategorie.</div>`;
+            }).join('') : `<div class="text-sm text-green-400 font-mono text-center p-3 border border-green-900/50 rounded">${searchLow ? 'Keine Suchtreffer.' : 'Keine Gegenstände in dieser Kategorie.'}</div>`;
 
-            return `<div class="flex flex-col gap-2"><div class="flex items-center justify-between text-xs font-mono text-green-300 border-b border-green-900/80 pb-1.5"><span>PLÄTZE: <strong class="${usedSlots > maxSlots ? 'text-red-400' : 'text-[#39ff14]'}">${usedSlots}</strong>/${maxSlots}</span><button type="button" ${disAttr} onclick="UI.switchView('inventory')" class="text-xs border border-green-700 text-green-300 px-2 py-0.5 rounded hover:border-[#39ff14] ${disCls}">VOLLANSICHT ▶</button></div><div class="flex flex-wrap gap-1">${filters.map(([k, lbl]) => `<button type="button" onclick="UI.DesktopDock.setInvFilter('${k}')" class="text-xs px-1.5 py-0.5 border rounded ${this.invFilter === k ? 'border-[#39ff14] bg-[#39ff14] text-black font-bold' : 'border-green-800 text-green-300 hover:border-green-500'}">${lbl}</button>`).join('')}</div><div class="flex flex-col gap-1.5">${rows}</div></div>`;
+            const searchBarHtml = `<div class="flex items-center gap-1"><div class="relative flex-1 min-w-0"><input id="dock-inv-search" type="search" value="${escapeHtml(this.invSearch || '')}" placeholder="Suchen..." aria-label="Dock-Inventar durchsuchen" oninput="UI.DesktopDock.setInvSearch(this.value)" class="w-full bg-black border border-green-800 text-[#39ff14] placeholder-green-700 text-xs font-mono px-2 py-1 pr-5 rounded outline-none focus:border-[#39ff14]">${searchLow ? `<button type="button" onclick="UI.DesktopDock.clearInvSearch()" aria-label="Dock-Suche leeren" class="absolute right-1.5 top-1/2 -translate-y-1/2 text-xs text-green-500 hover:text-[#39ff14] font-bold">✕</button>` : ''}</div><button id="dock-inv-stack" type="button" ${disAttr} onclick="UI.DesktopDock.stackItems()" title="Stapel ordnen" aria-label="Stapel ordnen" class="text-xs px-2 py-1 border border-green-800 text-green-300 hover:border-[#39ff14] hover:text-[#39ff14] rounded shrink-0 ${disCls}">⚡</button></div>`;
+
+            return `<div class="flex flex-col gap-2"><div class="flex items-center justify-between text-xs font-mono text-green-300 border-b border-green-900/80 pb-1.5"><span>PLÄTZE: <strong class="${usedSlots > maxSlots ? 'text-red-400' : 'text-[#39ff14]'}">${usedSlots}</strong>/${maxSlots}</span><button type="button" ${disAttr} onclick="UI.switchView('inventory')" class="text-xs border border-green-700 text-green-300 px-2 py-0.5 rounded hover:border-[#39ff14] ${disCls}">VOLLANSICHT ▶</button></div>${searchBarHtml}<div class="flex flex-wrap gap-1">${filters.map(([k, lbl]) => `<button type="button" onclick="UI.DesktopDock.setInvFilter('${k}')" class="text-xs px-1.5 py-0.5 border rounded ${this.invFilter === k ? 'border-[#39ff14] bg-[#39ff14] text-black font-bold' : 'border-green-800 text-green-300 hover:border-green-500'}">${lbl}</button>`).join('')}</div><div class="flex flex-col gap-1.5">${rows}</div></div>`;
         },
 
         actItem: function(uidOrId) {
