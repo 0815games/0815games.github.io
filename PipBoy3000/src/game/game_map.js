@@ -1675,7 +1675,7 @@ Object.assign(Game, {
         if (typeof setTimeout === 'function') setTimeout(step, 32);
     },
     
-    tryEnterDungeon: function(t){ if (window.CoopWalkActionGuard?.isBlocked()) return;const k=`${this.state.sector.x},${this.state.sector.y}_${t}`;const c=this.state.cooldowns?this.state.cooldowns[k]:0;if(c&&Date.now()<c){if(typeof UI!=='undefined')UI.showDungeonLocked(Math.ceil((c-Date.now())/60000));return;}if(typeof UI!=='undefined')UI.showDungeonWarning((tier=1)=>this.enterDungeon(t,1,tier), t);},
+    tryEnterDungeon: function(t){ if (window.CoopWalkActionGuard?.isBlocked()) return;const k=`${this.state.sector.x},${this.state.sector.y}_${t}`;const c=this.state.cooldowns?this.state.cooldowns[k]:0;if(c&&Date.now()<c){if(typeof UI!=='undefined')UI.showDungeonLocked(Math.ceil((c-Date.now())/60000));return;}if(typeof window!=='undefined'&&window.WorldWorker&&typeof window.WorldWorker.prefetchDungeonFloor==='function'&&this.state&&this.state.sector&&t){const tier1Seed=(this.state.sector.x+1)*131+(this.state.sector.y+1)*977+7919+String(t).charCodeAt(0)*37+997;window.WorldWorker.prefetchDungeonFloor({width:this.MAP_W,height:this.MAP_H,type:t,level:1,seed:tier1Seed,maxLevel:3});}if(typeof UI!=='undefined')UI.showDungeonWarning((tier=1)=>this.enterDungeon(t,1,tier), t);},
     enterDungeon: function(t,l=1,tier=null){ if (window.CoopWalkActionGuard?.isBlocked()) return;
         const tiers = window.DungeonTiers || {
             getMaxLevel: (dt, tr = 1) => ((dt === 'military' || dt === 'tower') && Number(tr) >= 3) ? 5 : (((dt === 'military' || dt === 'tower') && Number(tr) === 2) ? 4 : 3),
@@ -1698,9 +1698,20 @@ Object.assign(Game, {
         this.state.dungeonLevel=l;this.state.dungeonType=t;
         if(typeof WorldGen!=='undefined'){
             const dSeed=(this.state.sector.x+1)*131+(this.state.sector.y+1)*977+l*7919+t.charCodeAt(0)*37+activeTier*997;
-            const d=WorldGen.generateDungeonLayout(this.MAP_W,this.MAP_H,t,l,dSeed,maxL);
+            const workerHit=(typeof window!=='undefined'&&window.WorldWorker&&typeof window.WorldWorker.takeCachedDungeon==='function')
+                ? window.WorldWorker.takeCachedDungeon(dSeed,t,l,maxL)
+                : null;
+            const d=(workerHit&&Array.isArray(workerHit.map)&&workerHit.map.length)
+                ? workerHit
+                : WorldGen.generateDungeonLayout(this.MAP_W,this.MAP_H,t,l,dSeed,maxL);
             this.state.currentMap=d.map;this.state.player.x=d.startX;this.state.player.y=d.startY;
-            if(l<maxL){let hasStairs=false;for(let y=0;y<this.MAP_H;y++)for(let x=0;x<this.MAP_W;x++)if(this.state.currentMap[y][x]==='v')hasStairs=true;if(!hasStairs)for(let y=0;y<this.MAP_H;y++)for(let x=0;x<this.MAP_W;x++)if(this.state.currentMap[y][x]==='X')this.state.currentMap[y][x]='v';}
+            if(l<maxL){
+                let hasStairs=false;for(let y=0;y<this.MAP_H;y++)for(let x=0;x<this.MAP_W;x++)if(this.state.currentMap[y][x]==='v')hasStairs=true;if(!hasStairs)for(let y=0;y<this.MAP_H;y++)for(let x=0;x<this.MAP_W;x++)if(this.state.currentMap[y][x]==='X')this.state.currentMap[y][x]='v';
+                if(typeof window!=='undefined'&&window.WorldWorker&&typeof window.WorldWorker.prefetchDungeonFloor==='function'){
+                    const nextSeed=(this.state.sector.x+1)*131+(this.state.sector.y+1)*977+(l+1)*7919+t.charCodeAt(0)*37+activeTier*997;
+                    window.WorldWorker.prefetchDungeonFloor({width:this.MAP_W,height:this.MAP_H,type:t,level:l+1,seed:nextSeed,maxLevel:maxL});
+                }
+            }
         }
         const dungeonNames={market:'Supermarkt',cave:'Höhle',military:'Militärbunker',raider:'Raider-Lager',tower:'Funkturm',overlord:'Overlord-Bunker'};
         const tierLabel=activeTier===3?' [STUFE III]':(activeTier===2?' [STUFE II]':'');

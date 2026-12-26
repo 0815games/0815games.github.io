@@ -1916,6 +1916,24 @@ Object.assign(UI, {
         const isConfirm = k === ' ' || k === 'Enter';
 
         const len = (Combat.bodyParts && Combat.bodyParts.length) ? Combat.bodyParts.length : 3;
+
+        // Zifferntasten 1..5 waehlen im V.A.T.S. direkt das Koerperteil (erneutes Druecken feuert)
+        if (/^[1-5]$/.test(k)) {
+            const targetIdx = parseInt(k, 10) - 1;
+            if (targetIdx >= 0 && targetIdx < len) {
+                this._combatFocusEl = null;
+                if (Combat.selectedPart === targetIdx && typeof Combat.confirmSelection === 'function') {
+                    Combat.confirmSelection();
+                } else if (typeof Combat.selectPart === 'function') {
+                    Combat.selectPart(targetIdx);
+                }
+            }
+            return;
+        }
+        if ((k === 'f' || k === 'F') && !this._combatFocusEl && typeof Combat.confirmSelection === 'function') {
+            Combat.confirmSelection();
+            return;
+        }
         const doc = typeof document !== 'undefined' ? document : null;
         const secondaryBtns = doc
             ? Array.from(doc.querySelectorAll(
