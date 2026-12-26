@@ -477,14 +477,17 @@ window.Game = {
         const intBonus = Math.max(0, intStat - 6) * 0.02;
         const hardcoreMult = (this.state && this.state.hardcoreMode) ? 1.25 : 1;
         const seasonMult = (typeof window !== 'undefined' && window.SeasonModifiers) ? window.SeasonModifiers.getXpBonusMult(this.state) : 1;
+        const vetMod = (typeof window !== 'undefined' && window.VeteranPrestige) ? window.VeteranPrestige.getModifiers(this.state) : null;
+        const vetXpMult = (vetMod && vetMod.active) ? vetMod.xpMult : 1;
         const multi = 1 + (perkLvl * 0.05) + intBonus;
-        const finalAmount = Math.floor(amount * multi * hardcoreMult * seasonMult);
+        const finalAmount = Math.floor(amount * multi * hardcoreMult * seasonMult * vetXpMult);
         this.state.xp += finalAmount;
         if(finalAmount > amount) {
             const hcTag = (this.state && this.state.hardcoreMode) ? ' · Harter Modus' : '';
             const seasonObj = (seasonMult > 1 && typeof window !== 'undefined' && window.SeasonModifiers) ? window.SeasonModifiers.getModifier(this.state) : null;
             const sTag = seasonObj ? ` · ${seasonObj.icon} ${seasonObj.label}` : '';
-            UI.log(`+${finalAmount} XP (Bonus!${hcTag}${sTag})`, "text-yellow-400");
+            const vTag = (vetMod && vetMod.active) ? ` · ${vetMod.label}` : '';
+            UI.log(`+${finalAmount} XP (Bonus!${hcTag}${sTag}${vTag})`, "text-yellow-400");
         } else {
             UI.log(`+${finalAmount} XP`, "text-yellow-400");
         }
@@ -1168,6 +1171,7 @@ window.Game = {
                 this.state.saveSlot = slotIndex;
                 const zeltMigration = !this.state.zeltStarthilfeErhalten;
                 const zeltErhalten = this.nachruestenZelt();
+                if (window.VeteranPrestige) window.VeteranPrestige.unlockRecipes(this.state);
                 this.checkNewQuests();
                 this.syncAmmo(); this.recalcStats();
                 if(typeof UI !== 'undefined') {

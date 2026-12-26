@@ -661,6 +661,16 @@ Object.assign(UI, {
         box.className = 'bg-[#021004] border-2 border-[#39ff14] p-5 max-w-xl w-full space-y-3 shadow-[0_0_30px_rgba(57,255,20,0.3)]';
         box.onclick = e => e.stopPropagation();
         box.innerHTML = `<div class="text-[11px] font-mono text-yellow-400 uppercase tracking-widest">KAMPAGNEN-EPILOG · ${endCount}/3 ENDEN FREIGESCHALTET</div><h2 class="text-2xl font-bold text-[#39ff14]">${ed.icon} ${ed.title}</h2><p class="text-sm text-green-100 leading-relaxed">${ed.summary}</p><div class="border border-green-800 bg-black/70 p-2.5 text-xs font-mono text-cyan-200 space-y-1"><div>🏛️ <b>Vault 101 &amp; Drei Städte:</b> Deine Taten prägen das gesamte Ödland-Netzwerk.</div><div>🎁 <b>Finale-Belohnung:</b> ${ed.rewardText} · <span class="text-yellow-300">Overlord-Gaußgewehr ★</span></div><div>📊 <b>Lauf-Bilanz:</b> Lvl ${Game?.state?.lvl || 1} · ${sum.bossesKilled || 0} Bosse · ${sum.daysSurvived || 1} Tage · ${sum.exploredCount || 0}/100 Sektoren</div>${card.summaryLine ? `<div class="text-[11px] text-green-400 pt-1 border-t border-green-900">${card.summaryLine}</div>` : ''}</div>`;
+        if (window.VeteranPrestige && window.VeteranPrestige.isEligible(Game?.state)) {
+            const nextRoman = window.VeteranPrestige.getRoman(window.VeteranPrestige.getTier(Game?.state) + 1);
+            const ngBtn = document.createElement('button');
+            ngBtn.type = 'button';
+            ngBtn.id = 'btn-epilogue-ngplus';
+            ngBtn.className = 'action-button w-full py-2 font-bold border-amber-400 text-amber-300';
+            ngBtn.textContent = `🎖️ NEUES SPIEL+ (ÖDLAND-VETERAN NG+ ${nextRoman})`;
+            ngBtn.onclick = () => this.showVeteranNewGamePlusModal();
+            box.appendChild(ngBtn);
+        }
         const contBtn = document.createElement('button');
         contBtn.type = 'button';
         contBtn.className = 'action-button w-full py-2 font-bold border-[#39ff14] text-[#39ff14]';
@@ -670,6 +680,41 @@ Object.assign(UI, {
             if (typeof Game.leaveCity === 'function') Game.leaveCity();
         };
         box.appendChild(contBtn);
+        overlay.appendChild(box);
+    },
+
+    showVeteranNewGamePlusModal: function() {
+        const vp = window.VeteranPrestige;
+        if (!vp || typeof Game === 'undefined' || !Game.state) return;
+        const overlay = this.restoreOverlay();
+        overlay.style.display = 'flex';
+        overlay.innerHTML = '';
+        Game.state.inDialog = true;
+        const curTier = vp.getTier(Game.state);
+        const nextTier = curTier + 1;
+        const nextRoman = vp.getRoman(nextTier);
+        const mod = vp.getModifiers(nextTier);
+        const box = document.createElement('div');
+        box.id = 'veteran-ngplus-modal';
+        box.className = 'bg-[#021004] border-2 border-amber-400 p-4 max-w-lg w-full space-y-3 shadow-[0_0_25px_rgba(251,191,36,0.28)]';
+        box.onclick = e => e.stopPropagation();
+        box.innerHTML = `<div class="text-[11px] font-mono text-amber-400 uppercase tracking-widest">PRESTIGE-MODUS · STUFE ${nextRoman}</div><h2 class="text-xl font-bold text-amber-300">🎖️ ÖDLAND-VETERAN (NG+ ${nextRoman})</h2><div class="border border-amber-700/70 bg-black/70 p-2.5 text-xs font-mono space-y-1 text-green-100"><div><b>Skalierung:</b> Gegner ×${mod.enemyHpMult} HP / ×${mod.enemyDmgMult} DMG · Bosse ×${mod.bossMult} Zähigkeit · +${Math.round((mod.radMult - 1) * 100)}% RAD</div><div><b>Belohnung:</b> +${Math.round((mod.xpMult - 1) * 100)}% XP · +${Math.round((mod.lootMult - 1) * 100)}% KK-Beute · 3 Veteranen-Baupläne + 1× Trauma-Stim</div><div><b>Behalten:</b> Level, S.P.E.C.I.A.L., Perks, Ausrüstung, Inventar, Kronkorken, Bestiarium &amp; Begleiter.</div><div><b>Zurückgesetzt:</b> Neue Welt-Seed, Sektoren, Quests, Story-Kampagne &amp; Camp (Zelt-Bausatz bleibt).</div></div>`;
+        const row = document.createElement('div');
+        row.className = 'flex gap-2';
+        const startBtn = document.createElement('button');
+        startBtn.type = 'button';
+        startBtn.id = 'btn-confirm-ngplus';
+        startBtn.className = 'action-button flex-1 py-2 font-bold border-amber-400 text-amber-300';
+        startBtn.textContent = `🎖️ NG+ ${nextRoman} STARTEN`;
+        startBtn.onclick = () => vp.startNewGamePlus(Game);
+        const cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.className = 'action-button px-4 py-2 border-green-700 text-green-300';
+        cancelBtn.textContent = 'ABBRECHEN';
+        cancelBtn.onclick = () => this.leaveDialog();
+        row.appendChild(startBtn);
+        row.appendChild(cancelBtn);
+        box.appendChild(row);
         overlay.appendChild(box);
     }
 });

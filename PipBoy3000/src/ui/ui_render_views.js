@@ -486,11 +486,13 @@ Object.assign(UI, {
                     const badgesUnlocked = chronSummary ? chronSummary.badgesUnlocked : badges.filter(b => b.ok).length;
                     const seal = chronSummary ? chronSummary.seal : { label: '☢️ ÖDLAND', cls: 'border-green-700 text-[#39ff14]' };
                     const modeBadge = chronSummary && chronSummary.hardcoreBadge ? chronSummary.hardcoreBadge : null;
+                    const vetBadge = chronSummary && chronSummary.veteranBadge ? chronSummary.veteranBadge : null;
+                    const canStartNgPlus = Boolean(window.VeteranPrestige && window.VeteranPrestige.isEligible(p));
                     blocks.push(`<div id="char-milestones" class="w-full bg-[#001100]/70 border border-green-900 p-2.5 text-xs">
 <div class="flex flex-wrap justify-between items-center gap-2 mb-2">
 <span class="text-yellow-400 font-bold tracking-widest uppercase">★ ÖDLAND-ABZEICHEN (${badgesUnlocked}/${badges.length})</span>
-<div class="flex flex-wrap items-center gap-1.5">${modeBadge && modeBadge.active ? `<span id="char-hardcore-mode-badge" title="${modeBadge.hint}" class="px-2 py-0.5 border text-[10px] font-mono font-bold ${modeBadge.cls}">${modeBadge.label}</span>` : ''}
-<span id="char-hardcore-seal" class="px-2 py-0.5 border text-[10px] font-mono font-bold ${seal.cls}">${seal.label}</span>
+<div class="flex flex-wrap items-center gap-1.5">${vetBadge && vetBadge.active ? `<span id="char-veteran-badge" title="${vetBadge.hint}" class="px-2 py-0.5 border text-[10px] font-mono font-bold ${vetBadge.cls}">${vetBadge.label}</span>` : ''}${modeBadge && modeBadge.active ? `<span id="char-hardcore-mode-badge" title="${modeBadge.hint}" class="px-2 py-0.5 border text-[10px] font-mono font-bold ${modeBadge.cls}">${modeBadge.label}</span>` : ''}
+<span id="char-hardcore-seal" class="px-2 py-0.5 border text-[10px] font-mono font-bold ${seal.cls}">${seal.label}</span>${canStartNgPlus ? `<button id="btn-char-ngplus" type="button" onclick="UI.showVeteranNewGamePlusModal()" class="px-2 py-0.5 border border-amber-400 text-amber-300 hover:bg-amber-950/40 text-[10px] font-mono font-bold">🎖️ NG+</button>` : ''}
 <button id="btn-badges-guide" type="button" onclick="UI.showBadgesGuide()" class="px-2 py-0.5 border border-yellow-600/80 text-yellow-300 hover:bg-yellow-950/40 text-[10px] font-mono font-bold">❓ ERKLÄRUNG</button>
 </div>
 </div>
@@ -995,7 +997,7 @@ ${seasonInfo && seasonInfo.active ? `<div id="char-season-badge" class="px-2 py-
 </div>
 <div class="min-w-0">
 <div class="flex items-center gap-1.5 flex-wrap">
-<span class="text-lg sm:text-xl text-yellow-300 font-bold tracking-wide truncate">${esc(save.playerName || 'BEWOHNER')}</span>${save.hardcoreMode ? '<span class="px-1.5 py-0.5 text-[10px] font-mono font-bold border border-amber-500/80 bg-amber-950/60 text-amber-300 rounded-sm">💀 HART</span>' : ''}
+<span class="text-lg sm:text-xl text-yellow-300 font-bold tracking-wide truncate">${esc(save.playerName || 'BEWOHNER')}</span>${Number(save.veteranTier || 0) > 0 && window.VeteranPrestige ? `<span class="px-1.5 py-0.5 text-[10px] font-mono font-bold border border-amber-400/80 bg-amber-950/60 text-amber-300 rounded-sm">🎖️ NG+ ${window.VeteranPrestige.getRoman(save.veteranTier)}</span>` : ''}${save.hardcoreMode ? '<span class="px-1.5 py-0.5 text-[10px] font-mono font-bold border border-amber-500/80 bg-amber-950/60 text-amber-300 rounded-sm">💀 HART</span>' : ''}
                                         ${seasonModDef ? `<span class="px-1.5 py-0.5 text-[10px] font-mono font-bold border border-cyan-500/80 bg-cyan-950/60 text-cyan-200 rounded-sm">${seasonModDef.icon} SAISON</span>` : ''}
                                         ${openPts > 0 ? `<span class="px-1.5 py-0.5 text-[10px] font-mono font-bold border border-yellow-400/80 bg-yellow-950/60 text-yellow-200 rounded-sm animate-pulse">⭐ +${openPts} PKT</span>` : ''}
 </div>

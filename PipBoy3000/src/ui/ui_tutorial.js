@@ -31,7 +31,7 @@ const SCHRITTE = [
   {
     id: 'willkommen',
     titel: 'VAULT-TEC ORIENTIERUNG',
-    text: 'Willkommen im Ödland! Hier gilt Permadeath: Fallen deine TP auf 0, ist der Charakter verloren und landet in den Vault Legends (im Harten Ödland-Modus gibt es +25 % XP, aber +35 % Strahlung & -25 % Heilung). In Vault 101 schläfst du jederzeit kostenlos und strahlungsfrei.',
+    text: 'Willkommen im Ödland! Hier gilt Permadeath: Bei 0 TP landet dein Held in den Vault Legends (im Harten Ödland-Modus: +25 % XP, +35 % Strahlung & -25 % Heilung). In Vault 101 schläfst du kostenlos & strahlungsfrei.',
     ziel: null,
     weiter: 'LOS GEHT\'S',
     pruefung: null
@@ -40,8 +40,8 @@ const SCHRITTE = [
     id: 'karte',
     titel: 'KARTE, STEUERUNG & HUD',
     text: (is3D) => is3D
-      ? '3D-Steuerung — Desktop: WASD / Pfeiltasten (relativ zur Kamera), Maus ziehen dreht die Kamera, Mausrad oder +/− zoomt, Klick auf ein Feld läuft dorthin. Auf dem Handy (3D) wählst du unter SYSTEM → EINSTELLUNGEN zwischen 3 Touch-Varianten: 1) Linker Stick + Rechte Kamera (Touch-Standard ohne Schrittlimit), 2) Lauf-Knopf / Auto-Lauf + Kamera-Wischen, 3) Tippen zum Hinlaufen + Kamera-Wischen (Zwei Finger zoomen). Deine Taschenlampe hilft nachts & in Dungeons (aufrüstbar an der Werkbank). Oben siehst du Sektor, Uhrzeit & Wetter; unten in der Quickbar Sektorgefahr (☠ LVL), Schnellheilung (+STIM / RAD-AW) & Pip-Boy-Radio. Tippen auf die EXP-Leiste zeigt Rest-XP; 1 Sekunde gedrückt halten (PC: Strg+Shift+B) öffnet den Bug-Report mit Screenshot.'
-      : '2D-Steuerung — Desktop: WASD / Pfeiltasten oder Klick auf ein Feld. Auf dem Handy (2D): Finger auf den Spielbereich (oder ins Log) legen, halten und in die gewünschte Richtung ziehen für den Touch-Joystick, oder kurz auf ein Feld tippen zum Hinlaufen (im 3D-Modus stehen dir unter EINSTELLUNGEN 3 Touch-Varianten zur Wahl: Stick + Kamera, Lauf-Knopf + Kamera oder Tipp-Lauf + Kamera). Deine Taschenlampe hilft nachts & in Dungeons (aufrüstbar an der Werkbank). Oben siehst du Sektor, Uhrzeit & Wetter; unten in der Quickbar Sektorgefahr (☠ LVL), Schnellheilung (+STIM / RAD-AW) & Pip-Boy-Radio. Tippen auf die EXP-Leiste zeigt Rest-XP; 1 Sekunde gedrückt halten (PC: Strg+Shift+B) öffnet den Bug-Report mit Screenshot.',
+      ? '3D-Steuerung — Desktop: WASD / Pfeiltasten, Maus ziehen dreht Kamera, Mausrad zoomt, Klick läuft. Handy (3D unter EINSTELLUNGEN): 1) Linker Stick + Rechte Kamera, 2) Lauf-Knopf / Auto-Lauf + Wischen, 3) Tippen zum Hinlaufen. Taschenlampe hilft nachts & in Dungeons. Oben Sektor/Wetter; unten Quickbar (☠ LVL, +STIM/RAD-AW, Radio). EXP-Leiste 1s halten (Strg+Shift+B) öffnet den Bug-Report.'
+      : '2D-Steuerung — Desktop: WASD / Pfeiltasten oder Klick. Handy (2D): Finger halten und in die gewünschte Richtung ziehen (Touch-Joystick) oder kurz tippen. Im 3D-Modus wählst du unter EINSTELLUNGEN: Linker Stick + Rechte Kamera, Lauf-Knopf / Auto-Lauf oder Tipp-Lauf. Taschenlampe hilft nachts & in Dungeons. Unten Quickbar (☠ LVL, +STIM/RAD-AW, Radio); EXP-Leiste 1s halten öffnet den Bug-Report.',
     ziel: '#world3d-canvas, #game-canvas',
     weiter: 'VERSTANDEN',
     // Wirklich bewegt: die Position hat sich seit dem Start geaendert.
@@ -55,7 +55,7 @@ const SCHRITTE = [
   {
     id: 'menue',
     titel: 'DAS PIP-BOY-MENÜ',
-    text: 'Oben rechts liegt das Menü (☰). Dahinter findest du Inventar, Charakter, Weltkarte, Aufgaben & Notizbuch, Freunde & Koop, Wiki & Handbuch sowie unter SYSTEM Einstellungen, Vault Legends, Patch-Notizen und Bug melden.',
+    text: 'Oben rechts im Menü (☰) liegen Inventar, Charakter, Weltkarte, Aufgaben & Notizbuch, Freunde & Koop, Wiki & Handbuch sowie SYSTEM (Einstellungen, Vault Legends, Patch-Notizen, Bug melden).',
     ziel: '#btn-menu-toggle',
     weiter: 'MENÜ ÖFFNEN',
     oeffnet: 'toggleMenu',
@@ -64,7 +64,7 @@ const SCHRITTE = [
   {
     id: 'inventar',
     titel: 'DEIN ZEUG & WASSERSTELLEN',
-    text: 'Im Inventar liegen Waffen, Rüstungen, Mods, Stimpacks, Chems, Baupläne, Munition (6 Typen) & Schrott — im Detaildialog siehst du direkte Item-Vergleiche. Im Ödland findest du selten Brunnen und Pfützen: Bewege dich dagegen und bestätige TRINKEN (heilt bis 20 TP, verursacht aber bei jedem Schluck RAD!). Mit ESC schließt du Ansichten.',
+    text: 'Im Inventar liegen Waffen, Rüstungen, Mods, Chems, Baupläne, Munition & Schrott inkl. Item-Vergleich. Bei seltenen Brunnen und Pfützen im Ödland heilt TRINKEN bis 20 TP (verursacht aber bei jedem Schluck RAD!). ESC schließt Ansichten.',
     ziel: '#btn-inv',
     weiter: 'INVENTAR ÖFFNEN',
     // 'inventory', nicht 'inv': das Template heisst templates/inventory.html.
@@ -76,7 +76,7 @@ const SCHRITTE = [
   {
     id: 'ausruestung',
     titel: 'BASISAUSRÜSTUNG & SETS',
-    text: 'In deinem Rucksack wartet deine Vault-Tec Start-Ausrüstung (mit ▲ markiert): Tippe auf Rohrpistole oder Klappmesser sowie Abgetragene Stiefel und wähle BENUTZEN / AUSRÜSTEN. Haarklammern bleiben als automatischer Dietrich-Ersatz im Rucksack. 7 Ausrüstungs-Slots können zudem Rüstungs-Set-Boni auslösen!',
+    text: 'Rüste deine Rohrpistole & Start-Ausrüstung (▲) per BENUTZEN / AUSRÜSTEN aus. Haarklammern dienen als automatischer Dietrich-Ersatz; 7 Slots aktivieren Rüstungs-Set-Boni.',
     ziel: '#inventory-list',
     weiter: 'AUSRÜSTUNG BEREIT',
     pruefung: () => {
@@ -97,7 +97,7 @@ const SCHRITTE = [
   {
     id: 'aufgaben',
     titel: 'AUFGABEN, WANDERER & NOTIZBUCH',
-    text: 'Unter 📋 AUFGABEN stehen deine 50 Einstiegs-, Story-, Modding-, Unikat- & Begleiter-Missionen (mit 📌 für Kompass & HUD fixieren). Direkt daneben liegt dein 📓 NOTIZBUCH: Dort landen eigene Notizen sowie einmalige Orts-Hinweise von Ödland-Wanderern, Siedlern & Spähern — samt 🎯 ANPEILEN-Knopf. Zurück am Desktop mit ESC, mobil mit ZURÜCK.',
+    text: 'Unter 📋 AUFGABEN stehen deine Missionen (mit 📌 fixierbar). Im 📓 NOTIZBUCH landen eigene Notizen & Orts-Hinweise von Ödland-Wanderern samt 🎯 ANPEILEN. Zurück per ESC oder ZURÜCK.',
     ziel: '#btn-quests',
     weiter: 'AUFGABEN ÖFFNEN',
     oeffnet: 'switchView',
@@ -108,7 +108,7 @@ const SCHRITTE = [
   {
     id: 'minispiele',
     titel: 'TÜREN, TRESORE & MINISPIELE',
-    text: '7 CRT-Minispiele sichern Gebäude & Beute: Supermärkte (S → Schlossknacken mit Haarklammern), Militärbunker (A → Hacking), Funktürme (K → Schaltkreise), Raider-Lager (R → Entschärfung) sowie Tresor-Knacker, Sicherheits-Memory & Glückswürfel. Geknackte Türen bleiben offen. Teste im risikofreien Simulator mindestens 1 Minispiel!',
+    text: '7 CRT-Minispiele sichern Türen & Beute (Schlossknacken S, Hacking A, Schaltkreise K, Entschärfung R, Tresor-Knacker, Memory, Würfel). Teste im Simulator mindestens 1 Minispiel!',
     ziel: null,
     weiter: 'TRAINING OK — WEITER',
     pruefung: () => Boolean(typeof Game !== 'undefined' && Game.state && Game.state.minigameTrained && Object.keys(Game.state.minigameTrained).length > 0)
@@ -116,7 +116,7 @@ const SCHRITTE = [
   {
     id: 'charakter',
     titel: 'CHARAKTER, S.P.E.C.I.A.L. & LOADOUTS',
-    text: 'Im Charakter-Fenster verwaltest du unter STATUS deine 7 Slots, alle Kampf-/Überlebenswerte, 2 speicherbare Ausrüstungs-Loadouts (⚔️ KAMPF & ☢️ ÖDLAND), Begleiter, 12 Ödland-Abzeichen & Chronik. Unter S.P.E.C.I.A.L. (Start-Build wählbar, bis 20 mit Soft-Cap ab 10, Live-Effekte inkl. Boni & Klinik-Respec) sowie PERKS (alle 2 Level 1 Punkt, 17 Spezialtalente in 3 Kategorien) formst du deinen Build.',
+    text: 'Unter STATUS liegen 7 Slots, 2 Ausrüstungs-Loadouts, Begleiter, 12 Abzeichen & Chronik. Unter S.P.E.C.I.A.L. (bis 20, Klinik-Respec) & PERKS (alle 2 Level 1 Punkt, 17 Talente) baust du deinen Helden.',
     ziel: '#btn-char',
     weiter: 'CHARAKTER ÖFFNEN',
     oeffnet: 'switchView',
@@ -127,7 +127,7 @@ const SCHRITTE = [
   {
     id: 'weltkarte',
     titel: 'WELTKARTE, ORTE & SEKTOR-EVENTS',
-    text: 'Die Welt besteht aus 10×10 Sektoren & 7 Biomen mit 3-Stufen-Aufdeckung: Start nur Vault 101 → Sektor erreicht (❓ Signal & Sektor-Level) → Ort gefunden (Name & Symbol). Mit Kartenklick oder ZIEL setzt du deinen Kompass-Wegpunkt; unter ORTE peilst du bekannte Orte sowie zeitlich begrenzte Sektor-Events (Vertibird, Karawanen-Hilferuf, EMP-Anomalie) an.',
+    text: 'Die 10×10-Welt besitzt 3-Stufen-Aufdeckung (Vault 101 → Sektor → Ort). Per Kartenklick oder ORTE peilst du Wegpunkte und zeitlich begrenzte Sektor-Events (Vertibird, Karawane, EMP) an.',
     ziel: '#btn-map',
     weiter: 'WELTKARTE ÖFFNEN',
     oeffnet: 'switchView',
@@ -138,7 +138,7 @@ const SCHRITTE = [
   {
     id: 'lager',
     titel: 'ZELT-LAGER, MONSTER-KÜCHE & RAD-WOLKEN',
-    text: 'Im freien Ödland schlägst du über das Zelt-Symbol deinen wiederverwendbaren Zelt-Bausatz (C.A.M.P.) auf: Koche 15 Gerichte in 3 Methoden (🔥 Braten, 🍲 Eintopf, 🧪 Kochen — inkl. Gecko, Cazador, Nachtpirscher, Schlinger & Todeskralle!), schlafe mit RAD-Vorschau und nutze die Lagertruhe (Stufe bis Lvl 10 & Truhe reisen mit!). Achtung: Beim Kochen kann ab und an etwas zu verkohltem Fleisch verschmoren — Lager-Ausbau, INT & Meister-Tüftler senken das Risiko! Achte unterwegs zudem auf [!]-Ereignisfelder & RAD-Wolken.',
+    text: 'Schlage in der Wildnis deinen Zelt-Bausatz auf: Koche 15 Gerichte in 3 Methoden (Braten, Eintopf, Kochen — Vorsicht vor verkohltem Fleisch!), schlafe mit RAD-Vorschau und nutze die mitreisende Lagertruhe. Achte auf [!]-Felder & RAD-Wolken!',
     ziel: null,
     weiter: 'VERSTANDEN',
     pruefung: null
@@ -146,7 +146,7 @@ const SCHRITTE = [
   {
     id: 'kampf',
     titel: 'KAMPF, FERNKAMPF & V.A.T.S.',
-    text: 'Gegner erscheinen zufällig, wenn du dich im Ödland bewegst (nachts gefährlicher, aber +25 % Beute), oder als rotes M auf Sektor- & Dungeon-Karten. Hast du eine Fernkampfwaffe mit Munition & Sichtlinie ausgerüstet, wirst du in Schussreichweite gefragt, ob du den V.A.T.S.-Kampf auf Kachel-Distanz starten willst (Nahkampf-Gegner müssen dann erst vorrücken!). Im V.A.T.S. wählst du Körperteile direkt am Modell oder über die Chips, drückst FEUER und klappst Zusatzinfos wie Mods, Terrain & Begleiter-Haltung schlank über ⓘ auf. Bei leerem Magazin greift automatisch der Nahkampf; viele Kills stärken deine Bestiarium-Meisterschaft, Legendäre Gegner (★) bieten 3× Beute & Glückswürfel!',
+    text: 'Gegner erscheinen zufällig, wenn du dich im Ödland bewegst (nachts +25 % Beute) oder als rotes M. Im V.A.T.S. wählst du Körperteile (Distanz-Kampf mit Fernwaffen), drückst FEUER und klappst Details per ⓘ auf. Kills stärken Bestiarium-Meisterschaft; Legendäre (★) bringen 3× Beute & Glückswürfel!',
     ziel: '#game-canvas',
     weiter: 'ALLES KLAR',
     // Die Mission bleibt offen, bis ein Kampf erlebt wurde. Pausieren ist
@@ -157,7 +157,7 @@ const SCHRITTE = [
   {
     id: 'staedte_modding',
     titel: '3 STÄDTE, WERKBANK & ENDGAME',
-    text: 'Besuche Rusty Springs (C), Oase Neu-Arroyo (O) & Stahl-Zitadelle (Z) für Läden, Kliniken (Heilung & 🧬 Neural-Respec für S.P.E.C.I.A.L./Perks), Schwarzes Brett (inkl. ⭐ Tages-Herausforderung & Spezial-Bauplänen), Begleiter (Rex, ED-E, Boone) & Stadtruf (Rabatte + Gratis-Karawanen-Schnellreise ab Verbündeter). An der Werkbank nutzt du HERSTELLEN (mit Kategorie-Filtern & Direkt-Upgrade angelegter Ausrüstung), MODDEN (4 Waffen-/3 Rüstungs-Slots, Synergien bis MEISTERWERK 4/4, +0..+5 Upgrades, Legendäre Veredelung ★ & Modding-Tutorial) sowie ZERLEGEN (mit Ertrags-Vorschau). Karawanen (N), 5 Dungeons (bis Ebene 5), Geisterstadt (G) & Apex-Weltbosse (Lvl 8+) warten!',
+    text: 'Besuche Rusty Springs (C), Oase Neu-Arroyo (O) & Stahl-Zitadelle (Z) für Läden, Kliniken (🧬 Respec), Schwarzes Brett, Begleiter & Stadtruf. An der Werkbank nutzt du HERSTELLEN, MODDEN (4 Waffen-/3 Rüstungs-Slots, Synergien bis MEISTERWERK 4/4, +0..+5, Legendäre Veredelung ★) & ZERLEGEN. Karawanen (N), 5 Dungeons, Geisterstadt (G) & Apex-Weltbosse (Lvl 8+) warten!',
     ziel: null,
     weiter: 'WEITER',
     pruefung: null
@@ -165,7 +165,7 @@ const SCHRITTE = [
   {
     id: 'wiki_system_koop',
     titel: 'WIKI, EINSTELLUNGEN & KOOP',
-    text: 'Im WIKI & HANDBUCH findest du V.A.T.S.-Anatomien, Items, Baupläne & Quests. Unter SYSTEM → EINSTELLUNGEN stellst du Phosphor-Farbe (Grün/Amber/Cyan), CRT-Scanlines, Audio & Haptik ein. Und über FREUNDE kannst du mit einem Partner im Zweiertrupp (Koop) spielen — schau dir dazu direkt das interaktive Koop-Tutorial an!',
+    text: 'Im WIKI & HANDBUCH stehen Anatomien, Items, Baupläne & Quests. Unter EINSTELLUNGEN stellst du Phosphor-Farbe, CRT-Scanlines, Audio & Haptik ein; unter FREUNDE wartet das interaktive Koop-Tutorial.',
     ziel: null,
     weiter: 'WEITER',
     pruefung: null
@@ -173,7 +173,7 @@ const SCHRITTE = [
   {
     id: 'fertig',
     titel: 'RAUS INS ÖDLAND',
-    text: 'Alle Grundlagen sitzen! Du kannst dieses Tutorial, das Minispiel-Training und das interaktive Koop-Tutorial jederzeit über AUFGABEN oder WIKI → HANDBUCH wieder aufrufen. Viel Erfolg im Ödland, Überlebender!',
+    text: 'Alle Grundlagen sitzen! Dieses Tutorial, das Minispiel-Training und das Koop-Tutorial findest du jederzeit unter AUFGABEN oder WIKI → HANDBUCH. Viel Erfolg im Ödland!',
     ziel: null,
     weiter: 'FERTIG',
     pruefung: null

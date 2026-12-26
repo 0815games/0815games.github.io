@@ -669,7 +669,7 @@
                                         <span class="text-[10px] font-mono px-1.5 py-0.5 rounded border ${isCook ? 'border-amber-700 text-amber-300' : 'border-green-800 text-green-400'}">${stationTag}</span>
                                         ${methodLabel ? `<span class="text-[10px] font-mono px-1.5 py-0.5 rounded border border-orange-700 text-orange-300">${methodLabel}</span>` : ''}
                                         ${canBuild && isKnown ? '<span class="text-[10px] font-mono px-1.5 py-0.5 rounded border border-[#39ff14] bg-green-950 text-[#39ff14] font-bold">✓ BEREIT</span>' : ''}
-                                        ${!isKnown ? '<span class="text-[10px] font-mono px-1.5 py-0.5 rounded border border-amber-700 text-amber-400 font-bold">BAUPLAN / KOPFGELD</span>' : ''}
+                                        ${!isKnown ? `<span class="text-[10px] font-mono px-1.5 py-0.5 rounded border border-amber-700 text-amber-400 font-bold">${r.veteranOnly ? '🎖️ NG+ I+ VETERAN' : 'BAUPLAN / KOPFGELD'}</span>` : ''}
                                     </div>
                                 </div>
                                 <div class="flex flex-wrap gap-1.5 pt-2 border-t border-green-950/80">

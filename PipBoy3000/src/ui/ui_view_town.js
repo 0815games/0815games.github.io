@@ -440,10 +440,12 @@ Object.assign(UI, {
 
             const entries = [];
             let lockedBlueprintCount = 0;
+            let lockedVeteranCount = 0;
             recipes.forEach(recipe => {
                 if(recipe.type === 'cooking') return; 
                 if(!known.includes(recipe.id) && recipe.lvl > 1) {
-                    lockedBlueprintCount++;
+                    if (recipe.veteranOnly) lockedVeteranCount++;
+                    else lockedBlueprintCount++;
                     return;
                 }
                 if(!matchFilter(recipe)) return;
@@ -515,10 +517,13 @@ Object.assign(UI, {
                 UI.previewCraftingItem3d(firstCraftPreview.craftDef, null, firstCraftPreview.craftMeta);
             }
             if(entries.length === 0) listContent.innerHTML += '<div class="text-green-700 italic mt-10 text-center">Keine passenden Baupläne in dieser Kategorie.</div>';
-            if (lockedBlueprintCount > 0) {
+            if (lockedBlueprintCount > 0 || lockedVeteranCount > 0) {
                 const lockHint = document.createElement('div');
                 lockHint.className = 'text-[11px] font-mono text-amber-300/85 border border-amber-900/60 bg-[#0b0800] px-3 py-2 mt-2';
-                lockHint.textContent = `🔒 ${lockedBlueprintCount} weitere Spezial-Baupläne lassen sich über das Schwarze Brett (Boss-Kopfgelder) & Bauplan-Funde freischalten.`;
+                const parts = [];
+                if (lockedBlueprintCount > 0) parts.push(`🔒 ${lockedBlueprintCount} weitere Spezial-Baupläne lassen sich über das Schwarze Brett (Boss-Kopfgelder) & Bauplan-Funde freischalten.`);
+                if (lockedVeteranCount > 0) parts.push(`🎖️ ${lockedVeteranCount} Veteranen-Baupläne werden ab Ödland-Veteran (NG+ I) freigeschaltet.`);
+                lockHint.textContent = parts.join(' ');
                 listContent.appendChild(lockHint);
             }
         } else if (tab === 'mod') {

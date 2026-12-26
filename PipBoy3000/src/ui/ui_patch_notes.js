@@ -32,12 +32,21 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.75',
+    datum: '2026-11-24',
+    title: 'Monat 11 · Ödland-Veteran (New Game+) & 3 Veteranen-Baupläne',
+    punkte: [
+      'Endlos-Prestige (`VeteranPrestige`): Ab Kampagnen-Finale oder Stufe 10 startet `NG+ I..V+` eine neue Welt-Seed unter Beibehaltung von Level, S.P.E.C.I.A.L., Perks, Ausrüstung, Inventar, Kronkorken, Bestiarium & Begleitern.',
+      'Skalierende Gegner-/Boss-/RAD-/XP-/Beute-Modifikatoren, Veteranen-Siegel & -Chronik sowie 3 neue Baupläne (`veteran_stim`, `mod_veteran_core`, `armor_mod_veteran_weave`).'
+    ]
+  },
+  {
     version: '15.74',
     datum: '2026-11-24',
     title: 'Monat 10 · Große Story-Kampagne, Hauptquest-Strang & Overlord-Bunker',
     punkte: [
-      'Durchgehender Hauptstrang (`StoryCampaign`): Kapitel 1–5 von Vault 101 (Aufseher-Archiv `q_story_vault_archive`) über alle drei Städte & Geisterstadt (`q_story_tri_city_accord`) bis zum Overlord-Bunker (`q_overlord_breach`).',
-      '3-stufiger Endgame-Dungeon `Overlord-Bunker (Q)` mit Endboss `OVERLORD-WÄCHTER KRONOS`, Schicksals-Konsole mit 3 wählbaren Enden (`🕊️ Neue Republik`, `⚙️ Stählerne Kontrolle`, `☢️ Entfesseltes Ödland`), Epilog & Unikat `Overlord-Gaußgewehr ★`.'
+      'Durchgehender Hauptstrang (`StoryCampaign`): Kapitel 1–5 von Vault 101 (`q_story_vault_archive`) über die drei Städte (`q_story_tri_city_accord`) bis zum Overlord-Bunker (`q_overlord_breach`).',
+      '3-stufiger `Overlord-Bunker (Q)` mit `OVERLORD-WÄCHTER KRONOS`, 3 wählbaren Enden, Epilog & Unikat `Overlord-Gaußgewehr ★`.'
     ]
   },
   {
@@ -45,8 +54,7 @@ window.GameData.RELEASED_PATCHES = [
     datum: '2026-11-24',
     title: 'Monat 9 · Seasons, Ödland-Modifikatoren & Run-Chronik',
     punkte: [
-      'Freiwillige Saison-Modifikatoren bei der Charaktererstellung (`❄️ Radioaktiver Winter` +30 % XP / +40 % RAD / -1 Sicht / mehr RAD-Stürme, `🔧 Nur Rohrwaffen` +25 % XP / +25 % Rohr-DMG / Waffen-Filter, `🦴 Eiserner Plünderer` +20 % XP / +15 % Beute / -20 % Heilung).',
-      'Saison-Trophäen (`🏅 WINTER-TROPHÄE`, `🏅 ROHR-MEISTER`, `🏅 PLÜNDERER-KRONE`) & Überlebenstage in Vault Legends (`🏅 SEASON`-Filter) sowie kompakte Run-Chronik zum Teilen und Vergleichen im Status-Tab & Freunde-Menü.'
+      'Saison-Modifikatoren (`❄️ Radioaktiver Winter`, `🔧 Nur Rohrwaffen`, `🦴 Eiserner Plünderer`), Saison-Trophäen in Vault Legends & kompakte Run-Chronik.'
     ]
   },
   {
@@ -54,8 +62,7 @@ window.GameData.RELEASED_PATCHES = [
     datum: '2026-11-24',
     title: 'Monat 8 · Koop-Dungeons, 2-Spieler-Terminals, Direkthandel & Boss-Rollen',
     punkte: [
-      '2-Spieler-Terminal-Mechanik (`holdDungeonTerminal` / `breachDungeonTerminal`): Ein Spieler hält die Schleuse 12 s offen, der Partner rückt durch — deaktiviert das E3-Boss-Schild & gewährt Tresor-Bonus.',
-      'Koop-Boss-Rollen im V.A.T.S. (`taunt` Aggro ziehen, `mark` Schwachstelle [4] +40 % DMG / +25 % Hit markieren, `teamHeal` Team-Heilung) sowie direkter Stapel-Handel am Lagerfeuer & in der Stadt.'
+      '2-Spieler-Terminals (`holdDungeonTerminal`/`breachDungeonTerminal`), Koop-Boss-Rollen (`taunt`/`mark`/`teamHeal`) & Direkthandel am Lagerfeuer/in Städten.'
     ]
   },
   {
@@ -63,8 +70,7 @@ window.GameData.RELEASED_PATCHES = [
     datum: '2026-11-24',
     title: 'Monat 7 · Koop-Produktivabnahme & Stabile Übergänge',
     punkte: [
-      'Sichere Namensfreigabe (`Social.freigebenName` bei Slot-Löschung/Permadeath), `CoopSaveGuard`-Release bei Recovery & Biom-Parität (`glassed_crater`/`flooded_valley`).',
-      'Echtzeit-Host-Disconnect-Meldungen im Pip-Boy-Stil, automatische Gast-Wiederherstellung und saubere Sektorwechsel-Synchronisation.'
+      'Namensfreigabe (`Social.freigebenName`), `CoopSaveGuard`-Release, Biom-Parität (`glassed_crater`/`flooded_valley`) & Host-Disconnect-Meldungen.'
     ]
   },
   {
@@ -72,8 +78,7 @@ window.GameData.RELEASED_PATCHES = [
     datum: '2026-11-24',
     title: 'Monat 6 · Neue Biome, Rost-Mutant & Umwelt-Rätsel',
     punkte: [
-      'Zwei Spezial-Biome (`glassed_crater` mit Hitzewellen/`+15%` Energie-DMG & `flooded_valley` mit Industrie-Stegen `+`) sowie neuer Gegner `rustMutant`.',
-      'Drei mehrstufige Umgebungsrätsel (`power_generator`→`energy_cache`, `sluice_valve`→`sluice_depot`, `signal_relay`→`signal_cache`) samt UV-Scanner-Ortung.'
+      '`glassed_crater` (Hitzewellen), `flooded_valley` (`+`-Stege), `rustMutant` & 3 Umgebungsrätsel samt UV-Scanner-Ortung.'
     ]
   },
   {
@@ -81,8 +86,7 @@ window.GameData.RELEASED_PATCHES = [
     datum: '2026-11-24',
     title: 'Monat 5 · Begleiter-Tiefe, Ausrüstungsslots & Lebendige Fraktionen',
     punkte: [
-      'Begleiter-Ausrüstung, Lagerfeuer-Dialoge & Quests (`CompanionSystem`): Waffen-/Rüstungsslots, `talkAtCampfire` & 3 Quests (`q_bond_rex/ede/boone`).',
-      'Lebendige Fraktionen (`CityReputation`): Eskort-, Schmuggel- & Sabotage-Aufträge steigern Sektor-Kontrolle (`50%+` -10% Rabatt, `75%+` Eliteware).'
+      'Begleiter-Ausrüstung, Lagerfeuer-Dialoge (`q_bond_rex/ede/boone`) & Fraktions-Operationen (`CityReputation`).'
     ]
   },
   {
@@ -90,16 +94,7 @@ window.GameData.RELEASED_PATCHES = [
     datum: '2026-11-24',
     title: 'Monat 4 · Handwerk 2.0, Spezial-Munition, Bauplan-Jagd & UV-Scanner',
     punkte: [
-      'Spezial-Munition (`AP`, `EMP`, `BRAND`) an der Werkbank craftbar & im V.A.T.S. umschaltbar; Baupläne in Truhen & Verstecken.',
-      'UV-/Scanner (`FlashlightSystem` Stufe 3–4) markiert Verstecke/Fallen in 2D/3D; 1-Tap-Waffenwechsel in `#hud-quickbar`.'
-    ]
-  },
-  {
-    version: '15.67',
-    datum: '2026-11-24',
-    title: 'Monat 3 · Belebte Städte, Karawanen-Kurs & Wetter-Audio',
-    punkte: [
-      'Stadt-Patrouillen (`TownHub.stepPatrols`) in 2D/3D, Karawanen-Etappen auf der Weltkarte & `PipAudio.tickAmbience`.'
+      'Spezial-Munition (`AP`/`EMP`/`BRAND`), UV-/Scanner-Modus (`FlashlightSystem` Lv 3–4) & 1-Tap-Waffenwechsel.'
     ]
   },
   {

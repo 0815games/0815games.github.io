@@ -749,6 +749,48 @@
     "lvl": 3
   },
   {
+    "id": "craft_veteran_stim",
+    "type": "med",
+    "out": "veteran_stim",
+    "count": 1,
+    "req": {
+      "super_stimpack": 1,
+      "radaway": 1,
+      "nuclear_mat": 1
+    },
+    "lvl": 10,
+    "veteranOnly": true
+  },
+  {
+    "id": "craft_mod_veteran_core",
+    "type": "weapon_mod",
+    "out": "mod_veteran_core",
+    "count": 1,
+    "req": {
+      "legendary_part": 1,
+      "ultracite": 2,
+      "gold_circuit": 1,
+      "screws": 8,
+      "adhesive": 2
+    },
+    "lvl": 12,
+    "veteranOnly": true
+  },
+  {
+    "id": "craft_armor_mod_veteran_weave",
+    "type": "armor_mod",
+    "out": "armor_mod_veteran_weave",
+    "count": 1,
+    "req": {
+      "legendary_part": 1,
+      "ultracite": 1,
+      "ballistic_fiber": 3,
+      "ceramic": 2
+    },
+    "lvl": 12,
+    "veteranOnly": true
+  },
+  {
     "id": "cook_roach",
     "type": "cooking",
     "out": "cooked_roach",

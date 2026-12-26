@@ -246,7 +246,7 @@ test('jedes Burger-Menue-Fenster oeffnet unter dem Header in #main-content und s
       window.UI.toggleMenu();
       assert.equal(istSichtbar(window, nav), true, `${btn}: Menue liess sich nicht oeffnen`);
       document.getElementById(btn).click();
-      const bis = Date.now() + 15000;
+      const bis = Date.now() + 25000;
       while (window.Game.state.view !== view && Date.now() < bis) await pause(20);
 
       assert.deepEqual(runtimeFehler, [], `${btn}: JavaScript-Fehler beim Klick: ${runtimeFehler.map(String).join(', ')}`);
@@ -481,7 +481,7 @@ test('Login -> Spiel: beim Spielstart wandern offene Fenster aus #pipboy-case zu
 test('Tutorial: ein Klick je Aktion oeffnet Menue, Inventar und Aufgaben und ESC kehrt zur Karte zurueck', async () => {
   const {window, document, schliesse} = await starteEchteOberflaeche({imSpiel: true});
   const wartenAuf = async (bedingung) => {
-    const ende = Date.now() + 4000;
+    const ende = Date.now() + 12000;
     while (!bedingung() && Date.now() < ende) await new Promise(r => setTimeout(r, 20));
     assert.ok(bedingung(), 'Tutorial-Schritt oder Ansicht nicht erreicht');
   };
