@@ -2,44 +2,6 @@
 // Ausgelagert aus ui_render_overlays.js fuer klarere Modulgroessen.
 
 Object.assign(UI, {
-    // Handbuch, Patch-Notizen, Navigation, Bug-Melden und Signale sind eigene
-    // Unterfenster, keine #ui-dialog-overlay-Dialoge. Alle fuenf schliessen
-    // verlaesslich ueber ESC.
-    _trapEigeneOverlays: function() {
-        if (this._eigenerEscHandler) document.removeEventListener('keydown', this._eigenerEscHandler);
-        this._eigenerEscHandler = (e) => {
-            if (e.key !== 'Escape') return;
-            const manual = document.getElementById('manual-overlay');
-            const notizen = document.getElementById('patch-notes-overlay');
-            const nav = document.getElementById('nav-eingabe');
-            const bug = document.getElementById('bug-report-overlay');
-            const pl = document.getElementById('player-list-overlay');
-            const poi = document.getElementById('worldmap-poi-overlay');
-            if (bug) {
-                e.preventDefault(); e.stopPropagation();
-                if (typeof UI.schliesseBugModal === 'function') UI.schliesseBugModal();
-                else bug.remove();
-            } else if (poi && !poi.classList.contains('hidden') && poi.style.display !== 'none') {
-                e.preventDefault(); e.stopPropagation();
-                if (typeof UI.closeWorldPoiWindow === 'function') UI.closeWorldPoiWindow();
-            } else if (manual && !manual.classList.contains('hidden')) {
-                e.preventDefault(); e.stopPropagation();
-                if (typeof UI.schliesseHandbuch === 'function') UI.schliesseHandbuch();
-                else { manual.classList.add('hidden'); manual.style.display = 'none'; }
-            } else if (notizen && !notizen.classList.contains('hidden')) {
-                e.preventDefault(); e.stopPropagation();
-                if (typeof UI.hidePatchNotes === 'function') UI.hidePatchNotes();
-            } else if (nav && !nav.classList.contains('hidden')) {
-                e.preventDefault(); e.stopPropagation();
-                if (typeof UI.schliesseNavigation === 'function') UI.schliesseNavigation();
-            } else if (pl && !pl.classList.contains('hidden') && pl.style.display === 'flex') {
-                e.preventDefault(); e.stopPropagation();
-                if (typeof UI.togglePlayerList === 'function') UI.togglePlayerList();
-            }
-        };
-        document.addEventListener('keydown', this._eigenerEscHandler);
-    },
-
     ladeHandbuch: async function() {
         const verDisplay = document.getElementById('version-display');
         const ver = verDisplay ? verDisplay.textContent.trim() : Date.now();
@@ -718,4 +680,6 @@ Object.assign(UI, {
         overlay.appendChild(box);
     }
 });
+if (typeof window !== 'undefined') window.SocialViewsLoaded = true;
+
 

@@ -122,8 +122,13 @@ test('Kontextdateien, die die Seite nachlädt, existieren', () => {
   // Handbuch und Changelog werden erst beim Öffnen gefetcht. Nach dem Umzug
   // lagen sie unter docs/, der Code fragte weiter nach readme.md und
   // change.log - im Browser zwei leere Overlays mit "Fehler beim Laden".
-  const source = readFileSync(join(ROOT, 'app.js'), 'utf8');
-  const paths = [...source.matchAll(/fetch\(`([^`?$]+)/g)].map(m => m[1]);
+  const paths = [];
+  for (const bundleName of ['app.js', 'views_town.js', 'views_combat.js', 'views_social.js', 'wiki.js']) {
+    const srcPath = join(ROOT, bundleName);
+    if (!existsSync(srcPath)) continue;
+    const source = readFileSync(srcPath, 'utf8');
+    for (const m of source.matchAll(/fetch\(`([^`?$]+)/g)) paths.push(m[1]);
+  }
   assert.ok(paths.length > 0, 'keine fetch-Pfade im Bündel gefunden');
   for (const path of paths) {
     if (/^https?:/.test(path)) continue;

@@ -45,11 +45,24 @@
                 btnToggle.addEventListener('click', () => this.toggle());
             }
 
-            dock.querySelectorAll('[data-dock-tab]').forEach((btn) => {
+            const tabButtons = [...dock.querySelectorAll('[data-dock-tab]')];
+            tabButtons.forEach((btn, idx) => {
                 btn.addEventListener('click', () => {
                     const tab = btn.getAttribute('data-dock-tab');
                     if (!this.isOpen) this.setOpen(true);
                     this.setTab(tab);
+                });
+                btn.addEventListener('keydown', (e) => {
+                    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+                    e.preventDefault();
+                    const dir = e.key === 'ArrowRight' ? 1 : -1;
+                    const next = tabButtons[(idx + dir + tabButtons.length) % tabButtons.length];
+                    if (next) {
+                        const tab = next.getAttribute('data-dock-tab');
+                        if (!this.isOpen) this.setOpen(true);
+                        this.setTab(tab);
+                        next.focus();
+                    }
                 });
             });
 

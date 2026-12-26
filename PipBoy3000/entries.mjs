@@ -32,6 +32,7 @@ export const ORDER = [
   'src/coop/coop_hud.js',
   'src/coop/coop_session.js',
   'src/ui/ui_core.js',
+  'src/ui/ui_chunks.js',
   'src/ui/ui_bug_report.js',
   'src/ui/ui_coop_combat.js',
   'src/ui/ui_coop_sector.js',
@@ -45,6 +46,7 @@ export const ORDER = [
   'src/game/world3d_bridge.js',
   'src/game/game_radar.js',
   'src/game/game_world_gen.js',
+  'src/game/world_worker_client.js',
   'src/game/game_inv_logic.js',
   'src/game/game_world_logic.js',
   'src/game/game_char_logic.js',
@@ -52,16 +54,7 @@ export const ORDER = [
   'src/ui/ui_input.js',
   'src/ui/ui_view_inv.js',
   'src/ui/ui_view_world.js',
-  'src/ui/ui_view_town.js',
-  'src/ui/ui_view_journal.js',
-  'src/ui/ui_view_camp.js',
-  'src/ui/ui_friends.js',
   'src/ui/ui_render_core.js',
-  'src/ui/ui_render_views.js',
-  'src/ui/ui_view_combat.js',
-  'src/ui/ui_render_minigames.js',
-  'src/ui/ui_render_overlays.js',
-  'src/ui/ui_overlay_scenes.js',
   'src/ui/ui_desktop_dock.js',
   'src/ui/ui_settings.js',
   // Patch-Notizen und Update-Pruefung. Beide nur Darstellung, aber sie
@@ -70,10 +63,6 @@ export const ORDER = [
   'src/ui/ui_update.js',
   // AFK-Schutz: Fenster nach fuenf Minuten Stille statt stillem Logout.
   'src/ui/ui_afk.js',
-  // Tutorial: die ersten Schritte. Nach ui_afk.js, weil es Spielstand und
-  // switchView() liest.
-  'src/ui/ui_tutorial.js',
-  'src/ui/ui_coop_tutorial.js',
   // Navigation (Marker, Bestaetigung, Richtungspfeil). Vor ui_view_world.js
   // nicht moeglich - das ist eine spaetere Datei und ruft Navigation beim
   // Klick und beim Zeichnen. Deshalb hier, und ui_view_world.js findet es
@@ -110,6 +99,32 @@ export const WIKI_ORDER = [
   'src/wiki/wiki_render.js'
 ];
 
+export const TOWN_ORDER = [
+  'src/ui/ui_view_town.js',
+  'src/ui/ui_view_camp.js'
+];
+
+export const COMBAT_UI_ORDER = [
+  'src/ui/ui_view_combat.js',
+  'src/ui/ui_render_minigames.js',
+  'src/ui/ui_tutorial.js',
+  'src/ui/ui_coop_tutorial.js'
+];
+
+export const SOCIAL_ORDER = [
+  'src/ui/ui_render_views.js',
+  'src/ui/ui_view_journal.js',
+  'src/ui/ui_friends.js',
+  'src/ui/ui_render_overlays.js',
+  'src/ui/ui_overlay_scenes.js'
+];
+
+export const WORKER_ORDER = [
+  'src/game/world_worker_shim.js',
+  'src/game/game_world_gen.js',
+  'src/game/world_worker.js'
+];
+
 export const WORLD3D_ORDER = [
   'src/game/world3d/gfx_pipeline.js',
   'src/game/world3d/atmosphere_cam.js',
@@ -132,7 +147,17 @@ export const WORLD3D_ORDER = [
 
 // Alle Einstiegspunkte als benannte Bündel. Jedes wird für sich geprüft:
 // network.js steckt in game & admin, ist aber pro Bündel genau einmal geladen.
-export const BUNDLES = {game: ORDER, admin: ADMIN_ORDER, patchArchive: LAZY_ORDER, wiki: WIKI_ORDER, world3d: WORLD3D_ORDER};
+export const BUNDLES = {
+  game: ORDER,
+  admin: ADMIN_ORDER,
+  patchArchive: LAZY_ORDER,
+  wiki: WIKI_ORDER,
+  town: TOWN_ORDER,
+  combatUi: COMBAT_UI_ORDER,
+  socialUi: SOCIAL_ORDER,
+  worldWorker: WORKER_ORDER,
+  world3d: WORLD3D_ORDER
+};
 
 export function files(order = ORDER) {
   return order.map(rel => ({rel, code: readFileSync(join(DIR, rel), 'utf8')}));

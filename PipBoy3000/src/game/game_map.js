@@ -1493,7 +1493,17 @@ Object.assign(Game, {
         
         if(!this.worldData[key]) {
             let biome='wasteland', map;
-            if(typeof WorldGen!=='undefined') {
+            const cached = (typeof window !== 'undefined' && window.WorldWorker && typeof window.WorldWorker.takeCachedSector === 'function')
+                ? window.WorldWorker.takeCachedSector(this.state.worldSeed || (typeof WorldGen !== 'undefined' ? WorldGen._seed : 0), sx, sy)
+                : null;
+            if (cached && Array.isArray(cached.layout)) {
+                biome = cached.biome || 'wasteland';
+                map = cached.layout;
+                if (typeof WorldGen !== 'undefined' && Array.isArray(cached.roads)) {
+                    WorldGen.sectorRoads = WorldGen.sectorRoads || {};
+                    WorldGen.sectorRoads[key] = cached.roads;
+                }
+            } else if(typeof WorldGen!=='undefined') {
                 biome = WorldGen.getSectorBiome(sx, sy);
                 map = WorldGen.createSector(this.MAP_W, this.MAP_H, sx, sy);
             } else map=Array(this.MAP_H).fill().map(()=>Array(this.MAP_W).fill('.'));
@@ -1602,6 +1612,11 @@ Object.assign(Game, {
 
         if(this.renderStaticMap) this.renderStaticMap(); 
         this.reveal(this.state.player.x, this.state.player.y);
+        if (typeof window !== 'undefined' && window.WorldWorker && typeof window.WorldWorker.prefetchAdjacentSectors === 'function' && (this.state.dungeonLevel || 0) <= 0) {
+            const seed = this.state.worldSeed || (typeof WorldGen !== 'undefined' ? WorldGen._seed : 0);
+            const campSec = this.state.camp && this.state.camp.sector ? this.state.camp.sector : null;
+            window.WorldWorker.prefetchAdjacentSectors(seed, sx, sy, this.MAP_W, this.MAP_H, this.worldData, campSec);
+        }
         _preloadApproachedSectors(this, this.state.player.x, this.state.player.y);
         if (typeof this.preloadAdjacentSectors === 'function') {
             this.preloadAdjacentSectors(sx, sy);

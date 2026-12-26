@@ -100,13 +100,16 @@ export const PROTECTED_FILES = Object.freeze([
 // `check` prueft anschliessend BEIDE Seiten - Quelle und Artefakt.
 const SCHREIB_DATEIEN = new Set([
   'shell/Version', 'package.json', 'package-lock.json', 'shell/index.html',
-  'src/ui/ui_patch_notes.js', 'docs/change.log'
+  'shell/manifest.webmanifest', 'src/ui/ui_patch_notes.js', 'docs/change.log'
 ]);
 
 // Erzeugt oder Protokoll. Wird beim Bump uebersprungen.
 const ERZEUGT = new Set([
-  'app.js', 'admin.js', 'patch_notes_archive.js', 'wiki.js', 'world3d.js', 'app.css', 'style.css', 'index.html', 'admin.html',
-  'build.json', 'Version', 'sw.js', 'docs/BALANCING.md', 'docs/README.md',
+  'app.js', 'admin.js', 'patch_notes_archive.js', 'wiki.js',
+  'views_town.js', 'views_combat.js', 'views_social.js', 'worker_world.js',
+  'world3d.js', 'app.css', 'style.css', 'index.html', 'admin.html',
+  'manifest.webmanifest', 'build.json', 'Version', 'sw.js',
+  'docs/BALANCING.md', 'docs/README.md',
   'firebase/rules-test/package-lock.json'
 ]);
 

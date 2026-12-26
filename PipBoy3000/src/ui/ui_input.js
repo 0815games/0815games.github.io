@@ -1035,79 +1035,27 @@ Object.assign(UI, {
         return { label: null, interactive: false };
     },
 
-    _findSectorPath: function(sx, sy, tx, ty, maxSteps = 56) {
-        if (typeof Game === 'undefined' || !Game.state || !Game.state.currentMap) return null;
-        const map = Game.state.currentMap;
-        const mw = Game.MAP_W || 50;
-        const mh = Game.MAP_H || 50;
-        if (tx < 0 || tx >= mw || ty < 0 || ty >= mh) return null;
-        if (sx === tx && sy === ty) return null;
+    _getSectorPathOptions: function(maxSteps = 56) {
         const inDungeon = (Game.state.dungeonLevel || 0) > 0;
         const inCityHub = Boolean(typeof window !== 'undefined' && window.TownHub && window.TownHub.isActive(Game.state));
-        const blocked = inDungeon
-            ? new Set(['#', '^', 'Y', 't', '~'])
-            : new Set(['#', 't', '~']);
-        const closedGates = new Set();
+        const closedGates = [];
         if (inDungeon && typeof window !== 'undefined' && window.DungeonMechanisms) {
             const dMech = window.DungeonMechanisms.getLevelData(Game.state);
             if (dMech && Array.isArray(dMech.gates)) {
                 for (const g of dMech.gates) {
-                    if (g && !g.opened) closedGates.add(`${g.x},${g.y}`);
+                    if (g && !g.opened) closedGates.push(`${g.x},${g.y}`);
                 }
             }
         }
-        const stopOnTile = inCityHub
-            ? new Set(['W', 'E'])
-            : new Set(['X', 'M', 'W', 'V', 'C', 'O', 'Z', 'G', 'S', 'H', 'A', 'R', 'K', 'N', 'v', 'E', 'b', 'p', '!']);
-        const targetTile = map[ty] && map[ty][tx];
-        if (blocked.has(targetTile) || closedGates.has(`${tx},${ty}`)) return null;
+        return { maxSteps, inDungeon, inCityHub, closedGates };
+    },
 
-        const key = (x, y) => y * mw + x;
-        const visited = new Uint8Array(mw * mh);
-        const parent = new Int32Array(mw * mh).fill(-1);
-        const dist = new Int16Array(mw * mh).fill(-1);
-        const startK = key(sx, sy);
-        const targetK = key(tx, ty);
-        const queue = [startK];
-        visited[startK] = 1;
-        dist[startK] = 0;
-
-        const dirs = [[0, -1], [1, 0], [0, 1], [-1, 0]];
-        let head = 0;
-        let found = false;
-        while (head < queue.length) {
-            const cur = queue[head++];
-            if (cur === targetK) { found = true; break; }
-            const d = dist[cur];
-            if (d >= maxSteps) continue;
-            const cx = cur % mw;
-            const cy = (cur - cx) / mw;
-            for (let i = 0; i < 4; i++) {
-                const nx = cx + dirs[i][0];
-                const ny = cy + dirs[i][1];
-                if (nx < 0 || nx >= mw || ny < 0 || ny >= mh) continue;
-                const nk = key(nx, ny);
-                if (visited[nk]) continue;
-                const t = map[ny] && map[ny][nx];
-                if (blocked.has(t) || closedGates.has(`${nx},${ny}`)) continue;
-                if (nk !== targetK && stopOnTile.has(t)) continue;
-                visited[nk] = 1;
-                parent[nk] = cur;
-                dist[nk] = d + 1;
-                queue.push(nk);
-            }
+    _findSectorPath: function(sx, sy, tx, ty, maxSteps = 56) {
+        if (typeof Game === 'undefined' || !Game.state || !Game.state.currentMap) return null;
+        if (typeof WorldGen !== 'undefined' && typeof WorldGen.findTilePath === 'function') {
+            return WorldGen.findTilePath(Game.state.currentMap, sx, sy, tx, ty, this._getSectorPathOptions(maxSteps));
         }
-        if (!found) return null;
-        const path = [];
-        let cur = targetK;
-        while (cur !== -1 && cur !== startK) {
-            const cx = cur % mw;
-            const cy = (cur - cx) / mw;
-            path.push({ x: cx, y: cy });
-            cur = parent[cur];
-        }
-        path.reverse();
-        return path.length ? path : null;
+        return null;
     },
 
     askStartRangedCombat: function(creature, tx, ty, engageInfo, onContinueWalk) {
@@ -1295,60 +1243,83 @@ Object.assign(UI, {
         const MAX_WALK_STEPS = (opts && Number.isFinite(Number(opts.maxSteps)) && Number(opts.maxSteps) > 0)
             ? Math.min(30, Math.floor(Number(opts.maxSteps)))
             : 5;
-        const rawPath = this._findSectorPath(px, py, goalX, goalY);
-        if (!rawPath || !rawPath.length) return false;
-        const path = rawPath.slice(0, MAX_WALK_STEPS);
-        if (!inDungeon && !inCityHub && (exitDx !== 0 || exitDy !== 0) && path.length < MAX_WALK_STEPS && rawPath.length < MAX_WALK_STEPS) {
-            path.push({ x: goalX + exitDx, y: goalY + exitDy, isBorderExit: true });
-        }
 
-        this.cancelSectorAutoWalk();
-        if (typeof window !== 'undefined') window.__pipMapPath = path.slice();
-
-        const stepOnce = () => {
-            if (window.CoopInputGuard && window.CoopInputGuard.isLocked()) { this.cancelSectorAutoWalk(); return; }
-            if (!Game || !Game.state || Game.state.view !== 'map' || Game.state.inDialog || Game.state.isGameOver || !Game.state.player) { this.cancelSectorAutoWalk(); return; }
-            if (typeof this.istBlockierendesOverlayOffen === 'function' && this.istBlockierendesOverlayOffen()) { this.cancelSectorAutoWalk(); return; }
-            const activePath = typeof window !== 'undefined' ? window.__pipMapPath : null;
-            if (!Array.isArray(activePath) || !activePath.length) { this.cancelSectorAutoWalk(); return; }
-
-            const next = activePath[0];
-            const curX = Game.state.player.x;
-            const curY = Game.state.player.y;
-            const dx = next.x - curX;
-            const dy = next.y - curY;
-            if (Math.abs(dx) + Math.abs(dy) !== 1) {
-                this.cancelSectorAutoWalk();
-                return;
+        const beginWalk = (rawPath) => {
+            if (!rawPath || !rawPath.length) return false;
+            const path = rawPath.slice(0, MAX_WALK_STEPS);
+            if (!inDungeon && !inCityHub && (exitDx !== 0 || exitDy !== 0) && path.length < MAX_WALK_STEPS && rawPath.length < MAX_WALK_STEPS) {
+                path.push({ x: goalX + exitDx, y: goalY + exitDy, isBorderExit: true });
             }
-            const prevSec = Game.state.sector ? `${Game.state.sector.x},${Game.state.sector.y}` : '';
-            const prevDl = Game.state.dungeonLevel || 0;
-            const coopWalking = window.CoopSession && typeof window.CoopSession.isWalking === 'function' && window.CoopSession.isWalking();
-            if (coopWalking) window.CoopSession.move(dx, dy);
-            else Game.move(dx, dy);
 
-            if (!Game || !Game.state || Game.state.isGameOver || !Game.state.player) {
-                this.cancelSectorAutoWalk();
-                return;
-            }
-            const moved = Game.state.player.x === next.x && Game.state.player.y === next.y;
-            const stillMap = Game.state.view === 'map' && !Game.state.inDialog &&
-                (Game.state.sector ? `${Game.state.sector.x},${Game.state.sector.y}` : '') === prevSec &&
-                (Game.state.dungeonLevel || 0) === prevDl;
+            this.cancelSectorAutoWalk();
+            if (typeof window !== 'undefined') window.__pipMapPath = path.slice();
 
-            if (!stillMap || !moved) {
-                this.cancelSectorAutoWalk();
-                return;
+            const stepOnce = () => {
+                if (window.CoopInputGuard && window.CoopInputGuard.isLocked()) { this.cancelSectorAutoWalk(); return; }
+                if (!Game || !Game.state || Game.state.view !== 'map' || Game.state.inDialog || Game.state.isGameOver || !Game.state.player) { this.cancelSectorAutoWalk(); return; }
+                if (typeof this.istBlockierendesOverlayOffen === 'function' && this.istBlockierendesOverlayOffen()) { this.cancelSectorAutoWalk(); return; }
+                const activePath = typeof window !== 'undefined' ? window.__pipMapPath : null;
+                if (!Array.isArray(activePath) || !activePath.length) { this.cancelSectorAutoWalk(); return; }
+
+                const next = activePath[0];
+                const curX = Game.state.player.x;
+                const curY = Game.state.player.y;
+                const dx = next.x - curX;
+                const dy = next.y - curY;
+                if (Math.abs(dx) + Math.abs(dy) !== 1) {
+                    this.cancelSectorAutoWalk();
+                    return;
+                }
+                const prevSec = Game.state.sector ? `${Game.state.sector.x},${Game.state.sector.y}` : '';
+                const prevDl = Game.state.dungeonLevel || 0;
+                const coopWalking = window.CoopSession && typeof window.CoopSession.isWalking === 'function' && window.CoopSession.isWalking();
+                if (coopWalking) window.CoopSession.move(dx, dy);
+                else Game.move(dx, dy);
+
+                if (!Game || !Game.state || Game.state.isGameOver || !Game.state.player) {
+                    this.cancelSectorAutoWalk();
+                    return;
+                }
+                const moved = Game.state.player.x === next.x && Game.state.player.y === next.y;
+                const stillMap = Game.state.view === 'map' && !Game.state.inDialog &&
+                    (Game.state.sector ? `${Game.state.sector.x},${Game.state.sector.y}` : '') === prevSec &&
+                    (Game.state.dungeonLevel || 0) === prevDl;
+
+                if (!stillMap || !moved) {
+                    this.cancelSectorAutoWalk();
+                    return;
+                }
+                activePath.shift();
+                if (!activePath.length) this.cancelSectorAutoWalk();
+            };
+
+            stepOnce();
+            if (typeof window !== 'undefined' && Array.isArray(window.__pipMapPath) && window.__pipMapPath.length > 0) {
+                this._autoWalkTimer = setInterval(stepOnce, 195);
             }
-            activePath.shift();
-            if (!activePath.length) this.cancelSectorAutoWalk();
+            return true;
         };
 
-        stepOnce();
-        if (typeof window !== 'undefined' && Array.isArray(window.__pipMapPath) && window.__pipMapPath.length > 0) {
-            this._autoWalkTimer = setInterval(stepOnce, 195);
+        const manhattan = Math.abs(goalX - px) + Math.abs(goalY - py);
+        if (manhattan > 18 && typeof window !== 'undefined' && window.WorldWorker && typeof window.WorldWorker.isSupported === 'function' && window.WorldWorker.isSupported()) {
+            const token = (this._autoWalkReqId = (this._autoWalkReqId || 0) + 1);
+            window.WorldWorker.findPathAsync({
+                map: Game.state.currentMap,
+                sx: px,
+                sy: py,
+                tx: goalX,
+                ty: goalY,
+                options: this._getSectorPathOptions(56)
+            }).then((asyncPath) => {
+                if (token !== this._autoWalkReqId) return;
+                if (!Game || !Game.state || Game.state.view !== 'map' || Game.state.inDialog || Game.state.isGameOver) return;
+                beginWalk(asyncPath);
+            }).catch(() => {});
+            return true;
         }
-        return true;
+
+        const rawPath = this._findSectorPath(px, py, goalX, goalY);
+        return beginWalk(rawPath);
     },
 
     bindSectorMapControls: function() {

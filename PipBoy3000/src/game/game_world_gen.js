@@ -1528,5 +1528,82 @@ const WorldGen = window.WorldGen = {
         for(let x=0; x<w; x++) { map[0][x]=fill; map[h-1][x]=fill; }
         map[h-1][Math.floor(w/2)] = 'E'; if(fill==='#') map[Math.floor(h/2)][Math.floor(w/2)]='X';
         return {map, startX: Math.floor(w/2), startY: h-2};
+    },
+
+    // Deterministischer BFS-Kachel-Pfadfinder (genutzt von UI-Tap-to-Walk und WebWorker)
+    findTilePath: function(map, sx, sy, tx, ty, options = {}) {
+        if (!Array.isArray(map) || !map.length || !Array.isArray(map[0])) return null;
+        const mh = map.length;
+        const mw = map[0].length;
+        if (sx < 0 || sx >= mw || sy < 0 || sy >= mh || tx < 0 || tx >= mw || ty < 0 || ty >= mh) return null;
+        if (sx === tx && sy === ty) return null;
+
+        const maxSteps = Math.max(1, Number(options.maxSteps) || 40);
+        const inDungeon = Boolean(options.inDungeon);
+        const inCityHub = Boolean(options.inCityHub);
+
+        const blocked = options.blocked instanceof Set
+            ? options.blocked
+            : new Set(Array.isArray(options.blocked) ? options.blocked : (inDungeon ? ['#', '^', 'Y', 't', '~'] : ['#', 't', '~']));
+        const closedGates = options.closedGates instanceof Set
+            ? options.closedGates
+            : new Set(Array.isArray(options.closedGates) ? options.closedGates : []);
+        const stopOnTile = options.stopOnTile instanceof Set
+            ? options.stopOnTile
+            : new Set(Array.isArray(options.stopOnTile)
+                ? options.stopOnTile
+                : (inCityHub
+                    ? ['W', 'E']
+                    : ['X', 'M', 'W', 'V', 'C', 'O', 'Z', 'G', 'S', 'H', 'A', 'R', 'K', 'N', 'v', 'E', 'b', 'p', '!']));
+
+        const targetTile = map[ty] && map[ty][tx];
+        if (blocked.has(targetTile) || closedGates.has(`${tx},${ty}`)) return null;
+
+        const key = (x, y) => y * mw + x;
+        const visited = new Uint8Array(mw * mh);
+        const parent = new Int32Array(mw * mh).fill(-1);
+        const dist = new Int16Array(mw * mh).fill(-1);
+        const startK = key(sx, sy);
+        const targetK = key(tx, ty);
+        const queue = [startK];
+        visited[startK] = 1;
+        dist[startK] = 0;
+
+        const dirs = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+        let head = 0;
+        let found = false;
+        while (head < queue.length) {
+            const cur = queue[head++];
+            if (cur === targetK) { found = true; break; }
+            const d = dist[cur];
+            if (d >= maxSteps) continue;
+            const cx = cur % mw;
+            const cy = (cur - cx) / mw;
+            for (let i = 0; i < 4; i++) {
+                const nx = cx + dirs[i][0];
+                const ny = cy + dirs[i][1];
+                if (nx < 0 || nx >= mw || ny < 0 || ny >= mh) continue;
+                const nk = key(nx, ny);
+                if (visited[nk]) continue;
+                const t = map[ny] && map[ny][nx];
+                if (blocked.has(t) || closedGates.has(`${nx},${ny}`)) continue;
+                if (nk !== targetK && stopOnTile.has(t)) continue;
+                visited[nk] = 1;
+                parent[nk] = cur;
+                dist[nk] = d + 1;
+                queue.push(nk);
+            }
+        }
+        if (!found) return null;
+        const path = [];
+        let cur = targetK;
+        while (cur !== -1 && cur !== startK) {
+            const cx = cur % mw;
+            const cy = (cur - cx) / mw;
+            path.push({ x: cx, y: cy });
+            cur = parent[cur];
+        }
+        path.reverse();
+        return path.length ? path : null;
     }
 };

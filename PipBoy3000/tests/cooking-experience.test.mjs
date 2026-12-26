@@ -20,6 +20,7 @@ function createCookDom(overrides = {}) {
   window.requestAnimationFrame = (cb) => setTimeout(cb, 0);
   window.matchMedia = () => ({ matches: false });
   window.eval(readFileSync(join(ROOT, 'app.js'), 'utf8'));
+  window.eval(readFileSync(join(ROOT, 'views_town.js'), 'utf8'));
 
   const audioPlayed = [];
   window.PipAudio = { play: (name) => audioPlayed.push(name) };

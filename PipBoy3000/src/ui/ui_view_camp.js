@@ -804,3 +804,5 @@ Object.assign(UI, {
         return res;
     }
 });
+if (typeof window !== 'undefined') window.TownViewsLoaded = true;
+

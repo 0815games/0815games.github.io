@@ -68,6 +68,9 @@ function loadAppWindow() {
   };
   w.Network = {active: false, otherPlayers: {}, myDisplayName: 'HUGO'};
   w.eval(fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8'));
+  for (const chunk of ['views_town.js', 'views_combat.js', 'views_social.js']) {
+    w.eval(fs.readFileSync(path.join(ROOT, chunk), 'utf8'));
+  }
   w.UI.init();
   w.Game.init(null, 0, 'HUGO');
   return {dom, w};
