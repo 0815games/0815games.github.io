@@ -113,7 +113,7 @@ const ERZEUGT = new Set([
   'firebase/rules-test/package-lock.json'
 ]);
 
-const CODE_FILE = /\.(?:mjs|js|cjs|json|html|css|md|log)$/;
+const CODE_FILE = /\.(?:mjs|js|cjs|json|html|css|md|log|webmanifest)$/;
 const SKIPPED_DIRECTORY = new Set(['node_modules', '.git', 'img', 'tests']);
 
 // Dateien ohne Endung, die trotzdem Quellen des Stempels sind.

@@ -1025,6 +1025,7 @@ Object.assign(UI, {
                 btn.id = `btn-vats-${index}`;
                 btn.type = 'button';
                 btn.disabled = turnLocked;
+                if (index < 5) btn.setAttribute('aria-keyshortcuts', String(index + 1));
                 btn.setAttribute('data-vats-node', String(index));
                 btn.style.top = `${pos.by}%`;
                 if (pos.bx <= 32) {
@@ -1112,6 +1113,7 @@ Object.assign(UI, {
             btn.id = `btn-vats-${index}`;
             btn.type = 'button';
             btn.disabled = turnLocked;
+            if (index < 5) btn.setAttribute('aria-keyshortcuts', String(index + 1));
             btn.onclick = (e) => {
                 e.preventDefault();
                 UI.triggerVatsAttack(index, chance);
@@ -1138,7 +1140,7 @@ Object.assign(UI, {
 <div class="pointer-events-none w-full flex items-center justify-between gap-2 relative z-20">
 <div class="flex flex-col text-left min-w-0 flex-1">
 <div class="flex items-center gap-2 min-w-0">
-<span class="vats-part-name text-base sm:text-lg md:text-xl font-bold text-green-300 uppercase tracking-wider group-hover:text-[#39ff14] transition-colors truncate">${part.name}</span>${isCounterPart ? '<span class="text-xs border border-cyan-400 bg-cyan-950/75 text-cyan-200 px-1.5 shrink-0 animate-pulse">🛡️ KONTER!</span>' : ''}
+${index < 5 ? `<span class="hidden sm:inline text-[10px] font-mono text-green-500 border border-green-800/80 px-1 rounded shrink-0">${index + 1}</span>` : ''}<span class="vats-part-name text-base sm:text-lg md:text-xl font-bold text-green-300 uppercase tracking-wider group-hover:text-[#39ff14] transition-colors truncate">${part.name}</span>${isCounterPart ? '<span class="text-xs border border-cyan-400 bg-cyan-950/75 text-cyan-200 px-1.5 shrink-0 animate-pulse">🛡️ KONTER!</span>' : ''}
                             ${isCrippled ? '<span class="text-xs border border-yellow-500 text-yellow-300 px-1.5 shrink-0">GETROFFEN</span>' : ''}
 </div>
 <div class="vats-part-meta flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs sm:text-sm font-mono text-green-200">

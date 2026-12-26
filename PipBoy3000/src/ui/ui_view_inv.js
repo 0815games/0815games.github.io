@@ -5,6 +5,7 @@ Object.assign(UI, {
     charTab: 'status',
     invFilter: 'all',
     invSort: 'category',
+    invSearch: '',
 
     INV_FILTERS: [
         { id: 'all',       label: 'ALLE' },
@@ -67,6 +68,65 @@ Object.assign(UI, {
         this.renderInventory();
     },
 
+    setInvSearch: function(query) {
+        this.invSearch = String(query || '');
+        this.renderInventory();
+    },
+
+    clearInvSearch: function() {
+        this.invSearch = '';
+        const input = (typeof document !== 'undefined') ? document.getElementById('inv-search-input') : null;
+        if (input) {
+            input.value = '';
+            if (typeof input.focus === 'function') input.focus();
+        }
+        this.renderInventory();
+    },
+
+    stackInventoryItems: function() {
+        if (typeof Game === 'undefined' || !Game.state) return false;
+        const merged = (typeof Game.ordneInventarStapel === 'function') ? Boolean(Game.ordneInventarStapel()) : false;
+        if (merged) {
+            Game.isDirty = true;
+            if (typeof Game.syncAmmo === 'function') Game.syncAmmo();
+            if (typeof this.log === 'function') this.log('Rucksack-Stapel ordentlich zusammengeführt.', 'text-green-400');
+        } else if (typeof this.log === 'function') {
+            this.log('Alle Stapel sind bereits komprimiert.', 'text-green-600');
+        }
+        this.renderInventory();
+        return merged;
+    },
+
+    getEquipUpgradeDelta: function(itemDef, entry) {
+        if (!itemDef || typeof Game === 'undefined' || !Game.state || !Game.state.equip) return null;
+        const eq = Game.state.equip;
+        if (itemDef.type === 'weapon') {
+            const nDmg = Math.floor((itemDef.baseDmg || 2) * ((entry?.props?.dmgMult) || 1) * ((entry?.props?.modDmgMult) || 1) * ((entry?.props?.upgradeDmgMult) || 1));
+            const cW = eq.weapon;
+            const cDef = cW ? (Game.items[cW.id] || cW) : null;
+            const cDmg = cW ? Math.floor((cDef.baseDmg || 2) * ((cW.props?.dmgMult) || 1) * ((cW.props?.modDmgMult) || 1) * ((cW.props?.upgradeDmgMult) || 1)) : 2;
+            const delta = nDmg - cDmg;
+            return delta > 0 ? { delta, unit: 'DMG', label: `▲ +${delta}`, title: `Stärker als aktuelle Waffe (+${delta} Schaden)` } : null;
+        }
+        if (['head', 'body', 'arms', 'legs', 'feet'].includes(itemDef.type)) {
+            const nDef = (itemDef.def || 0) + ((itemDef.bonus?.DEF) || 0) + ((entry?.props?.modDef) || 0) + ((entry?.props?.upgradeDef) || 0);
+            const cA = eq[itemDef.type];
+            const cADef = cA ? (Game.items[cA.id] || cA) : null;
+            const cDefVal = cADef ? ((cADef.def || 0) + ((cADef.bonus?.DEF) || 0) + ((cA.props?.modDef) || 0) + ((cA.props?.upgradeDef) || 0)) : 0;
+            const delta = nDef - cDefVal;
+            return delta > 0 ? { delta, unit: 'DEF', label: `▲ +${delta}`, title: `Mehr Schutz als aktuell ausgerüstet (+${delta} Rüstung)` } : null;
+        }
+        if (itemDef.type === 'back') {
+            const nSl = ((itemDef.bonus?.slots) || 0) + ((entry?.props?.bonus?.slots) || 0) + ((entry?.props?.upgradeBonus?.slots) || 0);
+            const cB = eq.back;
+            const cBDef = cB ? (Game.items[cB.id] || cB) : null;
+            const cSl = cBDef ? (((cBDef.bonus?.slots) || 0) + ((cB.props?.bonus?.slots) || 0) + ((cB.props?.upgradeBonus?.slots) || 0)) : 0;
+            const delta = nSl - cSl;
+            return delta > 0 ? { delta, unit: 'PLÄTZE', label: `▲ +${delta}`, title: `Mehr Plätze als aktueller Rucksack (+${delta} Plätze)` } : null;
+        }
+        return null;
+    },
+
     // --- INVENTAR ---
     previewInvItem3d: function(itemDef, invItem = null) {
         if (typeof document === 'undefined' || !itemDef) return false;
@@ -88,10 +148,21 @@ Object.assign(UI, {
         const capsDisplay = document.getElementById('inv-caps');
         const filterBar = document.getElementById('inv-filter-bar');
         const sortSelect = document.getElementById('inv-sort-select');
+        const searchInput = document.getElementById('inv-search-input');
+        const searchClear = document.getElementById('inv-search-clear');
+        const searchMeta = document.getElementById('inv-search-meta');
 
         if (!list) return;
 
         list.innerHTML = '';
+        const query = String(this.invSearch || '').trim();
+        const queryLow = query.toLowerCase();
+        if (searchInput && searchInput.value !== (this.invSearch || '')) {
+            searchInput.value = this.invSearch || '';
+        }
+        if (searchClear) {
+            searchClear.classList.toggle('hidden', query.length === 0);
+        }
         const inv3dOn = Boolean(typeof window !== 'undefined' && window.World3D && typeof window.World3D.isEnabled === 'function' && window.World3D.isEnabled());
         let invBar = document.getElementById('inv-3d-preview-bar');
         if (inv3dOn && list.parentElement) {
@@ -173,26 +244,10 @@ Object.assign(UI, {
                     : '');
 
             let upgradeBadge = '';
-            if (!isEquipped && Game.state && Game.state.equip) {
-                const eq = Game.state.equip;
-                if (itemDef.type === 'weapon') {
-                    const nDmg = Math.floor((itemDef.baseDmg || 2) * ((entry.props && entry.props.dmgMult) || 1) * ((entry.props && entry.props.modDmgMult) || 1) * ((entry.props && entry.props.upgradeDmgMult) || 1));
-                    const cW = eq.weapon;
-                    const cDef = cW ? (Game.items[cW.id] || cW) : null;
-                    const cDmg = cW ? Math.floor((cDef.baseDmg || 2) * ((cW.props && cW.props.dmgMult) || 1) * ((cW.props && cW.props.modDmgMult) || 1) * ((cW.props && cW.props.upgradeDmgMult) || 1)) : 2;
-                    if (nDmg > cDmg) upgradeBadge = '<div class="absolute top-0 left-0 bg-green-950 text-[#39ff14] text-[10px] px-1 font-bold border-r border-b border-green-600" title="Stärker als aktuelle Waffe">▲</div>';
-                } else if (['head', 'body', 'arms', 'legs', 'feet'].includes(itemDef.type)) {
-                    const nDef = (itemDef.def || 0) + ((itemDef.bonus && itemDef.bonus.DEF) || 0) + ((entry.props && entry.props.modDef) || 0) + ((entry.props && entry.props.upgradeDef) || 0);
-                    const cA = eq[itemDef.type];
-                    const cADef = cA ? (Game.items[cA.id] || cA) : null;
-                    const cDefVal = cADef ? ((cADef.def || 0) + ((cADef.bonus && cADef.bonus.DEF) || 0) + ((cA.props && cA.props.modDef) || 0) + ((cA.props && cA.props.upgradeDef) || 0)) : 0;
-                    if (nDef > cDefVal) upgradeBadge = '<div class="absolute top-0 left-0 bg-green-950 text-[#39ff14] text-[10px] px-1 font-bold border-r border-b border-green-600" title="Mehr Schutz als aktuell ausgerüstet">▲</div>';
-                } else if (itemDef.type === 'back') {
-                    const nSl = ((itemDef.bonus && itemDef.bonus.slots) || 0) + ((entry.props && entry.props.bonus && entry.props.bonus.slots) || 0) + ((entry.props && entry.props.upgradeBonus && entry.props.upgradeBonus.slots) || 0);
-                    const cB = eq.back;
-                    const cBDef = cB ? (Game.items[cB.id] || cB) : null;
-                    const cSl = cBDef ? (((cBDef.bonus && cBDef.bonus.slots) || 0) + ((cB.props && cB.props.bonus && cB.props.bonus.slots) || 0) + ((cB.props && cB.props.upgradeBonus && cB.props.upgradeBonus.slots) || 0)) : 0;
-                    if (nSl > cSl) upgradeBadge = '<div class="absolute top-0 left-0 bg-green-950 text-[#39ff14] text-[10px] px-1 font-bold border-r border-b border-green-600" title="Mehr Plätze als aktueller Rucksack">▲</div>';
+            if (!isEquipped) {
+                const upgDelta = this.getEquipUpgradeDelta(itemDef, entry);
+                if (upgDelta) {
+                    upgradeBadge = `<div class="absolute top-0 left-0 bg-green-950 text-[#39ff14] text-[10px] px-1 font-mono font-bold border-r border-b border-green-600" title="${upgDelta.title}">${upgDelta.label}</div>`;
                 }
             }
 
@@ -291,11 +346,26 @@ Object.assign(UI, {
         };
 
         const activeFilter = this.invFilter || 'all';
-        const visibleEntries = rawEntries.filter(r => activeFilter === 'all' || r.sec.filter === activeFilter);
+        const matchesSearch = (r) => {
+            if (!queryLow) return true;
+            const hay = `${r.displayName} ${r.item.name || ''} ${r.entry.id || ''} ${r.item.type || ''} ${r.sec ? r.sec.label : ''}`.toLowerCase();
+            return hay.includes(queryLow);
+        };
+        const visibleEntries = rawEntries.filter(r => (activeFilter === 'all' || r.sec.filter === activeFilter) && matchesSearch(r));
+
+        if (searchMeta) {
+            if (queryLow) {
+                searchMeta.textContent = `SUCHE „${query}“: ${visibleEntries.length} Treffer${activeFilter !== 'all' ? ' im Tab' : ''}`;
+                searchMeta.classList.remove('hidden');
+            } else {
+                searchMeta.textContent = '';
+                searchMeta.classList.add('hidden');
+            }
+        }
 
         let hasItems = false;
-        if (this.invSort && this.invSort !== 'category' && activeFilter !== 'all') {
-            // Flache Sortierung im aktiven Filtertab
+        if (this.invSort && this.invSort !== 'category') {
+            // Flache Sortierung (im aktiven Tab und auch in ALLE)
             visibleEntries.sort(sortComparator);
             if (visibleEntries.length > 0) {
                 hasItems = true;
@@ -359,7 +429,18 @@ Object.assign(UI, {
         }
 
         if (!hasItems && equippedList.length === 0) {
-            list.innerHTML = `<div class="col-span-full text-center text-gray-500 italic mt-10">${activeFilter === 'all' ? 'Leerer Rucksack...' : 'Keine Gegenstände in dieser Kategorie.'}</div>`;
+            list.innerHTML = '';
+            const emptyBox = document.createElement('div');
+            emptyBox.className = 'col-span-full text-center text-gray-500 italic mt-10';
+            emptyBox.textContent = queryLow
+                ? `Keine Treffer für „${query}“.`
+                : (activeFilter === 'all' ? 'Leerer Rucksack...' : 'Keine Gegenstände in dieser Kategorie.');
+            list.appendChild(emptyBox);
+        } else if (!hasItems && queryLow) {
+            const emptyHint = document.createElement('div');
+            emptyHint.className = 'col-span-full text-center text-gray-500 italic mt-4';
+            emptyHint.textContent = `Keine Rucksack-Treffer für „${query}“.`;
+            list.prepend(emptyHint);
         } else if (inv3dOn && firstInvPreview) {
             UI.previewInvItem3d(firstInvPreview.itemDef, firstInvPreview.entry);
         }

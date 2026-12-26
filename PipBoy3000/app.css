@@ -2712,6 +2712,10 @@
 .p-8 {
     padding: 2rem
 }
+.px-0\.5 {
+    padding-left: 0.125rem;
+    padding-right: 0.125rem
+}
 .px-1 {
     padding-left: 0.25rem;
     padding-right: 0.25rem
@@ -2820,6 +2824,9 @@
 }
 .pr-3 {
     padding-right: 0.75rem
+}
+.pr-5 {
+    padding-right: 1.25rem
 }
 .pr-6 {
     padding-right: 1.5rem
@@ -4357,6 +4364,9 @@
     }
     .sm\:w-28 {
         width: 7rem
+    }
+    .sm\:w-36 {
+        width: 9rem
     }
     .sm\:w-\[240px\] {
         width: 240px

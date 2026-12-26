@@ -32,6 +32,16 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.77',
+    datum: '2026-11-24',
+    title: 'Inventar-Komfort 2.0, Dungeon-Vorabladen & V.A.T.S.-Kurztasten',
+    punkte: [
+      'Inventar-Suche, exakte Ausrüstungs-Deltas & Stapel-Knopf (`templates/inventory.html`, `ui_view_inv.js`, `ui_desktop_dock.js`): Neue Live-Suchleiste mit Trefferzähler, präzise `+DMG`/`+DEF`/`+PLÄTZE`-Upgrade-Badges in Rucksack und Desktop-Dock, globale Sortierung auch im `ALLE`-Tab sowie `⚡ STAPELN` zum direkten Zusammenführen gleicher Stapel.',
+      'Asynchrones Dungeon-Vorabladen (`world_worker_client.js`, `game_map.js`): `WorldWorker.prefetchDungeonFloor()` und `takeCachedDungeon()` berechnen Ebene 1 schon beim Warnhinweis sowie die jeweils nächste Dungeon-Ebene während der Erkundung im WebWorker vor.',
+      'V.A.T.S.-Ziffernkurzwahl (`ui_input.js`, `ui_view_combat.js`): Zifferntasten `1`–`5` wählen im Solo-V.A.T.S. direkt das Körperteil (erneutes Drücken feuert sofort), `F` löst den Schuss auf das aktive Ziel aus.'
+    ]
+  },
+  {
     version: '15.76',
     datum: '2026-11-24',
     title: 'Monat 12 · Code-Splitting 2.0, WebWorker, E2E-Tests & Barrierefreiheit',

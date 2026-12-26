@@ -20,6 +20,11 @@
 
 # CHANGELOG
 
+## v15.77 (Inventar-Komfort 2.0, Dungeon-Vorabladen & V.A.T.S.-Kurztasten, 2026-11-24)
+- **Inventar-Komfort 2.0 (`templates/inventory.html`, `src/ui/ui_view_inv.js`, `src/ui/ui_desktop_dock.js`)**: Live-Suchleiste (`#inv-search-input`, `#inv-search-clear`, `#inv-search-meta`), exakte Stat-Vergleichsbadges (`▲ +DMG`/`+DEF`/`+PLÄTZE` über `UI.getEquipUpgradeDelta`) im Hauptinventar und Desktop-Dock, globale Sortierung (`NAME`, `WERT`, `GEWICHT`) auch im `ALLE`-Tab sowie `⚡ STAPELN` (`#btn-inv-stack` -> `UI.stackInventoryItems()`).
+- **WebWorker Dungeon-Prefetch (`src/game/world_worker_client.js`, `src/game/game_map.js`)**: Neuer LRU-Dungeon-Cache (`MAX_DUNGEON_CACHE = 8`), `WorldWorker.prefetchDungeonFloor()` und `WorldWorker.takeCachedDungeon()`. `Game.tryEnterDungeon` lädt Ebene 1 vor, `Game.enterDungeon` nutzt den Cache und lädt automatisch die nächste Ebene `l + 1` im Hintergrund vor.
+- **V.A.T.S.-Kurztasten (`src/ui/ui_input.js`, `src/ui/ui_view_combat.js`)**: Ziffern `1`–`5` wählen das entsprechende Körperteil (erneutes Drücken feuert), `F` feuert auf das aktive Ziel; Ziel-Buttons tragen `aria-keyshortcuts`.
+
 ## v15.76 (Monat 12 · Code-Splitting 2.0, WebWorker, E2E-Tests & Barrierefreiheit, 2026-11-24)
 - **Code-Splitting 2.0 (`entries.mjs`, `build.mjs`, `src/ui/ui_chunks.js`, `entry-{town,combat-ui,social-ui}.js`, `shell/sw.js`)**: Auslagerung der Stadt-/Lager-UI (`views_town.js`), Kampf-/Minispiel-/Tutorial-UI (`views_combat.js`) und Charakter-/Weltkarten-/Journal-/Freunde-/Overlay-UI (`views_social.js`). Das Hauptbündel `app.js` schrumpft von `1979.0 kB` auf **`1572.6 kB`** (`< 1600 kB`); `UI.switchView()` und Chunk-Stubs laden Module transparent bei Bedarf nach und der Service Worker precacht alle Chunks.
 - **WebWorker für Weltgenerierung & Pfadfindung (`entry-worker-world.js`, `src/game/{world_worker_shim,world_worker,world_worker_client}.js`, `src/game/game_world_gen.js`, `src/game/game_map.js`, `src/ui/ui_input.js`)**: Neuer Dedicated WebWorker `worker_world.js` übernimmt `generateSector`, `generateDungeon` und `findPath` (`WorldGen.findTilePath`) über das Nachrichtenprotokoll `{ id, op, payload }` inklusive `WorldWorker.prefetchAdjacentSectors`, Cache und nahtlosem Synchron-Fallback auf dem Hauptthread.

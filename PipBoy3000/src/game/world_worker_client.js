@@ -3,6 +3,7 @@
 
 (function initWorldWorkerClient() {
     const MAX_CACHE_ENTRIES = 24;
+    const MAX_DUNGEON_CACHE = 8;
     const REQUEST_TIMEOUT_MS = 6000;
 
     let _worker = null;
@@ -11,6 +12,8 @@
     const _pending = new Map();
     const _sectorCache = new Map(); // key: `${seed}:${sx},${sy}` -> { layout, biome, roads, waterApplied }
     const _inflightSectors = new Map();
+    const _dungeonCache = new Map(); // key: `${seed}:${type}:${level}:${maxLevel}` -> { map, startX, startY }
+    const _inflightDungeons = new Map();
 
     const getBuildVersion = () => {
         if (typeof document === 'undefined') return '';
@@ -87,6 +90,7 @@
     };
 
     const cacheKey = (seed, sx, sy) => `${Number(seed) || 0}:${parseInt(sx, 10)},${parseInt(sy, 10)}`;
+    const dungeonCacheKey = (seed, type, level, maxLevel) => `${seed == null ? 'auto' : Number(seed)}:${String(type || 'cave')}:${Number(level) || 1}:${Number(maxLevel) || 3}`;
 
     const putCache = (key, data) => {
         if (!data || !Array.isArray(data.layout)) return;
@@ -95,6 +99,15 @@
             if (firstKey !== undefined) _sectorCache.delete(firstKey);
         }
         _sectorCache.set(key, data);
+    };
+
+    const putDungeonCache = (key, data) => {
+        if (!data || !Array.isArray(data.map) || !data.map.length) return;
+        if (_dungeonCache.size >= MAX_DUNGEON_CACHE) {
+            const firstKey = _dungeonCache.keys().next().value;
+            if (firstKey !== undefined) _dungeonCache.delete(firstKey);
+        }
+        _dungeonCache.set(key, data);
     };
 
     const syncGenerateSector = ({ seed, width, height, sx, sy, campSector }) => {
@@ -121,15 +134,26 @@
 
         getCacheSize: () => _sectorCache.size,
 
+        getDungeonCacheSize: () => _dungeonCache.size,
+
         clearCache: () => {
             _sectorCache.clear();
             _inflightSectors.clear();
+            _dungeonCache.clear();
+            _inflightDungeons.clear();
         },
 
         takeCachedSector: (seed, sx, sy) => {
             const key = cacheKey(seed, sx, sy);
             const hit = _sectorCache.get(key) || null;
             if (hit) _sectorCache.delete(key);
+            return hit;
+        },
+
+        takeCachedDungeon: (seed, type, level, maxLevel) => {
+            const key = dungeonCacheKey(seed, type, level, maxLevel);
+            const hit = _dungeonCache.get(key) || null;
+            if (hit) _dungeonCache.delete(key);
             return hit;
         },
 
@@ -226,6 +250,31 @@
             return Promise.all(jobs).then((arr) => arr.reduce((a, b) => a + b, 0));
         },
 
+        prefetchDungeonFloor: (opts = {}) => {
+            if (!isSupported()) return Promise.resolve(false);
+            const width = Math.max(10, Number(opts.width) || 50);
+            const height = Math.max(10, Number(opts.height) || 50);
+            const type = opts.type || 'cave';
+            const level = Number(opts.level) || 1;
+            const seed = opts.seed != null ? Number(opts.seed) : null;
+            const maxLevel = Number(opts.maxLevel) || 3;
+            const key = dungeonCacheKey(seed, type, level, maxLevel);
+            if (_dungeonCache.has(key)) return Promise.resolve(true);
+            if (_inflightDungeons.has(key)) return _inflightDungeons.get(key);
+            const p = WorldWorker.generateDungeonAsync({ width, height, type, level, seed, maxLevel })
+                .then((res) => {
+                    if (res && Array.isArray(res.map) && res.map.length) {
+                        putDungeonCache(key, res);
+                        return true;
+                    }
+                    return false;
+                })
+                .catch(() => false)
+                .finally(() => _inflightDungeons.delete(key));
+            _inflightDungeons.set(key, p);
+            return p;
+        },
+
         terminate: () => {
             if (_worker) {
                 try { _worker.terminate(); } catch (_) {}
@@ -234,6 +283,8 @@
             failAllPending('Worker gestoppt');
             _sectorCache.clear();
             _inflightSectors.clear();
+            _dungeonCache.clear();
+            _inflightDungeons.clear();
         }
     };
 
