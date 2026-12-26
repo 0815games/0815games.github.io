@@ -29,9 +29,12 @@ export function loadBundle(bundlePath, options = {}) {
     Promise.resolve({ok: true, text: async () => '0.0.0', json: async () => ({})});
   dom.window.eval(readFileSync(bundlePath, 'utf8'));
   if (!options.coreOnly && bundlePath.endsWith('app.js')) {
-    const wikiPath = join(dirname(bundlePath), 'wiki.js');
-    if (existsSync(wikiPath)) {
-      dom.window.eval(readFileSync(wikiPath, 'utf8'));
+    const dir = dirname(bundlePath);
+    for (const chunkName of ['views_town.js', 'views_combat.js', 'views_social.js', 'wiki.js']) {
+      const chunkPath = join(dir, chunkName);
+      if (existsSync(chunkPath)) {
+        dom.window.eval(readFileSync(chunkPath, 'utf8'));
+      }
     }
   }
   return {window: dom.window, errors, dom};

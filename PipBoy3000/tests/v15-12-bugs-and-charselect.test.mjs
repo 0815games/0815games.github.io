@@ -503,6 +503,7 @@ test('Kampf-Reload (v15.11 Schwarzbild-Bug) & guest-save-integration-Pfad: kein 
     window.UI.error = () => {};
     window.UI.update = () => {};
     window.UI.stopJoystick = () => {};
+    window.UI.restoreOverlay = window.UI.restoreOverlay || (() => null);
     window.UI.updateButtonStates = () => {};
     window.UI.refreshSocialNoticeNow = () => {};
     window.UI.flushPendingLevelUp = () => {};

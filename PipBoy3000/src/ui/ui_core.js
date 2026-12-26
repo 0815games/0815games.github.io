@@ -342,7 +342,7 @@ const UI = {
             const pl = document.getElementById('player-list-overlay');
             if (pl) { pl.classList.add('hidden'); pl.style.display = 'none'; }
         }
-        if (ausnahmeId !== 'coop-tutorial-overlay' && typeof this.closeCoopTutorial === 'function') {
+        if (ausnahmeId !== 'coop-tutorial-overlay' && typeof this.closeCoopTutorial === 'function' && !this.closeCoopTutorial._isChunkStub) {
             this.closeCoopTutorial();
         }
         if (ausnahmeId !== 'worldmap-poi-overlay') {
@@ -490,17 +490,34 @@ const UI = {
         if(this.els.btnInv) this.els.btnInv.addEventListener('click', () => {
             if (typeof this.syncInventoryAlert === 'function') this.syncInventoryAlert();
         });
-        if(this.els.headerCharInfo) this.els.headerCharInfo.addEventListener('click', () => {
-            if (typeof this.isCombatActive === 'function' && this.isCombatActive()) {
-                if (typeof this.notifyCombatLocked === 'function') this.notifyCombatLocked();
-                return;
-            }
-            if (typeof this.isMenuLocked === 'function' && this.isMenuLocked('char')) {
-                if (typeof this.notifyMenuLocked === 'function') this.notifyMenuLocked();
-                return;
-            }
-            this.switchView('char');
-        });
+        if(this.els.headerCharInfo) {
+            const openChar = () => {
+                if (typeof this.isCombatActive === 'function' && this.isCombatActive()) {
+                    if (typeof this.notifyCombatLocked === 'function') this.notifyCombatLocked();
+                    return;
+                }
+                if (typeof this.isMenuLocked === 'function' && this.isMenuLocked('char')) {
+                    if (typeof this.notifyMenuLocked === 'function') this.notifyMenuLocked();
+                    return;
+                }
+                this.switchView('char');
+            };
+            this.els.headerCharInfo.addEventListener('click', openChar);
+            this.els.headerCharInfo.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    openChar();
+                }
+            });
+        }
+        if (this.els.playerCount) {
+            this.els.playerCount.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    if (typeof this.togglePlayerList === 'function') this.togglePlayerList();
+                }
+            });
+        }
 
         // [FIX] Button Listener für Register Toggle (ohne Name Input)
         if(this.els.btnToggleRegister) {
@@ -555,7 +572,7 @@ const UI = {
             window.addEventListener('pagehide', cleanup);
             window.addEventListener('unload', cleanup);
         }
-        if (typeof this.loadWikiChunk === 'function' && typeof window !== 'undefined' && !window.WikiRenderLoaded) {
+        if (typeof window !== 'undefined' && typeof this.loadChunk === 'function') {
             const conn = typeof navigator !== 'undefined' ? (navigator.connection || navigator.mozConnection || navigator.webkitConnection) : null;
             const saveData = Boolean(conn && conn.saveData);
             const online = typeof navigator === 'undefined' || navigator.onLine !== false;
@@ -563,7 +580,10 @@ const UI = {
                 this._wikiPrefetchTimer = setTimeout(() => {
                     this._wikiPrefetchTimer = null;
                     if (typeof document !== 'undefined' && document.hidden) return;
-                    if (typeof this.loadWikiChunk === 'function') this.loadWikiChunk();
+                    if (typeof this.loadSocialChunk === 'function' && !window.SocialViewsLoaded) this.loadSocialChunk();
+                    if (typeof this.loadTownChunk === 'function' && !window.TownViewsLoaded) this.loadTownChunk();
+                    if (typeof this.loadCombatChunk === 'function' && !window.CombatViewsLoaded) this.loadCombatChunk();
+                    if (typeof this.loadWikiChunk === 'function' && !window.WikiRenderLoaded) this.loadWikiChunk();
                 }, 2500);
                 if (typeof this._wikiPrefetchTimer?.unref === 'function') this._wikiPrefetchTimer.unref();
             }
@@ -576,6 +596,9 @@ const UI = {
     stoppeHintergrundTimer: function() {
         if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.stopBackgroundPreload === 'function') {
             window.World3D.stopBackgroundPreload();
+        }
+        if (typeof window !== 'undefined' && window.WorldWorker && typeof window.WorldWorker.terminate === 'function') {
+            window.WorldWorker.terminate();
         }
         if (this._uiUpdateTimer) {
             clearInterval(this._uiUpdateTimer);
@@ -598,6 +621,189 @@ const UI = {
         if (typeof Game !== 'undefined' && Game.departingNPCs && typeof Game.departingNPCs.stop === 'function') {
             Game.departingNPCs.stop();
         }
+    },
+
+    // Barrierefreiheit: Tastatur-Fokusfalle für modale Overlays + Rückkehr zum Auslöser
+    _getFocusableElements: function(container) {
+        if (!container || typeof container.querySelectorAll !== 'function') return [];
+        const sel = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+        return [...container.querySelectorAll(sel)].filter((el) => {
+            if (!el || el.hidden || el.closest('[hidden]')) return false;
+            if (el.style && el.style.display === 'none') return false;
+            return true;
+        });
+    },
+
+    activateFocusTrap: function(container) {
+        if (typeof document === 'undefined' || !container) return;
+        this.releaseFocusTrap({ restoreFocus: false });
+        const active = document.activeElement;
+        this._focusTrapReturnEl = (active && active !== document.body && !container.contains(active)) ? active : null;
+        this._focusTrapEl = container;
+        if (!container.hasAttribute('role')) container.setAttribute('role', 'dialog');
+        container.setAttribute('aria-modal', 'true');
+
+        this._focusTrapHandler = (e) => {
+            if (e.key !== 'Tab' || !this._focusTrapEl) return;
+            const focusables = this._getFocusableElements(this._focusTrapEl);
+            if (!focusables.length) {
+                e.preventDefault();
+                return;
+            }
+            const first = focusables[0];
+            const last = focusables[focusables.length - 1];
+            const cur = document.activeElement;
+            if (e.shiftKey) {
+                if (!this._focusTrapEl.contains(cur) || cur === first) {
+                    e.preventDefault();
+                    last.focus();
+                }
+            } else {
+                if (!this._focusTrapEl.contains(cur) || cur === last) {
+                    e.preventDefault();
+                    first.focus();
+                }
+            }
+        };
+        document.addEventListener('keydown', this._focusTrapHandler, true);
+
+        const focusables = this._getFocusableElements(container);
+        if (focusables.length && !container.contains(document.activeElement)) {
+            try { focusables[0].focus({ preventScroll: true }); } catch (_) { try { focusables[0].focus(); } catch (__) {} }
+        }
+    },
+
+    releaseFocusTrap: function({ restoreFocus = true } = {}) {
+        if (this._focusTrapHandler && typeof document !== 'undefined') {
+            document.removeEventListener('keydown', this._focusTrapHandler, true);
+        }
+        this._focusTrapHandler = null;
+        this._focusTrapEl = null;
+        const ret = this._focusTrapReturnEl;
+        this._focusTrapReturnEl = null;
+        if (restoreFocus && ret && typeof ret.focus === 'function' && typeof document !== 'undefined' && document.contains(ret)) {
+            try { ret.focus({ preventScroll: true }); } catch (_) { try { ret.focus(); } catch (__) {} }
+        }
+    },
+
+    restoreOverlay: function() {
+        let overlay = document.getElementById('ui-dialog-overlay');
+        const ziel = document.getElementById('main-content') || document.body;
+        if(!overlay) {
+            overlay = document.createElement('div');
+            overlay.id = 'ui-dialog-overlay';
+            overlay.className = "unter-header-fenster bg-black/88 pointer-events-auto";
+            overlay.setAttribute('role', 'dialog');
+            overlay.setAttribute('aria-modal', 'true');
+            overlay.setAttribute('aria-label', 'Pip-Boy Dialog');
+            overlay.style.display = 'none';
+            ziel.appendChild(overlay);
+            this.els.dialog = overlay;
+        } else if (overlay.parentElement !== ziel) {
+            ziel.appendChild(overlay);
+            this.els.dialog = overlay;
+        }
+        overlay.onclick = (e) => {
+            if(e.target === overlay) {
+                e.preventDefault();
+                e.stopPropagation();
+                UI.leaveDialog();
+            }
+        };
+        delete overlay.dataset.menuSubwindow;
+        this.ensureJoystick();
+        return overlay;
+    },
+
+    ensureJoystick: function() {
+        if(!document.getElementById('joystick-base')) {
+            document.body.insertAdjacentHTML('beforeend', `
+<div id="joystick-base" aria-hidden="true" style="position: absolute; width: 100px; height: 100px; border-radius: 50%; border: 2px solid rgba(57, 255, 20, 0.5); background: rgba(0, 0, 0, 0.2); display: none; pointer-events: none; z-index: 9999;"></div>
+<div id="joystick-stick" aria-hidden="true" style="position: absolute; width: 50px; height: 50px; border-radius: 50%; background: rgba(57, 255, 20, 0.8); display: none; pointer-events: none; z-index: 10000; box-shadow: 0 0 10px #39ff14;"></div>`);
+        }
+        this.els.joyBase = document.getElementById('joystick-base');
+        this.els.joyStick = document.getElementById('joystick-stick');
+    },
+
+    leaveDialog: function() {
+        if (typeof this._cancelVaultCinematic === 'function' && !this._cancelVaultCinematic._isChunkStub) this._cancelVaultCinematic();
+        if (typeof window.World3D !== 'undefined' && typeof window.World3D.unmountPreview === 'function') {
+            window.World3D.unmountPreview();
+        }
+        if (typeof window.World3D !== 'undefined' && typeof window.World3D.clearEncounterFocus === 'function') {
+            window.World3D.clearEncounterFocus();
+        }
+        if(typeof Game !== 'undefined' && Game.state) {
+            Game.state.inDialog = false;
+            delete Game.state._encounterTarget;
+        }
+        if(this._activeEscHandler) {
+            document.removeEventListener('keydown', this._activeEscHandler);
+            this._activeEscHandler = null;
+        }
+        const overlay = (this.els && this.els.dialog) || document.getElementById('ui-dialog-overlay');
+        if(overlay) {
+            delete overlay.dataset.menuSubwindow;
+            overlay.style.display = 'none';
+            overlay.innerHTML = '';
+        }
+        this.releaseFocusTrap({ restoreFocus: true });
+        if(typeof this.update === 'function') this.update();
+        if(document.getElementById('inventory-list')) {
+            if(typeof UI.renderInventory === 'function' && !UI.renderInventory._isChunkStub) UI.renderInventory();
+        }
+        if (typeof UI !== 'undefined' && UI.tutorialNachWarnung && !UI.tutorialNachWarnung._isChunkStub) UI.tutorialNachWarnung();
+    },
+
+    _trapEscKey: function() {
+        if(this._activeEscHandler) document.removeEventListener('keydown', this._activeEscHandler);
+        this._activeEscHandler = (e) => {
+            if(e.key === "Escape") {
+                e.preventDefault();
+                e.stopPropagation();
+                UI.leaveDialog();
+            }
+        };
+        document.addEventListener('keydown', this._activeEscHandler);
+        const overlay = (this.els && this.els.dialog) || document.getElementById('ui-dialog-overlay');
+        if (overlay && overlay.style.display !== 'none') {
+            this.activateFocusTrap(overlay);
+        }
+    },
+
+    _trapEigeneOverlays: function() {
+        if (this._eigenerEscHandler) document.removeEventListener('keydown', this._eigenerEscHandler);
+        this._eigenerEscHandler = (e) => {
+            if (e.key !== 'Escape') return;
+            const manual = document.getElementById('manual-overlay');
+            const notizen = document.getElementById('patch-notes-overlay');
+            const nav = document.getElementById('nav-eingabe');
+            const bug = document.getElementById('bug-report-overlay');
+            const pl = document.getElementById('player-list-overlay');
+            const poi = document.getElementById('worldmap-poi-overlay');
+            if (bug) {
+                e.preventDefault(); e.stopPropagation();
+                if (typeof UI.schliesseBugModal === 'function') UI.schliesseBugModal();
+                else bug.remove();
+            } else if (poi && !poi.classList.contains('hidden') && poi.style.display !== 'none') {
+                e.preventDefault(); e.stopPropagation();
+                if (typeof UI.closeWorldPoiWindow === 'function') UI.closeWorldPoiWindow();
+            } else if (manual && !manual.classList.contains('hidden')) {
+                e.preventDefault(); e.stopPropagation();
+                if (typeof UI.schliesseHandbuch === 'function') UI.schliesseHandbuch();
+                else { manual.classList.add('hidden'); manual.style.display = 'none'; }
+            } else if (notizen && !notizen.classList.contains('hidden')) {
+                e.preventDefault(); e.stopPropagation();
+                if (typeof UI.hidePatchNotes === 'function') UI.hidePatchNotes();
+            } else if (nav && !nav.classList.contains('hidden')) {
+                e.preventDefault(); e.stopPropagation();
+                if (typeof UI.schliesseNavigation === 'function') UI.schliesseNavigation();
+            } else if (pl && !pl.classList.contains('hidden') && pl.style.display === 'flex') {
+                e.preventDefault(); e.stopPropagation();
+                if (typeof UI.togglePlayerList === 'function') UI.togglePlayerList();
+            }
+        };
+        document.addEventListener('keydown', this._eigenerEscHandler);
     },
 
     isMobile: function() {

@@ -12,21 +12,21 @@
     }
 </style>
 
-<div data-vats-root="1" class="vats-ui p-2 md:p-3 w-full h-full flex flex-col relative overflow-y-auto md:overflow-hidden bg-[#051105]">
-    <div class="vats-bg-grid absolute inset-0 border-2 border-green-500/30 opacity-[0.06] pointer-events-none" style="background: repeating-linear-gradient(0deg, transparent, transparent 3px, #39ff14 4px);"></div>
-    <div class="vats-active-badge hidden sm:block absolute top-2 left-3 text-sm font-bold text-[#39ff14] animate-pulse pointer-events-none">V.A.T.S. 3.0 ACTIVE</div>
+<div data-vats-root="1" role="region" aria-label="V.A.T.S. Zielsystem" class="vats-ui p-2 md:p-3 w-full h-full flex flex-col relative overflow-y-auto md:overflow-hidden bg-[#051105]">
+    <div class="vats-bg-grid absolute inset-0 border-2 border-green-500/30 opacity-[0.06] pointer-events-none" aria-hidden="true" style="background: repeating-linear-gradient(0deg, transparent, transparent 3px, #39ff14 4px);"></div>
+    <div class="vats-active-badge hidden sm:block absolute top-2 left-3 text-sm font-bold text-[#39ff14] animate-pulse pointer-events-none" aria-hidden="true">V.A.T.S. 3.0 ACTIVE</div>
 
-    <div id="damage-flash" class="absolute inset-0 bg-red-600 hidden transition-opacity duration-300 pointer-events-none z-40 opacity-0 mix-blend-overlay"></div>
+    <div id="damage-flash" class="absolute inset-0 bg-red-600 hidden transition-opacity duration-300 pointer-events-none z-40 opacity-0 mix-blend-overlay" aria-hidden="true"></div>
 
-    <div id="combat-feedback-layer" class="absolute inset-0 pointer-events-none z-50 flex justify-center items-center"></div>
+    <div id="combat-feedback-layer" class="absolute inset-0 pointer-events-none z-50 flex justify-center items-center" aria-hidden="true"></div>
 
     <div class="vats-header w-full max-w-5xl mx-auto flex flex-col items-center mt-0.5 mb-1.5 z-10 shrink-0">
         <h2 id="enemy-name" class="text-2xl md:text-3xl font-bold text-red-500 tracking-widest text-shadow-red uppercase">TARGET</h2>
         <div class="vats-hp-wrap w-64 h-6 border-2 border-red-500 bg-red-900/30 relative mt-1">
-            <div id="enemy-hp-bar" class="h-full bg-red-500 transition-all duration-300" style="width: 100%"></div>
-            <div id="enemy-hp-text" class="absolute inset-0 flex items-center justify-center text-sm font-bold text-[#39ff14]">HP</div>
+            <div id="enemy-hp-bar" role="progressbar" aria-label="Gegner-Trefferpunkte" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" class="h-full bg-red-500 transition-all duration-300" style="width: 100%"></div>
+            <div id="enemy-hp-text" role="status" aria-live="polite" class="absolute inset-0 flex items-center justify-center text-sm font-bold text-[#39ff14]">HP</div>
         </div>
-        <div id="vats-turn-status" class="text-xs sm:text-sm md:text-base font-mono font-bold text-[#39ff14] tracking-wider mt-0.5">🎯 DEIN ZUG — KÖRPERTEIL ANKLICKEN</div>
+        <div id="vats-turn-status" role="status" aria-live="polite" class="text-xs sm:text-sm md:text-base font-mono font-bold text-[#39ff14] tracking-wider mt-0.5">🎯 DEIN ZUG — KÖRPERTEIL ANKLICKEN</div>
     </div>
 
     <div class="vats-main-grid flex-1 min-h-0 flex flex-col md:grid md:grid-cols-[minmax(300px,430px)_minmax(260px,1fr)] lg:grid-cols-[minmax(340px,460px)_minmax(280px,1fr)] gap-2 md:gap-4 items-stretch md:items-start md:pt-2 z-10 w-full max-w-5xl mx-auto">

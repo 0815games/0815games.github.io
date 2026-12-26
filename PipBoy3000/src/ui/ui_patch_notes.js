@@ -32,6 +32,17 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.76',
+    datum: '2026-11-24',
+    title: 'Monat 12 · Code-Splitting 2.0, WebWorker, E2E-Tests & Barrierefreiheit',
+    punkte: [
+      'Code-Splitting 2.0 (`ui_chunks.js`, `views_town.js`, `views_combat.js`, `views_social.js`): Initiales Kernbündel `app.js` um über 400 kB auf unter 1,58 MB entschlackt; Stadt-, Kampf-, Minispiel-, Journal-, Freunde- und Overlay-Ansichten laden erst bei Bedarf und werden nach dem Login vorab gecacht.',
+      'WebWorker-Weltpipeline (`worker_world.js`, `window.WorldWorker`, `WorldGen.findTilePath`): Sektor-Generierung, Nachbarsektor-Vorabladen, Dungeon-Erzeugung und BFS-Pfadsuche laufen asynchron im Dedicated WebWorker mit automatischem Synchron-Fallback.',
+      'Barrierefreiheit & A11y (`shell/index.html`, `shell/style.css`, `ui_core.js`, `ui_desktop_dock.js`): Skip-Link, `<main>`/`<nav>`/`<section>`-Landmarks, Focus-Trap für alle Overlays & Dialoge, `:focus-visible`, `prefers-reduced-motion`, ARIA-Progressbars und Tastaturnavigation per Pfeiltasten im Desktop-Dock.',
+      'Erweiterte E2E-Testsuite (`tests/v15-76-e2e-flows.test.mjs`, `tools/e2e-browser.mjs`): Durchgängige HTTP-/JSDOM-E2E-Prüfungen für Lazy-Chunks, WebWorker-Protokoll, 2D/3D/Touch/Koop-Flows und Barrierefreiheit plus optionalen Chromium-Runner.'
+    ]
+  },
+  {
     version: '15.75',
     datum: '2026-11-24',
     title: 'Monat 11 · Ödland-Veteran (New Game+) & 3 Veteranen-Baupläne',

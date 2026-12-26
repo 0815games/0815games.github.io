@@ -431,9 +431,9 @@ test('das Tutorial startet nach der Permadeath-Warnung, nicht auf einer Uhr', ()
   // leaveDialog() ist der Moment, in dem der Spieler zum ersten Mal wirklich
   // vor der Karte steht. Ein Timer waere geraten - der Spieler liest die
   // Warnung vielleicht laenger.
-  const overlays = read('src/ui', 'ui_render_overlays.js');
-  const stelle = overlays.indexOf('leaveDialog: function');
-  const rumpf = overlays.slice(stelle, stelle + 1600);
+  const core = read('src/ui', 'ui_core.js');
+  const stelle = core.indexOf('leaveDialog: function');
+  const rumpf = core.slice(stelle, stelle + 1600);
   assert.match(rumpf, /tutorialNachWarnung/, 'leaveDialog() gibt das Tutorial nicht frei');
   // Und der Haken existiert wirklich.
   const tut = read('src/ui', 'ui_tutorial.js');
@@ -449,9 +449,9 @@ test('das Modul ist im Buendel registriert', () => {
   const entries = read('entries.mjs');
   assert.match(entries, /src\/ui\/ui_tutorial\.js/, 'ui_tutorial.js fehlt in entries.mjs');
   assert.match(entries, /src\/ui\/ui_coop_tutorial\.js/, 'ui_coop_tutorial.js fehlt in entries.mjs');
-  const entry = read('entry.js');
-  assert.match(entry, /ui_tutorial\.js/, 'ui_tutorial.js fehlt in entry.js');
-  assert.match(entry, /ui_coop_tutorial\.js/, 'ui_coop_tutorial.js fehlt in entry.js');
+  const entryCombat = read('entry-combat-ui.js');
+  assert.match(entryCombat, /ui_tutorial\.js/, 'ui_tutorial.js fehlt in entry-combat-ui.js');
+  assert.match(entryCombat, /ui_coop_tutorial\.js/, 'ui_coop_tutorial.js fehlt in entry-combat-ui.js');
   // Tutorial ist im Wiki-Handbuch und als Mission erreichbar.
   const wiki = read('src/wiki', 'wiki_render.js');
   const journal = read('src/ui', 'ui_view_journal.js');

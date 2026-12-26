@@ -7,6 +7,10 @@ const APP_SHELL = [
     './',
     './index.html',
     './app.js',
+    './views_town.js',
+    './views_combat.js',
+    './views_social.js',
+    './worker_world.js',
     './patch_notes_archive.js',
     './wiki.js',
     './app.css',
@@ -113,6 +117,10 @@ self.addEventListener('fetch', (event) => {
         || url.pathname.endsWith('/index.html')
         || url.pathname.endsWith('/manifest.webmanifest')
         || url.pathname.endsWith('/app.js')
+        || url.pathname.endsWith('/views_town.js')
+        || url.pathname.endsWith('/views_combat.js')
+        || url.pathname.endsWith('/views_social.js')
+        || url.pathname.endsWith('/worker_world.js')
         || url.pathname.endsWith('/wiki.js')
         || url.pathname.endsWith('/patch_notes_archive.js')
         || url.pathname.endsWith('/app.css')

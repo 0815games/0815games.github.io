@@ -8,6 +8,7 @@ import { JSDOM } from 'jsdom';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const HTML = readFileSync(join(ROOT, 'index.html'), 'utf8');
 const BUNDLE = readFileSync(join(ROOT, 'app.js'), 'utf8');
+const COMBAT_BUNDLE = readFileSync(join(ROOT, 'views_combat.js'), 'utf8');
 const COMBAT_TPL = readFileSync(join(ROOT, 'templates', 'combat.html'), 'utf8');
 
 function createDom() {
@@ -18,6 +19,7 @@ function createDom() {
   dom.window.requestAnimationFrame = () => 1;
   dom.window.cancelAnimationFrame = () => {};
   dom.window.eval(BUNDLE);
+  dom.window.eval(COMBAT_BUNDLE);
   return dom;
 }
 

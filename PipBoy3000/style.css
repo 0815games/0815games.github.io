@@ -4156,6 +4156,48 @@ body.reduced-fx .pip-cook-ember {
     box-shadow: 0 0 14px rgba(250, 204, 21, 0.55);
 }
 
+/* Barrierefreiheit: Skip-Link, sichtbare Tastatur-Fokusringe & Reduced-Motion */
+.pip-skip-link {
+    position: fixed;
+    left: -9999px;
+    top: 8px;
+    z-index: 99999;
+    padding: 8px 14px;
+    background: #021202;
+    color: #39ff14;
+    border: 2px solid #facc15;
+    font-family: 'VT323', ui-monospace, monospace;
+    font-size: 1.1rem;
+    font-weight: 700;
+    text-decoration: none;
+}
+.pip-skip-link:focus,
+.pip-skip-link:focus-visible {
+    left: 12px;
+    outline: 2px solid #facc15;
+    outline-offset: 2px;
+}
+
+#pipboy-case button:focus-visible,
+#pipboy-case a:focus-visible,
+#pipboy-case input:focus-visible,
+#pipboy-case select:focus-visible,
+#pipboy-case textarea:focus-visible,
+#pipboy-case [role="button"]:focus-visible,
+#pipboy-case [role="tab"]:focus-visible {
+    outline: 2px solid #facc15;
+    outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+}
+
+
 
 
 

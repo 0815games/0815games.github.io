@@ -62,7 +62,7 @@ after(async () => {
   }
 });
 
-async function starteEchteOberflaeche({imSpiel = true} = {}) {
+async function starteEchteOberflaeche({imSpiel = true, preloadChunks = false} = {}) {
   // index.html laedt style.css per document.write; damit jsdom sowohl app.css
   // als auch style.css vollstaendig fuer getComputedStyle berechnet, binden
   // wir die gebauten Stylesheets direkt in eine Kopie des ausgelieferten HTML ein.
@@ -161,6 +161,15 @@ async function starteEchteOberflaeche({imSpiel = true} = {}) {
       activeQuests: [], completedQuests: [], perks: {}, knownRecipes: []
     };
     await window.UI.switchView('map');
+  }
+
+  if (preloadChunks) {
+    await Promise.all([
+      typeof window.UI.loadTownChunk === 'function' ? window.UI.loadTownChunk() : null,
+      typeof window.UI.loadCombatChunk === 'function' ? window.UI.loadCombatChunk() : null,
+      typeof window.UI.loadSocialChunk === 'function' ? window.UI.loadSocialChunk() : null,
+      typeof window.UI.loadWikiChunk === 'function' ? window.UI.loadWikiChunk() : null
+    ]);
   }
 
   const schliesse = async () => {
@@ -479,7 +488,7 @@ test('Login -> Spiel: beim Spielstart wandern offene Fenster aus #pipboy-case zu
 });
 
 test('Tutorial: ein Klick je Aktion oeffnet Menue, Inventar und Aufgaben und ESC kehrt zur Karte zurueck', async () => {
-  const {window, document, schliesse} = await starteEchteOberflaeche({imSpiel: true});
+  const {window, document, schliesse} = await starteEchteOberflaeche({imSpiel: true, preloadChunks: true});
   const wartenAuf = async (bedingung) => {
     const ende = Date.now() + 12000;
     while (!bedingung() && Date.now() < ende) await new Promise(r => setTimeout(r, 20));
@@ -512,7 +521,7 @@ test('Tutorial: ein Klick je Aktion oeffnet Menue, Inventar und Aufgaben und ESC
 });
 
 test('Vault-Einzug kann uebersprungen werden; Ausruhen und Verlassen bleiben unveraendert', async () => {
-  const {window, document, schliesse} = await starteEchteOberflaeche({imSpiel: true});
+  const {window, document, schliesse} = await starteEchteOberflaeche({imSpiel: true, preloadChunks: true});
   try {
     const state = window.Game.state;
     state.hp = 13; state.maxHp = 85; state.rads = 26; state.rad = 9;
@@ -551,7 +560,7 @@ test('Vault-Einzug kann uebersprungen werden; Ausruhen und Verlassen bleiben unv
 });
 
 test('Vault-Einzug oeffnet nach Ablauf einmal das Menue; alte Spielstaende werden nicht wieder geoeffnet', async () => {
-  const {window, document, schliesse} = await starteEchteOberflaeche({imSpiel: true});
+  const {window, document, schliesse} = await starteEchteOberflaeche({imSpiel: true, preloadChunks: true});
   const orig = window.setTimeout;
   try {
     window.UI.log = () => {};
@@ -577,7 +586,7 @@ test('Vault-Einzug oeffnet nach Ablauf einmal das Menue; alte Spielstaende werde
 });
 
 test('reduzierte Bewegung ueberspringt die Szene ohne das Vault-Menue zu verlieren', async () => {
-  const {window, document, schliesse} = await starteEchteOberflaeche({imSpiel: true});
+  const {window, document, schliesse} = await starteEchteOberflaeche({imSpiel: true, preloadChunks: true});
   try {
     window.matchMedia = () => ({matches: true});
     window.UI.enterVault();
@@ -691,7 +700,7 @@ test('HUD zeigt nur Munition der ausgerüsteten Waffe inklusive aller Stapel', a
 });
 
 test('Brunnen-Dialog bestätigt Wasser und Abbrechen bleibt folgenlos', async () => {
-  const {window, document, schliesse} = await starteEchteOberflaeche({imSpiel: true});
+  const {window, document, schliesse} = await starteEchteOberflaeche({imSpiel: true, preloadChunks: true});
   try {
     const game = window.Game, state = game.state;
     game.saveGame = () => {};

@@ -3107,6 +3107,88 @@ window.VeteranPrestige = {
     }
 };
 
+// Zentrale Funktion für das Quest-Tracking (PIN-System 2.0)
+if (typeof Game !== 'undefined' && !Game.trackQuest) {
+    Game.trackQuest = function(qId, mode = 'toggle') {
+        if (window.CoopWalkActionGuard?.isBlocked()) return;
+        if (!this.state) return;
+        const navDa = typeof Navigation !== 'undefined' && typeof Navigation.zielAusQuest === 'function';
+        if (!Array.isArray(this.state.pinnedQuestIds)) {
+            this.state.pinnedQuestIds = this.state.trackedQuestId ? [this.state.trackedQuestId] : [];
+        }
+        const activeIds = new Set(Array.isArray(this.state.activeQuests) ? this.state.activeQuests.map(q => q && q.id).filter(Boolean) : []);
+        this.state.pinnedQuestIds = this.state.pinnedQuestIds.filter(id => !activeIds.size || activeIds.has(id));
+        if (this.state.trackedQuestId && !this.state.pinnedQuestIds.includes(this.state.trackedQuestId)) {
+            this.state.pinnedQuestIds.unshift(this.state.trackedQuestId);
+            if (this.state.pinnedQuestIds.length > 3) this.state.pinnedQuestIds.length = 3;
+        }
+
+        const applyNavForQuest = (targetId, clearOldId = null) => {
+            if (!navDa) return;
+            if (targetId) {
+                const neu = Navigation.zielAusQuest(targetId);
+                if (neu) {
+                    Navigation.setzen(neu.x, neu.y);
+                    Navigation.aktualisiere();
+                    return;
+                }
+            }
+            if (clearOldId && Navigation.stand) {
+                const alt = Navigation.zielAusQuest(clearOldId);
+                const akt = Navigation.stand();
+                if (alt && akt && akt.x === alt.x && akt.y === alt.y) {
+                    Navigation.loeschen();
+                }
+            }
+        };
+
+        if (mode === 'cycle') {
+            if (this.state.pinnedQuestIds.length === 0) return;
+            const curIdx = this.state.pinnedQuestIds.indexOf(this.state.trackedQuestId);
+            const nextId = this.state.pinnedQuestIds[(curIdx + 1) % this.state.pinnedQuestIds.length];
+            const prevId = this.state.trackedQuestId;
+            this.state.trackedQuestId = nextId;
+            applyNavForQuest(nextId, prevId);
+            if (typeof UI !== 'undefined' && UI.log) UI.log("Fokus-Pin gewechselt.", "text-cyan-300");
+        } else if (mode === 'focus') {
+            if (!this.state.pinnedQuestIds.includes(qId)) {
+                this.state.pinnedQuestIds.unshift(qId);
+                if (this.state.pinnedQuestIds.length > 3) this.state.pinnedQuestIds.length = 3;
+            }
+            this.state.trackedQuestId = qId;
+            applyNavForQuest(qId);
+            if (typeof UI !== 'undefined' && UI.log) UI.log("Mission im Fokus angepinnt!", "text-yellow-400 font-bold");
+        } else {
+            // Standard 'toggle': Focus-Pin lösen (und ggf. zum nächsten Pin wechseln) oder neu anpinnen
+            if (this.state.trackedQuestId === qId) {
+                this.state.pinnedQuestIds = this.state.pinnedQuestIds.filter(id => id !== qId);
+                const nextPinned = this.state.pinnedQuestIds[0] || null;
+                this.state.trackedQuestId = nextPinned;
+                applyNavForQuest(nextPinned, qId);
+                if (typeof UI !== 'undefined' && UI.log) {
+                    UI.log(nextPinned ? "Pin gelöst — nächster Pin im Fokus." : "Mission nicht mehr verfolgt.", "text-green-700");
+                }
+            } else {
+                if (!this.state.pinnedQuestIds.includes(qId)) {
+                    this.state.pinnedQuestIds.unshift(qId);
+                    if (this.state.pinnedQuestIds.length > 3) this.state.pinnedQuestIds.length = 3;
+                }
+                this.state.trackedQuestId = qId;
+                applyNavForQuest(qId);
+                if (typeof UI !== 'undefined' && UI.log) UI.log("Mission angepinnt!", "text-yellow-400 font-bold");
+            }
+        }
+
+        if (typeof this.saveGame === 'function') this.saveGame();
+
+        if (typeof UI !== 'undefined') {
+            if (UI.renderQuests && !UI.renderQuests._isChunkStub && this.state.view === 'quests') UI.renderQuests(UI._questsTab);
+            if (UI.updateQuestTracker && !UI.updateQuestTracker._isChunkStub) UI.updateQuestTracker();
+            if (UI.update) UI.update();
+        }
+    };
+}
+
 
 
 

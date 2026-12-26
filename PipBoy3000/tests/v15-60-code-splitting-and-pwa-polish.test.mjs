@@ -10,10 +10,14 @@ const REPO_ROOT = join(ROOT, '..');
 
 test('v15.60: wiki.js & patch_notes_archive.js entlasten app.js deutlich', () => {
   assert.ok(existsSync(join(ROOT, 'wiki.js')), 'wiki.js wurde als eigener Chunk gebaut');
+  assert.ok(existsSync(join(ROOT, 'views_town.js')), 'views_town.js wurde als eigener Chunk gebaut');
+  assert.ok(existsSync(join(ROOT, 'views_combat.js')), 'views_combat.js wurde als eigener Chunk gebaut');
+  assert.ok(existsSync(join(ROOT, 'views_social.js')), 'views_social.js wurde als eigener Chunk gebaut');
+  assert.ok(existsSync(join(ROOT, 'worker_world.js')), 'worker_world.js wurde als eigener Chunk gebaut');
   assert.ok(existsSync(join(ROOT, 'patch_notes_archive.js')), 'patch_notes_archive.js wurde gebaut');
 
   const appSize = statSync(join(ROOT, 'app.js')).size;
-  assert.ok(appSize < 1980 * 1024, `app.js (${(appSize / 1024).toFixed(1)} kB) soll nach Code-Splitting unter 1980 kB bleiben`);
+  assert.ok(appSize < 1600 * 1024, `app.js (${(appSize / 1024).toFixed(1)} kB) soll nach Code-Splitting unter 1600 kB bleiben`);
 
   const appSrc = readFileSync(join(ROOT, 'app.js'), 'utf8');
   assert.ok(!appSrc.includes('renderLiveDashboardHtml'), 'Wiki-Renderer ist nicht mehr im Initial-Bundle app.js');

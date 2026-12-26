@@ -26,6 +26,90 @@ Object.assign(UI, {
         if (!container) return;
         container.innerHTML = `<div id="map-view" class="w-full h-full flex justify-center items-center bg-black relative"><canvas id="game-canvas" class="w-full h-full object-contain" style="image-rendering: pixelated;"></canvas><!-- Navigationspfeil direkt unter dem Radar oben rechts (ohne redundante Weltkugel-/Koordinaten-Pill) --><div class="sector-hud-top no-joystick absolute top-[98px] sm:top-[118px] right-3 flex flex-col items-end gap-1 z-20"><button id="nav-pfeil" onclick="UI.oeffneNavigation()" class="hidden shrink-0 bg-black/85 border border-[#39ff14] rounded px-1.5 py-0.5 sm:py-1 items-center gap-1 shadow-[0_0_8px_rgba(57,255,20,0.45)] cursor-pointer hover:border-yellow-400" title="Navigation" style="display: none;"><canvas width="26" height="26" class="block"></canvas><span data-nav-text class="text-[11px] font-bold text-[#39ff14] tracking-wider leading-none whitespace-nowrap"></span></button><div id="hud-elevation-badge" class="hidden shrink-0 bg-black/90 border border-yellow-500/80 rounded px-1.5 py-0.5 text-[10px] sm:text-[11px] font-mono font-bold text-yellow-300 tracking-wider leading-none shadow-[0_0_8px_rgba(250,204,21,0.3)] whitespace-nowrap pointer-events-none" title="Erhöhte Position: +2 Felder Sichtradius, +10% Fernkampf-V.A.T.S. und -30% bodennahe RAD-Wolken">▲ ANHÖHE</div><div id="hud-anomaly-badge" class="hidden shrink-0 bg-black/90 border border-cyan-500/80 rounded px-1.5 py-0.5 text-[10px] sm:text-[11px] font-mono font-bold text-cyan-300 tracking-wider leading-none shadow-[0_0_8px_rgba(34,211,238,0.3)] whitespace-nowrap pointer-events-none"></div></div><div class="sector-hud-stack absolute inset-3 flex flex-col justify-between items-start gap-2 z-20 pointer-events-none"><div id="city-hub-banner" class="hidden no-joystick pointer-events-auto bg-black/90 border-2 border-cyan-500/80 rounded px-2.5 py-1 shadow-[0_0_14px_rgba(34,211,238,0.35)] flex flex-wrap items-center gap-2 max-w-[78vw]"><span data-city-label class="text-xs sm:text-sm font-vt323 font-bold tracking-wider text-cyan-300 uppercase whitespace-nowrap">STADT</span><button type="button" data-city-menu class="action-button px-2 py-0.5 text-[11px] border-yellow-500/80 text-yellow-300" title="Schnell-Menü dieser Stadt öffnen">📋 MENÜ</button><button type="button" data-city-exit class="action-button px-2 py-0.5 text-[11px] border-red-500/80 text-red-300" title="Stadt verlassen und ins Ödland zurückkehren">🚪 VERLASSEN</button></div><button id="btn-camp-overlay" type="button" class="hidden pointer-events-auto bg-black/90 border-2 border-green-500 text-green-500 px-2.5 py-1.5 hover:bg-green-900 transition-all shadow-[0_0_15px_rgba(57,255,20,0.4)] cursor-pointer flex flex-col items-center"><span class="text-xl leading-none">⛺</span><span class="text-xs font-bold leading-tight">BAUEN</span></button><div id="hud-mission-tracker" role="button" tabindex="0" class="hidden mt-auto" onclick="UI.toggleView('quests')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();UI.toggleView('quests');}" title="Missionen öffnen"></div></div><button id="city-hub-interact" type="button" class="hidden no-joystick pointer-events-auto absolute bottom-16 sm:bottom-[60px] left-1/2 -translate-x-1/2 z-20 bg-black/95 border-2 border-[#39ff14] text-[#39ff14] px-3.5 py-1.5 rounded font-mono text-xs sm:text-sm font-bold tracking-wider shadow-[0_0_16px_rgba(57,255,20,0.5)] hover:bg-green-950/80 whitespace-nowrap"></button><div id="hud-quickbar" class="no-joystick absolute bottom-3 left-3 sm:left-1/2 sm:-translate-x-1/2 z-20 flex flex-wrap items-center gap-1 pointer-events-auto"></div><div id="map-zoom-hud" class="no-joystick absolute bottom-3 right-3 z-20 flex flex-col items-end gap-1 pointer-events-none"><div id="map-tile-tooltip" class="hidden px-2 py-0.5 bg-black/90 border border-green-700 text-[#39ff14] font-mono text-xs rounded shadow-[0_0_8px_rgba(57,255,20,0.3)] whitespace-nowrap"></div><div class="flex items-center gap-1 pointer-events-auto bg-black/85 border border-green-700/80 rounded px-1 py-0.5 shadow-[0_0_10px_rgba(0,0,0,0.6)]"><button type="button" onclick="UI.zoomSectorMap(-0.15)" class="map-zoom-btn px-1.5 py-0.5 text-sm font-bold text-[#39ff14] hover:bg-green-900/60 rounded" title="Herauszoomen (-)" aria-label="Karte herauszoomen">−</button><button type="button" id="btn-map-zoom-reset" onclick="UI.resetSectorMapZoom()" class="map-zoom-btn px-1 py-0.5 text-xs font-mono font-bold text-green-300 hover:bg-green-900/60 rounded" title="Zoom zurücksetzen (0)" aria-label="Zoom zurücksetzen">1.0×</button><button type="button" onclick="UI.zoomSectorMap(0.15)" class="map-zoom-btn px-1.5 py-0.5 text-sm font-bold text-[#39ff14] hover:bg-green-900/60 rounded" title="Hineinzoomen (+)" aria-label="Karte hineinzoomen">+</button></div></div></div>`;
     },
+
+    renderMapScanline: function(container) {
+        if (!container) return;
+        if (typeof this.mountMapView === 'function') {
+            this.mountMapView(container);
+        }
+        if (typeof this.updateQuickbar === 'function') this.updateQuickbar();
+        if (typeof this.bindSectorMapControls === 'function') this.bindSectorMapControls();
+        if (typeof this.syncSectorMapZoomLabel === 'function') this.syncSectorMapZoomLabel();
+        if (typeof Game !== 'undefined' && Game.initCanvas) Game.initCanvas();
+    },
+
+    quickUseItem: function(itemId) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return false;
+        if (!Game || !Game.state || !Array.isArray(Game.state.inventory)) return false;
+        if (Game.state.view === 'combat' || Game.state.inDialog) return false;
+        const idx = Game.state.inventory.findIndex(i => i && i.id === itemId && i.count > 0);
+        if (idx < 0) return false;
+        if (typeof Game.useItem === 'function') Game.useItem(idx, 1);
+        if (window.PipAudio) window.PipAudio.play('open');
+        if (typeof UI.update === 'function') UI.update();
+        return true;
+    },
+
+    cycleQuickWeapon: function() {
+        if (window.CoopWalkActionGuard?.isBlocked()) return false;
+        if (!Game || !Game.state || !Array.isArray(Game.state.inventory)) return false;
+        const curId = Game.state.equip && Game.state.equip.weapon ? Game.state.equip.weapon.id : 'fists';
+        const candidates = [];
+        Game.state.inventory.forEach((it, idx) => {
+            const def = it && Game.items ? Game.items[it.id] : null;
+            if (def && def.type === 'weapon' && it.id !== 'fists') candidates.push({ idx, it, def });
+        });
+        if (candidates.length === 0) {
+            if (typeof UI.showToast === 'function') UI.showToast('⚔️ Keine weitere Waffe im Rucksack.');
+            return false;
+        }
+        const pick = candidates.find(c => c.it.id !== curId) || candidates[0];
+        if (typeof Game.useItem === 'function') Game.useItem(pick.idx);
+        if (typeof UI.updateQuickbar === 'function') UI.updateQuickbar();
+        if (typeof UI.showToast === 'function') UI.showToast(`⚔️ Waffe: ${pick.it.name || pick.def.name}`);
+        return true;
+    },
+
+    updateQuickbar: function() {
+        const bar = document.getElementById('hud-quickbar');
+        if (!bar || !Game || !Game.state) return;
+        const inv = Array.isArray(Game.state.inventory) ? Game.state.inventory : [];
+        const countOf = (id) => inv.filter(i => i && i.id === id).reduce((s, i) => s + (Number(i.count) || 0), 0);
+        const stimId = countOf('super_stimpack') > 0 && Game.state.hp < (Game.state.maxHp * 0.5) ? 'super_stimpack' : 'stimpack';
+        const stimCnt = countOf(stimId);
+        const radCnt = countOf('radaway');
+        const radioOn = (typeof window !== 'undefined' && window.PipAudio && typeof window.PipAudio.isRadioOn === 'function')
+            ? window.PipAudio.isRadioOn() : false;
+        const uvUnlocked = (typeof window !== 'undefined' && window.FlashlightSystem && typeof window.FlashlightSystem.isUvUnlocked === 'function')
+            ? window.FlashlightSystem.isUvUnlocked(Game.state) : false;
+        const uvOn = uvUnlocked && window.FlashlightSystem.isUvActive(Game.state);
+        const hasAltWeapon = inv.some(i => i && Game.items && Game.items[i.id] && Game.items[i.id].type === 'weapon' && i.id !== 'fists');
+        const curWpnName = (Game.state.equip && Game.state.equip.weapon && (Game.state.equip.weapon.name || Game.state.equip.weapon.id)) || 'Fäuste';
+        const sectorDanger = Game.state.sectorDanger
+            || ((typeof WorldGen !== 'undefined' && typeof WorldGen.getSectorDanger === 'function' && Game.state.sector)
+                ? WorldGen.getSectorDanger(Game.state.sector.x, Game.state.sector.y)
+                : { shortLabel: 'LVL 1-2', label: 'NIEDRIG (LVL 1–2)', color: '#39ff14', textClass: 'text-[#39ff14]' });
+
+        const qb = (attr, oc, title, cls, icon, label, dis = false) =>`<button type="button" ${attr} ${dis ? 'disabled' : ''} onclick="${oc}" title="${title}" class="hud-quickbar-btn px-2 py-1 text-xs font-mono font-bold border rounded bg-black/85 transition-colors ${cls}"><span class="hud-qb-icon" aria-hidden="true">${icon}</span><span class="hud-qb-label">${label}</span></button>`;
+        const offCls = 'border-green-900/50 text-green-800 opacity-50 cursor-not-allowed';
+
+        bar.innerHTML = `<span class="hud-quickbar-badge px-2 py-1 text-xs font-mono font-bold border bg-black/85 rounded ${sectorDanger.textClass || 'text-[#39ff14]'}" style="border-color:${sectorDanger.color || '#39ff14'};" title="Gegner-Level in diesem Sektor: ${sectorDanger.label || sectorDanger.shortLabel}">☠ ${sectorDanger.shortLabel || 'LVL 1-2'}</span>` +
+            qb(`data-quickbar-item="${stimId}"`, `UI.quickUseItem('${stimId}')`, `${stimId === 'super_stimpack' ? 'Super-Stimpack' : 'Stimpack'} (${stimCnt})`, stimCnt > 0 ? 'border-green-500 text-[#39ff14] hover:bg-green-950/80' : offCls, '💉', `+${stimId === 'super_stimpack' ? 'S-STIM' : 'STIM'} (${stimCnt})`, stimCnt <= 0) +
+            qb('data-quickbar-item="radaway"', `UI.quickUseItem('radaway')`, `RadAway (${radCnt})`, radCnt > 0 ? 'border-yellow-600 text-yellow-300 hover:bg-yellow-950/70' : offCls, '☢️', `RAD-AW (${radCnt})`, radCnt <= 0) +
+            qb('data-quickbar-weapon="1"', 'UI.cycleQuickWeapon()', `Waffenwechsel (${curWpnName})`, hasAltWeapon ? 'border-amber-500 text-amber-300 hover:bg-amber-950/70' : offCls, '⚔️', ' WAFFE', !hasAltWeapon) +
+            (uvUnlocked ? qb('data-quickbar-uv="1"', 'if(window.FlashlightSystem)window.FlashlightSystem.toggleUvScanner(Game.state,Game)', 'UV-Scanner', uvOn ? 'border-purple-400 text-purple-200 bg-purple-950/70' : 'border-purple-800 text-purple-400 hover:border-purple-400', '🔮', uvOn ? ' UV EIN' : ' UV') : '') +
+            qb('data-quickbar-radio="1"', 'if(window.PipAudio){window.PipAudio.toggleRadio();UI.updateQuickbar();}', radioOn ? 'Radio aus' : 'Radio ein', radioOn ? 'border-cyan-400 text-cyan-300' : 'border-green-800 text-green-500 hover:border-green-500', '♪', radioOn ? ' RADIO EIN' : ' RADIO');
+        const mapView = bar.closest ? bar.closest('#map-view') : document.getElementById('map-view');
+        if (mapView) {
+            if (mapView.classList) {
+                mapView.classList.toggle('has-quickbar', bar.childElementCount > 0 && !bar.classList.contains('hidden'));
+            }
+            if (mapView.style) {
+                const h = bar.offsetHeight || 0;
+                mapView.style.setProperty('--quickbar-clearance', h > 0 ? `${h + 8}px` : '2.45rem');
+            }
+        }
+    },
     
     update: function(force) {
         // --- AFK-SCHUTZ (muss VOR dem Game.state-Check stehen) ---
@@ -143,6 +227,7 @@ Object.assign(UI, {
         if(this.els.hpBar) {
              this.els.hpBar.className = `absolute top-0 left-0 h-full transition-all duration-300 ${barColor}`;
              this.els.hpBar.style.width = `${hpPct}%`;
+             this.els.hpBar.setAttribute('aria-valuenow', String(Math.round(hpPct)));
              
              if(this.els.hpBar.parentElement) {
                  const p = this.els.hpBar.parentElement;
@@ -155,6 +240,7 @@ Object.assign(UI, {
         const radBar = document.getElementById('bar-rads');
         if(radBar) {
             radBar.style.width = `${radPct}%`;
+            radBar.setAttribute('aria-valuenow', String(Math.round(radPct)));
             radBar.className = "absolute top-0 right-0 h-full bg-red-600 transition-all duration-300 opacity-90";
         }
 
@@ -175,7 +261,10 @@ Object.assign(UI, {
                 if (suffixNode) suffixNode.textContent = '% XP';
             }
         }
-        if(this.els.expBarTop) this.els.expBarTop.style.width = `${expPct}%`;
+        if(this.els.expBarTop) {
+            this.els.expBarTop.style.width = `${expPct}%`;
+            this.els.expBarTop.setAttribute('aria-valuenow', String(expPct));
+        }
         
         if(this.els.caps) this.els.caps.textContent = `${Game.state.caps}`;
         const ammoName = ammoType && Game.items && Game.items[ammoType] ? Game.items[ammoType].name : ammoType;
@@ -677,13 +766,15 @@ Object.assign(UI, {
             }
         };
 
-        if(name === 'hacking') { unmountInactive3D(); this.renderHacking(); Game.state.view = name; this.updateButtonStates(name); this.update(true); return; }
-        if(name === 'lockpicking') { unmountInactive3D(); this.renderLockpicking(true); Game.state.view = name; this.updateButtonStates(name); this.update(true); return; }
-        if(name === 'defusal') { unmountInactive3D(); this.renderDefusal(); Game.state.view = name; this.updateButtonStates(name); this.update(true); return; }
-        if(name === 'memory') { unmountInactive3D(); this.renderMemory(); Game.state.view = name; this.updateButtonStates(name); this.update(true); return; }
-        if(name === 'wiring') { unmountInactive3D(); this.renderWiring(); Game.state.view = name; this.updateButtonStates(name); this.update(true); return; }
-        if(name === 'safecracker') { unmountInactive3D(); this.renderSafecracker(); Game.state.view = name; this.updateButtonStates(name); this.update(true); return; }
+        if(name === 'hacking') { if (this.renderHacking?._isChunkStub && typeof this.loadCombatChunk === 'function') await this.loadCombatChunk().catch(() => false); if (!walkCurrent()) return false; unmountInactive3D(); this.renderHacking(); Game.state.view = name; this.updateButtonStates(name); this.update(true); return; }
+        if(name === 'lockpicking') { if (this.renderLockpicking?._isChunkStub && typeof this.loadCombatChunk === 'function') await this.loadCombatChunk().catch(() => false); if (!walkCurrent()) return false; unmountInactive3D(); this.renderLockpicking(true); Game.state.view = name; this.updateButtonStates(name); this.update(true); return; }
+        if(name === 'defusal') { if (this.renderDefusal?._isChunkStub && typeof this.loadCombatChunk === 'function') await this.loadCombatChunk().catch(() => false); if (!walkCurrent()) return false; unmountInactive3D(); this.renderDefusal(); Game.state.view = name; this.updateButtonStates(name); this.update(true); return; }
+        if(name === 'memory') { if (this.renderMemory?._isChunkStub && typeof this.loadCombatChunk === 'function') await this.loadCombatChunk().catch(() => false); if (!walkCurrent()) return false; unmountInactive3D(); this.renderMemory(); Game.state.view = name; this.updateButtonStates(name); this.update(true); return; }
+        if(name === 'wiring') { if (this.renderWiring?._isChunkStub && typeof this.loadCombatChunk === 'function') await this.loadCombatChunk().catch(() => false); if (!walkCurrent()) return false; unmountInactive3D(); this.renderWiring(); Game.state.view = name; this.updateButtonStates(name); this.update(true); return; }
+        if(name === 'safecracker') { if (this.renderSafecracker?._isChunkStub && typeof this.loadCombatChunk === 'function') await this.loadCombatChunk().catch(() => false); if (!walkCurrent()) return false; unmountInactive3D(); this.renderSafecracker(); Game.state.view = name; this.updateButtonStates(name); this.update(true); return; }
         if(name === 'ghost_city') {
+            if (this.renderGhostCity?._isChunkStub && typeof this.loadTownChunk === 'function') await this.loadTownChunk().catch(() => false);
+            if (!walkCurrent()) return false;
             unmountInactive3D();
             if (typeof this.renderGhostCity === 'function') this.renderGhostCity();
             Game.state.view = 'ghost_city';
@@ -695,9 +786,26 @@ Object.assign(UI, {
 
         const cacheKey = `${name}:${ver}`;
         const path = `templates/${name}.html?v=${encodeURIComponent(ver)}`;
-        const wikiChunkPromise = (name === 'wiki' && typeof this.loadWikiChunk === 'function')
-            ? this.loadWikiChunk().catch(() => false)
-            : null;
+        const viewMethodMap = {
+            city: 'renderCity', shop: 'renderShop', clinic: 'renderClinic', crafting: 'renderCrafting', camp: 'renderCamp',
+            combat: 'renderCombat', worldmap: 'renderFullscreenWorldMap', char: 'renderStats', quests: 'renderQuests', friends: 'renderFriends', wiki: 'renderWiki'
+        };
+        const targetMethod = viewMethodMap[name];
+        const needsChunk = !targetMethod || (typeof this[targetMethod] === 'function' && Boolean(this[targetMethod]._isChunkStub));
+        const chunkPromises = [];
+        if (name === 'wiki' && typeof this.loadWikiChunk === 'function' && (!window.WikiRenderLoaded || needsChunk)) {
+            chunkPromises.push(this.loadWikiChunk().catch(() => false));
+        }
+        if (['city', 'shop', 'clinic', 'crafting', 'camp'].includes(name) && typeof this.loadTownChunk === 'function' && (!window.TownViewsLoaded && needsChunk)) {
+            chunkPromises.push(this.loadTownChunk().catch(() => false));
+        }
+        if (name === 'combat' && typeof this.loadCombatChunk === 'function' && (!window.CombatViewsLoaded && needsChunk)) {
+            chunkPromises.push(this.loadCombatChunk().catch(() => false));
+        }
+        if (['worldmap', 'char', 'quests', 'friends', 'wiki'].includes(name) && typeof this.loadSocialChunk === 'function' && (!window.SocialViewsLoaded && needsChunk)) {
+            chunkPromises.push(this.loadSocialChunk().catch(() => false));
+        }
+        const viewChunkPromise = chunkPromises.length ? Promise.all(chunkPromises) : null;
         try {
             let html = _templateCache.get(cacheKey);
             if (typeof html !== 'string') {
@@ -720,7 +828,7 @@ Object.assign(UI, {
                 }
                 html = await pending;
             }
-            if (wikiChunkPromise) await wikiChunkPromise;
+            if (viewChunkPromise) await viewChunkPromise;
             if (!walkCurrent()) return false;
             this.els.view.innerHTML = html;
             unmountInactive3D();

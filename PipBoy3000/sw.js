@@ -1,12 +1,16 @@
 // Pip-Boy 3003 Service Worker — App-Shell-Caching für Offline-Spielbetrieb.
-// Quelle: shell/sw.js (Build ersetzt 15.75 und liefert als sw.js aus).
+// Quelle: shell/sw.js (Build ersetzt 15.76 und liefert als sw.js aus).
 
-const CACHE_NAME = 'pipboy3000-15.75';
-const CACHE_3D_NAME = 'pipboy3000-3d-15.75';
+const CACHE_NAME = 'pipboy3000-15.76';
+const CACHE_3D_NAME = 'pipboy3000-3d-15.76';
 const APP_SHELL = [
     './',
     './index.html',
     './app.js',
+    './views_town.js',
+    './views_combat.js',
+    './views_social.js',
+    './worker_world.js',
     './patch_notes_archive.js',
     './wiki.js',
     './app.css',
@@ -113,6 +117,10 @@ self.addEventListener('fetch', (event) => {
         || url.pathname.endsWith('/index.html')
         || url.pathname.endsWith('/manifest.webmanifest')
         || url.pathname.endsWith('/app.js')
+        || url.pathname.endsWith('/views_town.js')
+        || url.pathname.endsWith('/views_combat.js')
+        || url.pathname.endsWith('/views_social.js')
+        || url.pathname.endsWith('/worker_world.js')
         || url.pathname.endsWith('/wiki.js')
         || url.pathname.endsWith('/patch_notes_archive.js')
         || url.pathname.endsWith('/app.css')

@@ -176,7 +176,7 @@ test('v14.0.98 Desktop-Dock: Umschalten, Tab-Wechsel, Item-Aktion und Karten-Res
   w.UI.DesktopDock.toggle();
   const dock = w.document.getElementById('desktop-side-dock');
   assert.ok(dock.classList.contains('dock-collapsed'), 'Dock klappt auf Klick ein');
-  await new Promise(r => setTimeout(r, 40));
+  await new Promise(r => setTimeout(r, 100));
   assert.ok(canvasInits >= 1, 'Karten-Canvas wird beim Ein-/Ausklappen neu bemessen');
 });
 

@@ -272,4 +272,5 @@
     window.UI = window.UI || {};
     window.UI.openCoopTutorial = openCoopTutorial;
     window.UI.closeCoopTutorial = closeCoopTutorial;
+    window.CombatViewsLoaded = true;
 })();

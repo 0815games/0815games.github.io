@@ -19,6 +19,9 @@ function setupGame(overrides = {}) {
   window.console = { log() {}, warn() {}, error() {} };
   window.fetch = () => Promise.resolve({ ok: true, text: async () => '0.0.0', json: async () => ({}) });
   window.eval(readFileSync(join(root, 'app.js'), 'utf8'));
+  for (const chunk of ['views_town.js', 'views_combat.js', 'views_social.js', 'wiki.js']) {
+    window.eval(readFileSync(join(root, chunk), 'utf8'));
+  }
   const { Game, UI, WorldGen } = window;
   WorldGen.setSeed(123456);
   const start = { ...WorldGen.locations.vault };
