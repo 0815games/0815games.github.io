@@ -6,6 +6,8 @@ Object.assign(UI, {
     invFilter: 'all',
     invSort: 'category',
     invSearch: '',
+    invOnlyUpgrades: false,
+    invOnlyNew: false,
 
     INV_FILTERS: [
         { id: 'all',       label: 'ALLE' },
@@ -80,6 +82,16 @@ Object.assign(UI, {
             input.value = '';
             if (typeof input.focus === 'function') input.focus();
         }
+        this.renderInventory();
+    },
+
+    toggleInvUpgradesOnly: function(force) {
+        this.invOnlyUpgrades = typeof force === 'boolean' ? force : !this.invOnlyUpgrades;
+        this.renderInventory();
+    },
+
+    toggleInvNewOnly: function(force) {
+        this.invOnlyNew = typeof force === 'boolean' ? force : !this.invOnlyNew;
         this.renderInventory();
     },
 
@@ -302,6 +314,12 @@ Object.assign(UI, {
         const equippedList = [];
         const rawEntries = [];
 
+        const unreadMapGlobal = (typeof Game !== 'undefined' && Game.state && Game.state.unreadNewItems && typeof Game.state.unreadNewItems === 'object')
+            ? Game.state.unreadNewItems
+            : null;
+        let upgradeCount = 0;
+        let newCount = 0;
+
         (Game.state.inventory || []).forEach((entry, index) => {
             if (!entry || entry.count <= 0) return;
             const item = Game.items[entry.id];
@@ -320,9 +338,35 @@ Object.assign(UI, {
             const displayName = (entry.props && entry.props.name) ? entry.props.name : item.name;
             const itemCost = (item.cost || 0) * ((entry.props && entry.props.valMult) || 1);
             const itemWeight = (entry.weight !== undefined ? entry.weight : (item.weight || 0)) * (entry.count || 1);
+            const knowKey = (typeof Game !== 'undefined' && typeof Game._getItemKnowKey === 'function')
+                ? Game._getItemKnowKey(entry)
+                : (entry && entry.id);
+            const isNewEntry = Boolean(unreadMapGlobal ? Boolean(knowKey && unreadMapGlobal[knowKey]) : Boolean(entry.isNew));
+            const isUpgradeEntry = Boolean(this.getEquipUpgradeDelta(item, entry));
+            if (isUpgradeEntry) upgradeCount++;
+            if (isNewEntry) newCount++;
 
-            rawEntries.push({ entry, item, index, catKey, sec, displayName, itemCost, itemWeight });
+            rawEntries.push({ entry, item, index, catKey, sec, displayName, itemCost, itemWeight, isNewEntry, isUpgradeEntry });
         });
+
+        const btnUpgrades = document.getElementById('btn-inv-upgrades');
+        if (btnUpgrades) {
+            const on = Boolean(this.invOnlyUpgrades);
+            btnUpgrades.setAttribute('aria-pressed', on ? 'true' : 'false');
+            btnUpgrades.textContent = `▲ UPGRADES (${upgradeCount})`;
+            btnUpgrades.className = `px-2 py-0.5 text-[10px] font-mono border rounded transition-colors ${on
+                ? 'border-[#39ff14] bg-[#39ff14] text-black font-bold'
+                : 'border-green-900 bg-black/60 text-green-400 hover:border-[#39ff14]'}`;
+        }
+        const btnNew = document.getElementById('btn-inv-new');
+        if (btnNew) {
+            const on = Boolean(this.invOnlyNew);
+            btnNew.setAttribute('aria-pressed', on ? 'true' : 'false');
+            btnNew.textContent = `★ NEU (${newCount})`;
+            btnNew.className = `px-2 py-0.5 text-[10px] font-mono border rounded transition-colors ${on
+                ? 'border-cyan-400 bg-cyan-400 text-black font-bold'
+                : 'border-green-900 bg-black/60 text-cyan-300 hover:border-cyan-400'}`;
+        }
 
         // Filter-Tabs rendern
         if (filterBar) {
@@ -351,7 +395,12 @@ Object.assign(UI, {
             const hay = `${r.displayName} ${r.item.name || ''} ${r.entry.id || ''} ${r.item.type || ''} ${r.sec ? r.sec.label : ''}`.toLowerCase();
             return hay.includes(queryLow);
         };
-        const visibleEntries = rawEntries.filter(r => (activeFilter === 'all' || r.sec.filter === activeFilter) && matchesSearch(r));
+        const visibleEntries = rawEntries.filter(r =>
+            (activeFilter === 'all' || r.sec.filter === activeFilter) &&
+            (!this.invOnlyUpgrades || r.isUpgradeEntry) &&
+            (!this.invOnlyNew || r.isNewEntry) &&
+            matchesSearch(r)
+        );
 
         if (searchMeta) {
             if (queryLow) {

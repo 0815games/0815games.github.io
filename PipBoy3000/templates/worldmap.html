@@ -67,6 +67,12 @@
                 </div>
                 <button id="worldmap-poi-close" type="button" onclick="UI.closeWorldPoiWindow()" class="action-button pip-header-btn border-red-700 text-red-400" aria-label="Ortsfenster schließen">✕</button>
             </div>
+            <div class="flex flex-col gap-1.5">
+                <input id="worldmap-poi-search" type="search" value="" placeholder="Ort, Sektor oder Typ suchen..." aria-label="Bekannte Orte durchsuchen"
+                    oninput="UI.setWorldPoiSearch(this.value)"
+                    class="w-full bg-black border border-green-800 text-[#39ff14] placeholder-green-700 text-xs font-mono px-2 py-1 rounded outline-none focus:border-[#39ff14]">
+                <div id="worldmap-poi-filters" class="flex flex-wrap gap-1" role="tablist" aria-label="Ortskategorien"></div>
+            </div>
             <div id="worldmap-poi-list" class="flex-1 overflow-y-auto custom-scroll flex flex-col gap-2 pr-1 min-h-0"></div>
             <button type="button" onclick="UI.closeWorldPoiWindow()" class="action-button w-full border-green-700 text-green-400 py-1.5 text-sm shrink-0">SCHLIESSEN (ESC)</button>
         </div>

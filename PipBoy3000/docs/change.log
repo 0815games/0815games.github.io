@@ -20,6 +20,11 @@
 
 # CHANGELOG
 
+## v15.78 (Inventar-Quick-Toggles, Dock-Suche, Weltkarten-Ortsfilter & Biome-Cache, 2026-11-24)
+- **Inventar-Quick-Toggles & Desktop-Dock (`templates/inventory.html`, `src/ui/ui_view_inv.js`, `src/ui/ui_desktop_dock.js`)**: Neue Quick-Toggles `#btn-inv-upgrades` (`▲ UPGRADES (N)`) und `#btn-inv-new` (`★ NEU (N)`) mit Live-Zählern sowie kompakte Suchleiste `#dock-inv-search` inkl. Focus-/Caret-Erhalt und `#dock-inv-stack` (`⚡`) direkt im Desktop-Seiten-Dock.
+- **Weltkarten-Ortsfilter & Sortierung (`templates/worldmap.html`, `src/ui/ui_view_world.js`)**: Live-Suche (`#worldmap-poi-search`), Kategorie-Filter (`ALLE`, `STÄDTE/CAMP`, `DUNGEONS`, `EREIGNISSE`) und Distanz-Sortierung in `UI.openWorldPoiWindow()`.
+- **2.5D-Biome-Lookup-Cache (`src/game/game_render.js`)**: Sektorweises Caching der dominanten Biom-Übergänge (`_getDominantBiomeCached`) reduziert die Berechnungen in `Game.draw()`, `drawAmbientLife()`, `_drawObliqueShoreline()` und `_drawHighGroundEdge()`.
+
 ## v15.77 (Inventar-Komfort 2.0, Dungeon-Vorabladen & V.A.T.S.-Kurztasten, 2026-11-24)
 - **Inventar-Komfort 2.0 (`templates/inventory.html`, `src/ui/ui_view_inv.js`, `src/ui/ui_desktop_dock.js`)**: Live-Suchleiste (`#inv-search-input`, `#inv-search-clear`, `#inv-search-meta`), exakte Stat-Vergleichsbadges (`▲ +DMG`/`+DEF`/`+PLÄTZE` über `UI.getEquipUpgradeDelta`) im Hauptinventar und Desktop-Dock, globale Sortierung (`NAME`, `WERT`, `GEWICHT`) auch im `ALLE`-Tab sowie `⚡ STAPELN` (`#btn-inv-stack` -> `UI.stackInventoryItems()`).
 - **WebWorker Dungeon-Prefetch (`src/game/world_worker_client.js`, `src/game/game_map.js`)**: Neuer LRU-Dungeon-Cache (`MAX_DUNGEON_CACHE = 8`), `WorldWorker.prefetchDungeonFloor()` und `WorldWorker.takeCachedDungeon()`. `Game.tryEnterDungeon` lädt Ebene 1 vor, `Game.enterDungeon` nutzt den Cache und lädt automatisch die nächste Ebene `l + 1` im Hintergrund vor.

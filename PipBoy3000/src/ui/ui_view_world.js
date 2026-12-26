@@ -658,10 +658,32 @@ Object.assign(UI, {
         box.style.display = 'block';
     },
 
+    worldPoiFilter: 'all',
+    worldPoiSearch: '',
+    _worldPoiSelected: null,
+
+    setWorldPoiFilter: function(filterId) {
+        this.worldPoiFilter = ['all', 'towns', 'dungeons', 'events'].includes(filterId) ? filterId : 'all';
+        this.openWorldPoiWindow(this._worldPoiSelected || null);
+    },
+
+    setWorldPoiSearch: function(query) {
+        this.worldPoiSearch = String(query || '');
+        this.openWorldPoiWindow(this._worldPoiSelected || null);
+    },
+
+    _getWorldPoiCategory: function(poi) {
+        if (!poi) return 'events';
+        if (poi.isSectorEvent || poi.isSectorHint || poi.type === 'SIGNAL') return 'events';
+        if (['S', 'H', 'A', 'R', 'K', 'Q'].includes(poi.type)) return 'dungeons';
+        return 'towns';
+    },
+
     openWorldPoiWindow: function(selectedPoi = null) {
         const overlay = document.getElementById('worldmap-poi-overlay');
         const list = document.getElementById('worldmap-poi-list');
         if (!overlay || !list) return;
+        this._worldPoiSelected = selectedPoi || null;
         if (typeof this._trapEigeneOverlays === 'function') this._trapEigeneOverlays();
 
         const pois = this.collectWorldPois();
@@ -670,19 +692,67 @@ Object.assign(UI, {
             ? Navigation._spieler()
             : (Game.state && Game.state.sector ? { x: Game.state.sector.x + 0.5, y: Game.state.sector.y + 0.5 } : { x: 0.5, y: 0.5 });
 
+        const searchEl = document.getElementById('worldmap-poi-search');
+        const wasSearchFocused = typeof document !== 'undefined' && document.activeElement === searchEl;
+        const selStart = wasSearchFocused && searchEl ? searchEl.selectionStart : null;
+        const selEnd = wasSearchFocused && searchEl ? searchEl.selectionEnd : null;
+        if (searchEl && searchEl.value !== (this.worldPoiSearch || '')) {
+            searchEl.value = this.worldPoiSearch || '';
+        }
+
+        const catCounts = { all: pois.length, towns: 0, dungeons: 0, events: 0 };
+        const enriched = pois.map(poi => {
+            const cat = this._getWorldPoiCategory(poi);
+            catCounts[cat]++;
+            const dx = (poi.x + 0.5 - spieler.x) * (Game.MAP_W || 50);
+            const dy = (poi.y + 0.5 - spieler.y) * (Game.MAP_H || 50);
+            const felder = Math.round(Math.hypot(dx, dy));
+            const grad = (typeof Navigation !== 'undefined' && Navigation.peilung) ? Navigation.peilung(dx, dy) : 0;
+            const richtung = (typeof Navigation !== 'undefined' && Navigation.himmelsrichtung) ? Navigation.himmelsrichtung(grad) : '';
+            const amOrt = Boolean(Game.state && Game.state.sector && Number(Game.state.sector.x) === poi.x && Number(Game.state.sector.y) === poi.y);
+            const istAktivesZiel = Boolean(activeNav && activeNav.x === poi.x && activeNav.y === poi.y);
+            return { poi, cat, felder, richtung, amOrt, istAktivesZiel };
+        });
+
+        const filterBar = document.getElementById('worldmap-poi-filters');
+        const activeFilter = this.worldPoiFilter || 'all';
+        if (filterBar) {
+            const tabs = [
+                ['all', 'ALLE'],
+                ['towns', 'STÄDTE/CAMP'],
+                ['dungeons', 'DUNGEONS'],
+                ['events', 'EREIGNISSE']
+            ];
+            filterBar.innerHTML = tabs.map(([id, lbl]) => {
+                const active = id === activeFilter;
+                return `<button type="button" role="tab" aria-selected="${active ? 'true' : 'false'}" onclick="UI.setWorldPoiFilter('${id}')" class="px-2 py-0.5 text-[10px] font-mono border rounded transition-colors ${active ? 'border-[#39ff14] bg-[#39ff14] text-black font-bold' : 'border-green-900 bg-black/60 text-green-400 hover:border-green-500'}">${lbl} (${catCounts[id] || 0})</button>`;
+            }).join('');
+        }
+
+        const qLow = String(this.worldPoiSearch || '').trim().toLowerCase();
+        const visible = enriched.filter(({ poi, cat }) => {
+            if (activeFilter !== 'all' && cat !== activeFilter) return false;
+            if (!qLow) return true;
+            const hay = `${poi.name || ''} ${poi.desc || ''} ${poi.type || ''} [${poi.x},${poi.y}] ${poi.x},${poi.y}`.toLowerCase();
+            return hay.includes(qLow);
+        });
+        visible.sort((a, b) => {
+            if (a.istAktivesZiel !== b.istAktivesZiel) return a.istAktivesZiel ? -1 : 1;
+            if (a.amOrt !== b.amOrt) return a.amOrt ? -1 : 1;
+            return a.felder - b.felder;
+        });
+
         list.innerHTML = '';
         if (pois.length === 0) {
             list.innerHTML = '<div class="text-sm text-green-600 italic p-3 text-center">Noch keine Orte entdeckt. Erkunde Sektoren auf der Karte.</div>';
+        } else if (visible.length === 0) {
+            const empty = document.createElement('div');
+            empty.className = 'text-sm text-green-500 italic p-3 text-center';
+            empty.textContent = 'Keine passenden Orte gefunden.';
+            list.appendChild(empty);
         } else {
-            pois.forEach(poi => {
+            visible.forEach(({ poi, felder, richtung, amOrt, istAktivesZiel }) => {
                 const istGewaehlt = selectedPoi && selectedPoi.x === poi.x && selectedPoi.y === poi.y && selectedPoi.type === poi.type;
-                const istAktivesZiel = Boolean(activeNav && activeNav.x === poi.x && activeNav.y === poi.y);
-                const dx = (poi.x + 0.5 - spieler.x) * (Game.MAP_W || 50);
-                const dy = (poi.y + 0.5 - spieler.y) * (Game.MAP_H || 50);
-                const felder = Math.round(Math.hypot(dx, dy));
-                const grad = (typeof Navigation !== 'undefined' && Navigation.peilung) ? Navigation.peilung(dx, dy) : 0;
-                const richtung = (typeof Navigation !== 'undefined' && Navigation.himmelsrichtung) ? Navigation.himmelsrichtung(grad) : '';
-                const amOrt = Game.state && Game.state.sector && Number(Game.state.sector.x) === poi.x && Number(Game.state.sector.y) === poi.y;
 
                 const card = document.createElement('div');
                 card.className = istAktivesZiel
@@ -708,8 +778,15 @@ Object.assign(UI, {
 
         overlay.classList.remove('hidden');
         overlay.style.display = 'flex';
-        const closeBtn = document.getElementById('worldmap-poi-close');
-        if (closeBtn && typeof closeBtn.focus === 'function') closeBtn.focus();
+        if (wasSearchFocused && searchEl && typeof searchEl.focus === 'function') {
+            searchEl.focus();
+            if (typeof selStart === 'number' && typeof searchEl.setSelectionRange === 'function') {
+                try { searchEl.setSelectionRange(selStart, selEnd ?? selStart); } catch (_) {}
+            }
+        } else {
+            const closeBtn = document.getElementById('worldmap-poi-close');
+            if (closeBtn && typeof closeBtn.focus === 'function') closeBtn.focus();
+        }
     },
 
     closeWorldPoiWindow: function() {

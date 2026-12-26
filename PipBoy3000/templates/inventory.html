@@ -28,8 +28,14 @@
         </div>
     </div>
 
-    <div id="inv-filter-bar" class="w-full flex flex-wrap gap-1 mb-2" role="tablist" aria-label="Inventar-Filter">
+    <div id="inv-filter-bar" class="w-full flex flex-wrap gap-1 mb-1.5" role="tablist" aria-label="Inventar-Filter">
         <!-- Gefüllt von JS -->
+    </div>
+    <div id="inv-quick-bar" class="w-full flex flex-wrap items-center gap-1.5 mb-2">
+        <button id="btn-inv-upgrades" type="button" onclick="UI.toggleInvUpgradesOnly()" aria-pressed="false"
+            class="px-2 py-0.5 text-[10px] font-mono border border-green-900 bg-black/60 text-green-400 hover:border-[#39ff14] rounded transition-colors">▲ UPGRADES (0)</button>
+        <button id="btn-inv-new" type="button" onclick="UI.toggleInvNewOnly()" aria-pressed="false"
+            class="px-2 py-0.5 text-[10px] font-mono border border-green-900 bg-black/60 text-cyan-300 hover:border-cyan-400 rounded transition-colors">★ NEU (0)</button>
     </div>
     <div id="inv-search-meta" class="hidden w-full text-[11px] font-mono text-cyan-300 mb-1.5 px-1"></div>
 

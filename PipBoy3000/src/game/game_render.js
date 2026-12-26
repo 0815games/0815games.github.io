@@ -61,6 +61,28 @@ function getBiomeBlendAtTile(game, x, y, biomeCtx) {
 // Modul-lokaler Engine-Status (haelt Object.keys(Game) fuer Coop-Guards unveraendert).
 const _FOG_STATIC_TILES = new Set(['V', 'C', 'O', 'Z', 'G', 'S', 'H', 'A', 'R', 'K', 'N', 'X', 'v', 'E', 'B']);
 let _cacheDpr = 1;
+const _dominantBiomeCache = { sig: '', w: 0, h: 0, grid: null };
+
+function _getDominantBiomeCached(game, x, y, biomeCtx) {
+    if (!biomeCtx || !biomeCtx.center) return game?.state?.currentBiome || 'wasteland';
+    const w = (game && game.MAP_W) || 50;
+    const h = (game && game.MAP_H) || 50;
+    if (x < 0 || y < 0 || x >= w || y >= h) return getBiomeBlendAtTile(game, x, y, biomeCtx).dominant;
+    const sig = `${w}x${h}:${biomeCtx.center}|${biomeCtx.west}|${biomeCtx.east}|${biomeCtx.north}|${biomeCtx.south}`;
+    if (_dominantBiomeCache.sig !== sig || !_dominantBiomeCache.grid) {
+        const grid = new Array(w * h);
+        for (let ty = 0; ty < h; ty++) {
+            for (let tx = 0; tx < w; tx++) {
+                grid[ty * w + tx] = getBiomeBlendAtTile(game, tx, ty, biomeCtx).dominant;
+            }
+        }
+        _dominantBiomeCache.sig = sig;
+        _dominantBiomeCache.w = w;
+        _dominantBiomeCache.h = h;
+        _dominantBiomeCache.grid = grid;
+    }
+    return _dominantBiomeCache.grid[y * w + x];
+}
 
 function _getSectorBiomeCtx(game) {
     const dLvl = game && game.state ? (game.state.dungeonLevel || 0) : 0;
@@ -91,7 +113,7 @@ function _drawObliqueShoreline(ctx, x, y, map, ts, mw, mh, biomeCtx, game) {
     const wWater = isWaterOrBridge(x - 1, y);
     const eWater = isWaterOrBridge(x + 1, y);
 
-    const dominant = biomeCtx ? getBiomeBlendAtTile(game, x, y, biomeCtx).dominant : (game?.state?.currentBiome || 'wasteland');
+    const dominant = biomeCtx ? _getDominantBiomeCached(game, x, y, biomeCtx) : (game?.state?.currentBiome || 'wasteland');
     const bankTop = dominant === 'desert' ? '#9c7d48' : (dominant === 'swamp' ? '#364a2b' : '#584b3a');
     const bankShade = dominant === 'desert' ? '#6b532d' : '#2a2219';
 
@@ -244,7 +266,7 @@ function _drawHillPlateauEdges(ctx, x, y, map, ts, mw, mh, biomeCtx, game) {
     const wHigh = isHigh(x - 1, y);
     const eHigh = isHigh(x + 1, y);
 
-    const dominant = biomeCtx ? getBiomeBlendAtTile(game, x, y, biomeCtx).dominant : (game?.state?.currentBiome || 'wasteland');
+    const dominant = biomeCtx ? _getDominantBiomeCached(game, x, y, biomeCtx) : (game?.state?.currentBiome || 'wasteland');
     const sunRim = dominant === 'desert' ? 'rgba(246, 214, 152, 0.42)'
         : (dominant === 'forest' || dominant === 'jungle') ? 'rgba(134, 214, 118, 0.30)'
         : 'rgba(220, 218, 206, 0.30)';
@@ -2349,7 +2371,7 @@ Object.assign(Game, {
         const pxInt = Math.floor(Number(this.state.player.x) || 0);
         const pyInt = Math.floor(Number(this.state.player.y) || 0);
         const bCtx = _getSectorBiomeCtx(this);
-        const biome = bCtx ? getBiomeBlendAtTile(this, pxInt, pyInt, bCtx).dominant : (this.state.currentBiome || 'wasteland');
+        const biome = bCtx ? _getDominantBiomeCached(this, pxInt, pyInt, bCtx) : (this.state.currentBiome || 'wasteland');
         const px = this.state.player.x * ts;
         const py = this.state.player.y * ts;
         const isGreen = biome === 'forest' || biome === 'jungle' || biome === 'swamp' || (this.state.zone && this.state.zone.includes('Arroyo'));
@@ -2522,7 +2544,7 @@ Object.assign(Game, {
 
                     const dist = Math.sqrt(distSq);
                     const tileBiome = (t === '"' || t === 't')
-                        ? (biomeCtx ? getBiomeBlendAtTile(this, x, y, biomeCtx).dominant : (this.state?.currentBiome || 'wasteland'))
+                        ? (biomeCtx ? _getDominantBiomeCached(this, x, y, biomeCtx) : (this.state?.currentBiome || 'wasteland'))
                         : null;
                     visibleTiles.push({ x, y, dist, t, tileBiome });
 
