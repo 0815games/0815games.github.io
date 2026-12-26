@@ -103,6 +103,7 @@ Object.assign(window.GameData.items, {
     // --- CONSUMABLES (CHEMIS & MEDS) ---
     stimpack: { name: "Stimpack", type: "consumable", effect: "heal", val: 40, cost: 50, desc: "Sofortige Heilung (+40 HP)." },
     super_stimpack: { name: "Super-Stimpack", type: "consumable", effect: "heal", val: 100, cost: 120, desc: "Starke Heilung (+100 HP)." },
+    veteran_stim: { name: "Veteranen-Trauma-Stim", type: "consumable", effect: "heal_rad", val: 160, rad: -40, cost: 240, desc: "Militär-Injektor der Veteranen-Stufe: +160 HP & -40 RAD." },
     radaway: { name: "RadAway", type: "consumable", effect: "rad", val: -50, cost: 40, desc: "Entfernt Strahlung." },
     radx: { name: "Rad-X", type: "consumable", effect: "buff", bonus: { RAD_RESIST: 20 }, cost: 40, desc: "Erhöht Strahlungsresistenz." },
     nuka_cola: { name: "Nuka Cola", type: "consumable", effect: "heal", val: 15, cost: 10, desc: "Koffeinhaltig. +15 HP, +5 RAD" },
@@ -364,6 +365,13 @@ Object.assign(window.GameData.items, {
         vatsAbility: "SCHOCKWELLE (+60% Verkrüppelung & 30% Betäubung)",
         desc: "Kinetischer Impulskern für Nahkampfwaffen (+40% DMG, +15% Krit, betäubt Gegner)."
     },
+    mod_veteran_core: {
+        name: "Mod: Veteranen-Kern", type: "weapon_mod", cost: 1200,
+        modSlot: "receiver", modCategory: "all",
+        modBonus: { dmgMult: 0.55, hitBonus: 12, critBonus: 14, valMult: 0.70 },
+        vatsAbility: "VETERANEN-DURCHSCHLAG (+45% Rüstungsdurchschlag, +55% DMG, +14% Krit)",
+        desc: "Meister-Waffenkern für NG+-Veteranen (+55% DMG, +12% Treffer, +14% Krit)."
+    },
 
     // --- RÜSTUNGS-MODS ---
     armor_mod_lead: {
@@ -425,6 +433,12 @@ Object.assign(window.GameData.items, {
         modSlot: "plating", modCategory: "armor",
         modBonus: { def: 8, RAD_RESIST: 20, valMult: 0.65 },
         desc: "Kristallverstärkte Verbundplatte (+8 DEF, +20 RAD-Schutz)."
+    },
+    armor_mod_veteran_weave: {
+        name: "Mod: Veteranen-Titanwebung", type: "armor_mod", cost: 1050,
+        modSlot: "lining", modCategory: "armor",
+        modBonus: { def: 10, RAD_RESIST: 35, STR: 1, AGI: 1, valMult: 0.70 },
+        desc: "Elitäre Titan-Ultracit-Webung für NG+-Veteranen (+10 DEF, +35 RAD-Schutz, +1 STR, +1 AGI)."
     },
 
     // --- TAKTIK-GRANATEN (V.A.T.S.-Kampf) ---

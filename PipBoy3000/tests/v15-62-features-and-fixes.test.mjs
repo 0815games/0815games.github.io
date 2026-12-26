@@ -24,7 +24,7 @@ test('Paket 1: Taschenlampen-Upgrades an Werkbank wirken nur nachts & in Dungeon
     try {
         const { Game, UI, FlashlightSystem } = w;
         assert.ok(FlashlightSystem, 'FlashlightSystem existiert');
-        assert.equal(Game.recipes.length, 77, 'recipes.json bleibt bei exakt 77 Rezepten');
+        assert.equal(Game.recipes.length, 80, 'recipes.json enthält 80 Rezepte');
 
         Game.state = {
             lvl: 6,

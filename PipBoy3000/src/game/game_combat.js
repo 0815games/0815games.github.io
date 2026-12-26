@@ -466,6 +466,9 @@ window.VatsSystem = {
         if (mods.has('mod_kinetic_core')) {
             crippleScale += 0.35;
         }
+        if (mods.has('mod_veteran_core')) {
+            armorPierce += 0.45;
+        }
 
         // 3. Begleiter-Meister-Perks
         if (typeof Game !== 'undefined' && Game.state && window.CompanionSystem && typeof window.CompanionSystem.getMasteryBonus === 'function') {
@@ -793,6 +796,19 @@ window.Combat = {
         Game.state.enemy._bossTurnCount = 0;
         Game.state.enemy._bossPhase = 1;
         Game.state.enemy._aoeEvaded = false;
+
+        const vetMod = (typeof window !== 'undefined' && window.VeteranPrestige)
+            ? window.VeteranPrestige.getModifiers(Game.state)
+            : null;
+        if (vetMod && vetMod.active && !Game.state.enemy._veteranScaled) {
+            const isBossLike = Boolean(Game.state.enemy.isBoss || Game.state.enemy.isApex || Game.state.enemy.isOverlord);
+            const hpScale = isBossLike ? Number((vetMod.enemyHpMult * vetMod.bossMult).toFixed(2)) : vetMod.enemyHpMult;
+            const dmgScale = vetMod.enemyDmgMult;
+            Game.state.enemy.hp = Math.max(1, Math.round(Game.state.enemy.hp * hpScale));
+            Game.state.enemy.maxHp = Game.state.enemy.hp;
+            Game.state.enemy.dmg = Math.max(1, Math.round(Game.state.enemy.dmg * dmgScale));
+            Game.state.enemy._veteranScaled = vetMod.tier;
+        }
 
         this.enemy = Game.state.enemy;
         const reqDist = Number((opts && opts.startDistance) || (enemyData && enemyData.startDistance) || 1);
@@ -1883,6 +1899,10 @@ window.Combat = {
                     if (typeof window !== 'undefined' && window.SeasonModifiers && Game.state) {
                         const lootMult = window.SeasonModifiers.getLootMult(Game.state);
                         if (lootMult > 1) caps = Math.max(1, Math.round(caps * lootMult));
+                    }
+                    if (typeof window !== 'undefined' && window.VeteranPrestige && Game.state) {
+                        const vetMod = window.VeteranPrestige.getModifiers(Game.state);
+                        if (vetMod && vetMod.active) caps = Math.max(1, Math.round(caps * vetMod.lootMult));
                     }
                     if(Game.state) Game.state.caps = (Game.state.caps || 0) + caps;
                     this.log(`Gefunden: ${caps} Kronkorken`, 'text-yellow-200');

@@ -3,7 +3,7 @@
 Erzeugt von `node tools/balance.mjs --write`. Nicht von Hand ändern —
 die Zahlen kommen aus dem gebauten Bündel und dem Quelltext.
 
-Stand: Version 15.74
+Stand: Version 15.75
 
 ## 1. Waffen
 
@@ -158,13 +158,13 @@ Alle 17 Perks werden im Code gelesen.
 
 | Wert | gelesen an | Anzahl | Boni aus Rüstung |
 |---|---|---:|---:|
-| STR | `src/game/game_combat.js:1199`<br>`src/ui/ui_desktop_dock.js:265`<br>`src/ui/ui_render_views.js:402`<br>`src/ui/ui_view_combat.js:824`<br>`src/ui/ui_view_town.js:1490` | 5 | 19 |
-| PER | `src/data/data_minigames.js:222`<br>`src/data/data_minigames.js:423`<br>`src/data/data_minigames.js:883`<br>`src/game/game_combat.js:348`<br>`src/game/game_combat.js:1056`<br>`src/game/game_combat.js:1473`<br>`src/ui/ui_view_combat.js:275` | 7 | 16 |
+| STR | `src/game/game_combat.js:1215`<br>`src/ui/ui_desktop_dock.js:265`<br>`src/ui/ui_render_views.js:402`<br>`src/ui/ui_view_combat.js:824`<br>`src/ui/ui_view_town.js:1495` | 5 | 19 |
+| PER | `src/data/data_minigames.js:222`<br>`src/data/data_minigames.js:423`<br>`src/data/data_minigames.js:883`<br>`src/game/game_combat.js:348`<br>`src/game/game_combat.js:1072`<br>`src/game/game_combat.js:1489`<br>`src/ui/ui_view_combat.js:275` | 7 | 16 |
 | END | `src/game/game_core.js:285`<br>`src/game/game_world_logic.js:842`<br>`src/ui/ui_render_views.js:405` | 3 | 76 |
-| CHA | `src/game/game_world_logic.js:935`<br>`src/game/world_air.js:649`<br>`src/ui/ui_render_views.js:406` | 3 | 3 |
+| CHA | `src/game/game_world_logic.js:936`<br>`src/game/world_air.js:649`<br>`src/ui/ui_render_views.js:406` | 3 | 3 |
 | INT | `src/data/data_minigames.js:106`<br>`src/data/data_minigames.js:528`<br>`src/data/data_minigames.js:703`<br>`src/game/game_core.js:476`<br>`src/game/game_inv_logic.js:1640`<br>`src/ui/ui_render_views.js:403` | 6 | 8 |
-| AGI | `src/data/data_minigames.js:422`<br>`src/game/game_combat.js:1711`<br>`src/game/game_combat.js:2071`<br>`src/ui/ui_render_views.js:404`<br>`src/ui/ui_view_town.js:1491` | 5 | 2 |
-| LUC | `src/data/data_minigames.js:349`<br>`src/data/data_minigames.js:884`<br>`src/game/game_combat.js:2032`<br>`src/game/game_core.js:291`<br>`src/ui/ui_render_minigames.js:364` | 5 | 2 |
+| AGI | `src/data/data_minigames.js:422`<br>`src/game/game_combat.js:1727`<br>`src/game/game_combat.js:2091`<br>`src/ui/ui_render_views.js:404`<br>`src/ui/ui_view_town.js:1496` | 5 | 2 |
+| LUC | `src/data/data_minigames.js:349`<br>`src/data/data_minigames.js:884`<br>`src/game/game_combat.js:2052`<br>`src/game/game_core.js:291`<br>`src/ui/ui_render_minigames.js:364` | 5 | 2 |
 
 ## 5. Verbrauchsgüter
 
@@ -186,6 +186,7 @@ Alle 17 Perks werden im Code gelesen.
 | Cazador-Sud | heal_rad | 38 | -8 | 42 | 0.90 |
 | Super-Stimpack | heal | 100 | 0 | 120 | 0.83 |
 | Stimpack | heal | 40 | 0 | 50 | 0.80 |
+| Veteranen-Trauma-Stim | heal_rad | 160 | -40 | 240 | 0.67 |
 | Oasen-Kräutertee | heal_rad | 25 | -25 | 55 | 0.45 |
 | Pirscher-Schmorragout | buff {"PER":1,"AP":12} | 45 | 0 | 52 | — |
 | Todeskrallen-Braten | buff {"STR":2} | 90 | 0 | 120 | — |
@@ -198,7 +199,7 @@ Alle 17 Perks werden im Code gelesen.
 
 ### Wirken die Effekte?
 
-- **Heilung** (`heal`, `heal_rad`): wirkt. 17 Items heilen, der Sanitäter-Perk verstärkt sie.
+- **Heilung** (`heal`, `heal_rad`): wirkt. 18 Items heilen, der Sanitäter-Perk verstärkt sie.
 - **Buffs** (`buff`, 7 Items: Pirscher-Schmorragout, Todeskrallen-Braten, Nuka-Boost, Stealth Boy, Rad-X, Jet, Buffout): werden angewandt, mit Ablaufzeit.
 - **Strahlungsresistenz** (`RAD_RESIST` aus Rad-X und Strahlenschutzanzug): wird gelesen.
 
@@ -290,7 +291,7 @@ kommt mit rund 16 RAD durch - etwa ein halbes RadAway.
 ## 10. Fazit
 
 Das Spiel hat 52 Waffen, 48 Rüstungsteile, 17 Perks,
-25 Verbrauchsgüter und 20 Monster.
+26 Verbrauchsgüter und 20 Monster.
 
 - ✓ Rüstung mindert Schaden
 - ✓ Buffs wirken

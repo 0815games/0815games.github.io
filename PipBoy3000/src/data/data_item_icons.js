@@ -31,6 +31,7 @@ window.GameData.itemBilder = [
   'armor_mod_servo',
   'armor_mod_titanium',
   'armor_mod_ultracite_plate',
+  'armor_mod_veteran_weave',
   'assault_rifle',
   'backpack_cargo',
   'backpack_expedition',
@@ -144,6 +145,7 @@ window.GameData.itemBilder = [
   'mod_serrated_blade',
   'mod_suppressor',
   'mod_ultracite_receiver',
+  'mod_veteran_core',
   'mod_weighted_grip',
   'nuclear_mat',
   'nuka_boost',
@@ -215,6 +217,7 @@ window.GameData.itemBilder = [
   'unique_tundra_helm',
   'vault_armored_suit',
   'vault_suit',
+  'veteran_stim',
   'wasteland_stew',
   'wrench'
 ];

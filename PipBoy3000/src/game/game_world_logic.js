@@ -854,8 +854,9 @@ Object.assign(Game, {
 
         const hcRadMult = this.state.hardcoreMode ? 1.35 : 1;
         const seasonRadMult = (typeof window !== 'undefined' && window.SeasonModifiers) ? window.SeasonModifiers.getRadMult(this.state) : 1;
-        const scaledAmount = amount * hcRadMult * seasonRadMult;
-        const rest = scaledAmount * (1 - reduction);
+        const vetRadMult = (typeof window !== 'undefined' && window.VeteranPrestige) ? window.VeteranPrestige.getModifiers(this.state).radMult : 1;
+        const scaledAmount = amount * hcRadMult * seasonRadMult * vetRadMult;
+        const rest = Number((scaledAmount * (1 - reduction)).toFixed(6));
         const ganz = Math.floor(rest);
 
         // Den angebrochenen Rest aufheben, damit viele kleine Dosen zusammen
@@ -2935,6 +2936,177 @@ window.StoryCampaign = {
         return ed;
     }
 };
+
+window.VeteranPrestige = {
+    MAX_TIER: 5,
+    ROMAN: ['', 'I', 'II', 'III', 'IV', 'V'],
+    VETERAN_RECIPES: ['craft_veteran_stim', 'craft_mod_veteran_core', 'craft_armor_mod_veteran_weave'],
+    getRoman: function(tier) {
+        const t = Math.max(0, Math.floor(Number(tier || 0)));
+        if (!t) return '';
+        return this.ROMAN[t] || (t > 5 ? `V+${t - 5}` : String(t));
+    },
+    getTier: function(state) {
+        const s = state || (typeof Game !== 'undefined' ? Game.state : null);
+        return Math.max(0, Math.floor(Number((s && s.veteranTier) || 0)));
+    },
+    isEligible: function(state) {
+        const s = state || (typeof Game !== 'undefined' ? Game.state : null);
+        if (!s || s.isGameOver) return false;
+        const done = Array.isArray(s.completedQuests) ? s.completedQuests : [];
+        return Boolean(
+            s.campaignCompleted
+            || Number(s.overlordClearedCount || 0) > 0
+            || done.includes('q_overlord_breach')
+            || Number(s.lvl || 1) >= 10
+        );
+    },
+    getModifiers: function(stateOrTier) {
+        const tier = (typeof stateOrTier === 'number')
+            ? Math.max(0, Math.floor(stateOrTier))
+            : this.getTier(stateOrTier);
+        if (tier <= 0) {
+            return {
+                tier: 0, active: false, roman: '', label: '',
+                enemyHpMult: 1, enemyDmgMult: 1, bossMult: 1,
+                radMult: 1, xpMult: 1, lootMult: 1, traderBonusPct: 0
+            };
+        }
+        const roman = this.getRoman(tier);
+        return {
+            tier,
+            active: true,
+            roman,
+            label: `🎖️ NG+ ${roman}`,
+            enemyHpMult: Number((1 + tier * 0.35).toFixed(2)),
+            enemyDmgMult: Number((1 + tier * 0.25).toFixed(2)),
+            bossMult: Number((1 + tier * 0.20).toFixed(2)),
+            radMult: Number((1 + tier * 0.15).toFixed(2)),
+            xpMult: Number((1 + tier * 0.30).toFixed(2)),
+            lootMult: Number((1 + tier * 0.25).toFixed(2)),
+            traderBonusPct: tier * 10
+        };
+    },
+    getSeal: function(state) {
+        const mod = this.getModifiers(state);
+        if (!mod.active) return null;
+        return {
+            id: `veteran_ng_${mod.tier}`,
+            active: true,
+            tier: mod.tier,
+            label: `🎖️ VETERAN NG+ ${mod.roman}`,
+            cls: 'border-amber-400 text-amber-300 bg-amber-950/45',
+            hint: `Gegner ×${mod.enemyHpMult} HP / ×${mod.enemyDmgMult} DMG · +${Math.round((mod.xpMult - 1) * 100)}% XP · +${Math.round((mod.lootMult - 1) * 100)}% KK · +${Math.round((mod.radMult - 1) * 100)}% RAD`
+        };
+    },
+    unlockRecipes: function(state) {
+        const s = state || (typeof Game !== 'undefined' ? Game.state : null);
+        if (!s || this.getTier(s) <= 0) return;
+        if (!Array.isArray(s.knownRecipes)) s.knownRecipes = [];
+        for (const rid of this.VETERAN_RECIPES) {
+            if (!s.knownRecipes.includes(rid)) s.knownRecipes.push(rid);
+        }
+    },
+    startNewGamePlus: function(game) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return { ok: false, reason: 'Im Koop-Gastmodus nicht verfügbar.' };
+        const g = game || (typeof Game !== 'undefined' ? Game : null);
+        if (!g || !g.state) return { ok: false, reason: 'Kein aktiver Spielstand.' };
+        const s = g.state;
+        if (!this.isEligible(s)) {
+            return { ok: false, reason: 'Schließe zuerst den Overlord-Bunker ab oder erreiche Stufe 10.' };
+        }
+        const nextTier = this.getTier(s) + 1;
+        const nextRoman = this.getRoman(nextTier);
+        const mod = this.getModifiers(nextTier);
+        const newSeed = Date.now() + nextTier * 7919;
+        if (typeof WorldGen !== 'undefined' && typeof WorldGen.setSeed === 'function') {
+            WorldGen.setSeed(newSeed);
+        }
+        const startSector = (typeof WorldGen !== 'undefined' && typeof WorldGen.getStartSector === 'function')
+            ? WorldGen.getStartSector()
+            : { x: 4, y: 4 };
+        const defaultPOIs = { vault: { ...startSector }, city: { x: 4, y: 5 }, oasis: { x: 1, y: 1 }, citadel: { x: 8, y: 2 }, ghostTown: { x: 7, y: 7 }, overlord: { x: 8, y: 8 } };
+        const keepInv = Array.isArray(s.inventory)
+            ? JSON.parse(JSON.stringify(s.inventory)).filter(it => {
+                const def = g.items && it && g.items[it.id];
+                return it && it.id && (!def || def.type !== 'quest');
+            })
+            : [];
+        if (!keepInv.some(it => it && it.id === 'camp_kit')) {
+            keepInv.push({ id: 'camp_kit', count: 1, isNew: true });
+        }
+        const prevHist = Array.isArray(s.veteranHistory) ? [...s.veteranHistory] : [];
+        prevHist.push({
+            tier: nextTier,
+            lvl: Number(s.lvl || 1),
+            ending: s.campaignEnding || null,
+            ts: Date.now()
+        });
+        const knownRecipes = Array.isArray(s.knownRecipes) ? [...s.knownRecipes] : [];
+        for (const rid of this.VETERAN_RECIPES) {
+            if (!knownRecipes.includes(rid)) knownRecipes.push(rid);
+        }
+
+        Object.assign(s, {
+            worldSeed: newSeed,
+            sector: startSector,
+            startSector: startSector,
+            worldPOIs: defaultPOIs,
+            player: { x: 25, y: 25, rot: 0 },
+            inventory: keepInv,
+            camp: null,
+            zeltStarthilfeErhalten: true,
+            rads: 0,
+            radRest: 0,
+            view: 'map',
+            zone: 'Ödland',
+            inDialog: false,
+            isGameOver: false,
+            dungeonLevel: 0,
+            dungeonType: null,
+            inCityHub: null,
+            enemy: null,
+            explored: {},
+            visitedSectors: [`${startSector.x},${startSector.y}`],
+            discoveredPOIs: {},
+            notebook: [],
+            triggeredEvents: {},
+            hiddenItems: {},
+            activeQuests: [],
+            completedQuests: [],
+            _vaultArchiveRead: false,
+            _overlordVaultPending: false,
+            campaignCompleted: false,
+            campaignEnding: null,
+            apexDefeated: [],
+            veteranTier: nextTier,
+            veteranHistory: prevHist,
+            knownRecipes
+        });
+
+        if (typeof g.addToInventory === 'function' && g.items && g.items.veteran_stim) {
+            g.addToInventory('veteran_stim', 1);
+        }
+        if (window.WastelandChronicle) {
+            window.WastelandChronicle.record(s, '🎖️', `Ödland-Veteran NG+ ${nextRoman} gestartet`);
+        }
+        if (typeof g.syncAmmo === 'function') g.syncAmmo();
+        if (typeof g.recalcStats === 'function') g.recalcStats();
+        s.hp = s.maxHp;
+        if (typeof g.checkNewQuests === 'function') g.checkNewQuests();
+        if (typeof g.loadSector === 'function') g.loadSector(startSector.x, startSector.y);
+        if (typeof g.saveGame === 'function') g.saveGame(true);
+        if (typeof UI !== 'undefined') {
+            if (typeof UI.leaveDialog === 'function') UI.leaveDialog();
+            if (typeof UI.log === 'function') {
+                UI.log(`🎖️ ÖDLAND-VETERAN NG+ ${nextRoman} GESTARTET! Gegner ×${mod.enemyHpMult} HP · +${Math.round((mod.xpMult - 1) * 100)}% XP · +${Math.round((mod.lootMult - 1) * 100)}% KK!`, 'text-amber-300 font-bold');
+            }
+            if (typeof UI.update === 'function') UI.update();
+        }
+        return { ok: true, tier: nextTier, roman: nextRoman, modifiers: mod };
+    }
+};
+
 
 
 

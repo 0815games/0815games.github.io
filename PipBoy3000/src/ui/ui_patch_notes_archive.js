@@ -2,6 +2,14 @@
 window.GameData = window.GameData || {};
 window.GameData.PATCH_ARCHIVE = [
   {
+    version: '15.67',
+    datum: '2026-11-24',
+    title: 'Monat 3 Abschluss · Belebte Städte, Karawanen-Kurs & Wetter-Audio',
+    punkte: [
+      'Stadt-Patrouillen (`TownHub.stepPatrols`) in 2D/3D, Karawanen-Etappen auf der Weltkarte (`getCaravanRouteStatus`) & `PipAudio.tickAmbience`.'
+    ]
+  },
+  {
     version: '15.66',
     datum: '2026-11-24',
     title: 'Monat 3 · Tag-/Nacht-Ökologie (Sporen, Lagerfeuer & Mutanten)',

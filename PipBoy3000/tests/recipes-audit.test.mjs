@@ -18,10 +18,10 @@ function setup(lvl = 1) {
   return { w, game: w.Game, close: () => w.close?.() };
 }
 
-test('Alle 77 Rezepte haben gültige Items und keinen Material-Wertverlust', () => {
+test('Alle 80 Rezepte haben gültige Items und keinen Material-Wertverlust', () => {
   const { game, close } = setup(10);
   try {
-    assert.equal(game.recipes.length, 77);
+    assert.equal(game.recipes.length, 80);
     for (const r of game.recipes) {
       const outId = r.out === 'AMMO' ? 'ammo' : r.out;
       const outDef = game.items[outId];
@@ -55,11 +55,12 @@ test('Kein lvl>1 Werkbank-Rezept ist dauerhaft unerreichbar (Starter, Bauplan od
         .filter(b => b && b.recipeId)
         .map(b => b.recipeId)
     );
+    const veteranUnlocks = new Set(w.VeteranPrestige?.VETERAN_RECIPES || []);
 
     const unreachable = [];
     for (const r of game.recipes) {
       if (r.type === 'cooking' || (r.lvl || 1) <= 1) continue;
-      if (!known.has(r.id) && !bpUnlocks.has(r.id) && !bountyUnlocks.has(r.id)) {
+      if (!known.has(r.id) && !bpUnlocks.has(r.id) && !bountyUnlocks.has(r.id) && !(r.veteranOnly && veteranUnlocks.has(r.id))) {
         unreachable.push(r.id);
       }
     }
@@ -70,13 +71,16 @@ test('Kein lvl>1 Werkbank-Rezept ist dauerhaft unerreichbar (Starter, Bauplan od
 });
 
 test('Alle Koch- und Werkbank-Zutaten sind im Spiel beziehbar (Shop, Drops oder Craft)', () => {
-  const { game, close } = setup(5);
+  const { w, game, close } = setup(5);
   try {
     game.checkShopRestock();
     const shopIds = new Set(Object.keys(game.state.shop?.stock || {}));
     const dropIds = new Set();
     for (const m of Object.values(game.monsters || {})) {
       for (const d of (m.drops || [])) dropIds.add(d.id);
+    }
+    for (const ch of (w.BountyBoard?.DAILY_POOL || [])) {
+      if (ch && ch.itemId) dropIds.add(ch.itemId);
     }
     const craftedIds = new Set(game.recipes.map(r => (r.out === 'AMMO' ? 'ammo' : r.out)));
     const starterEquipIds = new Set(['vault_suit']);

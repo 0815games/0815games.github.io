@@ -2620,11 +2620,13 @@ window.WastelandChronicle = {
             ? ` · ${sum.season.trophyUnlocked ? `🏅 ${sum.season.trophyLabel}` : sum.season.label} (${sum.season.seasonKey})`
             : '';
         const hcPart = sum.hardcoreMode ? ' · 💀 HART' : '';
+        const vetPart = sum.veteranBadge && sum.veteranBadge.active ? ` · 🎖️ NG+ ${window.VeteranPrestige.getRoman(sum.veteranTier)}` : '';
         const endingPart = sum.campaignEndingLabel ? ` · ${sum.campaignEndingLabel}` : '';
-        const summaryLine = `📜 ${name} (Lvl ${lvl}${hcPart}) — 👹 ${sum.bossesKilled} Bosse · 🗺️ ${sum.exploredCount}/100 Sek. · ☀️ ${sum.daysSurvived} Tage${seasonPart}${endingPart}`;
+        const summaryLine = `📜 ${name} (Lvl ${lvl}${hcPart}${vetPart}) — 👹 ${sum.bossesKilled} Bosse · 🗺️ ${sum.exploredCount}/100 Sek. · ☀️ ${sum.daysSurvived} Tage${seasonPart}${endingPart}`;
         return {
             playerName: name,
             lvl,
+            veteranTier: sum.veteranTier || 0,
             bossesKilled: sum.bossesKilled,
             exploredCount: sum.exploredCount,
             daysSurvived: sum.daysSurvived,
@@ -2651,6 +2653,8 @@ window.WastelandChronicle = {
         const endMap = { republic: '🕊️ NEUE REPUBLIK', citadel: '⚙️ STAHL-DOKTRIN', chaos: '☢️ ENTFESSELTES ÖDLAND' };
         const campaignEnding = (s && s.campaignEnding) ? String(s.campaignEnding) : '';
         const campaignEndingLabel = campaignEnding ? (endMap[campaignEnding] || '👑 FINALE') : '';
+        const veteranTier = (typeof window !== 'undefined' && window.VeteranPrestige) ? window.VeteranPrestige.getTier(s) : Math.max(0, Number((s && s.veteranTier) || 0));
+        const veteranBadge = (typeof window !== 'undefined' && window.VeteranPrestige) ? window.VeteranPrestige.getSeal(s) : null;
         return {
             badges,
             badgesUnlocked: badges.filter(b => b.ok).length,
@@ -2658,6 +2662,8 @@ window.WastelandChronicle = {
             seal,
             hardcoreMode: Boolean(s && s.hardcoreMode),
             hardcoreBadge,
+            veteranTier,
+            veteranBadge,
             daysSurvived,
             season,
             campaignCompleted: Boolean(s && s.campaignCompleted),
