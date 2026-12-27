@@ -4,12 +4,17 @@ Object.assign(UI, {
         if (!enemy) return null;
         const known = [
             'radRoach','moleRat','wildDog','raider','bloatfly','ghoul','mirelurk','radScorpion','yaoGuai','superMutant','deathclaw',
-            'gecko','protectron','cazador','nightstalker','gulper','centaur','gunner','sentryBot','rustMutant'
+            'gecko','protectron','cazador','nightstalker','gulper','centaur','gunner','sentryBot','rustMutant',
+            'sporeCarrier','sporeBrute','chronoDrone','phaseGhoul','vaultGuard','primeAutomaton'
         ];
         if (enemy.id && known.includes(enemy.id)) return `assets/monsters/${enemy.id}.jpg`;
         const name = String(enemy.name || '').toLowerCase();
         if (!name) return null;
         const map = [
+            ['sporen-mutter', 'sporeBrute'], ['pilz-koloss', 'sporeBrute'], ['sporen-träger', 'sporeCarrier'],
+            ['chronos', 'chronoDrone'], ['phasen-drohne', 'chronoDrone'], ['riss-ghul', 'phaseGhoul'],
+            ['warden', 'vaultGuard'], ['sicherheitswache', 'vaultGuard'],
+            ['overseer prime', 'primeAutomaton'], ['prime-vollstrecker', 'primeAutomaton'],
             ['todeskralle', 'deathclaw'],
             ['deathclaw', 'deathclaw'],
             ['wachbot', 'sentryBot'],
@@ -184,6 +189,42 @@ Object.assign(UI, {
                 belly: { ax: 50, ay: 52, bx: 78, by: 56 },
                 claws: { ax: 28, ay: 48, bx: 20, by: 44 },
                 legs: { ax: 46, ay: 78, bx: 36, by: 86 }
+            },
+            sporeCarrier: {
+                head: { ax: 50, ay: 24, bx: 50, by: 12 },
+                weak: { ax: 64, ay: 34, bx: 80, by: 26 },
+                torso: { ax: 48, ay: 50, bx: 22, by: 46 },
+                legs: { ax: 48, ay: 78, bx: 36, by: 86 }
+            },
+            sporeBrute: {
+                head: { ax: 50, ay: 20, bx: 50, by: 11 },
+                shell: { ax: 64, ay: 32, bx: 80, by: 24 },
+                arms: { ax: 26, ay: 48, bx: 19, by: 54 },
+                weak: { ax: 52, ay: 48, bx: 78, by: 54 }
+            },
+            chronoDrone: {
+                sensor: { ax: 50, ay: 28, bx: 50, by: 14 },
+                shell: { ax: 32, ay: 46, bx: 20, by: 44 },
+                core: { ax: 52, ay: 48, bx: 79, by: 40 },
+                arms: { ax: 68, ay: 58, bx: 78, by: 68 }
+            },
+            phaseGhoul: {
+                head: { ax: 50, ay: 22, bx: 50, by: 12 },
+                torso: { ax: 50, ay: 46, bx: 78, by: 40 },
+                arms: { ax: 28, ay: 48, bx: 20, by: 54 },
+                legs: { ax: 48, ay: 78, bx: 36, by: 86 }
+            },
+            vaultGuard: {
+                head: { ax: 50, ay: 20, bx: 50, by: 11 },
+                torso: { ax: 50, ay: 46, bx: 22, by: 44 },
+                arms: { ax: 28, ay: 48, bx: 20, by: 62 },
+                weak: { ax: 64, ay: 36, bx: 80, by: 28 }
+            },
+            primeAutomaton: {
+                sensor: { ax: 50, ay: 22, bx: 50, by: 11 },
+                shell: { ax: 50, ay: 44, bx: 21, by: 36 },
+                core: { ax: 58, ay: 40, bx: 80, by: 30 },
+                arms: { ax: 26, ay: 50, bx: 19, by: 64 }
             }
         };
 

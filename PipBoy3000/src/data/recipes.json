@@ -963,5 +963,30 @@
       "nuka_cola": 1
     },
     "lvl": 8
+  },
+  {
+    "id": "craft_bio_filter",
+    "out": "bio_filter",
+    "count": 1,
+    "req": {
+      "cloth": 2,
+      "plastic": 2,
+      "acid": 1
+    },
+    "lvl": 1,
+    "cat": "med"
+  },
+  {
+    "id": "craft_spore_grenade",
+    "out": "spore_grenade",
+    "count": 2,
+    "req": {
+      "oil": 1,
+      "acid": 1,
+      "tin_can": 1,
+      "gunpowder": 1
+    },
+    "lvl": 1,
+    "cat": "ammo"
   }
 ]

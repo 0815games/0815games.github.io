@@ -122,7 +122,7 @@ function buildWeaponMesh(itemDef, invItem, accentCol) {
     const metalDark = new THREE.MeshStandardMaterial({ color: 0x334155, bumpMap: pbr.metalBump, bumpScale: 0.022, metalness: 0.65, roughness: 0.35, flatShading: true });
     const metalLight = new THREE.MeshStandardMaterial({ color: 0x94a3b8, bumpMap: pbr.metalBump, bumpScale: 0.022, metalness: 0.72, roughness: 0.3, flatShading: true });
     const woodMat = new THREE.MeshStandardMaterial({ color: 0x7c3f1c, bumpMap: pbr.woodBump, bumpScale: 0.025, roughness: 0.8, flatShading: true });
-    const isEnergy = id.includes('laser') || id.includes('plasma') || id.includes('gauss') || id.includes('alien') || id.includes('tesla') || id.includes('cryo');
+    const isEnergy = id.includes('laser') || id.includes('plasma') || id.includes('gauss') || id.includes('alien') || id.includes('tesla') || id.includes('cryo') || id.includes('chrono') || id.includes('railgun');
     const isHeavy = id.includes('minigun') || id.includes('launcher') || id.includes('flamer') || id.includes('fatman') || id.includes('gatling');
     const isMelee = !itemDef?.ammoType && (id.includes('knife') || id.includes('sword') || id.includes('machete') || id.includes('bat') || id.includes('hammer') || id.includes('sledge') || id.includes('club') || id.includes('blade') || id.includes('fist') || id.includes('ripper') || id.includes('chainsaw') || id.includes('axe') || id.includes('wrench') || id.includes('iron') || id.includes('pin') || id.includes('knuckle') || id.includes('gauntlet') || id.includes('shishkebab') || id.includes('spear') || (!id.includes('gun') && !id.includes('pistol') && !id.includes('rifle') && !isEnergy));
 
@@ -284,8 +284,8 @@ function buildWeaponMesh(itemDef, invItem, accentCol) {
         }
         g.rotation.y = 0.45;
     } else if (isEnergy) {
-        const isCryo = id.includes('cryo');
-        const glowCol = isCryo ? 0x67e8f9 : ((id.includes('plasma') || id.includes('alien')) ? 0x39ff14 : 0x38bdf8);
+        const isCryo = id.includes('cryo') || id.includes('chrono');
+        const glowCol = isCryo ? 0x67e8f9 : (id.includes('railgun') ? 0xfacc15 : ((id.includes('plasma') || id.includes('alien')) ? 0x39ff14 : 0x38bdf8));
         const glowMat = new THREE.MeshStandardMaterial({ color: glowCol, emissive: glowCol, emissiveIntensity: 1.6 });
         const body = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.22, id.includes('caster') ? 0.92 : 0.72), metalDark);
         g.add(body);
@@ -313,7 +313,7 @@ function buildWeaponMesh(itemDef, invItem, accentCol) {
         g.add(cell);
         g.rotation.y = 0.55;
     } else {
-        const isPistol = id.includes('pistol') || id.includes('revolver') || id.includes('10mm') || id.includes('44');
+        const isPistol = id.includes('pistol') || id.includes('revolver') || id.includes('10mm') || id.includes('44') || id.includes('warden');
         const isShotgun = id.includes('shotgun');
         const bodyLen = isPistol ? 0.46 : 0.78;
         const barrelLen = isPistol ? 0.34 : 0.68;
@@ -346,6 +346,12 @@ function buildWeaponMesh(itemDef, invItem, accentCol) {
             barrel.rotation.x = Math.PI / 2;
             barrel.position.set(0, 0.03, -(bodyLen / 2 + barrelLen / 2 - 0.04));
             g.add(barrel);
+            if (id.includes('warden')) {
+                const supp = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.30, 10), metalDark);
+                supp.rotation.x = Math.PI / 2;
+                supp.position.set(0, 0.03, -(bodyLen / 2 + barrelLen + 0.08));
+                g.add(supp);
+            }
         }
         if (id.includes('riot_shotgun')) {
             const drumMag = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.12, 12), metalDark);
@@ -380,13 +386,17 @@ function buildArmorOrGearMesh(itemDef, invItem, accentCol) {
     const isCombat = id.includes('combat');
     const isSynth = id.includes('synth');
     const isHazmat = id.includes('hazmat');
+    const isVaultOfficer = id.includes('vault_officer');
+    const isChronoVisor = id.includes('chrono_visor');
     const isRanger = id.includes('ranger') || id.includes('arroyo') || id.includes('tundra');
     const mainCol = isPower ? 0x94a3b8
+        : (isChronoVisor ? 0x0f172a
+        : (isVaultOfficer ? 0x1e3a8a
         : (isSynth ? 0xe2e8f0
         : (isHazmat ? 0xeab308
         : (isCombat ? 0x3f6212
         : (isRanger ? 0x713f12
-        : (id.includes('vault') ? 0x2563eb : 0x78350f)))));
+        : (id.includes('vault') ? 0x2563eb : 0x78350f)))))));
     const mat = new THREE.MeshStandardMaterial({ color: mainCol, metalness: (isPower || isSynth) ? 0.52 : 0.2, roughness: isPower ? 0.4 : 0.72, flatShading: true });
     const trimMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.4, roughness: 0.5, flatShading: true });
     const glowMat = new THREE.MeshStandardMaterial({ color: accentCol, emissive: accentCol, emissiveIntensity: 1.3 });
@@ -430,6 +440,16 @@ function buildArmorOrGearMesh(itemDef, invItem, accentCol) {
             const resp = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, 0.16), mat);
             resp.position.set(0, -0.14, -0.30);
             g.add(resp);
+        } else if (isChronoVisor) {
+            const dome = new THREE.Mesh(new THREE.SphereGeometry(0.35, 12, 8), trimMat);
+            g.add(dome);
+            const visor = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.14, 0.18), new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x06b6d4, emissiveIntensity: 1.7 }));
+            visor.position.set(0, 0.04, -0.29);
+            g.add(visor);
+            const ring = new THREE.Mesh(new THREE.TorusGeometry(0.37, 0.025, 6, 18), new THREE.MeshStandardMaterial({ color: 0x67e8f9, emissive: 0x22d3ee, emissiveIntensity: 1.4 }));
+            ring.rotation.x = Math.PI / 2;
+            ring.position.y = 0.14;
+            g.add(ring);
         } else {
             const dome = new THREE.Mesh(new THREE.SphereGeometry(0.36, 12, 8), mat);
             g.add(dome);

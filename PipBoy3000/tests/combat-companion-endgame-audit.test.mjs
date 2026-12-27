@@ -32,11 +32,11 @@ function setup(lvl = 1, options = null) {
   };
 }
 
-test('Alle 52 Waffen besitzen einen spezifischen V.A.T.S.-Archetyp (kein generischer Fallback)', () => {
+test('Alle 56 Waffen besitzen einen spezifischen V.A.T.S.-Archetyp (kein generischer Fallback)', () => {
   const { game, vats, close } = setup(1);
   try {
     const weapons = Object.entries(game.items).filter(([, def]) => def && def.type === 'weapon');
-    assert.equal(weapons.length, 52);
+    assert.equal(weapons.length, 56);
     const fallbacks = [];
     for (const [id, def] of weapons) {
       const cls = vats.getWeaponClass({ id, ...def });

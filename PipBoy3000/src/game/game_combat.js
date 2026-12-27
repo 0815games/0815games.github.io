@@ -190,6 +190,42 @@ window.VatsSystem = {
             { key: 'arms', name: 'ROHRZANGE', hitMod: 0.82, dmgMod: 0.95, armor: 0.15, critBonus: 0, effect: 'cripple_arm', tag: 'ENTWAFFNEN (-FEIND-DMG)' },
             { key: 'weak', name: 'LECKER TANK', hitMod: 0.52, dmgMod: 2.05, armor: 0, critBonus: 20, tag: 'SCHWACHSTELLE · ++KRIT' },
             { key: 'legs', name: 'BEINE', hitMod: 0.90, dmgMod: 0.85, armor: 0.12, critBonus: 0, effect: 'cripple_legs', tag: 'VERKRÜPPELN (-TREFFER)' }
+        ],
+        sporeCarrier: [
+            { key: 'head', name: 'SPOREN-SCHÄDEL', hitMod: 0.72, dmgMod: 1.95, armor: 0, critBonus: 10, tag: 'WEICH · +KRIT' },
+            { key: 'torso', name: 'MYZEL-TORSO', hitMod: 1.05, dmgMod: 1.0, armor: 0.08, critBonus: 0, tag: 'STANDARD-ZIEL' },
+            { key: 'weak', name: 'SPORENSACK', hitMod: 0.56, dmgMod: 2.15, armor: 0, critBonus: 18, tag: 'EXPLOSIV · ++KRIT' },
+            { key: 'legs', name: 'WURZELBEINE', hitMod: 0.90, dmgMod: 0.85, armor: 0, critBonus: 0, effect: 'cripple_legs', tag: 'STOPPEN (-TREFFER)' }
+        ],
+        sporeBrute: [
+            { key: 'head', name: 'PILZ-KRONE', hitMod: 0.68, dmgMod: 2.0, armor: 0.10, critBonus: 10, tag: 'SCHWACHSTELLE' },
+            { key: 'shell', name: 'RINDENPANZER', hitMod: 1.10, dmgMod: 0.70, armor: 0.35, critBonus: 0, tag: 'GEPANZERT (35%)' },
+            { key: 'weak', name: 'LEUCHT-SPORENKERN', hitMod: 0.48, dmgMod: 2.35, armor: 0, critBonus: 22, tag: 'FEUER-SCHWÄCHE · 2.35x' },
+            { key: 'arms', name: 'RANKENARME', hitMod: 0.80, dmgMod: 0.95, armor: 0.10, critBonus: 0, effect: 'cripple_arm', tag: 'SCHWÄCHEN (-DMG)' }
+        ],
+        chronoDrone: [
+            { key: 'sensor', name: 'PHASEN-OPTIK', hitMod: 0.58, dmgMod: 1.95, armor: 0.05, critBonus: 12, effect: 'sensor_blind', tag: 'BLENDEN (-TREFFER)' },
+            { key: 'shell', name: 'TITAN-RING', hitMod: 1.08, dmgMod: 0.65, armor: 0.35, critBonus: 0, tag: 'GEPANZERT (35%)' },
+            { key: 'core', name: 'ZEITKERN', hitMod: 0.46, dmgMod: 2.40, armor: 0, critBonus: 22, effect: 'core_overload', tag: 'SCHWACHSTELLE · 2.4x' },
+            { key: 'arms', name: 'PULS-EMITTER', hitMod: 0.78, dmgMod: 0.95, armor: 0.15, critBonus: 0, effect: 'cripple_arm', tag: 'WAFFE (-DMG)' }
+        ],
+        phaseGhoul: [
+            { key: 'head', name: 'SCHÄDEL', hitMod: 0.70, dmgMod: 2.05, armor: 0, critBonus: 10, tag: 'SCHWACHSTELLE' },
+            { key: 'torso', name: 'PHASEN-KÖRPER', hitMod: 1.0, dmgMod: 1.0, armor: 0.10, critBonus: 0, tag: 'STANDARD-ZIEL' },
+            { key: 'arms', name: 'KLAUEN', hitMod: 0.82, dmgMod: 0.95, armor: 0, critBonus: 0, effect: 'cripple_arm', tag: 'VERKRÜPPELN (-DMG)' },
+            { key: 'legs', name: 'BEINE', hitMod: 0.92, dmgMod: 0.85, armor: 0, critBonus: 0, effect: 'cripple_legs', tag: 'STOPPEN (-TREFFER)' }
+        ],
+        vaultGuard: [
+            { key: 'head', name: 'SICHERHEITS-HELM', hitMod: 0.60, dmgMod: 1.95, armor: 0.18, critBonus: 12, tag: 'KOPFZIEL · +KRIT' },
+            { key: 'torso', name: 'OFFIZIERS-WESTE', hitMod: 1.05, dmgMod: 0.85, armor: 0.28, critBonus: 0, tag: 'PANZERWESTE (28%)' },
+            { key: 'arms', name: 'WAFFENARM', hitMod: 0.76, dmgMod: 0.95, armor: 0.10, critBonus: 0, effect: 'cripple_arm', tag: 'ENTWAFFNEN (-DMG)' },
+            { key: 'weak', name: 'FUNKMODUL', hitMod: 0.52, dmgMod: 1.85, armor: 0, critBonus: 18, tag: 'SCHWACHSTELLE · ++KRIT' }
+        ],
+        primeAutomaton: [
+            { key: 'sensor', name: 'PRIME-VISOR', hitMod: 0.55, dmgMod: 1.95, armor: 0.12, critBonus: 14, effect: 'sensor_blind', tag: 'BLENDEN (-TREFFER)' },
+            { key: 'shell', name: 'GOLD-PANZERUNG', hitMod: 1.12, dmgMod: 0.55, armor: 0.50, critBonus: 0, tag: 'SCHWER GEPANZERT (50%)' },
+            { key: 'core', name: 'SUB-RAIL-KERN', hitMod: 0.42, dmgMod: 2.55, armor: 0, critBonus: 26, effect: 'core_overload', tag: 'SCHWACHSTELLE · 2.55x' },
+            { key: 'arms', name: 'RAIL-LAFETTE', hitMod: 0.72, dmgMod: 0.95, armor: 0.22, critBonus: 0, effect: 'cripple_arm', tag: 'GESCHÜTZ (-DMG)' }
         ]
     },
 
@@ -199,6 +235,10 @@ window.VatsSystem = {
         const name = String(enemy.name || '').toLowerCase();
         if (!name) return null;
         for (const [needle, id] of [
+            ['sporen-mutter', 'sporeBrute'], ['pilz-koloss', 'sporeBrute'], ['sporen-träger', 'sporeCarrier'],
+            ['chronos', 'chronoDrone'], ['phasen-drohne', 'chronoDrone'], ['riss-ghul', 'phaseGhoul'],
+            ['warden', 'vaultGuard'], ['sicherheitswache', 'vaultGuard'],
+            ['overseer prime', 'primeAutomaton'], ['prime-vollstrecker', 'primeAutomaton'],
             ['todeskralle', 'deathclaw'], ['deathclaw', 'deathclaw'], ['matriarchin', 'deathclaw'],
             ['wachbot', 'sentryBot'], ['sentry', 'sentryBot'], ['koloss', 'sentryBot'],
             ['rost-mutant', 'rustMutant'], ['rustmutant', 'rustMutant'],
@@ -240,12 +280,12 @@ window.VatsSystem = {
                 .some(k => wId.includes(k))
         );
         if (wId === 'fists') return { id: wId, archetype: 'fists', label: 'FÄUSTE', isRanged: false, baseArmorPierce: 0 };
-        if (['hunting_rifle', 'laser_rifle', 'unique_rusty_carbine', 'lever_rifle', 'gauss_rifle', 'unique_overlord_gauss', 'sniper_rifle', 'pipe_sniper', 'pipe_rifle'].includes(wId)) {
-            const pierceMap = { unique_overlord_gauss: 0.55, gauss_rifle: 0.50, sniper_rifle: 0.25, laser_rifle: 0.15, pipe_sniper: 0.10, pipe_rifle: 0.08 };
-            return { id: wId, archetype: 'sniper', label: (wId === 'gauss_rifle' || wId === 'unique_overlord_gauss') ? 'GAUSS/AP' : 'PRÄZISION', isRanged: true, baseArmorPierce: pierceMap[wId] ?? 0.10 };
+        if (['hunting_rifle', 'laser_rifle', 'unique_rusty_carbine', 'lever_rifle', 'gauss_rifle', 'unique_overlord_gauss', 'weapon_chrono_repeater', 'weapon_prime_railgun', 'sniper_rifle', 'pipe_sniper', 'pipe_rifle'].includes(wId)) {
+            const pierceMap = { weapon_prime_railgun: 0.55, unique_overlord_gauss: 0.55, gauss_rifle: 0.50, weapon_chrono_repeater: 0.25, sniper_rifle: 0.25, laser_rifle: 0.15, pipe_sniper: 0.10, pipe_rifle: 0.08 };
+            return { id: wId, archetype: 'sniper', label: (wId === 'gauss_rifle' || wId === 'unique_overlord_gauss' || wId === 'weapon_prime_railgun') ? 'GAUSS/AP' : 'PRÄZISION', isRanged: true, baseArmorPierce: pierceMap[wId] ?? 0.10 };
         }
-        if (wId === 'unique_reaktor_plasma') {
-            return { id: wId, archetype: 'laser', label: 'ENERGIE', isRanged: true, baseArmorPierce: 0.20 };
+        if (wId === 'unique_reaktor_plasma' || wId === 'weapon_mycelia_flamer') {
+            return { id: wId, archetype: 'laser', label: wId === 'weapon_mycelia_flamer' ? 'THERMO' : 'ENERGIE', isRanged: true, baseArmorPierce: 0.20 };
         }
         if (wId === 'shotgun' || wId === 'combat_shotgun' || wId === 'riot_shotgun' || wId === 'laser_scatter') {
             return { id: wId, archetype: 'shotgun', label: 'STREUUNG', isRanged: true, baseArmorPierce: wId === 'laser_scatter' ? 0.15 : 0.08 };
@@ -256,8 +296,8 @@ window.VatsSystem = {
         if (wId === 'laser_pistol' || wId === 'cryo_pistol') {
             return { id: wId, archetype: 'laser', label: wId === 'cryo_pistol' ? 'KRYO-OPTIK' : 'OPTIK-LASER', isRanged: true, baseArmorPierce: 0.12 };
         }
-        if (['assault_rifle', 'minigun', 'carbine_10mm', 'lmg_308', 'gatling_laser', 'smg'].includes(wId)) {
-            const autoPierce = (wId === 'minigun' || wId === 'lmg_308' || wId === 'gatling_laser') ? 0.22 : (wId === 'smg' ? 0.08 : 0.10);
+        if (['assault_rifle', 'minigun', 'carbine_10mm', 'lmg_308', 'gatling_laser', 'smg', 'weapon_warden_silenced'].includes(wId)) {
+            const autoPierce = (wId === 'minigun' || wId === 'lmg_308' || wId === 'gatling_laser' || wId === 'weapon_warden_silenced') ? 0.22 : (wId === 'smg' ? 0.08 : 0.10);
             return { id: wId, archetype: 'auto', label: 'SCHNELLFEUER', isRanged: true, baseArmorPierce: autoPierce };
         }
         if (['pipe_pistol', 'pistol_10mm', 'revolver', 'pipe_revolver', 'revolver_44'].includes(wId)) {
@@ -1124,6 +1164,8 @@ window.Combat = {
             const syn = window.CoopSession.getTeamSynergy();
             if (syn && syn.active && syn.hitBonusPct) chance += syn.hitBonusPct;
         }
+        const arMod = window.WastelandArena?.getActiveModifiers ? window.WastelandArena.getActiveModifiers(Game.state) : null;
+        if (arMod && arMod.active && arMod.hitBonus) chance += arMod.hitBonus;
 
         return Math.max(10, Math.min(95, Math.floor(chance)));
     },
@@ -1274,6 +1316,12 @@ window.Combat = {
                 const pipeMult = window.SeasonModifiers.getPipeDmgMult(Game.state, wId);
                 if (pipeMult > 1) dmg *= pipeMult;
             }
+            const vnMod = (typeof window !== 'undefined' && window.VaultNetwork && typeof window.VaultNetwork.getCombatModifiers === 'function')
+                ? window.VaultNetwork.getCombatModifiers(Game.state, this.enemy)
+                : null;
+            if (vnMod && vnMod.playerDmgMult && vnMod.playerDmgMult !== 1) dmg *= vnMod.playerDmgMult;
+            const arMod = window.WastelandArena?.getActiveModifiers ? window.WastelandArena.getActiveModifiers(Game.state) : null;
+            if (arMod && arMod.active && arMod.dmgMult && arMod.dmgMult !== 1) dmg *= arMod.dmgMult;
 
             let isCrit = false;
             const stealthCrit = (this.enemy && this.enemy._vatsDebuffs && this.enemy._vatsDebuffs.stealthCrit) ? 25 : 0;
@@ -1282,7 +1330,7 @@ window.Combat = {
                 ? window.DungeonMechanisms.getAnomaly(Game.state)
                 : null;
             const cryoCrit = (dunAnom && dunAnom.id === 'cryo_leak') ? 15 : 0;
-            let critChance = (Game.state.critChance || 5) + ((wpn.props && wpn.props.critBonus) || 0) + ((wpn.props && wpn.props.upgradeCritBonus) || 0) + (pMod.critBonus || 0) + (mastery ? mastery.critBonus : 0) + stealthCrit + nightCrit + cryoCrit; 
+            let critChance = (Game.state.critChance || 5) + ((wpn.props && wpn.props.critBonus) || 0) + ((wpn.props && wpn.props.upgradeCritBonus) || 0) + (pMod.critBonus || 0) + (mastery ? mastery.critBonus : 0) + stealthCrit + nightCrit + cryoCrit + (vnMod ? (vnMod.critBonus || 0) : 0) + (arMod && arMod.active ? (arMod.critBonus || 0) : 0); 
             if (stealthCrit && this.enemy && this.enemy._vatsDebuffs) this.enemy._vatsDebuffs.stealthCrit = false; 
             
             if(Math.random() * 100 <= critChance) {
@@ -1747,11 +1795,15 @@ window.Combat = {
                     ? window.DungeonMechanisms.getAnomaly(Game.state)
                     : null;
                 const anomDmgMult = (dunAnomEnemy && dunAnomEnemy.id === 'rad_surge' && !dunAnomEnemy.stabilized) ? 1.10 : 1;
-                let dmg = Math.max(1, Math.round(this.enemy.dmg * tgMult * anomDmgMult * (debuffs.dmgMult || 1)));
+                const vnEnemyMod = (typeof window !== 'undefined' && window.VaultNetwork && typeof window.VaultNetwork.getCombatModifiers === 'function')
+                    ? window.VaultNetwork.getCombatModifiers(Game.state, this.enemy)
+                    : null;
+                let dmg = Math.max(1, Math.round(this.enemy.dmg * tgMult * anomDmgMult * (vnEnemyMod ? (vnEnemyMod.enemyDmgMult || 1) : 1) * (debuffs.dmgMult || 1)));
                 // Rüstungsschutz aus allen fünf Slots. Vorher las dieser Block
                 // `equip[slot].def` - ein Feld, das kein Rüstungsteil besaß.
                 // Rüstung schützte damit gar nicht (docs/BALANCE_BEFUNDE.md, B1).
-                const armor = (typeof Game.equipDef === 'function') ? Game.equipDef() : 0;
+                const arDefMod = window.WastelandArena?.getActiveModifiers ? window.WastelandArena.getActiveModifiers(Game.state) : null;
+                const armor = ((typeof Game.equipDef === 'function') ? Game.equipDef() : 0) + (arDefMod && arDefMod.active ? (arDefMod.defBonus || 0) : 0);
                 
                 let dmgTaken = Math.max(1, dmg - Math.floor(armor / 2));
                 if (activeTelegraph && didEvadeAoe) {
@@ -1879,6 +1931,7 @@ window.Combat = {
         this.enemy._defeated = true;
 
         const wasLegendary = Boolean(this.enemy && this.enemy.isLegendary);
+        const arenaEnemySnapshot = (this.enemy && this.enemy.isArenaEnemy) ? { ...this.enemy } : null;
         let triggerLegendaryDice = false;
 
         try {
@@ -2040,6 +2093,11 @@ window.Combat = {
                             Game.updateQuestProgress('dungeon_boss', this.enemy.bossDungeonType, 1);
                         }
                     }
+                    if (this.enemy.bossDungeonType === 'vault00') {
+                        this.log('👑 OVERSEER PRIME BESIEGT! Öffne jetzt die Tresor-Truhe (X) für den Sub-Rail-Kern!', 'text-yellow-300 font-bold animate-pulse');
+                    } else if (this.enemy.bossDungeonType && String(this.enemy.bossDungeonType).startsWith('vault')) {
+                        this.log('🚅 VAULT-BOSS BESIEGT! Öffne die Tresor-Truhe (X), um deine Kampagnen-Entscheidung zu treffen!', 'text-cyan-300 font-bold');
+                    }
                 }
             }
 
@@ -2071,7 +2129,9 @@ window.Combat = {
                 if(Game.state) Game.state.enemy = null;
                 this.enemy = null;
                 this.ended = false;
-                if (triggerLegendaryDice && typeof UI !== 'undefined' && typeof UI.startMinigame === 'function') {
+                if (arenaEnemySnapshot && window.WastelandArena?.onWaveWin) {
+                    window.WastelandArena.onWaveWin(Game, arenaEnemySnapshot);
+                } else if (triggerLegendaryDice && typeof UI !== 'undefined' && typeof UI.startMinigame === 'function') {
                     UI.startMinigame('dice', () => {
                         if (typeof UI.switchView === 'function') UI.switchView('map');
                     });
@@ -2091,6 +2151,7 @@ window.Combat = {
         const agiStat = (typeof Game.getStat === 'function') ? Game.getStat('AGI') : 5;
         const fleeChance = Math.max(0.35, Math.min(0.90, 0.50 + ((agiStat - 5) * 0.03)));
         if(guaranteed || Math.random() < fleeChance) {
+            const wasArena = Boolean(this.enemy && this.enemy.isArenaEnemy);
             this.ended = true;
             this.turn = 'ended';
             if (this._enemyTurnTimer) { clearTimeout(this._enemyTurnTimer); this._enemyTurnTimer = null; }
@@ -2100,6 +2161,10 @@ window.Combat = {
                 if(Game.state) Game.state.enemy = null;
                 this.enemy = null;
                 this.ended = false;
+                if (wasArena && window.WastelandArena?.abort) {
+                    window.WastelandArena.abort(Game);
+                    if (typeof UI?.openWastelandArena === 'function') { UI.openWastelandArena(); return; }
+                }
                 if(typeof UI.switchView === 'function') UI.switchView('map');
             }, 800);
         } else {

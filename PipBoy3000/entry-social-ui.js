@@ -1,3 +1,7 @@
+import './src/game/game_vault_network.js';
+import './src/game/game_story_dialogue.js';
+import './src/ui/ui_story_cinema.js';
+import './src/ui/ui_vault_network.js';
 import './src/ui/ui_render_views.js';
 import './src/ui/ui_view_journal.js';
 import './src/ui/ui_friends.js';

@@ -2,6 +2,54 @@
 window.GameData = window.GameData || {};
 window.GameData.PATCH_ARCHIVE = [
   {
+    version: '15.73',
+    datum: '2026-11-24',
+    title: 'Monat 9 · Seasons, Ödland-Modifikatoren & Run-Chronik',
+    punkte: [
+      'Season-Modifikatoren, Saison-Trophäen in Vault Legends & Run-Chronik.'
+    ]
+  },
+  {
+    version: '15.72',
+    datum: '2026-11-24',
+    title: 'Monat 8 · Koop-Dungeons, Direkthandel & Boss-Rollen',
+    punkte: [
+      '2-Spieler-Terminals, Koop-Boss-Rollen (`taunt`/`mark`/`teamHeal`) & Direkthandel.'
+    ]
+  },
+  {
+    version: '15.71',
+    datum: '2026-11-24',
+    title: 'Monat 7 · Koop-Produktivabnahme & Stabile Übergänge',
+    punkte: [
+      'Namensfreigabe (`Social.freigebenName`), `CoopSaveGuard`-Release, Biom-Parität (`glassed_crater`/`flooded_valley`) & Host-Disconnect-Meldungen.'
+    ]
+  },
+  {
+    version: '15.70',
+    datum: '2026-11-24',
+    title: 'Monat 6 · Neue Biome, Rost-Mutant & Umwelt-Rätsel',
+    punkte: [
+      '`glassed_crater` (Hitzewellen), `flooded_valley` (`+`-Stege), `rustMutant` & 3 Umgebungsrätsel samt UV-Scanner-Ortung.'
+    ]
+  },
+  {
+    version: '15.69',
+    datum: '2026-11-24',
+    title: 'Monat 5 · Begleiter-Tiefe, Ausrüstungsslots & Lebendige Fraktionen',
+    punkte: [
+      'Begleiter-Ausrüstung, Lagerfeuer-Dialoge (`q_bond_rex/ede/boone`) & Fraktions-Operationen (`CityReputation`).'
+    ]
+  },
+  {
+    version: '15.68',
+    datum: '2026-11-24',
+    title: 'Monat 4 · Handwerk 2.0, Spezial-Munition, Bauplan-Jagd & UV-Scanner',
+    punkte: [
+      'Spezial-Munition (`AP`/`EMP`/`BRAND`), UV-/Scanner-Modus (`FlashlightSystem` Lv 3–4) & 1-Tap-Waffenwechsel.'
+    ]
+  },
+  {
     version: '15.67',
     datum: '2026-11-24',
     title: 'Monat 3 Abschluss · Belebte Städte, Karawanen-Kurs & Wetter-Audio',

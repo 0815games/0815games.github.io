@@ -18,10 +18,10 @@ function setup(lvl = 1) {
   return { w, game: w.Game, close: () => w.close?.() };
 }
 
-test('Alle 80 Rezepte haben gültige Items und keinen Material-Wertverlust', () => {
+test('Alle 82 Rezepte haben gültige Items und keinen Material-Wertverlust', () => {
   const { game, close } = setup(10);
   try {
-    assert.equal(game.recipes.length, 80);
+    assert.equal(game.recipes.length, 82);
     for (const r of game.recipes) {
       const outId = r.out === 'AMMO' ? 'ammo' : r.out;
       const outDef = game.items[outId];

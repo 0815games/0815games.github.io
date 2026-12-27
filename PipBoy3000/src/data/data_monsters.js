@@ -118,6 +118,31 @@ window.GameData.monsters = Object.assign(window.GameData.monsters || {}, {
     rustMutant: {
         name: "Rost-Mutant", hp: 155, dmg: 27, xp: [145,215], loot: 22, minLvl: 5,
         drops: [ {id:'junk_metal', c: 0.75}, {id:'screws', c: 0.45}, {id:'acid', c: 0.45}, {id:'copper', c: 0.35}, {id:'circuit', c: 0.3}, {id:'nuclear_mat', c: 0.22} ]
+    },
+    // --- NETZWERK DER VAULTS (EXPANSION-GEGNER) ---
+    sporeCarrier: {
+        name: "Sporen-Träger", hp: 88, dmg: 18, xp: [85,130], loot: 12, minLvl: 3,
+        drops: [ {id:'bio_filter', c: 0.35}, {id:'adhesive', c: 0.55}, {id:'acid', c: 0.4}, {id:'spore_grenade', c: 0.22} ]
+    },
+    sporeBrute: {
+        name: "Pilz-Koloss", hp: 170, dmg: 28, xp: [180,260], loot: 35, minLvl: 4,
+        drops: [ {id:'bio_filter', c: 0.5}, {id:'nuclear_mat', c: 0.4}, {id:'spore_grenade', c: 0.3}, {id:'legendary_part', c: 0.15} ]
+    },
+    chronoDrone: {
+        name: "Phasen-Drohne 2077", hp: 130, dmg: 25, xp: [155,220], loot: 32, minLvl: 5,
+        drops: [ {id:'circuit', c: 0.75}, {id:'gold_circuit', c: 0.3}, {id:'ammo_cell', c: 0.65}, {id:'chrono_cell', c: 0.3} ]
+    },
+    phaseGhoul: {
+        name: "Riss-Ghul", hp: 145, dmg: 27, xp: [150,215], loot: 20, minLvl: 5,
+        drops: [ {id:'radaway', c: 0.35}, {id:'nuclear_mat', c: 0.35}, {id:'chrono_cell', c: 0.28}, {id:'cloth', c: 0.5} ]
+    },
+    vaultGuard: {
+        name: "Vault-51 Sicherheitswache", hp: 160, dmg: 30, xp: [185,260], loot: 45, minLvl: 7,
+        drops: [ {id:'ammo_10mm', c: 0.75}, {id:'stimpack', c: 0.4}, {id:'stealth_boy', c: 0.2}, {id:'ballistic_fiber', c: 0.35} ]
+    },
+    primeAutomaton: {
+        name: "Prime-Vollstrecker", hp: 260, dmg: 42, xp: [280,410], loot: 60, minLvl: 8,
+        drops: [ {id:'fusion_core', c: 0.45}, {id:'titanium', c: 0.5}, {id:'ammo_micro', c: 0.65}, {id:'gold_circuit', c: 0.45} ]
     }
 });
 

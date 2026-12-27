@@ -498,6 +498,83 @@ Object.assign(window.GameData.items, {
         isUnique: true, isLegendary: true,
         uniqueArmorPierce: 0.35, uniqueCritBonus: 15, uniqueHitBonus: 10,
         desc: "Endgame-Unikat aus dem Overlord-Bunker: +35% Rüstungsdurchschlag, +15% Krit & +10% V.A.T.S.-Treffer."
+    },
+
+    // --- NETZWERK DER VAULTS (SUB-RAIL EXPANSION) ---
+    bio_filter: {
+        name: "Bio-Luftfilter", type: "consumable", effect: "heal_rad", val: 15, rad: -15, cost: 45,
+        vaultO2Restore: 100,
+        desc: "Füllt den O₂-Filter in Vault 22-X auf 100%, heilt +15 TP & senkt -15 RAD."
+    },
+    spore_grenade: {
+        name: "Brand-Sporen-Granate", type: "grenade", cost: 65,
+        dmg: 42, grenadeKind: "frag",
+        desc: "Taktik-Granate im V.A.T.S. (42 Brand-DMG) & vernichtet sofort Sporennester in Vault 22-X."
+    },
+    chrono_cell: {
+        name: "Quanten-Zelle", type: "consumable", effect: "buff", val: 35,
+        bonus: { LUC: 3, PER: 2 }, duration: 300, cost: 110,
+        desc: "Instabile Vorkriegs-Zelle: +35 TP sowie +3 LUC & +2 PER für 5 Min."
+    },
+    mod_thermal_injector: {
+        name: "Mod: Thermo-Injektor", type: "weapon_mod", cost: 290,
+        modSlot: "coil", modCategory: "energy",
+        modBonus: { dmgMult: 0.25, critBonus: 12, valMult: 0.45 },
+        vatsAbility: "BRANDSCHOCK (+25% DMG gegen Bio-Kreaturen & +12% Krit)",
+        desc: "Verbaut überhitzte Brennstoffdüsen in Energiewaffen (+25% DMG, +12% Krit)."
+    },
+    mod_chrono_capacitor: {
+        name: "Mod: Quanten-Kondensator", type: "weapon_mod", cost: 360,
+        modSlot: "optic", modCategory: "ranged",
+        modBonus: { dmgMult: 0.22, hitBonus: 15, critBonus: 10, valMult: 0.5 },
+        vatsAbility: "ZEIT-ECHO (+15% V.A.T.S.-Treffer & +10% Krit durch Phasenfokus)",
+        desc: "Synchronisiert Projektile über Mikrorisse (+22% DMG, +15% Treffer, +10% Krit)."
+    },
+    armor_mod_stealth_weave: {
+        name: "Mod: Tarn-Fasergewebe", type: "armor_mod", cost: 340,
+        modSlot: "lining",
+        modBonus: { def: 3, dodge: 12, valMult: 0.45 },
+        desc: "Lichtbrechendes Verbundgewebe für Rüstung (+3 DEF, +12% Ausweichen, senkt Kamera-Alarm)."
+    },
+    weapon_mycelia_flamer: {
+        name: "Sporen-Brenner ★", type: "weapon", slot: "weapon",
+        baseDmg: 48, usesAmmo: true, ammoType: "ammo_cell", ammoCost: 1, cost: 1350,
+        isUnique: true, isLegendary: true,
+        uniqueCritBonus: 12, uniqueHitBonus: 8,
+        desc: "Unikat aus Vault 22-X: Versengt Bio-Gegner und Sporennester (+12% Krit, +8% Treffer)."
+    },
+    weapon_chrono_repeater: {
+        name: "Chrono-Repetierer ★", type: "weapon", slot: "weapon",
+        baseDmg: 54, usesAmmo: true, ammoType: "ammo_cell", ammoCost: 1, cost: 1950,
+        isUnique: true, isLegendary: true,
+        uniqueHitBonus: 18, uniqueCritBonus: 16, uniqueArmorPierce: 0.20,
+        desc: "Unikat aus Vault 99: Phasen-Pulsgewehr mit +18% V.A.T.S.-Treffer, +16% Krit & +20% AP."
+    },
+    weapon_warden_silenced: {
+        name: "Offiziers-MP „Phantom“ ★", type: "weapon", slot: "weapon",
+        baseDmg: 50, usesAmmo: true, ammoType: "ammo_10mm", ammoCost: 1, cost: 1750,
+        isUnique: true, isLegendary: true,
+        uniqueCritBonus: 22, uniqueHitBonus: 14, uniqueArmorPierce: 0.25,
+        desc: "Unikat aus Vault 51: Schallgedämpfte Elite-MP (+22% Krit, +14% Treffer, +25% Durchschlag)."
+    },
+    weapon_prime_railgun: {
+        name: "Sub-Rail-Gausskanone ★", type: "weapon", slot: "weapon",
+        baseDmg: 74, usesAmmo: true, ammoType: "ammo_micro", ammoCost: 2, cost: 3100,
+        isUnique: true, isLegendary: true,
+        uniqueArmorPierce: 0.40, uniqueCritBonus: 18, uniqueHitBonus: 12,
+        desc: "Meisterwerk aus Vault 00: Schweres Schienensystem (+40% AP, +18% Krit, +12% Treffer)."
+    },
+    armor_vault_officer: {
+        name: "Vault-51 Offizierspanzer ★", type: "body", slot: "body",
+        def: 14, cost: 1450, isUnique: true, isLegendary: true,
+        bonus: { AGI: 2, PER: 1, RAD_RESIST: 15 },
+        desc: "Unikat aus Vault 51: +14 DEF, +2 AGI, +1 PER & +15 RAD-Resistenz."
+    },
+    helmet_chrono_visor: {
+        name: "Chrono-Phasenvisier ★", type: "head", slot: "head",
+        def: 8, cost: 1180, isUnique: true, isLegendary: true,
+        bonus: { PER: 2, LUC: 2, RAD_RESIST: 10 },
+        desc: "Unikat aus Vault 99: +8 DEF, +2 PER, +2 LUC & +10 RAD-Resistenz."
     }
 });
 

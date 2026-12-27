@@ -508,6 +508,31 @@ window.GameData.questDefs = [
             { id: "steel_boss", label: "Dungeon-Endboss besiegen", type: "dungeon_boss", target: "any", max: 1 }
         ],
         reward: { xp: 1450, caps: 750, items: [{ id: "legendary_part", c: 2 }, { id: "nuka_quantum", c: 1 }] }
+    },
+    // AKT 6: NETZWERK DER VAULTS (SUB-RAIL KAMPAGNE)
+    {
+        id: "q_vn_22", title: "Sub-Rail I: Vault 22-X",
+        desc: "Steige in Vault 101 (V) in das Sub-Rail-Netzwerk und bezwinge den überwucherten Vault 22-X (O₂-Filter & Sporennester!).",
+        type: "vn_clear", target: "vault22", navTarget: "vault", amount: 1, minLvl: 3, isVaultNetwork: true,
+        reward: { xp: 450, caps: 250, items: [{ id: "bio_filter", c: 2 }, { id: "spore_grenade", c: 2 }] }
+    },
+    {
+        id: "q_vn_99", title: "Sub-Rail II: Vault 99 (Zeitriss)",
+        desc: "Reise zur Quanten-Station Vault 99, nutze den Live-Phasenwechsel (Taste T: 2077 ⇄ 2277) und überwinde den Chronos-Kern.",
+        type: "vn_clear", target: "vault99", navTarget: "vault", amount: 1, preReq: "q_vn_22", minLvl: 5, isVaultNetwork: true,
+        reward: { xp: 700, caps: 400, items: [{ id: "mod_chrono_capacitor", c: 1 }, { id: "chrono_cell", c: 2 }] }
+    },
+    {
+        id: "q_vn_51", title: "Sub-Rail III: Vault 51 (Infiltration)",
+        desc: "Befreie dich als Aufklärungs-Drohne in Vault 51, infiltriere im Offiziers-Look zwischen Kameras und bezwinge Warden-51.",
+        type: "vn_clear", target: "vault51", navTarget: "vault", amount: 1, preReq: "q_vn_99", minLvl: 7, isVaultNetwork: true,
+        reward: { xp: 950, caps: 550, items: [{ id: "armor_mod_stealth_weave", c: 1 }, { id: "stealth_boy", c: 2 }] }
+    },
+    {
+        id: "q_vn_00", title: "Sub-Rail Finale: Vault 00",
+        desc: "Plane am Heist-Board dein Einsatzteam, schlage Overseer Prime in Vault 00 und entkomme vor dem Monorail-Kollaps!",
+        type: "vn_clear", target: "vault00", navTarget: "vault", amount: 1, preReq: "q_vn_51", minLvl: 8, isVaultNetwork: true,
+        reward: { xp: 2000, caps: 1200, items: [{ id: "legendary_part", c: 2 }, { id: "nuka_quantum", c: 2 }], uniqueItem: "weapon_prime_railgun" }
     }
 ];
 
@@ -520,6 +545,7 @@ window.GameData.locations = [
     { name: "Stadtruf & Karawanen-Tor", coord: "[STÄDTE]", desc: "Jede Stadt hat eigenen Ruf (Fremder → Bekannter → Verbündeter → Ehrenbürger): bis zu −25 % Händlerpreise, ab Verbündeter kostenlose Schnellreise am Karawanen-Tor und ab 100 Ruf ein Ehrenbürger-Unikat (★)." },
     { name: "Geisterstadt (G)", coord: "[KOMPASS]", desc: "Eine verlassene, schwer verstrahlte Ruinenstadt voller Leuchtender Nebel-Ghule, Mutanten, verschlossener Schließfächer, Stimmen-Terminal und dem Leuchtenden Aufseher." },
     { name: "Overlord-Bunker (Q)", coord: "[FINALE]", desc: "Geheimer Vorkriegs-Zentralbunker mit 3 Ebenen, Wächter KRONOS und der Schicksals-Konsole für das Kampagnen-Finale (3 Enden)." },
+    { name: "Sub-Rail-Netzwerk (V-22X/99/51/00)", coord: "[VAULT 101 · AKT 6]", desc: "Unterirdisches Monorail-Netzwerk unter Vault 101 zu den vier Spezial-Vaults: Vault 22-X (O₂/Sporen), Vault 99 (Zeitriss 2077⇄2277), Vault 51 (Drohne & Offiziers-Infiltration) und Vault 00 (Heist-Finale gegen OVERSEER PRIME)." },
     { name: "Fahrende Karawanen (N)", coord: "[STRASSEN]", desc: "Wandernde Händler entlang von Handelsstraßen: verkaufen seltene Waffen-Mods, zahlen +40 % mehr für Schrott und bieten Feldjustierung, Truhen-Kurier und Späher-Karten." },
     { name: "Dungeons (S/H/A/R/K)", coord: "[WELT]", desc: "Supermärkte, verstrahlte Höhlen, Militärbunker, Raider-Lager und Funkturm-Labyrinthe mit 3 Ebenen, Minispiel-Truhen und benannten Ebene-3-Endbossen (garantierter Mod + Legendäres Modul)." },
     { name: "Brunnen & Pfützen (b/p)", coord: "[ÖDLAND]", desc: "Gelegentliche Wasserquellen am Kartenrand: freiwilliges Trinken heilt bis zu 20 TP, verursacht aber Strahlung (Brunnen 5 RAD, Pfütze 10 RAD)." },

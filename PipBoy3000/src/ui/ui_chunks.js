@@ -132,8 +132,9 @@ Object.assign(UI, {
     renderTownSquare: makeChunkStub('town', 'renderTownSquare'),
     renderCaravanTravel: makeChunkStub('town', 'renderCaravanTravel'),
     renderCitadelArena: makeChunkStub('town', 'renderCitadelArena'),
-    renderCompanionHub: makeChunkStub('town', 'renderCompanionHub'),
-    renderBounties: makeChunkStub('town', 'renderBounties'),
+    openWastelandArena: makeChunkStub('town', 'openWastelandArena'),
+    renderCompanions: makeChunkStub('town', 'renderCompanions'),
+    renderBountyBoard: makeChunkStub('town', 'renderBountyBoard'),
 
     // views_combat.js (V.A.T.S.-Combat-UI, Minispiele & Tutorials)
     renderCombat: makeChunkStub('combat', 'renderCombat'),
@@ -198,6 +199,9 @@ Object.assign(UI, {
     showOverlordEntrance: makeChunkStub('social', 'showOverlordEntrance'),
     showOverlordEndingChoice: makeChunkStub('social', 'showOverlordEndingChoice'),
     showOverlordEpilogue: makeChunkStub('social', 'showOverlordEpilogue'),
+    playStoryCutscene: makeChunkStub('social', 'playStoryCutscene'),
+    openStoryCinemaArchive: makeChunkStub('social', 'openStoryCinemaArchive'),
+    openStoryDialogue: makeChunkStub('social', 'openStoryDialogue'),
     showWastelandEvent: makeChunkStub('social', 'showWastelandEvent'),
     showDungeonLocked: makeChunkStub('social', 'showDungeonLocked'),
     showDungeonVictory: makeChunkStub('social', 'showDungeonVictory'),

@@ -347,6 +347,65 @@ export function buildVatsEnemyModel(enemy) {
             place('arms', new THREE.CylinderGeometry(0.06, 0.045, 0.52, 6), ax, -0.32, az, flesh, 0x4c0519, 0.25, { rot: [0, 0, sx * 0.55] });
             place('claws', new THREE.SphereGeometry(0.075, 6, 5), ax * 1.25, -0.56, az + 0.05, 0xe11d48, 0x4c0519, 0.25);
         }
+    } else if (arch === 'sporeCarrier' || arch === 'sporeBrute') {
+        const isBrute = arch === 'sporeBrute';
+        const s = isBrute ? 1.24 : 1.0;
+        const bark = 0x166534;
+        const sporeCol = 0x84cc16;
+        place('torso', new THREE.CylinderGeometry(0.28 * s, 0.22 * s, 0.62 * s, 10), 0, 0.08, 0, bark, 0x052e16, 0.22);
+        place('shell', new THREE.SphereGeometry(0.32 * s, 10, 8), 0, 0.16, -0.06, bark, 0x052e16, 0.2, { scale: [1.15, 0.95, 0.8] });
+        place('head', new THREE.SphereGeometry(0.18 * s, 10, 8), 0, 0.56 * s, 0.04, bark, 0x14532d, 0.25);
+        place('head', new THREE.ConeGeometry(0.26 * s, 0.22 * s, 8), 0, 0.72 * s, 0.02, sporeCol, 0x39ff14, 0.95);
+        addEyes('head', 0.075 * s, 0.56 * s, 0.19 * s, 0xd9f99d, 0.04);
+        place('weak', new THREE.SphereGeometry(0.19 * s, 10, 8), isBrute ? 0 : 0.26 * s, isBrute ? 0.12 : 0.38, isBrute ? 0.22 : 0.04, sporeCol, 0x65a30d, 1.45);
+        place('weak', new THREE.SphereGeometry(0.13 * s, 8, 6), -0.22 * s, 0.34, 0.08, sporeCol, 0x65a30d, 1.3);
+        for (const sx of [-1, 1]) {
+            place('arms', new THREE.CylinderGeometry(0.095 * s, 0.075 * s, 0.48 * s, 8), sx * 0.40 * s, 0.08, 0.08, bark, 0x052e16, 0.2, { rot: [-0.3, 0, sx * 0.15] });
+            place('legs', new THREE.CylinderGeometry(0.11 * s, 0.09 * s, 0.50 * s, 8), sx * 0.17 * s, -0.46, 0, bark, 0x052e16, 0.2);
+        }
+    } else if (arch === 'chronoDrone' || arch === 'primeAutomaton') {
+        const isPrime = arch === 'primeAutomaton';
+        const metal = isPrime ? 0x1e293b : 0x334155;
+        const glowCol = isPrime ? 0xfacc15 : 0x22d3ee;
+        const mOpts = { metalness: 0.72, roughness: 0.28 };
+        if (isPrime) {
+            place('shell', new THREE.CylinderGeometry(0.46, 0.54, 0.62, 10), 0, 0.14, 0, 0xeab308, 0x713f12, 0.25, mOpts);
+            place('torso', new THREE.CylinderGeometry(0.36, 0.40, 0.52, 10), 0, 0.12, 0.04, metal, 0x052e16, 0.2, mOpts);
+            place('head', new THREE.CylinderGeometry(0.22, 0.26, 0.24, 8), 0, 0.54, 0.06, 0xfacc15, 0x854d0e, 0.35, mOpts);
+            place('sensor', new THREE.BoxGeometry(0.28, 0.08, 0.12), 0, 0.55, 0.26, glowCol, glowCol, 1.8);
+            place('core', new THREE.CylinderGeometry(0.17, 0.17, 0.28, 10), 0, 0.18, 0.40, glowCol, glowCol, 1.8, { rot: [Math.PI / 2, 0, 0] });
+            for (const sx of [-1, 1]) {
+                place('arms', new THREE.BoxGeometry(0.24, 0.24, 0.54), sx * 0.58, 0.14, 0.20, metal, 0x052e16, 0.2, mOpts);
+                place('arms', new THREE.CylinderGeometry(0.05, 0.05, 0.44, 8), sx * 0.58, 0.14, 0.54, glowCol, glowCol, 1.3, { rot: [Math.PI / 2, 0, 0] });
+                place('legs', new THREE.CylinderGeometry(0.11, 0.13, 0.48, 8), sx * 0.24, -0.44, 0, metal, 0x052e16, 0.2, mOpts);
+            }
+        } else {
+            place('core', new THREE.OctahedronGeometry(0.28, 0), glowCol, glowCol, 1.8);
+            place('shell', new THREE.TorusGeometry(0.46, 0.055, 8, 20), 0, 0.02, 0, metal, 0x0ea5e9, 0.35, { ...mOpts, rot: [0.6, 0.3, 0] });
+            place('shell', new THREE.TorusGeometry(0.36, 0.04, 6, 18), 0, 0.02, 0, glowCol, glowCol, 1.4, { rot: [-0.5, 0.9, 0] });
+            place('sensor', new THREE.SphereGeometry(0.13, 10, 8), 0, 0.36, 0.18, 0x67e8f9, 0x22d3ee, 1.9);
+            for (const sx of [-1, 1]) {
+                place('arms', new THREE.CylinderGeometry(0.045, 0.035, 0.42, 6), sx * 0.44, -0.14, 0.22, metal, 0x0284c7, 0.5, { ...mOpts, rot: [Math.PI / 2.2, 0, sx * 0.2] });
+            }
+        }
+    } else if (arch === 'phaseGhoul' || arch === 'vaultGuard') {
+        const isPhase = arch === 'phaseGhoul';
+        const suitCol = isPhase ? 0x312e81 : 0x1d4ed8;
+        const glowCol = isPhase ? 0x22d3ee : 0xfacc15;
+        const pOpts = isPhase ? { transparent: true, opacity: 0.82 } : { metalness: 0.38, roughness: 0.52 };
+        place('torso', new THREE.CylinderGeometry(0.28, 0.22, 0.62, 10), 0, 0.08, 0, suitCol, isPhase ? 0x22d3ee : 0x052e16, isPhase ? 0.55 : 0.2, { ...pOpts, scale: [1.08, 1, 0.72] });
+        if (!isPhase) {
+            place('weak', new THREE.BoxGeometry(0.16, 0.22, 0.14), 0.24, 0.22, -0.18, glowCol, 0x854d0e, 0.9);
+        }
+        place('head', new THREE.SphereGeometry(0.18, 10, 8), 0, 0.56, 0.04, isPhase ? 0x4338ca : 0x1e293b, isPhase ? 0x22d3ee : 0x052e16, isPhase ? 0.6 : 0.2, pOpts);
+        place('head', new THREE.BoxGeometry(0.22, 0.075, 0.12), 0, 0.57, 0.18, glowCol, glowCol, isPhase ? 1.6 : 0.9);
+        for (const sx of [-1, 1]) {
+            place('arms', new THREE.CylinderGeometry(0.09, 0.075, 0.46, 8), sx * 0.38, 0.08, 0.06, suitCol, 0x052e16, 0.2, { ...pOpts, rot: [-0.25, 0, sx * 0.12] });
+            place('legs', new THREE.CylinderGeometry(0.10, 0.085, 0.50, 8), sx * 0.17, -0.46, 0, suitCol, 0x052e16, 0.2, pOpts);
+        }
+        if (!isPhase) {
+            place('arms', new THREE.BoxGeometry(0.09, 0.12, 0.52), 0.40, -0.10, 0.36, 0x1e293b, 0x000000, 0.1, { metalness: 0.7 });
+        }
     } else {
         const isDeath = arch === 'deathclaw';
         const isRust = arch === 'rustMutant';

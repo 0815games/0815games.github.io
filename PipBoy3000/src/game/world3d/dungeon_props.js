@@ -63,6 +63,78 @@ const DUNGEON_THEMES = {
         ambientInt: 0.62,
         sunInt: 0.48,
         wallHeight: 1.05
+    },
+    overlord: {
+        floorA: 0x1e293b,
+        floorB: 0x141d2b,
+        wallCol: 0x334155,
+        wallAccent: 0xf59e0b,
+        plinthTop: 0x161f2c,
+        plinthCore: 0x090d14,
+        skyCol: 0x0a0d12,
+        ambientInt: 0.70,
+        sunInt: 0.62,
+        wallHeight: 1.14
+    },
+    vault22: {
+        floorA: 0x173223,
+        floorB: 0x102519,
+        wallCol: 0x2a4f38,
+        wallAccent: 0x84cc16,
+        plinthTop: 0x12261b,
+        plinthCore: 0x08130d,
+        skyCol: 0x07150d,
+        ambientInt: 0.72,
+        sunInt: 0.56,
+        wallHeight: 1.06
+    },
+    vault99: {
+        floorA: 0x182640,
+        floorB: 0x111b2e,
+        wallCol: 0x293f66,
+        wallAccent: 0x22d3ee,
+        plinthTop: 0x132036,
+        plinthCore: 0x080e1a,
+        skyCol: 0x070d1c,
+        ambientInt: 0.74,
+        sunInt: 0.62,
+        wallHeight: 1.08
+    },
+    vault51: {
+        floorA: 0x1c2b3a,
+        floorB: 0x141f2b,
+        wallCol: 0x1d4ed8,
+        wallAccent: 0xfacc15,
+        plinthTop: 0x162230,
+        plinthCore: 0x0a1018,
+        skyCol: 0x08111e,
+        ambientInt: 0.76,
+        sunInt: 0.64,
+        wallHeight: 1.08
+    },
+    vault00: {
+        floorA: 0x262133,
+        floorB: 0x1b1726,
+        wallCol: 0x3f3754,
+        wallAccent: 0xfacc15,
+        plinthTop: 0x1d1829,
+        plinthCore: 0x0e0b14,
+        skyCol: 0x0b0814,
+        ambientInt: 0.74,
+        sunInt: 0.66,
+        wallHeight: 1.16
+    },
+    vault77: {
+        floorA: 0x2e1a2b,
+        floorB: 0x21111f,
+        wallCol: 0x52254c,
+        wallAccent: 0xe879f9,
+        plinthTop: 0x241322,
+        plinthCore: 0x120811,
+        skyCol: 0x120814,
+        ambientInt: 0.75,
+        sunInt: 0.62,
+        wallHeight: 1.08
     }
 };
 

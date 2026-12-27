@@ -100,6 +100,9 @@ export const WIKI_ORDER = [
 ];
 
 export const TOWN_ORDER = [
+  'src/game/game_arena.js',
+  'src/game/game_expeditions.js',
+  'src/ui/ui_arena.js',
   'src/ui/ui_view_town.js',
   'src/ui/ui_view_camp.js'
 ];
@@ -112,6 +115,10 @@ export const COMBAT_UI_ORDER = [
 ];
 
 export const SOCIAL_ORDER = [
+  'src/game/game_vault_network.js',
+  'src/game/game_story_dialogue.js',
+  'src/ui/ui_story_cinema.js',
+  'src/ui/ui_vault_network.js',
   'src/ui/ui_render_views.js',
   'src/ui/ui_view_journal.js',
   'src/ui/ui_friends.js',
