@@ -2130,6 +2130,81 @@ input.login-input { background: #000; border: 2px solid var(--pip-green); color:
     border-radius: 4px;
     padding: .1rem .45rem;
 }
+.wiki-mastery-pill {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: .68rem;
+    font-weight: 700;
+    color: #fde047;
+    background: rgba(36, 28, 2, .88);
+    border: 1px solid rgba(250, 204, 21, .48);
+    border-radius: 4px;
+    padding: .1rem .45rem;
+}
+.wiki-telemetry-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem .85rem;
+    padding: .4rem .7rem;
+    border-radius: 6px;
+    border: 1px solid rgba(34, 211, 238, .35);
+    background: linear-gradient(90deg, rgba(4, 20, 24, .92) 0%, rgba(2, 13, 6, .94) 100%);
+    flex-shrink: 0;
+}
+.wiki-telemetry-items {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .35rem .85rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: .72rem;
+    color: #9ae6b4;
+}
+.wiki-telemetry-meter {
+    display: flex;
+    align-items: center;
+    gap: .45rem;
+    min-width: 9.5rem;
+}
+.wiki-telemetry-bar {
+    flex: 1;
+    height: .42rem;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, .85);
+    border: 1px solid rgba(57, 255, 20, .35);
+    overflow: hidden;
+}
+.wiki-telemetry-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #22c55e, #facc15);
+    transition: width .25s ease;
+}
+.wiki-kbd-hint {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: .68rem;
+    color: #7ee88f;
+    border: 1px solid rgba(57, 255, 20, .4);
+    border-radius: 4px;
+    padding: .05rem .38rem;
+    background: rgba(4, 20, 6, .85);
+    flex-shrink: 0;
+}
+.wiki-holotape-deck {
+    background: linear-gradient(160deg, rgba(4, 20, 24, .94) 0%, rgba(2, 11, 4, .97) 100%);
+    box-shadow: 0 0 22px rgba(34, 211, 238, .12), inset 0 0 24px rgba(0, 28, 22, .5);
+}
+.wiki-sim-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: .55rem;
+}
+@media (max-width: 640px) {
+    .wiki-sim-grid { grid-template-columns: minmax(0, 1fr); }
+}
+.wiki-compare-dock {
+    box-shadow: 0 0 20px rgba(245, 158, 11, .16), inset 0 0 20px rgba(30, 18, 0, .45);
+}
 .wiki-search-panel {
     border: 1px solid rgba(34, 197, 94, .4);
     border-radius: 6px;
@@ -4188,6 +4263,27 @@ body.reduced-fx .pip-cook-ember {
     outline: 2px solid #facc15;
     outline-offset: 2px;
 }
+
+.story-crt-scanlines {
+    background:
+        repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.24) 0px, rgba(0, 0, 0, 0.24) 1px, transparent 1px, transparent 3px),
+        radial-gradient(ellipse at center, transparent 48%, rgba(0, 0, 0, 0.72) 100%);
+}
+@keyframes storyKbZoomIn {
+    0% { transform: scale(1.0) translate3d(0, 0, 0); }
+    100% { transform: scale(1.12) translate3d(-1.5%, -1.5%, 0); }
+}
+@keyframes storyKbPanRight {
+    0% { transform: scale(1.1) translate3d(-3%, 0, 0); }
+    100% { transform: scale(1.12) translate3d(3%, -1%, 0); }
+}
+@keyframes storyKbPanLeft {
+    0% { transform: scale(1.12) translate3d(3%, -1%, 0); }
+    100% { transform: scale(1.04) translate3d(-2.5%, 1%, 0); }
+}
+.story-kb-zoom-in { animation: storyKbZoomIn 7s ease-out forwards; }
+.story-kb-pan-right { animation: storyKbPanRight 7s ease-in-out forwards; }
+.story-kb-pan-left { animation: storyKbPanLeft 7s ease-in-out forwards; }
 
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {

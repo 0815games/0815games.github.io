@@ -55,6 +55,7 @@ Object.assign(UI, {
             shop: ['renderShop'], clinic: ['renderClinic'], crafting: ['renderCrafting'],
             bounties: ['renderBountyBoard'], companions: ['renderCompanions'],
             caravan_travel: ['renderCaravanTravel', cid], citadel_arena: ['renderCitadelArena'],
+            wasteland_arena: ['openWastelandArena', cid],
             town_square: ['renderTownSquare', cid]
         };
         if (uiMap[action]) {
@@ -833,11 +834,14 @@ Object.assign(UI, {
                                 : `⚑ Fraktions-Kette: ${factionProg.completedCount}/${factionProg.totalCount} abgeschlossen (ab Level 5–9 im Quest-Log)`)
                         }
 </div>
-</div>${cityUpgLvl >= 3
+</div>
+<div class="flex flex-wrap items-center gap-2">
+<button type="button" id="btn-city-story-npc" class="action-button px-3 py-1 text-xs font-bold border-emerald-400 text-emerald-200">🎭 STORY-SPRECHSTUNDE: ${cid === 'new_arroyo' ? 'ELDER MARA' : (cid === 'steel_citadel' ? 'PALADIN VOSS' : 'FUNKER HALE')}</button>${cityUpgLvl >= 3
                     ? `<span class="px-2.5 py-1 border border-[#39ff14]/70 text-[#39ff14] font-bold">★ VOLL AUSGEBAUT</span>`
                     : `<button type="button" id="btn-city-upgrade" class="action-button px-3 py-1 text-xs font-bold ${cityUpgCheck.ok ? 'border-yellow-400 text-yellow-300' : 'border-red-900 text-red-400 opacity-80'}">${cityUpgCheck.def ? `AUSBAUEN STUFE ${cityUpgCheck.targetLevel}: ${cityUpgCheck.def.title} (${cityUpgCheck.def.caps} KK + ${cityUpgCheck.def.itemCount}× ${cityUpgCheck.def.itemName})` : 'AUSBAUEN'}
 </button>`
                 }
+</div>
 </div>
 
 <details id="city-briefing-panel" class="mt-2 border border-cyan-800/70 bg-[#010d0a] rounded px-3 py-2 text-left" ${openBriefingByDefault ? 'open' : ''}>
@@ -858,6 +862,11 @@ Object.assign(UI, {
 </div>
 </div>
 </details>`;
+        const cityStoryNpcBtn = header.querySelector('#btn-city-story-npc');
+        if (cityStoryNpcBtn) {
+            const npcId = cid === 'new_arroyo' ? 'mara' : (cid === 'steel_citadel' ? 'voss' : 'hale');
+            cityStoryNpcBtn.onclick = () => UI.openStoryDialogue?.(npcId);
+        }
         const cityCoopTradeBtn = header.querySelector('#btn-city-coop-trade');
         if (cityCoopTradeBtn) {
             cityCoopTradeBtn.onclick = () => window.CoopSession?.openTrade?.().catch(err => UI.log?.(err?.message || 'Handel fehlgeschlagen.', 'text-red-400'));
@@ -1027,10 +1036,23 @@ Object.assign(UI, {
         if (window.CompanionSystem) {
             const activeComp = window.CompanionSystem.getActive(Game.state);
             const unlockedCount = window.CompanionSystem.getUnlocked(Game.state).length;
+            const expSummary = window.CompanionExpeditions ? window.CompanionExpeditions.getSummary(Game.state) : null;
+            const expHint = expSummary && expSummary.totalReady > 0
+                ? ` · 🎁 ${expSummary.totalReady} Beute bereit!`
+                : (expSummary && expSummary.totalActive > 0 ? ` · 🧭 ${expSummary.totalActive} unterwegs` : '');
             addCard({
                 type: 'companion', img: "assets/town-companion.jpg", label: "BEGLEITER-TREFF",
-                sub: activeComp ? `${activeComp.icon} Aktiv: ${activeComp.name}` : (unlockedCount > 0 ? `${unlockedCount} Gefährte(n) bereit` : 'Ödland-Begleiter rekrutieren'),
+                sub: (activeComp ? `${activeComp.icon} Aktiv: ${activeComp.name}` : (unlockedCount > 0 ? `${unlockedCount} Gefährte(n) bereit` : 'Ödland-Begleiter rekrutieren')) + expHint,
                 onClick: () => UI.renderCompanions?.()
+            });
+        }
+
+        if (window.WastelandArena) {
+            const ar = window.WastelandArena.ensureState(Game.state);
+            addCard({
+                type: 'wasteland_arena', img: "assets/town-arena.jpg", label: "ÖDLAND-DONNERKUPPEL",
+                sub: `V.A.T.S.-Wellen-Turniere & Marken-Börse (🏅 ${ar.tokens} Marken · Rekord: Welle ${ar.bestWave})`,
+                onClick: () => UI.openWastelandArena?.(cid)
             });
         }
 
@@ -1104,6 +1126,7 @@ Object.assign(UI, {
             { img: "assets/ghost-reactor.jpg", label: "LEUCHTENDES REAKTOR-HERZ", sub: bossDone ? "Aufseher für diese Stufe besiegt" : "Bosskampf: Der Leuchtende Aufseher (+180 KK, Fusionskern & +350 XP)", onClick: () => Game.startGhostCityBoss?.() },
             { img: "assets/ghost-terminal.jpg", label: "STIMMEN-TERMINAL HACKEN", sub: termDone ? "Relais für diese Stufe entschlüsselt" : "Hacking-Minispiel: +95 KK, +120 XP, Schaltkreise & Stealth Boy", onClick: () => Game.runGhostCityTerminal?.() },
             { img: "assets/ghost-lockers.jpg", label: "VERGESSENE SCHLIESSFÄCHER", sub: lockDone ? "Schließfächer für diese Stufe geplündert" : "Schlossknacken: +60 KK, RadAway, Nukleares Material & Munition", onClick: () => Game.lootGhostCityLocker?.() },
+            { img: "assets/story/npc_echo.jpg", label: "RELAIS-KI „ECHO“ BEFRAGEN", sub: "Interaktiver Story-Dialog mit SPECIAL-Checks (INT/LCK)", onClick: () => UI.openStoryDialogue?.('echo') },
             { img: "assets/ghost-meds.jpg", label: "RAD-NOTVERSORGUNG", sub: "Schnell-Menü öffnen (RadAway / Stimpacks im Inventar nutzen)", onClick: () => UI.switchView?.('inventory') }
         ].forEach(c => grid.appendChild(_townCard(c, true)));
 
@@ -1627,6 +1650,7 @@ Object.assign(UI, {
 <div class="text-xs text-green-300/90">${comp.desc}</div>${comp.stage3Perk ? `<div class="text-[11px] font-mono ${loy.level >= 3 ? 'text-[#39ff14]' : 'text-green-700'}">${loy.level >= 3 ? '★ STUFE-3-PERK AKTIV:' : '○ AB STUFE 3:'} ${comp.stage3Perk}</div>` : ''}
                 ${masteryHtml}
 <div data-comp-equip-box="${comp.id}"></div>
+<div data-comp-exp-box="${comp.id}"></div>
 <div class="flex flex-wrap justify-between items-center pt-1.5 border-t border-green-900/50 gap-2">
 <div class="text-[11px] ${isUnlocked ? 'text-cyan-300' : 'text-yellow-300/90'} font-mono">${questInfoHtml}</div>
 <div class="flex flex-wrap gap-1.5" data-comp-btn="${comp.id}"></div>
@@ -1654,6 +1678,46 @@ Object.assign(UI, {
                 eqBox.querySelectorAll('[data-comp-pick]').forEach(sel => {
                     sel.onchange = () => { if (sel.value !== '') { window.CompanionSystem.equipItem(comp.id, Number(sel.value)); UI.renderCompanions(); } };
                 });
+            }
+            const expBox = card.querySelector(`[data-comp-exp-box="${comp.id}"]`);
+            if (isUnlocked && expBox && window.CompanionExpeditions) {
+                window.CompanionExpeditions.refreshProgress(Game.state);
+                const exState = window.CompanionExpeditions.ensureState(Game.state);
+                const curExp = exState.active[comp.id];
+                expBox.className = 'flex flex-col gap-1.5 pt-1 border-t border-green-900/40 text-[11px] font-mono';
+                if (curExp) {
+                    const rt = window.CompanionExpeditions.ROUTES[curExp.routeId] || { name: curExp.routeId, icon: '🧭' };
+                    const done = Boolean(curExp.done);
+                    const pct = Math.min(100, Math.round(((curExp.effectiveSteps || 0) / (curExp.stepsReq || 8)) * 100));
+                    expBox.innerHTML = `<div class="bg-black/60 border ${done ? 'border-yellow-400' : 'border-cyan-800'} p-2 flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <div class="${done ? 'text-yellow-300 font-bold' : 'text-cyan-300'}">${rt.icon} EXPEDITION: ${rt.name} (${curExp.effectiveSteps || 0}/${curExp.stepsReq} Schritte · ${pct}%)</div>
+                            <div class="text-[10px] text-green-400/80">${done ? 'Bereit zur Übergabe!' : 'Läuft durch Schritte auf der Karte & Echtzeit.'}</div>
+                        </div>
+                        ${done ? `<button type="button" data-comp-exp-claim="${comp.id}" class="action-button px-2.5 py-1 text-xs border-yellow-400 text-yellow-300 font-bold">🎁 BEUTE ABHOLEN</button>` : `<span class="text-[10px] text-cyan-400 uppercase">UNTERWEGS…</span>`}
+                    </div>`;
+                    const claimBtn = expBox.querySelector('[data-comp-exp-claim]');
+                    if (claimBtn) claimBtn.onclick = () => { window.CompanionExpeditions.claim(Game, comp.id); UI.renderCompanions(); };
+                } else {
+                    const routeOpts = Object.values(window.CompanionExpeditions.ROUTES).map(r =>
+                        `<option value="${r.id}">${r.icon} ${r.name} (${r.steps} Schritte)</option>`
+                    ).join('');
+                    expBox.innerHTML = `<div class="bg-black/40 border border-green-900/70 px-2 py-1.5 flex flex-wrap items-center justify-between gap-1.5">
+                        <span class="text-green-400">🧭 BEUTEZUG: <span class="text-green-500/80">${window.CompanionExpeditions.getSpecialtyLabel(comp.id)}</span></span>
+                        <div class="flex items-center gap-1.5">
+                            <select data-comp-exp-route="${comp.id}" class="bg-[#020e02] border border-green-700 text-green-300 text-[10px] px-1.5 py-0.5">${routeOpts}</select>
+                            <button type="button" data-comp-exp-start="${comp.id}" class="action-button px-2 py-0.5 text-[10px] border-cyan-500 text-cyan-300 font-bold">ENTSENDEN</button>
+                        </div>
+                    </div>`;
+                    const startBtn = expBox.querySelector('[data-comp-exp-start]');
+                    if (startBtn) {
+                        startBtn.onclick = () => {
+                            const sel = expBox.querySelector(`[data-comp-exp-route="${comp.id}"]`);
+                            window.CompanionExpeditions.start(Game, comp.id, sel ? sel.value : 'scrap_run');
+                            UI.renderCompanions();
+                        };
+                    }
+                }
             }
             const btnBox = card.querySelector(`[data-comp-btn="${comp.id}"]`);
             if (isUnlocked) {

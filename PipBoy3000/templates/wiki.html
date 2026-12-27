@@ -1,38 +1,42 @@
-<!-- Survival Guide (Vault-Tec Field Terminal Redesign) -->
+<!-- Survival Guide — RobCo Unified Field Codex -->
 <div class="pip-window wiki-shell">
     <div class="wiki-hero">
         <div class="wiki-hero-main">
-            <div class="wiki-hero-emblem" aria-hidden="true">📘</div>
+            <div class="wiki-hero-emblem" aria-hidden="true">📟</div>
             <div class="min-w-0">
-                <div class="wiki-hero-kicker">VAULT-TEC ÖDLAND-ARCHIV · FELDREFERENZ</div>
+                <div class="wiki-hero-kicker">ROBCO INDUSTRIES · UNIFIED FIELD CODEX 3003</div>
                 <div class="flex items-center gap-2 flex-wrap">
                     <h1 class="pip-title wiki-hero-title truncate">SURVIVAL GUIDE</h1>
                     <span id="wiki-version-badge" class="wiki-version-pill">LIVE</span>
+                    <span id="wiki-mastery-pill" class="wiki-mastery-pill">KODEX 0%</span>
                 </div>
             </div>
         </div>
         <button type="button" class="action-button pip-back-btn shrink-0" onclick="UI.switchView('map')">ZURÜCK</button>
     </div>
 
+    <div id="wiki-telemetry-strip" class="wiki-telemetry-strip" aria-live="polite"></div>
+
     <div class="wiki-search-panel">
         <div class="wiki-search-input-wrap">
             <span class="wiki-search-icon" aria-hidden="true">🔎</span>
-            <input id="wiki-global-search" type="search" placeholder="ENZYKLOPÄDIE DURCHSUCHEN (WAFFEN, MONSTER, REZEPTE, PERKS, ORTE, QUESTS)..." class="wiki-search-input">
+            <input id="wiki-global-search" type="search" placeholder="KODEX-OMNIBOX: WAFFEN, MONSTER, REZEPTE, PERKS, ORTE, QUESTS..." class="wiki-search-input">
+            <kbd class="wiki-kbd-hint hidden sm:inline-block" title="Taste / fokussiert die Suche">/</kbd>
         </div>
         <div id="wiki-global-results" class="hidden wiki-global-results"></div>
     </div>
 
     <div class="wiki-tabs-bar custom-scroll" role="tablist" aria-label="Wiki-Kategorien">
-        <button type="button" id="wiki-btn-manual" role="tab" class="wiki-tab-btn bg-green-500 text-black font-bold shrink-0" onclick="UI.renderWiki('manual')"><span class="wiki-tab-ico" aria-hidden="true">📖</span><span>HANDBUCH</span></button>
+        <button type="button" id="wiki-btn-manual" role="tab" class="wiki-tab-btn bg-green-500 text-black font-bold shrink-0" onclick="UI.renderWiki('manual')"><span class="wiki-tab-ico" aria-hidden="true">📟</span><span>KODEX &amp; HANDBUCH</span></button>
         <button type="button" id="wiki-btn-monsters" role="tab" class="wiki-tab-btn text-green-400 shrink-0" onclick="UI.renderWiki('monsters')"><span class="wiki-tab-ico" aria-hidden="true">👾</span><span>BESTIARIUM</span></button>
-        <button type="button" id="wiki-btn-items" role="tab" class="wiki-tab-btn text-green-400 shrink-0" onclick="UI.renderWiki('items')"><span class="wiki-tab-ico" aria-hidden="true">🎒</span><span>ITEMS</span></button>
+        <button type="button" id="wiki-btn-items" role="tab" class="wiki-tab-btn text-green-400 shrink-0" onclick="UI.renderWiki('items')"><span class="wiki-tab-ico" aria-hidden="true">🎒</span><span>ARSENAL &amp; ITEMS</span></button>
         <button type="button" id="wiki-btn-crafting" role="tab" class="wiki-tab-btn text-green-400 shrink-0" onclick="UI.renderWiki('crafting')"><span class="wiki-tab-ico" aria-hidden="true">🔧</span><span>BAUPLÄNE</span></button>
-        <button type="button" id="wiki-btn-locs" role="tab" class="wiki-tab-btn text-green-400 shrink-0" onclick="UI.renderWiki('locs')"><span class="wiki-tab-ico" aria-hidden="true">🗺️</span><span>ORTE</span></button>
+        <button type="button" id="wiki-btn-locs" role="tab" class="wiki-tab-btn text-green-400 shrink-0" onclick="UI.renderWiki('locs')"><span class="wiki-tab-ico" aria-hidden="true">🗺️</span><span>ORTE &amp; BIOME</span></button>
         <button type="button" id="wiki-btn-perks" role="tab" class="wiki-tab-btn text-green-400 shrink-0" onclick="UI.renderWiki('perks')"><span class="wiki-tab-ico" aria-hidden="true">⭐</span><span>PERKS</span></button>
         <button type="button" id="wiki-btn-quests" role="tab" class="wiki-tab-btn text-green-400 shrink-0" onclick="UI.renderWiki('quests')"><span class="wiki-tab-ico" aria-hidden="true">📜</span><span>QUESTS</span></button>
     </div>
 
     <div id="wiki-content" class="wiki-content-body w-full space-y-3 pb-5">
-        <div class="text-center animate-pulse mt-10">Lade Datenbank...</div>
+        <div class="text-center animate-pulse mt-10">Initialisiere RobCo Feld-Kodex...</div>
     </div>
 </div>

@@ -613,6 +613,17 @@ Object.assign(UI, {
             rewardItems += questDef.reward.items.map(it => `<div>📦 ${it.c || 1}x ${Game.items[it.id]?.name || it.id}</div>`).join("");
         }
 
+        const storySceneMap = {
+            q_backpack: 'act2_cities',
+            q_ghost_machine: 'act3_ghost',
+            q_story_vault_archive: 'act4_archive',
+            q_story_tri_city_accord: 'act5_breach'
+        };
+        const unlockedSceneId = storySceneMap[qid] || null;
+        if (unlockedSceneId && window.StoryCinema && Game?.state) {
+            window.StoryCinema.markSeen(Game.state, unlockedSceneId);
+        }
+
         msg.innerHTML = `
 <div class="text-yellow-500 font-bold tracking-[0.2em] text-[10px] mb-1 animate-pulse">QUEST ERFÜLLT</div>
 <div class="text-2xl font-bold text-[#39ff14] mb-3 uppercase tracking-tighter shadow-black text-shadow-lg">${questDef.title}</div>
@@ -620,7 +631,18 @@ Object.assign(UI, {
                 ${questDef.reward?.caps ? `<div class="text-yellow-400">💰 +${questDef.reward.caps} KK</div>` : ""}
                 ${rewardItems}
 </div>
+${unlockedSceneId ? `<button type="button" data-play-scene="${unlockedSceneId}" class="pointer-events-auto relative z-10 mt-2 action-button w-full py-1 text-xs font-bold border-amber-400 text-amber-300" style="margin:0.5rem 0 0 0">🎞️ AKT-CUTSCENE ABSPIELEN</button>` : ''}
 <div class="absolute -inset-1 bg-yellow-400/5 animate-ping rounded-lg pointer-events-none"></div>`;
+
+        if (unlockedSceneId) {
+            const playBtn = msg.querySelector(`[data-play-scene="${unlockedSceneId}"]`);
+            if (playBtn) playBtn.onclick = () => {
+                msg.remove();
+                if (typeof UI !== 'undefined' && typeof UI.playStoryCutscene === 'function') {
+                    UI.playStoryCutscene(unlockedSceneId);
+                }
+            };
+        }
 
         container.appendChild(msg);
 
@@ -1327,7 +1349,14 @@ Object.assign(UI, {
 <div class="text-5xl text-red-500 mb-3 font-bold">☠️</div>
 <h1 class="text-3xl font-bold text-red-500 mb-4 tracking-widest border-b-2 border-red-700 pb-2">${isHardcore ? 'HARTER ÖDLAND-MODUS · PERMADEATH' : 'PERMADEATH AKTIV'}</h1>
 <p class="text-red-300 font-mono text-base mb-4 leading-relaxed">WARNUNG, BEWOHNER!<br>Das Ödland kennt keine Gnade.<br>Wenn deine HP auf 0 fallen, wird dieser Charakter<br><span class="font-bold text-[#39ff14] bg-red-950 px-1">DAUERHAFT GELÖSCHT</span>.</p>${isHardcore ? '<p class="text-amber-300 font-mono text-xs mb-5 border border-amber-700/80 bg-amber-950/30 p-2">💀 HARTER MODUS AKTIV: +25 % XP, +35 % Strahlung, -25 % Heilung, knappere Beute &amp; teurere Klinik/Händler.</p>' : ''}
-<button type="button" class="action-button w-full border-red-500 text-red-400 font-bold py-3 text-xl" onclick="UI.leaveDialog()">ICH HABE VERSTANDEN</button>`;
+<button type="button" id="btn-permadeath-accept" class="action-button w-full border-red-500 text-red-400 font-bold py-3 text-xl">ICH HABE VERSTANDEN</button>`;
+        const acceptBtn = box.querySelector('#btn-permadeath-accept');
+        if (acceptBtn) acceptBtn.onclick = () => {
+            UI.leaveDialog();
+            if (typeof Game !== 'undefined' && Game.state && !Game.state._seenStoryCutscenes?.intro && typeof UI.playStoryCutscene === 'function') {
+                UI.playStoryCutscene('intro');
+            }
+        };
         overlay.appendChild(box);
     },
 

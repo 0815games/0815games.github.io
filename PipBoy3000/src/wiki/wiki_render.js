@@ -105,6 +105,54 @@
         };
 
         input.addEventListener('input', renderHits);
+
+        if (typeof document !== 'undefined' && document && !document._wikiSlashBound) {
+            document._wikiSlashBound = true;
+            document.addEventListener('keydown', (e) => {
+                if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
+                const active = document.activeElement;
+                if (active && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName)) return;
+                const searchEl = document.getElementById('wiki-global-search');
+                const wikiView = document.getElementById('wiki-content');
+                if (searchEl && wikiView && searchEl.offsetParent !== null) {
+                    e.preventDefault();
+                    searchEl.focus();
+                    searchEl.select();
+                }
+            });
+        }
+    };
+
+    const updateCodexChrome = () => {
+        const stats = window.WikiRegistry ? window.WikiRegistry.getStats() : null;
+        const mastery = (window.WikiManual && typeof window.WikiManual.getCodexMastery === 'function')
+            ? window.WikiManual.getCodexMastery(stats)
+            : { pct: 0, rank: 'REKRUT' };
+        const pill = document.getElementById('wiki-mastery-pill');
+        if (pill) pill.textContent = `KODEX ${mastery.pct}% · ${mastery.rank}`;
+
+        const strip = document.getElementById('wiki-telemetry-strip');
+        if (!strip) return;
+        const st = (typeof Game !== 'undefined' && Game.state) ? Game.state : null;
+        if (!st || !st.stats) {
+            strip.innerHTML = `<div class="text-[11px] font-mono text-green-300">STANDBY · RobCo Überlebensdatenbank bereit (${stats ? stats.itemsTotal : 0} Einträge · Taste <kbd class="px-1 border border-green-700 rounded">/</kbd> für Suche)</div>`;
+            return;
+        }
+        const eqWpn = st.equip?.weapon?.name || 'Fäuste / Keine Waffe';
+        const sector = (st.pos && Number.isFinite(st.pos.x)) ? `${st.pos.x},${st.pos.y}` : '—';
+        strip.innerHTML = `
+            <div class="wiki-telemetry-items">
+                <span>👤 <b class="text-green-100">${escHtml(st.name || 'Wanderer')}</b></span>
+                <span>⭐ LVL <b class="text-yellow-300">${Number(st.lvl || 1)}</b></span>
+                <span>🪙 <b class="text-amber-300">${Number(st.caps || 0)} KK</b></span>
+                <span>🔫 <b class="text-cyan-300">${escHtml(eqWpn)}</b></span>
+                <span>📍 SEKTOR <b class="text-[#39ff14]">[${sector}]</b></span>
+            </div>
+            <div class="wiki-telemetry-meter" title="Gesamtfortschritt im Feld-Kodex">
+                <span class="text-[10px] font-mono text-green-300 shrink-0">KODEX ${mastery.pct}%</span>
+                <div class="wiki-telemetry-bar"><div class="wiki-telemetry-bar-fill" style="width:${mastery.pct}%"></div></div>
+            </div>
+        `;
     };
 
     const bindJumpButtons = (root) => {
@@ -142,6 +190,7 @@
             ensureButton('wiki-btn-quests', 'QUESTS', 'quests');
 
             bindGlobalSearch();
+            updateCodexChrome();
 
             const getIcon = (type) => (typeof UI.itemTypEmoji === 'function' ? UI.itemTypEmoji(type) : '📦');
             const categories = ['manual', 'monsters', 'items', 'crafting', 'locs', 'perks', 'quests'];
@@ -168,6 +217,9 @@
                 const liveDashboard = (typeof window !== 'undefined' && window.WikiManual)
                     ? window.WikiManual.renderLiveDashboardHtml()
                     : '';
+                const tacticalDeck = (typeof window !== 'undefined' && window.WikiManual && typeof window.WikiManual.renderTacticalDeckHtml === 'function')
+                    ? window.WikiManual.renderTacticalDeckHtml()
+                    : '';
                 content.innerHTML = `<section class="wiki-handbuch space-y-3">
                     <div class="wiki-tutorial-box">
                         <div>
@@ -181,10 +233,14 @@
                         </div>
                     </div>
                     ${liveDashboard}
+                    ${tacticalDeck}
                     <div id="wiki-handbuch-text" role="status">Lade Handbuch...</div>
                 </section>`;
 
                 bindJumpButtons(content);
+                if (typeof window !== 'undefined' && window.WikiManual && typeof window.WikiManual.bindTacticalDeck === 'function') {
+                    window.WikiManual.bindTacticalDeck(content);
+                }
 
                 content.querySelector('#wiki-tutorial-start').onclick = () => UI.starteTutorialAusWiki();
                 content.querySelector('#wiki-minigame-trainer').onclick = () => {
@@ -242,7 +298,13 @@
                     yaoGuai:      { habitat: 'Verstrahlter Wald · Gebirge', taktik: 'Enorme Nahkampfwucht; Pranken verkrüppeln und Stimpacks bereithalten.' },
                     rustMutant:   { habitat: 'Überflutetes Industrie-Tal · Verglaster Krater', taktik: 'Rostpanzer blockt 40% Schaden – lecken Schulter-Tank anvisieren oder im Regen mit EMP/Blitz überladen.' },
                     sentryBot:    { habitat: 'Militärbunker · Funkturm', taktik: 'Schwere Panzerung! Fusionskern-Schwachstelle oder EMP-Überladung nutzen.' },
-                    deathclaw:    { habitat: 'Funkturm · Gebirge · Endzone', taktik: 'Apex-Raubtier! Zuerst Beine verkrüppeln, dann Bauch oder Kopf mit AP-Munition.' }
+                    deathclaw:    { habitat: 'Funkturm · Gebirge · Endzone', taktik: 'Apex-Raubtier! Zuerst Beine verkrüppeln, dann Bauch oder Kopf mit AP-Munition.' },
+                    sporeCarrier: { habitat: 'Sub-Rail Vault 22 (Bio-Sektor)', taktik: 'Sporenkapseln auf der Schulter ausschalten; empfindlich gegen Flammenwaffen.' },
+                    sporeBrute:   { habitat: 'Sub-Rail Vault 22 (Bio-Tiefsektor)', taktik: 'Myzel-Koloss mit hoher Masse; Sporenherz oder Schwere Risse anvisieren.' },
+                    chronoDrone:  { habitat: 'Sub-Rail Vault 99 (Chrono-Sektor)', taktik: 'Phasen-Kern unterbricht Zeit-Schilde; EMP-Waffen wirken verheerend.' },
+                    phaseGhoul:   { habitat: 'Sub-Rail Vault 99 (Phasen-Riss)', taktik: 'Extrem flink im Phasenwechsel; Beine früh verkrüppeln oder Kopfschuss setzen.' },
+                    vaultGuard:   { habitat: 'Sub-Rail Vault 51 & Vault 00', taktik: 'Gepanzerter Vault-Sicherheitsbeamter; Waffenarm oder Visier anvisieren.' },
+                    primeAutomaton:{ habitat: 'Sub-Rail Vault 00 (Prime-Kern)', taktik: 'Elite-Automaton: Overdrive-Kern mit AP/EMP brechen, danach Sensoren blenden.' }
                 };
 
                 const entries = Object.entries(Game.monsters || {}).sort((a, b) => (a[1].minLvl || 1) - (b[1].minLvl || 1));
@@ -556,6 +618,7 @@
                             </div>
                             <div id="wiki-item-3d-stage" class="w-full h-40 border border-green-800 bg-black rounded overflow-hidden"></div>
                         </div>
+                        <div id="wiki-compare-dock" class="hidden wiki-compare-dock rounded-md border-2 border-amber-500/80 bg-[#050d06] p-3 mb-3"></div>
                         <div id="wiki-items-empty" class="hidden text-center text-yellow-400 border border-yellow-700/70 bg-black/70 rounded-md p-4 text-sm font-mono">Keine Items passen zu diesem Filter.</div>`;
 
                     sortedKeys.forEach(type => {
@@ -610,7 +673,10 @@
                                     </div>
                                     <div class="flex flex-wrap items-center justify-between gap-1 pt-1 border-t border-green-950/80">
                                         <div class="flex flex-wrap gap-1">${crossLinks.join('')}</div>
-                                        <button type="button" class="wiki-item-3d-btn hidden text-[10px] font-mono border border-cyan-600/80 text-cyan-300 hover:border-[#39ff14] hover:text-[#39ff14] px-2 py-0.5 shrink-0" data-wiki-item-3d-id="${escAttr(item.id)}">🔮 3D</button>
+                                        <div class="flex items-center gap-1 shrink-0">
+                                            ${(['weapon', 'body', 'head', 'arms', 'legs', 'feet', 'back'].includes(item.type)) ? `<button type="button" class="wiki-compare-btn text-[10px] font-mono border border-amber-700/80 text-amber-300 hover:border-amber-400 px-2 py-0.5" data-wiki-compare-id="${escAttr(item.id)}">⚖️ VERGLEICH</button>` : ''}
+                                            <button type="button" class="wiki-item-3d-btn hidden text-[10px] font-mono border border-cyan-600/80 text-cyan-300 hover:border-[#39ff14] hover:text-[#39ff14] px-2 py-0.5" data-wiki-item-3d-id="${escAttr(item.id)}">🔮 3D</button>
+                                        </div>
                                     </div>
                                 </article>`;
                         });
@@ -623,6 +689,10 @@
                     const wbCount = Game.recipes.filter(r => r.type !== 'cooking').length;
                     const cookCount = Game.recipes.filter(r => r.type === 'cooking').length;
                     const bpCount = Game.recipes.filter(r => r.type !== 'cooking' && r.lvl > 1 && !(Game.state.knownRecipes && Game.state.knownRecipes.includes(r.id))).length;
+                    const readyCount = Game.recipes.filter(r => {
+                        const isKnown = (Game.state.knownRecipes && Game.state.knownRecipes.includes(r.id)) || r.lvl <= 1 || r.type === 'cooking';
+                        return isKnown && Object.entries(r.req || {}).every(([id, need]) => (invCounts[id] || 0) >= need);
+                    }).length;
                     html += `
                         <div class="wiki-sticky-bar rounded-md border border-green-700 p-3 mb-3 sticky top-0 z-10 space-y-2">
                             <input id="wiki-crafting-search" type="search" value="${escAttr(options.searchTerm || '')}" placeholder="BAUPLÄNE DURCHSUCHEN (PRODUKT ODER ZUTATEN)..." class="w-full bg-black/90 border border-green-600 rounded px-2.5 py-1.5 text-xs sm:text-sm text-[#39ff14] placeholder-green-700 font-mono focus:outline-none focus:border-yellow-400">
@@ -630,6 +700,7 @@
                                 <button type="button" data-crafting-filter="all" class="px-2 py-0.5 rounded border border-[#39ff14] bg-[#39ff14] text-black font-bold">ALLE (${Game.recipes.length})</button>
                                 <button type="button" data-crafting-filter="workbench" class="px-2 py-0.5 rounded border border-green-700 text-green-300 hover:border-[#39ff14]">🔧 WERKBANK (${wbCount})</button>
                                 <button type="button" data-crafting-filter="cooking" class="px-2 py-0.5 rounded border border-amber-700 text-amber-300 hover:border-amber-400">🔥 LAGERFEUER (${cookCount})</button>
+                                <button type="button" data-crafting-filter="craftable" class="px-2 py-0.5 rounded border border-cyan-700 text-cyan-300 hover:border-[#39ff14]">✓ BEREIT (${readyCount})</button>
                                 ${bpCount > 0 ? `<button type="button" data-crafting-filter="locked" class="px-2 py-0.5 rounded border border-yellow-700 text-yellow-300 hover:border-yellow-400">📜 UNBEKANNT (${bpCount})</button>` : ''}
                             </div>
                         </div>
@@ -656,7 +727,7 @@
                         const reqPlain = Object.entries(r.req || {}).map(([id, n]) => `${n}× ${(Game.items && Game.items[id]) ? Game.items[id].name : id}`).join(', ');
                         const searchStr = `${outName} ${reqPlain} ${stationTag} ${methodLabel}`.toLowerCase();
                         html += `
-                            <article data-wiki-recipe="true" data-station="${isCook ? 'cooking' : 'workbench'}" data-known="${isKnown ? '1' : '0'}" data-search="${escAttr(searchStr)}" class="wiki-card rounded-md border ${canBuild && isKnown ? 'border-[#39ff14]/80' : 'border-green-800'} p-3 flex flex-col justify-between gap-2 ${isKnown ? '' : 'opacity-65'}">
+                            <article data-wiki-recipe="true" data-station="${isCook ? 'cooking' : 'workbench'}" data-known="${isKnown ? '1' : '0'}" data-can-build="${canBuild && isKnown ? '1' : '0'}" data-search="${escAttr(searchStr)}" class="wiki-card rounded-md border ${canBuild && isKnown ? 'border-[#39ff14]/80' : 'border-green-800'} p-3 flex flex-col justify-between gap-2 ${isKnown ? '' : 'opacity-65'}">
                                 <div class="min-w-0">
                                     <div class="flex items-start justify-between gap-2">
                                         <div class="flex items-center gap-2 flex-wrap min-w-0">
@@ -1036,6 +1107,86 @@
                         }
                     });
                 }
+
+                const compareDock = content.querySelector('#wiki-compare-dock');
+                const compareBtns = Array.from(content.querySelectorAll('.wiki-compare-btn'));
+                let compareIds = [];
+                const renderCompareDock = () => {
+                    if (!compareDock) return;
+                    if (compareIds.length === 0) {
+                        compareDock.classList.add('hidden');
+                        compareDock.innerHTML = '';
+                        return;
+                    }
+                    compareDock.classList.remove('hidden');
+                    const a = Game.items?.[compareIds[0]];
+                    const b = compareIds[1] ? Game.items?.[compareIds[1]] : null;
+                    const fmtDelta = (v1, v2, unit = '') => {
+                        if (!b) return '';
+                        const d = Number(v2 || 0) - Number(v1 || 0);
+                        if (d === 0) return '<span class="text-gray-400"> (±0)</span>';
+                        return d > 0
+                            ? `<span class="text-[#39ff14]"> (+${d}${unit})</span>`
+                            : `<span class="text-red-400"> (${d}${unit})</span>`;
+                    };
+                    const cardHtml = (it, other, isSecond) => {
+                        if (!it) {
+                            return `<div class="border border-dashed border-amber-700/70 rounded p-2.5 flex items-center justify-center text-xs font-mono text-amber-300/80">Wähle ein 2. Ausrüstungs-Item via „⚖️ VERGLEICH“…</div>`;
+                        }
+                        const bonusTxt = it.bonus ? Object.entries(it.bonus).map(([k, v]) => `${k.toUpperCase()} ${v > 0 ? '+' : ''}${v}`).join(' · ') : 'Kein Spezial-Bonus';
+                        return `
+                            <div class="border border-green-800 bg-black/80 rounded p-2.5 space-y-1">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="font-bold text-sm text-green-100 truncate">${escHtml(it.name)}</span>
+                                    <span class="text-[10px] font-mono text-amber-300">${Number(it.cost || 0)} KK${isSecond && other ? fmtDelta(other.cost, it.cost, ' KK') : ''}</span>
+                                </div>
+                                <div class="flex flex-wrap gap-2 text-xs font-mono">
+                                    ${it.baseDmg || (other && other.baseDmg) ? `<span class="text-red-300">DMG <b>${Number(it.baseDmg || 0)}</b>${isSecond && other ? fmtDelta(other.baseDmg, it.baseDmg) : ''}</span>` : ''}
+                                    ${it.def || (other && other.def) ? `<span class="text-green-300">DEF <b>${Number(it.def || 0)}</b>${isSecond && other ? fmtDelta(other.def, it.def) : ''}</span>` : ''}
+                                    ${it.slots || (other && other.slots) ? `<span class="text-amber-300">SLOTS <b>+${Number(it.slots || 0)}</b>${isSecond && other ? fmtDelta(other.slots, it.slots) : ''}</span>` : ''}
+                                </div>
+                                <div class="text-[11px] font-mono text-cyan-300">${escHtml(bonusTxt)}</div>
+                            </div>
+                        `;
+                    };
+                    compareDock.innerHTML = `
+                        <div class="flex items-center justify-between gap-2 mb-2">
+                            <div class="text-xs font-mono text-amber-300 font-bold tracking-wider">⚖️ ROBCO AUSRÜSTUNGS-VERGLEICH (${compareIds.length}/2)</div>
+                            <button type="button" id="wiki-compare-clear" class="px-2 py-0.5 text-[11px] font-mono border border-amber-700 text-amber-300 hover:border-amber-400">LEEREN ✕</button>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            ${cardHtml(a, b, false)}
+                            ${cardHtml(b, a, true)}
+                        </div>
+                    `;
+                    compareDock.querySelector('#wiki-compare-clear')?.addEventListener('click', () => {
+                        compareIds = [];
+                        compareBtns.forEach(x => x.classList.remove('bg-amber-400', 'text-black', 'font-bold'));
+                        renderCompareDock();
+                    });
+                };
+                compareBtns.forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const id = btn.dataset.wikiCompareId;
+                        if (!id) return;
+                        if (compareIds.includes(id)) {
+                            compareIds = compareIds.filter(x => x !== id);
+                        } else {
+                            if (compareIds.length >= 2) compareIds.shift();
+                            compareIds.push(id);
+                        }
+                        compareBtns.forEach(x => {
+                            const on = compareIds.includes(x.dataset.wikiCompareId);
+                            x.classList.toggle('bg-amber-400', on);
+                            x.classList.toggle('text-black', on);
+                            x.classList.toggle('font-bold', on);
+                        });
+                        renderCompareDock();
+                        if (compareIds.length === 1 && typeof compareDock?.scrollIntoView === 'function') {
+                            try { compareDock.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_) {}
+                        }
+                    });
+                });
             } else if (category === 'crafting') {
                 const searchEl = content.querySelector('#wiki-crafting-search');
                 const filterBtns = content.querySelectorAll('[data-crafting-filter]');
@@ -1046,6 +1197,7 @@
                         const matchSearch = !q || (card.dataset.search || '').includes(q);
                         const matchFilter = activeStationFilter === 'all'
                             || (activeStationFilter === 'locked' && card.dataset.known === '0')
+                            || (activeStationFilter === 'craftable' && card.dataset.canBuild === '1')
                             || card.dataset.station === activeStationFilter;
                         card.classList.toggle('hidden', !(matchSearch && matchFilter));
                     });
@@ -1180,27 +1332,72 @@
             const kapitelTitel = Array.from(container.querySelectorAll('h2.handbuch-kapitel-titel'));
             if (kapitelTitel.length === 0) return;
 
+            const READ_KEY = 'pipboy_manual_read_v1';
+            let readSet = new Set();
+            try {
+                const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(READ_KEY) : null;
+                if (raw) readSet = new Set(JSON.parse(raw));
+            } catch (_) {}
+            const saveReadSet = () => {
+                try {
+                    if (typeof localStorage !== 'undefined') localStorage.setItem(READ_KEY, JSON.stringify([...readSet]));
+                } catch (_) {}
+            };
+
+            const classifyTopic = (titleText) => {
+                const t = titleText.toLowerCase();
+                if (/kampf|v\.a\.t\.s|schleich|rüstung|mods|arsenal|waffe/.test(t)) return 'combat';
+                if (/basis|werkbank|lagerfeuer|kochen|begleiter|perks|s\.p\.e\.c\.i\.a\.l|craft/.test(t)) return 'base';
+                if (/karte|biom|wetter|stadt|dungeon|boss|sub-rail|new game|endgame|ruinen|quest/.test(t)) return 'world';
+                if (/koop|multiplayer|handel|tasten|steuerung|system|archiv/.test(t)) return 'coop';
+                return 'base';
+            };
+
             const sektionen = [];
             kapitelTitel.forEach((h2, idx) => {
                 const details = document.createElement('details');
-                details.className = 'handbuch-kapitel border border-green-800/80 bg-black/70 mb-2.5 transition-colors open:border-green-500/80';
+                details.className = 'handbuch-kapitel rounded-md border border-green-800/80 bg-black/75 mb-2.5 transition-colors open:border-[#39ff14]/80 overflow-hidden';
                 details.open = idx < 2;
                 details.dataset.kapitelIndex = String(idx);
 
+                const rawTitle = h2.textContent.trim();
+                const topic = classifyTopic(rawTitle);
+                details.dataset.kapitelTopic = topic;
+                const akteNr = `AKTE ${String(idx + 1).padStart(2, '0')}`;
+                const kapitelKey = `akte_${idx + 1}`;
+                const isReadInit = readSet.has(kapitelKey);
+
                 const summary = document.createElement('summary');
-                summary.className = 'cursor-pointer list-none flex items-center justify-between gap-2 px-3 py-2 bg-green-950/35 hover:bg-green-900/40 select-none';
+                summary.className = 'cursor-pointer list-none flex items-center justify-between gap-2 px-3 py-2.5 bg-green-950/35 hover:bg-green-900/40 select-none';
+                const leftWrap = document.createElement('span');
+                leftWrap.className = 'flex items-center gap-2 min-w-0';
+                const akteBadge = document.createElement('span');
+                akteBadge.className = 'wiki-dossier-badge text-[10px] font-mono font-bold px-1.5 py-0.5 rounded border border-cyan-700 text-cyan-300 bg-black/80 shrink-0';
+                akteBadge.textContent = akteNr;
                 const titelSpan = document.createElement('span');
-                titelSpan.className = 'text-base sm:text-lg font-bold text-[#39ff14] tracking-wide';
-                titelSpan.textContent = h2.textContent.trim();
+                titelSpan.className = 'text-sm sm:text-base font-bold text-[#39ff14] tracking-wide truncate';
+                titelSpan.textContent = rawTitle;
+                leftWrap.appendChild(akteBadge);
+                leftWrap.appendChild(titelSpan);
+
+                const rightWrap = document.createElement('span');
+                rightWrap.className = 'flex items-center gap-1.5 shrink-0';
+                const readBtn = document.createElement('button');
+                readBtn.type = 'button';
+                readBtn.className = `text-[10px] font-mono px-2 py-0.5 rounded border transition-colors ${isReadInit ? 'border-[#39ff14] bg-[#39ff14]/20 text-[#39ff14] font-bold' : 'border-green-800 text-green-400 hover:border-green-500'}`;
+                readBtn.textContent = isReadInit ? '✓ STUDIERT' : '○ MERKEN';
                 const toggleIcon = document.createElement('span');
-                toggleIcon.className = 'text-xs font-mono text-yellow-400 border border-green-800 px-1.5 py-0.5 shrink-0';
+                toggleIcon.className = 'text-xs font-mono text-yellow-400 border border-green-800 rounded px-1.5 py-0.5 shrink-0';
                 toggleIcon.textContent = details.open ? '−' : '+';
-                summary.appendChild(titelSpan);
-                summary.appendChild(toggleIcon);
+                rightWrap.appendChild(readBtn);
+                rightWrap.appendChild(toggleIcon);
+
+                summary.appendChild(leftWrap);
+                summary.appendChild(rightWrap);
                 details.appendChild(summary);
 
                 const body = document.createElement('div');
-                body.className = 'px-3 py-2.5 text-sm text-green-100 leading-relaxed border-t border-green-900/70';
+                body.className = 'px-3.5 py-3 text-sm text-green-100 leading-relaxed border-t border-green-900/70';
 
                 let cursor = h2.nextSibling;
                 const knoten = [];
@@ -1216,6 +1413,7 @@
                     if (node.nodeType === 1 && node.tagName === 'HR' && !node.nextSibling) return;
                     body.appendChild(node);
                 });
+
                 details.appendChild(body);
                 h2.replaceWith(details);
 
@@ -1224,50 +1422,121 @@
                 });
 
                 sektionen.push({
+                    idx,
+                    kapitelKey,
+                    topic,
                     details,
-                    title: titelSpan.textContent,
-                    searchText: (titelSpan.textContent + ' ' + body.textContent).toLowerCase()
+                    body,
+                    readBtn,
+                    title: rawTitle,
+                    searchText: (rawTitle + ' ' + body.textContent).toLowerCase()
                 });
             });
 
+            sektionen.forEach((sec, i) => {
+                if (i < sektionen.length - 1) {
+                    const nextSec = sektionen[i + 1];
+                    const nextBar = document.createElement('div');
+                    nextBar.className = 'mt-3 pt-2 border-t border-green-950/80 flex justify-end';
+                    const nextBtn = document.createElement('button');
+                    nextBtn.type = 'button';
+                    nextBtn.className = 'text-[11px] font-mono border border-cyan-700 text-cyan-300 hover:border-[#39ff14] hover:text-[#39ff14] rounded px-2.5 py-1';
+                    nextBtn.textContent = `NÄCHSTE AKTE (${String(i + 2).padStart(2, '0')}) →`;
+                    nextBtn.addEventListener('click', () => {
+                        nextSec.details.classList.remove('hidden');
+                        nextSec.details.open = true;
+                        if (typeof nextSec.details.scrollIntoView === 'function') {
+                            try { nextSec.details.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_) {}
+                        }
+                    });
+                    nextBar.appendChild(nextBtn);
+                    sec.body.appendChild(nextBar);
+                }
+            });
+
             const leitstand = document.createElement('div');
-            leitstand.className = 'handbuch-leitstand border border-green-700 bg-black/85 p-3 mb-3 space-y-2.5';
+            leitstand.className = 'handbuch-leitstand rounded-md border border-green-700 bg-black/85 p-3 mb-3 space-y-2.5';
             const kopf = document.createElement('div');
             kopf.className = 'flex flex-col sm:flex-row gap-2 sm:items-center sm:justify-between';
             const suchInput = document.createElement('input');
             suchInput.type = 'search';
-            suchInput.placeholder = 'HANDBUCH DURCHSUCHEN (Z.B. V.A.T.S., MOD, KARAWANE, KOOP)...';
-            suchInput.className = 'w-full sm:flex-1 bg-black border border-green-600 px-2.5 py-1.5 text-xs sm:text-sm text-[#39ff14] placeholder-green-700 font-mono focus:outline-none focus:border-yellow-400';
+            suchInput.placeholder = 'AKTEN-ARCHIV DURCHSUCHEN (Z.B. V.A.T.S., MOD, KARAWANE, KOOP)...';
+            suchInput.className = 'w-full sm:flex-1 bg-black border border-green-600 rounded px-2.5 py-1.5 text-xs sm:text-sm text-[#39ff14] placeholder-green-700 font-mono focus:outline-none focus:border-yellow-400';
 
             const aktionen = document.createElement('div');
             aktionen.className = 'flex items-center gap-1.5 shrink-0 flex-wrap';
             const statusBadge = document.createElement('span');
-            statusBadge.className = 'text-[11px] font-mono text-yellow-300 border border-green-800 bg-green-950/40 px-2 py-1';
+            statusBadge.className = 'text-[11px] font-mono text-yellow-300 border border-green-800 rounded bg-green-950/40 px-2 py-1';
             statusBadge.textContent = `${sektionen.length} / ${sektionen.length} KAPITEL`;
+            const studyBadge = document.createElement('span');
+            studyBadge.className = 'text-[11px] font-mono text-cyan-300 border border-cyan-800 rounded bg-cyan-950/30 px-2 py-1';
+            const updateStudyBadge = () => {
+                const done = sektionen.filter(s => readSet.has(s.kapitelKey)).length;
+                studyBadge.textContent = `✓ ${done}/${sektionen.length} STUDIERT`;
+            };
+            updateStudyBadge();
+
+            sektionen.forEach(sec => {
+                sec.readBtn.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (readSet.has(sec.kapitelKey)) readSet.delete(sec.kapitelKey);
+                    else readSet.add(sec.kapitelKey);
+                    const on = readSet.has(sec.kapitelKey);
+                    sec.readBtn.textContent = on ? '✓ STUDIERT' : '○ MERKEN';
+                    sec.readBtn.className = `text-[10px] font-mono px-2 py-0.5 rounded border transition-colors ${on ? 'border-[#39ff14] bg-[#39ff14]/20 text-[#39ff14] font-bold' : 'border-green-800 text-green-400 hover:border-green-500'}`;
+                    saveReadSet();
+                    updateStudyBadge();
+                });
+            });
+
             const btnAuf = document.createElement('button');
             btnAuf.type = 'button';
-            btnAuf.className = 'text-[11px] font-mono border border-green-600 text-green-300 hover:bg-green-900/50 px-2 py-1';
+            btnAuf.className = 'text-[11px] font-mono border border-green-600 rounded text-green-300 hover:bg-green-900/50 px-2 py-1';
             btnAuf.textContent = 'ALLE AUF';
             const btnZu = document.createElement('button');
             btnZu.type = 'button';
-            btnZu.className = 'text-[11px] font-mono border border-green-800 text-green-400 hover:bg-green-900/50 px-2 py-1';
+            btnZu.className = 'text-[11px] font-mono border border-green-800 rounded text-green-400 hover:bg-green-900/50 px-2 py-1';
             btnZu.textContent = 'ALLE ZU';
 
             aktionen.appendChild(statusBadge);
+            aktionen.appendChild(studyBadge);
             aktionen.appendChild(btnAuf);
             aktionen.appendChild(btnZu);
             kopf.appendChild(suchInput);
             kopf.appendChild(aktionen);
             leitstand.appendChild(kopf);
 
+            let activeTopic = 'all';
+            const topicBar = document.createElement('div');
+            topicBar.className = 'flex flex-wrap gap-1.5 text-[11px] font-mono';
+            const topics = [
+                { key: 'all', label: `ALLE (${sektionen.length})` },
+                { key: 'combat', label: '⚔️ KAMPF & MODS' },
+                { key: 'base', label: '🔧 BASIS & CRAFTING' },
+                { key: 'world', label: '🌍 WELT & ENDGAME' },
+                { key: 'coop', label: '👥 KOOP & SYSTEM' }
+            ];
+            const topicBtns = [];
+            topics.forEach((tp, idx) => {
+                const tb = document.createElement('button');
+                tb.type = 'button';
+                tb.dataset.handbuchTopic = tp.key;
+                tb.className = `px-2 py-0.5 rounded border ${idx === 0 ? 'border-[#39ff14] bg-[#39ff14] text-black font-bold' : 'border-green-800 text-green-300 hover:border-[#39ff14]'}`;
+                tb.textContent = tp.label;
+                topicBtns.push(tb);
+                topicBar.appendChild(tb);
+            });
+            leitstand.appendChild(topicBar);
+
             const chips = document.createElement('div');
             chips.className = 'flex flex-wrap gap-1.5';
-            sektionen.forEach((sec) => {
+            sektionen.forEach((sec, idx) => {
                 const chip = document.createElement('button');
                 chip.type = 'button';
-                chip.className = 'text-[11px] font-mono border border-green-800 bg-green-950/30 text-green-300 hover:border-yellow-400 hover:text-yellow-300 px-2 py-1 transition-colors text-left';
+                chip.className = 'text-[11px] font-mono rounded border border-green-800 bg-green-950/30 text-green-300 hover:border-yellow-400 hover:text-yellow-300 px-2 py-1 transition-colors text-left';
                 const kurz = sec.title.replace(/^[^\wÄÖÜäöüß]*\s*/, '').split('(')[0].trim();
-                chip.textContent = kurz.length > 26 ? kurz.slice(0, 25) + '…' : kurz;
+                chip.textContent = `${String(idx + 1).padStart(2, '0')} · ${kurz.length > 22 ? kurz.slice(0, 21) + '…' : kurz}`;
                 chip.addEventListener('click', () => {
                     sec.details.classList.remove('hidden');
                     sec.details.open = true;
@@ -1280,8 +1549,36 @@
             leitstand.appendChild(chips);
 
             const leerHinweis = document.createElement('div');
-            leerHinweis.className = 'hidden text-center text-yellow-400 border border-yellow-700/70 bg-black/70 p-3 text-sm font-mono';
+            leerHinweis.className = 'hidden text-center text-yellow-400 border border-yellow-700/70 bg-black/70 rounded-md p-3 text-sm font-mono';
             leerHinweis.textContent = 'Keine passenden Handbuch-Kapitel gefunden.';
+
+            const applyManualFilter = () => {
+                const q = suchInput.value.trim().toLowerCase();
+                let treffer = 0;
+                sektionen.forEach((sec, i) => {
+                    const topicOk = activeTopic === 'all' || sec.topic === activeTopic;
+                    const textOk = !q || sec.searchText.includes(q);
+                    const passt = topicOk && textOk;
+                    sec.details.classList.toggle('hidden', !passt);
+                    if (passt) {
+                        treffer++;
+                        sec.details.open = (q || activeTopic !== 'all') ? true : i < 2;
+                    }
+                });
+                statusBadge.textContent = `${treffer} / ${sektionen.length} KAPITEL`;
+                leerHinweis.classList.toggle('hidden', treffer > 0);
+            };
+
+            topicBtns.forEach(tb => {
+                tb.addEventListener('click', () => {
+                    activeTopic = tb.dataset.handbuchTopic || 'all';
+                    topicBtns.forEach(b => {
+                        const on = b === tb;
+                        b.className = `px-2 py-0.5 rounded border ${on ? 'border-[#39ff14] bg-[#39ff14] text-black font-bold' : 'border-green-800 text-green-300 hover:border-[#39ff14]'}`;
+                    });
+                    applyManualFilter();
+                });
+            });
 
             btnAuf.addEventListener('click', () => {
                 sektionen.forEach(s => { if (!s.details.classList.contains('hidden')) s.details.open = true; });
@@ -1289,20 +1586,7 @@
             btnZu.addEventListener('click', () => {
                 sektionen.forEach(s => { s.details.open = false; });
             });
-            suchInput.addEventListener('input', () => {
-                const q = suchInput.value.trim().toLowerCase();
-                let treffer = 0;
-                sektionen.forEach((sec, i) => {
-                    const passt = !q || sec.searchText.includes(q);
-                    sec.details.classList.toggle('hidden', !passt);
-                    if (passt) {
-                        treffer++;
-                        sec.details.open = q ? true : i < 2;
-                    }
-                });
-                statusBadge.textContent = `${treffer} / ${sektionen.length} KAPITEL`;
-                leerHinweis.classList.toggle('hidden', treffer > 0);
-            });
+            suchInput.addEventListener('input', applyManualFilter);
 
             const ersteSektion = sektionen[0]?.details;
             if (ersteSektion) {

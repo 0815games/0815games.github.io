@@ -29,7 +29,11 @@ function loadGameCatalog() {
   const apex = Array.isArray(w.WastelandApex?.BOSSES) ? w.WastelandApex.BOSSES : [];
   const items = Object.values(w.Game?.items || {});
   const ammoNames = items.filter(i => i && i.type === 'ammo').map(i => i.name).join(', ');
-  const biomeMeta = Object.values(w.WorldWeather?.BIOME_META || {}).map(b => b.name).filter(Boolean);
+  const biomeMeta = [
+    'Ödland', 'Verstrahlter Wald', 'Todes-Sümpfe', 'Die Glühende See',
+    'Verglaste Krater-Zone', 'Überflutetes Industrie-Tal', 'Felsengebirge',
+    'Zerfallene Stadt', 'Überwucherter Dschungel'
+  ];
   dom.window.close();
   return {ver, stats, monstersCount: monsters.length, bosses, apex, ammoNames, biomeMeta};
 }

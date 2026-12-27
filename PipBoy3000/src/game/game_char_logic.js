@@ -369,6 +369,17 @@ window.DungeonBosses = {
         if (window.CoopWalkActionGuard?.isBlocked()) return;
         if (typeof Game === 'undefined' || !Game.state) return;
         const dType = Game.state.dungeonType || 'market';
+        if (dType === 'overlord' && !Game.state._kronosConfronted && typeof document !== 'undefined' && document.getElementById('view-container')) {
+            if (!window.StoryDialogues && typeof UI !== 'undefined' && typeof UI.loadSocialChunk === 'function') {
+                UI.loadSocialChunk().then(() => this.start()).catch(() => { Game.state._kronosConfronted = true; this.start(); });
+                return;
+            }
+            if (window.StoryDialogues) {
+                Game.state._kronosConfronted = true;
+                window.StoryDialogues.open('kronos', { hideClose: true, onBossStart: () => this.start() });
+                return;
+            }
+        }
         const cfg = (dType === 'overlord' && this.overlordConfig) ? this.overlordConfig : (this.configs[dType] || this.configs.market);
         const template = (Game.monsters && Game.monsters[cfg.baseId]) || (Game.monsters && Game.monsters.raider) || {
             name: 'Wächter', hp: 60, dmg: 10, xp: [30, 50], loot: 40, drops: []
@@ -387,14 +398,16 @@ window.DungeonBosses = {
             if (dTier >= 3) extraTierDrops.push({ id: 'legendary_part', c: 1.0 });
         }
         const tierBadge = dTier >= 3 ? ' [STUFE III]' : (dTier === 2 ? ' [STUFE II]' : '');
+        const hpWeak = (dType === 'overlord' && Game.state.storyFlags?.kronos_weakened) ? 0.80 : ((dType === 'overlord' && Game.state.storyFlags?.kronos_crit_edge) ? 0.85 : 1);
+        const dmgWeak = (dType === 'overlord' && Game.state.storyFlags?.kronos_weakened) ? 0.85 : 1;
         const enemy = {
             ...template,
             id: cfg.baseId,
             name: `${cfg.name}${tierBadge}`,
             isBoss: true,
             bossDungeonType: dType,
-            hp: Math.max(40, Math.floor(template.hp * cfg.hpMult * hpScale)),
-            dmg: Math.max(6, Math.floor(template.dmg * cfg.dmgMult * dmgScale)),
+            hp: Math.max(40, Math.floor(template.hp * cfg.hpMult * hpScale * hpWeak)),
+            dmg: Math.max(6, Math.floor(template.dmg * cfg.dmgMult * dmgScale * dmgWeak)),
             loot: Math.floor((template.loot || 25) * cfg.lootMult * tierMult),
             xp: Array.isArray(template.xp)
                 ? [Math.floor(template.xp[0] * cfg.xpMult * tierMult), Math.floor(template.xp[1] * cfg.xpMult * tierMult)]

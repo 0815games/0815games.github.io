@@ -159,7 +159,25 @@ Object.assign(UI, {
         const archiveActive = Boolean(Game?.state?.activeQuests?.some(q => q && q.id === 'q_story_vault_archive'));
         archiveBtn.className = `action-button vault-menu-action ${archiveActive ? 'border-cyan-400 text-cyan-200 animate-pulse' : 'border-green-700 text-green-300'}`;
         archiveBtn.innerHTML = archiveActive ? "🖥️ AUFSEHER-ARCHIV (HAUPTQUEST!)" : "🖥️ AUFSEHER-ARCHIV (STORY)";
-        archiveBtn.onclick = () => window.StoryCampaign?.accessVaultStoryArchive(Game);
+        archiveBtn.onclick = () => {
+            window.StoryCampaign?.accessVaultStoryArchive(Game);
+            if (typeof this.playStoryCutscene === 'function') {
+                this.playStoryCutscene('act4_archive');
+            }
+        };
+
+        const vanceBtn = document.createElement('button');
+        vanceBtn.id = 'btn-vault-vance';
+        vanceBtn.className = 'action-button vault-menu-action border-emerald-400 text-emerald-200 font-bold';
+        vanceBtn.innerHTML = '🎭 MIT AUFSEHER VANCE SPRECHEN';
+        vanceBtn.onclick = () => this.openStoryDialogue?.('vance');
+
+        const vnSummary = window.VaultNetwork?.getProgressSummary(Game?.state) || { done: 0, total: 4, subRailUnlocked: false };
+        const subRailBtn = document.createElement('button');
+        subRailBtn.id = 'btn-vault-subrail';
+        subRailBtn.className = 'action-button vault-menu-action border-cyan-400 text-cyan-200 font-bold';
+        subRailBtn.innerHTML = `🚇 SUB-RAIL NETZWERK (${vnSummary.done}/${vnSummary.total} VAULTS)`;
+        subRailBtn.onclick = () => UI.VaultNetwork?.openHub();
 
         const leaveBtn = document.createElement('button'); 
         leaveBtn.className = "action-button vault-menu-action vault-menu-leave"; 
@@ -168,7 +186,17 @@ Object.assign(UI, {
         
         box.appendChild(msg);
         box.appendChild(restBtn); 
+        box.appendChild(vanceBtn);
         box.appendChild(archiveBtn);
+        box.appendChild(subRailBtn);
+        if (vnSummary.subRailUnlocked) {
+            const ftBtn = document.createElement('button');
+            ftBtn.id = 'btn-vault-fasttravel';
+            ftBtn.className = 'action-button vault-menu-action border-yellow-400 text-yellow-300 font-bold';
+            ftBtn.innerHTML = '🚅 SUB-RAIL SCHNELLREISE (STÄDTE)';
+            ftBtn.onclick = () => UI.VaultNetwork?.openFastTravel();
+            box.appendChild(ftBtn);
+        }
         box.appendChild(leaveBtn);
         overlay.appendChild(box);
     },
@@ -576,7 +604,11 @@ Object.assign(UI, {
         enterBtn.innerHTML = '☢️ OVERLORD-BUNKER BETRETEN (3 EBENEN)';
         enterBtn.onclick = () => {
             this.leaveDialog();
-            Game.enterDungeon('overlord', 1, 1);
+            if (typeof this.playStoryCutscene === 'function' && !Game?.state?._seenStoryCutscenes?.act5_breach) {
+                this.playStoryCutscene('act5_breach', { onDone: () => Game.enterDungeon('overlord', 1, 1) });
+            } else {
+                Game.enterDungeon('overlord', 1, 1);
+            }
         };
         const cancelBtn = document.createElement('button');
         cancelBtn.className = 'action-button vault-menu-action vault-menu-leave';
@@ -605,7 +637,16 @@ Object.assign(UI, {
             btn.type = 'button';
             btn.className = 'w-full text-left border border-amber-600/80 hover:border-amber-300 bg-black/80 p-3 space-y-1 transition';
             btn.innerHTML = `<div class="flex items-center justify-between gap-2"><span class="font-bold text-amber-300 text-sm">${ed.icon} ${ed.title}</span>${unlocked[id] ? '<span class="text-[10px] text-cyan-300 font-mono">✔ BEREITS ERLEBT</span>' : ''}</div><div class="text-xs text-green-100">${ed.summary}</div><div class="text-[11px] text-yellow-300 font-mono">${ed.rewardText}</div>`;
-            btn.onclick = () => window.StoryCampaign?.chooseEnding(Game, id);
+            btn.onclick = () => {
+                if (typeof this.playStoryCutscene === 'function') {
+                    this.playStoryCutscene(`ending_${id}`, {
+                        keepInDialog: true,
+                        onDone: () => window.StoryCampaign?.chooseEnding(Game, id)
+                    });
+                } else {
+                    window.StoryCampaign?.chooseEnding(Game, id);
+                }
+            };
             box.appendChild(btn);
         });
         overlay.appendChild(box);
@@ -623,6 +664,18 @@ Object.assign(UI, {
         box.className = 'bg-[#021004] border-2 border-[#39ff14] p-5 max-w-xl w-full space-y-3 shadow-[0_0_30px_rgba(57,255,20,0.3)]';
         box.onclick = e => e.stopPropagation();
         box.innerHTML = `<div class="text-[11px] font-mono text-yellow-400 uppercase tracking-widest">KAMPAGNEN-EPILOG · ${endCount}/3 ENDEN FREIGESCHALTET</div><h2 class="text-2xl font-bold text-[#39ff14]">${ed.icon} ${ed.title}</h2><p class="text-sm text-green-100 leading-relaxed">${ed.summary}</p><div class="border border-green-800 bg-black/70 p-2.5 text-xs font-mono text-cyan-200 space-y-1"><div>🏛️ <b>Vault 101 &amp; Drei Städte:</b> Deine Taten prägen das gesamte Ödland-Netzwerk.</div><div>🎁 <b>Finale-Belohnung:</b> ${ed.rewardText} · <span class="text-yellow-300">Overlord-Gaußgewehr ★</span></div><div>📊 <b>Lauf-Bilanz:</b> Lvl ${Game?.state?.lvl || 1} · ${sum.bossesKilled || 0} Bosse · ${sum.daysSurvived || 1} Tage · ${sum.exploredCount || 0}/100 Sektoren</div>${card.summaryLine ? `<div class="text-[11px] text-green-400 pt-1 border-t border-green-900">${card.summaryLine}</div>` : ''}</div>`;
+        if (typeof this.playStoryCutscene === 'function') {
+            const filmBtn = document.createElement('button');
+            filmBtn.type = 'button';
+            filmBtn.id = 'btn-epilogue-cutscene';
+            filmBtn.className = 'action-button w-full py-2 font-bold border-cyan-400 text-cyan-200';
+            filmBtn.textContent = '🎞️ FINALE-CUTSCENE ANSEHEN';
+            filmBtn.onclick = () => this.playStoryCutscene(`ending_${ed.id}`, {
+                keepInDialog: true,
+                onDone: () => this.showOverlordEpilogue(ed)
+            });
+            box.appendChild(filmBtn);
+        }
         if (window.VeteranPrestige && window.VeteranPrestige.isEligible(Game?.state)) {
             const nextRoman = window.VeteranPrestige.getRoman(window.VeteranPrestige.getTier(Game?.state) + 1);
             const ngBtn = document.createElement('button');

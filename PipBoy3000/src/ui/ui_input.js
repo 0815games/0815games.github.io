@@ -704,6 +704,13 @@ Object.assign(UI, {
             else if(k === 'c') { this.charTab = 'status'; this.switchView('char'); }
             else if(k === 'm') this.switchView('map');
             else if(k === 'j') this.switchView('quests');
+            else if(k === 't' && window.VaultNetwork && window.VaultNetwork.isNetworkVault(Game.state) && Game.state.dungeonType === 'vault99') {
+                e.preventDefault();
+                window.VaultNetwork.toggleTimePhase(Game);
+            }
+            else if(k === 'f' && window.VaultNetwork && window.VaultNetwork.isNetworkVault(Game.state)) {
+                if (window.VaultNetwork.performContextAction(Game)) e.preventDefault();
+            }
             else if(k === 'v' && typeof window !== 'undefined' && window.World3D && typeof window.World3D.isActive === 'function' && window.World3D.isActive() && typeof window.World3D.cycleCameraPreset === 'function') {
                 window.World3D.cycleCameraPreset();
             }

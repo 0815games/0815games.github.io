@@ -84,6 +84,7 @@ export function getArmorColors(state) {
     if (armorId.includes('raider')) return { torso: 0x57534e, accent: 0xdc2626, trim: 0x292524, isPower: false, style: 'raider' };
     if (armorId.includes('hazmat')) return { torso: 0xeab308, accent: 0x1f2937, trim: 0xa16207, isPower: false, style: 'hazmat' };
     if (armorId.includes('leather')) return { torso: 0x78350f, accent: 0xd97706, trim: 0x451a03, isPower: false, style: 'leather' };
+    if (armorId.includes('vault_officer')) return { torso: 0x1e3a8a, accent: 0xfacc15, trim: 0x0f172a, isPower: false, style: 'vault_armored' };
     if (armorId.includes('vault_armored')) return { torso: 0x1d4ed8, accent: 0xfacc15, trim: 0x78350f, isPower: false, style: 'vault_armored' };
     return { torso: 0x2563eb, accent: 0xfacc15, trim: 0x1e3a8a, isPower: false, style: 'vault' };
 }
@@ -93,11 +94,13 @@ export function getWeaponStyle(state) {
     if (!w) return { kind: 'fists', col: 0x94a3b8, glow: 0x000000 };
     const id = String(w.id || '').toLowerCase();
     if (id === 'fists' || id.includes('knuckle') || id.includes('power_fist')) return { kind: 'fists', col: 0x94a3b8, glow: id.includes('power') ? 0x38bdf8 : 0x000000 };
-    if (id.includes('flamer') || id.includes('flame') || id.includes('incinerator')) return { kind: 'flame', col: 0xb91c1c, glow: 0xf97316 };
+    if (id.includes('flamer') || id.includes('flame') || id.includes('incinerator')) return { kind: 'flame', col: id.includes('mycelia') ? 0x15803d : 0xb91c1c, glow: id.includes('mycelia') ? 0x84cc16 : 0xf97316 };
     if (id.includes('minigun') || id.includes('gatling') || id.includes('fatman') || id.includes('missile') || id.includes('launcher')) return { kind: 'heavy', col: 0x334155, glow: 0xfacc15 };
     if (id.includes('plasma') || id.includes('alien')) return { kind: 'energy', col: 0x334155, glow: 0x39ff14 };
-    if (id.includes('laser') || id.includes('gauss')) return { kind: 'energy', col: 0x475569, glow: 0x38bdf8 };
+    if (id.includes('railgun')) return { kind: 'energy', col: 0x1e293b, glow: 0xfacc15 };
+    if (id.includes('laser') || id.includes('gauss') || id.includes('chrono')) return { kind: 'energy', col: 0x475569, glow: 0x22d3ee };
     if (w.ammoType) {
+        if (id.includes('warden')) return { kind: 'pistol', col: 0x1e293b, glow: 0x22d3ee };
         if (id.includes('rifle') || id.includes('sniper') || id.includes('shotgun')) {
             return { kind: 'rifle', col: 0x3f3f46, glow: 0x000000 };
         }
@@ -126,6 +129,12 @@ export function resolveEnemyArchId(enemy) {
     if (n.includes('skorpion') || n.includes('scorp')) return 'radScorpion';
     if (n.includes('mirelurk')) return 'mirelurk';
     if (n.includes('todeskralle') || n.includes('deathclaw')) return 'deathclaw';
+    if (n.includes('sporen-mutter') || n.includes('pilz-koloss')) return 'sporeBrute';
+    if (n.includes('sporen')) return 'sporeCarrier';
+    if (n.includes('chrono')) return 'chronoDrone';
+    if (n.includes('phasen-ghul') || n.includes('phase')) return 'phaseGhoul';
+    if (n.includes('vault-sicherheits') || n.includes('vault guard')) return 'vaultGuard';
+    if (n.includes('prime-automaton') || n.includes('prime')) return 'primeAutomaton';
     if (n.includes('wachbot') || n.includes('sentry')) return 'sentryBot';
     if (n.includes('protectron')) return 'protectron';
     if (n.includes('supermutant')) return 'superMutant';

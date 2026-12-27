@@ -3,23 +3,27 @@
 Erzeugt von `node tools/balance.mjs --write`. Nicht von Hand ändern —
 die Zahlen kommen aus dem gebauten Bündel und dem Quelltext.
 
-Stand: Version 15.78
+Stand: Version 15.81
 
 ## 1. Waffen
 
 | Waffe | Katalog | Kampf | Munition | Verbrauch | Mun./Schuss | Preis | Preis/DMG |
 |---|---:|---:|---|---:|---:|---:|---:|
 | Alien Blaster | 80 | 80 | — | 1 | 0.00 KK | 3000 | 37.50 |
+| Sub-Rail-Gausskanone ★ | 74 | 74 | Mikro-Zellen | 2 | 4.00 KK | 3100 | 41.89 |
 | Gauss-Gewehr | 68 | 68 | Energiezellen | 2 | 8.00 KK | 2650 | 38.97 |
 | Overlord-Gaußgewehr ★ | 68 | 68 | Energiezellen | 2 | 8.00 KK | 2600 | 38.24 |
 | Gatling-Laser | 62 | 62 | Energiezellen | 3 | 12.00 KK | 2400 | 38.71 |
 | Plasmakanone | 58 | 58 | Energiezellen | 3 | 12.00 KK | 2200 | 37.93 |
 | Grüner Zorn ★ | 56 | 56 | Energiezellen | 2 | 8.00 KK | 2100 | 37.50 |
+| Chrono-Repetierer ★ | 54 | 54 | Energiezellen | 1 | 4.00 KK | 1950 | 36.11 |
 | .308er LMG | 52 | 52 | .308-Munition | 3 | 9.00 KK | 1850 | 35.58 |
 | Todeskralle | 50 | 50 | — | 1 | 0.00 KK | 1000 | 20.00 |
+| Offiziers-MP „Phantom“ ★ | 50 | 50 | 10mm-Munition | 1 | 2.00 KK | 1750 | 35.00 |
 | Kettensäge | 48 | 48 | — | 1 | 0.00 KK | 860 | 17.92 |
 | Minigun | 48 | 48 | Mikro-Zellen | 4 | 8.00 KK | 1700 | 35.42 |
 | Lasergewehr | 48 | 48 | Energiezellen | 2 | 8.00 KK | 1250 | 26.04 |
+| Sporen-Brenner ★ | 48 | 48 | Energiezellen | 1 | 4.00 KK | 1350 | 28.13 |
 | Superhammer | 45 | 45 | — | 1 | 0.00 KK | 700 | 15.56 |
 | Scharfschützengewehr | 45 | 45 | .308-Munition | 1 | 3.00 KK | 1150 | 25.56 |
 | Sturmgewehr | 45 | 45 | .308-Munition | 2 | 6.00 KK | 1150 | 25.56 |
@@ -62,12 +66,12 @@ Stand: Version 15.78
 | Nudelholz | 3 | 3 | — | 1 | 0.00 KK | 5 | 1.67 |
 | Fäuste | 2 | 2 | — | 1 | 0.00 KK | 0 | 0.00 |
 
-Katalog- und Kampfwert stimmen bei 52 von 52 Waffen überein.
+Katalog- und Kampfwert stimmen bei 56 von 56 Waffen überein.
 
 Günstigste Leistung: **Nudelholz** (1.67 KK pro Schadenspunkt).
-Teuerste Leistung: **Gauss-Gewehr** (38.97 KK pro Schadenspunkt).
+Teuerste Leistung: **Sub-Rail-Gausskanone ★** (41.89 KK pro Schadenspunkt).
 
-Preis gegen Schaden: Steigung 37.46 KK pro Schadenspunkt, Korrelation r = 0.93.
+Preis gegen Schaden: Steigung 39.44 KK pro Schadenspunkt, Korrelation r = 0.93.
 Der Preis folgt dem Schaden fast linear — es gibt keine Waffe, die ihr Geld nicht wert ist.
 
 ## 2. Rüstung
@@ -96,6 +100,7 @@ Der Preis folgt dem Schaden fast linear — es gibt keine Waffe, die ihr Geld ni
 | Gepanzerter Vault-Anzug | body | 220 | END+2 INT+2 RAD_RESIST+10 | 4 | def | 55.00 |
 | Mantel des Oasen-Hüters ★ | body | 980 | RAD_RESIST+30 END+1 PER+1 CHA+2 | 4 | def | 245.00 |
 | Metallrüstung | body | 300 | END+5 AGI-2 | 3 | def | 100.00 |
+| Vault-51 Offizierspanzer ★ | body | 1450 | AGI+2 PER+1 RAD_RESIST+15 | 3 | def | 483.33 |
 | Raider-Rüstung | body | 80 | END+1 STR+1 | 2 | def | 40.00 |
 | Vault-Anzug | body | 0 | END+1 INT+1 | 2 | def | 0.00 |
 | Strahlenschutzanzug | body | 400 | RAD_RESIST+85 END-2 | -2 | def | — |
@@ -105,6 +110,7 @@ Der Preis folgt dem Schaden fast linear — es gibt keine Waffe, die ihr Geld ni
 | Lederstiefel | feet | 70 | AGI+1 | 1 | def | 70.00 |
 | Alte Stiefel | feet | 20 |  | 0 | def | — |
 | T-51b Power-Helm | head | 1200 | END+3 PER+2 RAD_RESIST+40 | 5 | def | 240.00 |
+| Chrono-Phasenvisier ★ | head | 1180 | PER+2 LUC+2 RAD_RESIST+10 | 4 | def | 295.00 |
 | Kampfhelm | head | 300 | END+2 PER+1 | 3 | def | 100.00 |
 | Synth-Feldhelm | head | 400 | PER+2 INT+1 | 3 | def | 133.33 |
 | Ranger-Helm | head | 360 | PER+3 RAD_RESIST+15 | 3 | def | 120.00 |
@@ -123,7 +129,7 @@ Der Preis folgt dem Schaden fast linear — es gibt keine Waffe, die ihr Geld ni
 | Metallbeinschienen | legs | 140 | END+2 AGI-1 | 1 | def | 140.00 |
 | Jeans | legs | 30 | AGI+1 | 1 | def | 30.00 |
 
-**Schutzfeld:** 42 von 48 Rüstungsteilen haben `def` oder `DR`.
+**Schutzfeld:** 44 von 50 Rüstungsteilen haben `def` oder `DR`.
 
 Der Kampf rechnet über `Game.equipDef()` mit `Math.max(1, Schaden - Math.floor(armor / 2))`
 und summiert die `def`-Werte aller fünf Rüstungsslots (`head`, `body`, `arms`, `legs`, `feet`).
@@ -158,13 +164,13 @@ Alle 17 Perks werden im Code gelesen.
 
 | Wert | gelesen an | Anzahl | Boni aus Rüstung |
 |---|---|---:|---:|
-| STR | `src/game/game_combat.js:1215`<br>`src/ui/ui_desktop_dock.js:317`<br>`src/ui/ui_render_views.js:318`<br>`src/ui/ui_view_combat.js:824`<br>`src/ui/ui_view_town.js:1495` | 5 | 19 |
-| PER | `src/data/data_minigames.js:222`<br>`src/data/data_minigames.js:423`<br>`src/data/data_minigames.js:883`<br>`src/game/game_combat.js:348`<br>`src/game/game_combat.js:1072`<br>`src/game/game_combat.js:1489`<br>`src/ui/ui_view_combat.js:275` | 7 | 16 |
+| STR | `src/game/game_combat.js:1257`<br>`src/ui/ui_desktop_dock.js:317`<br>`src/ui/ui_render_views.js:318`<br>`src/ui/ui_view_combat.js:865`<br>`src/ui/ui_view_town.js:1518`<br>`src/wiki/wiki_manual.js:295` | 6 | 19 |
+| PER | `src/data/data_minigames.js:222`<br>`src/data/data_minigames.js:423`<br>`src/data/data_minigames.js:883`<br>`src/game/game_combat.js:388`<br>`src/game/game_combat.js:1112`<br>`src/game/game_combat.js:1537`<br>`src/ui/ui_view_combat.js:316`<br>`src/wiki/wiki_manual.js:294` | 8 | 19 |
 | END | `src/game/game_core.js:285`<br>`src/game/game_world_logic.js:842`<br>`src/ui/ui_render_views.js:321` | 3 | 76 |
 | CHA | `src/game/game_world_logic.js:936`<br>`src/game/world_air.js:649`<br>`src/ui/ui_render_views.js:322` | 3 | 3 |
-| INT | `src/data/data_minigames.js:106`<br>`src/data/data_minigames.js:528`<br>`src/data/data_minigames.js:703`<br>`src/game/game_core.js:476`<br>`src/game/game_inv_logic.js:1640`<br>`src/ui/ui_render_views.js:319` | 6 | 8 |
-| AGI | `src/data/data_minigames.js:422`<br>`src/game/game_combat.js:1727`<br>`src/game/game_combat.js:2091`<br>`src/ui/ui_render_views.js:320`<br>`src/ui/ui_view_town.js:1496` | 5 | 2 |
-| LUC | `src/data/data_minigames.js:349`<br>`src/data/data_minigames.js:884`<br>`src/game/game_combat.js:2052`<br>`src/game/game_core.js:291`<br>`src/ui/ui_render_minigames.js:364` | 5 | 2 |
+| INT | `src/data/data_minigames.js:106`<br>`src/data/data_minigames.js:528`<br>`src/data/data_minigames.js:703`<br>`src/game/game_core.js:476`<br>`src/game/game_inv_logic.js:1641`<br>`src/ui/ui_render_views.js:319`<br>`src/wiki/wiki_manual.js:350` | 7 | 8 |
+| AGI | `src/data/data_minigames.js:422`<br>`src/game/game_combat.js:1775`<br>`src/game/game_combat.js:2151`<br>`src/ui/ui_render_views.js:320`<br>`src/ui/ui_view_town.js:1519` | 5 | 4 |
+| LUC | `src/data/data_minigames.js:349`<br>`src/data/data_minigames.js:884`<br>`src/game/game_combat.js:2110`<br>`src/game/game_core.js:291`<br>`src/ui/ui_render_minigames.js:364` | 5 | 4 |
 
 ## 5. Verbrauchsgüter
 
@@ -188,6 +194,7 @@ Alle 17 Perks werden im Code gelesen.
 | Stimpack | heal | 40 | 0 | 50 | 0.80 |
 | Veteranen-Trauma-Stim | heal_rad | 160 | -40 | 240 | 0.67 |
 | Oasen-Kräutertee | heal_rad | 25 | -25 | 55 | 0.45 |
+| Bio-Luftfilter | heal_rad | 15 | -15 | 45 | 0.33 |
 | Pirscher-Schmorragout | buff {"PER":1,"AP":12} | 45 | 0 | 52 | — |
 | Todeskrallen-Braten | buff {"STR":2} | 90 | 0 | 120 | — |
 | Nuka-Boost | buff {"AP":15,"STR":1} | 40 | 0 | 75 | — |
@@ -196,11 +203,12 @@ Alle 17 Perks werden im Code gelesen.
 | Rad-X | buff {"RAD_RESIST":20} | — | 0 | 40 | — |
 | Jet | buff {"AP":20} | — | 0 | 30 | — |
 | Buffout | buff {"STR":2,"END":2} | — | 0 | 40 | — |
+| Quanten-Zelle | buff {"LUC":3,"PER":2} | 35 | 0 | 110 | — |
 
 ### Wirken die Effekte?
 
-- **Heilung** (`heal`, `heal_rad`): wirkt. 18 Items heilen, der Sanitäter-Perk verstärkt sie.
-- **Buffs** (`buff`, 7 Items: Pirscher-Schmorragout, Todeskrallen-Braten, Nuka-Boost, Stealth Boy, Rad-X, Jet, Buffout): werden angewandt, mit Ablaufzeit.
+- **Heilung** (`heal`, `heal_rad`): wirkt. 19 Items heilen, der Sanitäter-Perk verstärkt sie.
+- **Buffs** (`buff`, 8 Items: Pirscher-Schmorragout, Todeskrallen-Braten, Nuka-Boost, Stealth Boy, Rad-X, Jet, Buffout, Quanten-Zelle): werden angewandt, mit Ablaufzeit.
 - **Strahlungsresistenz** (`RAD_RESIST` aus Rad-X und Strahlenschutzanzug): wird gelesen.
 
 ### Roh oder gebraten
@@ -246,16 +254,22 @@ Treffer bis zum Kill bei 50 % Trefferchance (die Grundchance liegt bei 50 + PER�
 | Raider | 60 | 12 | 50-80 | 60 | 16 | 10 | 6 | 4 | 2 |
 | Cazador | 78 | 28 | 95-145 | 78 | 20 | 14 | 8 | 4 | 2 |
 | Wilder Ghul | 80 | 18 | 60-90 | 80 | 20 | 14 | 8 | 4 | 2 |
+| Sporen-Träger | 88 | 18 | 85-130 | 88 | 22 | 16 | 10 | 4 | 4 |
 | Mirelurk | 95 | 20 | 75-115 | 96 | 24 | 16 | 10 | 6 | 4 |
 | Protectron | 110 | 18 | 90-140 | 110 | 28 | 20 | 12 | 6 | 4 |
 | Rad-Skorpion | 120 | 25 | 100-150 | 120 | 30 | 20 | 12 | 6 | 4 |
+| Phasen-Drohne 2077 | 130 | 25 | 155-220 | 130 | 34 | 22 | 14 | 6 | 4 |
 | Nachtpirscher | 135 | 28 | 140-210 | 136 | 34 | 24 | 14 | 6 | 4 |
+| Riss-Ghul | 145 | 27 | 150-215 | 146 | 38 | 26 | 16 | 8 | 4 |
 | Rost-Mutant | 155 | 27 | 145-215 | 156 | 40 | 26 | 16 | 8 | 4 |
 | Schlinger | 160 | 26 | 145-210 | 160 | 40 | 28 | 16 | 8 | 4 |
+| Vault-51 Sicherheitswache | 160 | 30 | 185-260 | 160 | 40 | 28 | 16 | 8 | 4 |
 | Ödland-Söldner | 165 | 34 | 180-260 | 166 | 42 | 28 | 18 | 8 | 6 |
+| Pilz-Koloss | 170 | 28 | 180-260 | 170 | 44 | 30 | 18 | 8 | 6 |
 | Zentaur | 175 | 32 | 170-250 | 176 | 44 | 30 | 18 | 8 | 6 |
 | Yao Guai | 180 | 32 | 160-240 | 180 | 46 | 30 | 18 | 8 | 6 |
 | Supermutant | 200 | 30 | 150-250 | 200 | 50 | 34 | 20 | 10 | 6 |
+| Prime-Vollstrecker | 260 | 42 | 280-410 | 260 | 66 | 44 | 26 | 12 | 8 |
 | Wachbot | 340 | 52 | 360-520 | 340 | 86 | 58 | 34 | 16 | 10 |
 | Todeskralle | 500 | 80 | 500-800 | 500 | 126 | 84 | 50 | 24 | 14 |
 
@@ -281,17 +295,17 @@ kommt mit rund 16 RAD durch - etwa ein halbes RadAway.
 
 ## 9. Wirtschaft
 
-- Waffenpreise: 0 bis 3000 KK (Median 420)
+- Waffenpreise: 0 bis 3100 KK (Median 450)
 - Startkapital: 50 KK (Harter Ödland-Modus: 25 KK)
 - Höchste Beute pro Kampf: 85 KK
-- Durchschnittliche Munitionskosten pro Schuss (Fernkampf): 5.93 KK
-- Kämpfe bis zur teuersten Waffe (nur Beute, ohne Verkäufe): **36**
+- Durchschnittliche Munitionskosten pro Schuss (Fernkampf): 5.64 KK
+- Kämpfe bis zur teuersten Waffe (nur Beute, ohne Verkäufe): **37**
 - Händlerbudget skaliert mit Spieler-Level (700–1500 KK auf Stufe 1 bis zu ~5100 KK im Endgame)
 
 ## 10. Fazit
 
-Das Spiel hat 52 Waffen, 48 Rüstungsteile, 17 Perks,
-26 Verbrauchsgüter und 20 Monster.
+Das Spiel hat 56 Waffen, 50 Rüstungsteile, 17 Perks,
+28 Verbrauchsgüter und 26 Monster.
 
 - ✓ Rüstung mindert Schaden
 - ✓ Buffs wirken

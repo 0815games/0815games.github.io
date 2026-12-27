@@ -289,7 +289,8 @@ window.WeaponMods = {
         if ([
             'laser_pistol', 'laser_rifle', 'plasma_pistol', 'plasma_rifle',
             'alien_blaster', 'unique_reaktor_plasma',
-            'laser_scatter', 'cryo_pistol', 'plasma_caster', 'gatling_laser', 'gauss_rifle', 'unique_overlord_gauss'
+            'laser_scatter', 'cryo_pistol', 'plasma_caster', 'gatling_laser', 'gauss_rifle', 'unique_overlord_gauss',
+            'weapon_mycelia_flamer', 'weapon_chrono_repeater', 'weapon_prime_railgun'
         ].includes(weaponId)) {
             return 'energy';
         }
@@ -1950,6 +1951,9 @@ Object.assign(Game, {
                         if (totalHeal > 0) UI.log(`Verwendet: ${countToUse}x ${itemDef.name} (+${totalHeal} HP)`, "text-blue-400");
                     } else {
                          UI.log(`Verwendet: ${countToUse}x ${itemDef.name} (+${totalHeal} HP)`, "text-blue-400"); 
+                    }
+                    if (itemDef.vaultO2Restore && window.VaultNetwork && typeof window.VaultNetwork.restoreO2 === 'function') {
+                        window.VaultNetwork.restoreO2(this.state, itemDef.vaultO2Restore);
                     }
                     this.removeFromInventory(invItem.id, countToUse);
                 }

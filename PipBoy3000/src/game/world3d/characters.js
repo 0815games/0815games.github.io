@@ -1530,6 +1530,133 @@ export function buildMonsterGroup(x, y, enemyInfo = null) {
             armLeg.position.set(sx * 0.14, 0.11, -0.05);
             g.add(armLeg);
         }
+    } else if (arch === 'sporeCarrier' || arch === 'sporeBrute') {
+        const isBrute = arch === 'sporeBrute';
+        const sc = isBrute ? 1.28 : 1.02;
+        const bark = mkStd(0x166534, { roughness: 0.85 });
+        const spore = mkStd(0x84cc16, { emissive: 0x65a30d, emissiveIntensity: 1.25 });
+        const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.18 * sc, 0.14 * sc, 0.36 * sc, 8), bark);
+        torso.position.y = 0.44 * sc;
+        torso.castShadow = true;
+        g.add(torso);
+        const cap = new THREE.Mesh(new THREE.ConeGeometry(0.18 * sc, 0.16 * sc, 7), spore);
+        cap.position.y = 0.76 * sc;
+        g.add(cap);
+        for (const [sx, sy, sz, r] of [[0.14, 0.56, 0.06, 0.08], [-0.12, 0.50, 0.08, 0.07], [0.06, 0.42, -0.13, 0.065]]) {
+            const pod = new THREE.Mesh(new THREE.SphereGeometry(r * sc, 7, 5), spore);
+            pod.position.set(sx * sc, sy * sc, sz * sc);
+            g.add(pod);
+        }
+        for (const sx of [-1, 1]) {
+            const armG = new THREE.Group();
+            armG.position.set(sx * 0.21 * sc, 0.56 * sc, 0);
+            const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.048 * sc, 0.036 * sc, 0.28 * sc, 6), bark);
+            arm.position.set(0, -0.12 * sc, -0.05);
+            arm.rotation.x = 0.55;
+            armG.add(arm);
+            g.add(armG);
+            if (sx < 0) g.userData.armL = armG;
+            else g.userData.armR = armG;
+            const legG = new THREE.Group();
+            legG.position.set(sx * 0.09 * sc, 0.26 * sc, 0);
+            const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.055 * sc, 0.045 * sc, 0.26 * sc, 6), bark);
+            leg.position.set(0, -0.13 * sc, 0);
+            legG.add(leg);
+            g.add(legG);
+            if (sx < 0) g.userData.legL = legG;
+            else g.userData.legR = legG;
+        }
+    } else if (arch === 'chronoDrone' || arch === 'primeAutomaton') {
+        const isPrime = arch === 'primeAutomaton';
+        const bodyCol = isPrime ? 0x1e293b : 0x334155;
+        const glowCol = isPrime ? 0xfacc15 : 0x22d3ee;
+        const metal = mkStd(bodyCol, { metalness: 0.72, roughness: 0.28 });
+        const glow = mkStd(glowCol, { emissive: glowCol, emissiveIntensity: 1.65 });
+        if (isPrime) {
+            const body = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.20, 0.42, 10), metal);
+            body.position.y = 0.48;
+            body.castShadow = true;
+            g.add(body);
+            const core = new THREE.Mesh(new THREE.SphereGeometry(0.10, 8, 6), glow);
+            core.position.set(0, 0.48, -0.18);
+            g.add(core);
+            const helm = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), mkStd(0xfacc15, { metalness: 0.78, roughness: 0.25 }));
+            helm.position.y = 0.76;
+            g.add(helm);
+            for (const sx of [-1, 1]) {
+                const armG = new THREE.Group();
+                armG.position.set(sx * 0.29, 0.54, 0);
+                const cannon = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.12, 0.34), metal);
+                cannon.position.set(0, -0.06, -0.14);
+                armG.add(cannon);
+                g.add(armG);
+                if (sx < 0) g.userData.armL = armG;
+                else g.userData.armR = armG;
+                const legG = new THREE.Group();
+                legG.position.set(sx * 0.12, 0.26, 0);
+                const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.26, 6), metal);
+                leg.position.set(0, -0.13, 0);
+                legG.add(leg);
+                g.add(legG);
+                if (sx < 0) g.userData.legL = legG;
+                else g.userData.legR = legG;
+            }
+        } else {
+            const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), glow);
+            core.position.y = 0.56;
+            g.add(core);
+            const ring1 = new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.028, 6, 16), metal);
+            ring1.position.y = 0.56;
+            ring1.rotation.x = 0.65;
+            g.add(ring1);
+            const ring2 = new THREE.Mesh(new THREE.TorusGeometry(0.20, 0.022, 6, 16), glow);
+            ring2.position.y = 0.56;
+            ring2.rotation.y = 0.85;
+            g.add(ring2);
+            g.userData.isBot = true;
+            g.userData.thruster = ring2;
+        }
+    } else if (arch === 'phaseGhoul' || arch === 'vaultGuard') {
+        const isPhase = arch === 'phaseGhoul';
+        const suit = mkStd(isPhase ? 0x312e81 : 0x1d4ed8, {
+            roughness: isPhase ? 0.35 : 0.6,
+            metalness: isPhase ? 0.15 : 0.35,
+            transparent: isPhase,
+            opacity: isPhase ? 0.82 : 1
+        });
+        const accent = mkStd(isPhase ? 0x22d3ee : 0xfacc15, { emissive: isPhase ? 0x22d3ee : 0x713f12, emissiveIntensity: isPhase ? 1.4 : 0.35 });
+        const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.13, 0.34, 8), suit);
+        torso.position.y = 0.44;
+        torso.castShadow = true;
+        g.add(torso);
+        const trim = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.24, 0.22), accent);
+        trim.position.y = 0.46;
+        g.add(trim);
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.11, 9, 7), isPhase ? suit : mkStd(0x1e293b, { metalness: 0.45 }));
+        head.position.y = 0.70;
+        g.add(head);
+        const visor = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.04, 0.06), accent);
+        visor.position.set(0, 0.71, -0.10);
+        g.add(visor);
+        for (const sx of [-1, 1]) {
+            const armG = new THREE.Group();
+            armG.position.set(sx * 0.19, 0.56, 0);
+            const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.036, 0.24, 6), suit);
+            arm.position.set(0, -0.11, -0.04);
+            arm.rotation.x = isPhase ? 0.9 : 0.4;
+            armG.add(arm);
+            g.add(armG);
+            if (sx < 0) g.userData.armL = armG;
+            else g.userData.armR = armG;
+            const legG = new THREE.Group();
+            legG.position.set(sx * 0.09, 0.26, 0);
+            const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.04, 0.26, 6), suit);
+            leg.position.set(0, -0.13, 0);
+            legG.add(leg);
+            g.add(legG);
+            if (sx < 0) g.userData.legL = legG;
+            else g.userData.legR = legG;
+        }
     } else {
         // Bestien & Mutanten (yaoGuai, nightstalker, gulper, gecko, moleRat, wildDog)
         const isYao = arch === 'yaoGuai';

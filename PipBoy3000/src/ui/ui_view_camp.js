@@ -219,6 +219,43 @@ Object.assign(UI, {
             }
         }
 
+        const expPanel = document.getElementById('camp-expeditions-panel');
+        if (expPanel) {
+            if (window.CompanionExpeditions && window.CompanionSystem && (!this.campMode || this.campMode === 'main')) {
+                const unlocked = window.CompanionSystem.getUnlocked(Game.state);
+                if (unlocked.length > 0) {
+                    const sum = window.CompanionExpeditions.getSummary(Game.state);
+                    const exState = window.CompanionExpeditions.ensureState(Game.state);
+                    expPanel.classList.remove('hidden');
+                    const rows = unlocked.map(comp => {
+                        const cur = exState.active[comp.id];
+                        if (cur) {
+                            const rt = window.CompanionExpeditions.ROUTES[cur.routeId] || { icon: '🧭', name: cur.routeId };
+                            return `<div class="flex flex-wrap items-center justify-between gap-2 border ${cur.done ? 'border-yellow-400 bg-yellow-950/20' : 'border-cyan-800 bg-black/50'} px-2 py-1 rounded">
+                                <span>${comp.icon} <b>${comp.name.split(' ')[0]}</b> · ${rt.icon} ${rt.name} (${cur.effectiveSteps || 0}/${cur.stepsReq})</span>
+                                ${cur.done ? `<button type="button" data-camp-exp-claim="${comp.id}" class="action-button text-[10px] px-2 py-0.5 border-yellow-400 text-yellow-300 font-bold">🎁 ABHOLEN</button>` : `<span class="text-[10px] text-cyan-300">UNTERWEGS</span>`}
+                            </div>`;
+                        }
+                        return `<div class="flex flex-wrap items-center justify-between gap-2 border border-green-900/60 bg-black/40 px-2 py-1 rounded">
+                            <span>${comp.icon} <b>${comp.name.split(' ')[0]}</b> bereit</span>
+                            <button type="button" data-camp-exp-send="${comp.id}" class="action-button text-[10px] px-2 py-0.5 border-cyan-500 text-cyan-300">🧭 SCHROTT-LAUF SENDEN</button>
+                        </div>`;
+                    }).join('');
+                    expPanel.innerHTML = `<div class="font-bold text-yellow-300 uppercase tracking-wider mb-1">🧭 BEGLEITER-EXPEDITIONEN (${sum.totalActive} aktiv · ${sum.totalReady} abholbereit)</div><div class="space-y-1">${rows}</div>`;
+                    expPanel.querySelectorAll('[data-camp-exp-claim]').forEach(b => {
+                        b.onclick = () => { window.CompanionExpeditions.claim(Game, b.getAttribute('data-camp-exp-claim')); UI.renderCamp(false); };
+                    });
+                    expPanel.querySelectorAll('[data-camp-exp-send]').forEach(b => {
+                        b.onclick = () => { window.CompanionExpeditions.start(Game, b.getAttribute('data-camp-exp-send'), 'scrap_run'); UI.renderCamp(false); };
+                    });
+                } else {
+                    expPanel.classList.add('hidden');
+                }
+            } else {
+                expPanel.classList.add('hidden');
+            }
+        }
+
         // upgradeCont reference already defined above
         if(upgradeCont) {
             let upgradeText = "LAGER VERBESSERN";

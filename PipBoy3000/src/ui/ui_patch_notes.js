@@ -32,13 +32,39 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.81',
+    datum: '2026-11-24',
+    title: 'Ödland-Kino · Vertonte Story-Cutscenes, Dialoge & Skillchecks',
+    punkte: [
+      'CRT Story-Cutscene-Player (`ui_story_cinema.js`, `StoryCinema`): 8 mehrphasige Szenen (Intro, Akt 2–5 & 3 Enden) mit eigenen Widescreen-Artworks (`assets/story/`), Ken-Burns-Kamerafahrten, Partikel-Canvas, WebAudio-Synth & deutscher Erzähler-Sprachausgabe (`assets/audio/story/*.mp3`).',
+      'Interaktive Story-Dialoge (`game_story_dialogue.js`, `StoryDialogues`): 6 Charakter-Portraits (Aufseher Vance, Funker Hale, Elder Mara, Paladin Voss, Relais-KI Echo & Wächter KRONOS) mit SPECIAL-Skillchecks (`[INT]`, `[CHA]`, `[STR]`, `[PER]`, `[LCK]`), Ruf-/Beute-Boni & Pre-Boss-Konfrontation.',
+      'Kampagnen-Kino-Archiv (`#btn-story-cinema-archive`) im Quest-Tab zum jederzeitigen Nachsehen freigeschalteter Cutscenes.'
+    ]
+  },
+  {
+    version: '15.80',
+    datum: '2026-11-24',
+    title: 'Ödland-Donnerkuppel, Begleiter-Expeditionen & Bonus-Vault 77',
+    punkte: [
+      'Ödland-Donnerkuppel (`game_arena.js`, `ui_arena.js`): 3 Turnier-Ligen + Endlos-Modus, 3-Karten Taktik-Draft zwischen den Wellen & Arena-Marken-Börse.',
+      'Begleiter-Expeditionen (`game_expeditions.js`): Freigeschaltete Gefährten auf 4 Ödland-Routen entsenden — Fortschritt per Schritt & Echtzeit, einlösbar im Treff & Lager.',
+      'Geheime Sub-Rail Bonus-Station Vault 77 („Das Verlorene Syndikat“): High-Roller Risiko-Terminals, Syndikat-Heat, Boss JACKPOT-7 & 2 Entscheidungen.'
+    ]
+  },
+  {
+    version: '15.79',
+    datum: '2026-11-24',
+    title: 'Netzwerk der Vaults · Sub-Rail-Kampagne & 4 Themen-Vaults',
+    punkte: [
+      'Sub-Rail-Hub unter Vault 101 (`ui_vault_network.js`, `game_vault_network.js`), Vault 22-X, 99, 51 & 00 (Heist & Flucht), 12 neue Items, 6 Gegner & 2 Rezepte.'
+    ]
+  },
+  {
     version: '15.78',
     datum: '2026-11-24',
     title: 'Inventar-Quick-Toggles, Dock-Suche, Weltkarten-Ortsfilter & Biome-Cache',
     punkte: [
-      'Inventar-Quick-Toggles & Desktop-Dock-Suche (`templates/inventory.html`, `ui_view_inv.js`, `ui_desktop_dock.js`): Neue Sofortfilter `▲ UPGRADES (N)` und `★ NEU (N)` im Rucksack sowie kompakte Live-Suche (`#dock-inv-search`) samt `⚡`-Stapelknopf direkt im Desktop-Seiten-Dock.',
-      'Weltkarten-Ortsfilter (`templates/worldmap.html`, `ui_view_world.js`): Das Ortsfenster (`BEKANNTE ORTE`) erhält eine Suchleiste, Kategorie-Tabs (`ALLE`, `STÄDTE/CAMP`, `DUNGEONS`, `EREIGNISSE`) und eine Distanz-Sortierung ab aktuellem Ziel bzw. Sektor.',
-      '2.5D-Biome-Lookup-Cache (`game_render.js`): Sektorübergreifende Biom-Übergänge werden pro Sektor einmalig zwischengespeichert (`_getDominantBiomeCached`), sodass `Game.draw()` bei Grass-/Baum-Feldern und Uferlinien ohne wiederkehrende Pro-Frame-Neuberechnung rendert.'
+      'Quick-Toggles `▲ UPGRADES`/`★ NEU`, Dock-Suche (`#dock-inv-search`), Weltkarten-Ortsfilter (`#worldmap-poi-search`) & 2.5D-Biom-Cache.'
     ]
   },
   {
@@ -46,9 +72,7 @@ window.GameData.RELEASED_PATCHES = [
     datum: '2026-11-24',
     title: 'Inventar-Komfort 2.0, Dungeon-Vorabladen & V.A.T.S.-Kurztasten',
     punkte: [
-      'Inventar-Suche, exakte Ausrüstungs-Deltas & Stapel-Knopf (`templates/inventory.html`, `ui_view_inv.js`, `ui_desktop_dock.js`): Neue Live-Suchleiste mit Trefferzähler, präzise `+DMG`/`+DEF`/`+PLÄTZE`-Upgrade-Badges in Rucksack und Desktop-Dock, globale Sortierung auch im `ALLE`-Tab sowie `⚡ STAPELN` zum direkten Zusammenführen gleicher Stapel.',
-      'Asynchrones Dungeon-Vorabladen (`world_worker_client.js`, `game_map.js`): `WorldWorker.prefetchDungeonFloor()` und `takeCachedDungeon()` berechnen Ebene 1 schon beim Warnhinweis sowie die jeweils nächste Dungeon-Ebene während der Erkundung im WebWorker vor.',
-      'V.A.T.S.-Ziffernkurzwahl (`ui_input.js`, `ui_view_combat.js`): Zifferntasten `1`–`5` wählen im Solo-V.A.T.S. direkt das Körperteil (erneutes Drücken feuert sofort), `F` löst den Schuss auf das aktive Ziel aus.'
+      'Inventar-Suche, Stat-Deltas, `⚡ STAPELN`, WebWorker-Dungeon-Prefetch & V.A.T.S.-Tasten `1`–`5` / `F`.'
     ]
   },
   {
@@ -56,10 +80,7 @@ window.GameData.RELEASED_PATCHES = [
     datum: '2026-11-24',
     title: 'Monat 12 · Code-Splitting 2.0, WebWorker, E2E-Tests & Barrierefreiheit',
     punkte: [
-      'Code-Splitting 2.0 (`ui_chunks.js`, `views_town.js`, `views_combat.js`, `views_social.js`): Initiales Kernbündel `app.js` um über 400 kB auf unter 1,58 MB entschlackt; Stadt-, Kampf-, Minispiel-, Journal-, Freunde- und Overlay-Ansichten laden erst bei Bedarf und werden nach dem Login vorab gecacht.',
-      'WebWorker-Weltpipeline (`worker_world.js`, `window.WorldWorker`, `WorldGen.findTilePath`): Sektor-Generierung, Nachbarsektor-Vorabladen, Dungeon-Erzeugung und BFS-Pfadsuche laufen asynchron im Dedicated WebWorker mit automatischem Synchron-Fallback.',
-      'Barrierefreiheit & A11y (`shell/index.html`, `shell/style.css`, `ui_core.js`, `ui_desktop_dock.js`): Skip-Link, `<main>`/`<nav>`/`<section>`-Landmarks, Focus-Trap für alle Overlays & Dialoge, `:focus-visible`, `prefers-reduced-motion`, ARIA-Progressbars und Tastaturnavigation per Pfeiltasten im Desktop-Dock.',
-      'Erweiterte E2E-Testsuite (`tests/v15-76-e2e-flows.test.mjs`, `tools/e2e-browser.mjs`): Durchgängige HTTP-/JSDOM-E2E-Prüfungen für Lazy-Chunks, WebWorker-Protokoll, 2D/3D/Touch/Koop-Flows und Barrierefreiheit plus optionalen Chromium-Runner.'
+      'Code-Splitting (`views_town`, `views_combat`, `views_social`), `worker_world.js`, Focus-Trap/ARIA & E2E-Suite.'
     ]
   },
   {
@@ -67,65 +88,15 @@ window.GameData.RELEASED_PATCHES = [
     datum: '2026-11-24',
     title: 'Monat 11 · Ödland-Veteran (New Game+) & 3 Veteranen-Baupläne',
     punkte: [
-      'Endlos-Prestige (`VeteranPrestige`): Ab Kampagnen-Finale oder Stufe 10 startet `NG+ I..V+` eine neue Welt-Seed unter Beibehaltung von Level, S.P.E.C.I.A.L., Perks, Ausrüstung, Inventar, Kronkorken, Bestiarium & Begleitern.',
-      'Skalierende Gegner-/Boss-/RAD-/XP-/Beute-Modifikatoren, Veteranen-Siegel & -Chronik sowie 3 neue Baupläne (`veteran_stim`, `mod_veteran_core`, `armor_mod_veteran_weave`).'
+      '`VeteranPrestige` (`NG+ I..V+`), skalierende Modifikatoren & 3 Veteranen-Baupläne.'
     ]
   },
   {
     version: '15.74',
     datum: '2026-11-24',
-    title: 'Monat 10 · Große Story-Kampagne, Hauptquest-Strang & Overlord-Bunker',
+    title: 'Monat 10 · Große Story-Kampagne & Overlord-Bunker',
     punkte: [
-      'Durchgehender Hauptstrang (`StoryCampaign`): Kapitel 1–5 von Vault 101 (`q_story_vault_archive`) über die drei Städte (`q_story_tri_city_accord`) bis zum Overlord-Bunker (`q_overlord_breach`).',
-      '3-stufiger `Overlord-Bunker (Q)` mit `OVERLORD-WÄCHTER KRONOS`, 3 wählbaren Enden, Epilog & Unikat `Overlord-Gaußgewehr ★`.'
-    ]
-  },
-  {
-    version: '15.73',
-    datum: '2026-11-24',
-    title: 'Monat 9 · Seasons, Ödland-Modifikatoren & Run-Chronik',
-    punkte: [
-      'Saison-Modifikatoren (`❄️ Radioaktiver Winter`, `🔧 Nur Rohrwaffen`, `🦴 Eiserner Plünderer`), Saison-Trophäen in Vault Legends & kompakte Run-Chronik.'
-    ]
-  },
-  {
-    version: '15.72',
-    datum: '2026-11-24',
-    title: 'Monat 8 · Koop-Dungeons, 2-Spieler-Terminals, Direkthandel & Boss-Rollen',
-    punkte: [
-      '2-Spieler-Terminals (`holdDungeonTerminal`/`breachDungeonTerminal`), Koop-Boss-Rollen (`taunt`/`mark`/`teamHeal`) & Direkthandel am Lagerfeuer/in Städten.'
-    ]
-  },
-  {
-    version: '15.71',
-    datum: '2026-11-24',
-    title: 'Monat 7 · Koop-Produktivabnahme & Stabile Übergänge',
-    punkte: [
-      'Namensfreigabe (`Social.freigebenName`), `CoopSaveGuard`-Release, Biom-Parität (`glassed_crater`/`flooded_valley`) & Host-Disconnect-Meldungen.'
-    ]
-  },
-  {
-    version: '15.70',
-    datum: '2026-11-24',
-    title: 'Monat 6 · Neue Biome, Rost-Mutant & Umwelt-Rätsel',
-    punkte: [
-      '`glassed_crater` (Hitzewellen), `flooded_valley` (`+`-Stege), `rustMutant` & 3 Umgebungsrätsel samt UV-Scanner-Ortung.'
-    ]
-  },
-  {
-    version: '15.69',
-    datum: '2026-11-24',
-    title: 'Monat 5 · Begleiter-Tiefe, Ausrüstungsslots & Lebendige Fraktionen',
-    punkte: [
-      'Begleiter-Ausrüstung, Lagerfeuer-Dialoge (`q_bond_rex/ede/boone`) & Fraktions-Operationen (`CityReputation`).'
-    ]
-  },
-  {
-    version: '15.68',
-    datum: '2026-11-24',
-    title: 'Monat 4 · Handwerk 2.0, Spezial-Munition, Bauplan-Jagd & UV-Scanner',
-    punkte: [
-      'Spezial-Munition (`AP`/`EMP`/`BRAND`), UV-/Scanner-Modus (`FlashlightSystem` Lv 3–4) & 1-Tap-Waffenwechsel.'
+      '`StoryCampaign` Akt 1–5 von Vault 101 bis Overlord-Bunker [Q] (`Wächter KRONOS` & 3 Enden).'
     ]
   },
   {

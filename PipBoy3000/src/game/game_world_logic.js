@@ -3076,6 +3076,8 @@ window.VeteranPrestige = {
             completedQuests: [],
             _vaultArchiveRead: false,
             _overlordVaultPending: false,
+            _kronosConfronted: false,
+            storyFlags: {},
             campaignCompleted: false,
             campaignEnding: null,
             apexDefeated: [],

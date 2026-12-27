@@ -1067,7 +1067,11 @@ Object.assign(Game, {
         let dominantBiome = this.state?.currentBiome || 'wasteland';
 
         if (dt) {
-            if (dt === 'market') color = ((x + y) % 2 === 0) ? "#232a24" : "#1a201b";
+            const vnTheme = (typeof window !== 'undefined' && window.VaultNetwork && typeof window.VaultNetwork.getTheme === 'function')
+                ? window.VaultNetwork.getTheme(this.state)
+                : null;
+            if (vnTheme) color = ((x + y) % 2 === 0) ? vnTheme.floorA : vnTheme.floorB;
+            else if (dt === 'market') color = ((x + y) % 2 === 0) ? "#232a24" : "#1a201b";
             else if (dt === 'military') color = "#182219";
             else if (dt === 'tower') color = "#101a18";
             else if (dt === 'raider') color = "#241813";
@@ -1384,6 +1388,18 @@ Object.assign(Game, {
         const e = isWall(x + 1, y);
         const roofH = s ? ts : Math.round(ts * 0.58);
         const frontH = ts - roofH;
+        const vnTheme = (dType && typeof window !== 'undefined' && window.VaultNetwork && typeof window.VaultNetwork.getTheme === 'function')
+            ? window.VaultNetwork.getTheme(this.state)
+            : null;
+        if (vnTheme) {
+            ctx.fillStyle = vnTheme.wall; ctx.fillRect(px, py, ts, roofH);
+            if (!n) { ctx.fillStyle = vnTheme.wallTop; ctx.fillRect(px, py, ts, 3); }
+            if (!s) {
+                ctx.fillStyle = 'rgba(0,0,0,0.48)'; ctx.fillRect(px, py + roofH, ts, frontH);
+                ctx.fillStyle = vnTheme.accent; ctx.fillRect(px + 4, py + roofH + 3, ts - 8, 2);
+            }
+            return;
+        }
 
         if (dType === 'market') {
             ctx.fillStyle = '#4a382e'; ctx.fillRect(px, py, ts, roofH);
@@ -2655,6 +2671,10 @@ Object.assign(Game, {
         // Wolken unter die Y-sortierte Vordergrund-Ebene legen
         this.drawRadClouds(ctx, time);
 
+        // Dungeon-Bodenstrukturen & Vault-Netzwerk-Overlays
+        if ((this.state.dungeonLevel || 0) > 0 && typeof window !== 'undefined' && window.VaultNetwork && typeof window.VaultNetwork.drawMapOverlay === 'function') {
+            window.VaultNetwork.drawMapOverlay(ctx, this, { startX, endX, startY, endY, time });
+        }
         // Dungeon-Bodenkabel & Mechanismen (Schalter, Abkürzungstore, Geschütztürme) in 2D
         if ((this.state.dungeonLevel || 0) > 0 && typeof window !== 'undefined' && window.DungeonMechanisms) {
             const dMech = window.DungeonMechanisms.getLevelData(this.state);
@@ -3416,6 +3436,19 @@ Object.assign(Game, {
             ctx.beginPath(); ctx.arc(0, 2, r2, 0, Math.PI * 2); ctx.stroke();
         }
         ctx.rotate((this.state.player.rot || 0) - Math.PI / 2);
+
+        if (typeof window !== 'undefined' && window.VaultNetwork && window.VaultNetwork.isNetworkVault(this.state) && this.state.vaultNetwork?.active?.mode === 'drone') {
+            const hover = Math.sin(time / 160) * 1.5;
+            ctx.strokeStyle = 'rgba(34, 211, 238, 0.75)';
+            ctx.lineWidth = 1.4;
+            ctx.beginPath(); ctx.arc(0, hover, 11, 0, Math.PI * 2); ctx.stroke();
+            ctx.fillStyle = '#0891b2';
+            ctx.beginPath(); ctx.arc(0, hover, 6.5, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#67e8f9';
+            ctx.beginPath(); ctx.arc(4, hover, 2.5, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+            return;
+        }
 
         // Dezenter Ortungs-Ring
         ctx.strokeStyle = `rgba(57, 255, 20, ${(pulse * 0.45).toFixed(2)})`;

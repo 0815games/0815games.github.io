@@ -24,7 +24,60 @@ Object.assign(UI, {
 
     mountMapView: function(container) {
         if (!container) return;
-        container.innerHTML = `<div id="map-view" class="w-full h-full flex justify-center items-center bg-black relative"><canvas id="game-canvas" class="w-full h-full object-contain" style="image-rendering: pixelated;"></canvas><!-- Navigationspfeil direkt unter dem Radar oben rechts (ohne redundante Weltkugel-/Koordinaten-Pill) --><div class="sector-hud-top no-joystick absolute top-[98px] sm:top-[118px] right-3 flex flex-col items-end gap-1 z-20"><button id="nav-pfeil" onclick="UI.oeffneNavigation()" class="hidden shrink-0 bg-black/85 border border-[#39ff14] rounded px-1.5 py-0.5 sm:py-1 items-center gap-1 shadow-[0_0_8px_rgba(57,255,20,0.45)] cursor-pointer hover:border-yellow-400" title="Navigation" style="display: none;"><canvas width="26" height="26" class="block"></canvas><span data-nav-text class="text-[11px] font-bold text-[#39ff14] tracking-wider leading-none whitespace-nowrap"></span></button><div id="hud-elevation-badge" class="hidden shrink-0 bg-black/90 border border-yellow-500/80 rounded px-1.5 py-0.5 text-[10px] sm:text-[11px] font-mono font-bold text-yellow-300 tracking-wider leading-none shadow-[0_0_8px_rgba(250,204,21,0.3)] whitespace-nowrap pointer-events-none" title="Erhöhte Position: +2 Felder Sichtradius, +10% Fernkampf-V.A.T.S. und -30% bodennahe RAD-Wolken">▲ ANHÖHE</div><div id="hud-anomaly-badge" class="hidden shrink-0 bg-black/90 border border-cyan-500/80 rounded px-1.5 py-0.5 text-[10px] sm:text-[11px] font-mono font-bold text-cyan-300 tracking-wider leading-none shadow-[0_0_8px_rgba(34,211,238,0.3)] whitespace-nowrap pointer-events-none"></div></div><div class="sector-hud-stack absolute inset-3 flex flex-col justify-between items-start gap-2 z-20 pointer-events-none"><div id="city-hub-banner" class="hidden no-joystick pointer-events-auto bg-black/90 border-2 border-cyan-500/80 rounded px-2.5 py-1 shadow-[0_0_14px_rgba(34,211,238,0.35)] flex flex-wrap items-center gap-2 max-w-[78vw]"><span data-city-label class="text-xs sm:text-sm font-vt323 font-bold tracking-wider text-cyan-300 uppercase whitespace-nowrap">STADT</span><button type="button" data-city-menu class="action-button px-2 py-0.5 text-[11px] border-yellow-500/80 text-yellow-300" title="Schnell-Menü dieser Stadt öffnen">📋 MENÜ</button><button type="button" data-city-exit class="action-button px-2 py-0.5 text-[11px] border-red-500/80 text-red-300" title="Stadt verlassen und ins Ödland zurückkehren">🚪 VERLASSEN</button></div><button id="btn-camp-overlay" type="button" class="hidden pointer-events-auto bg-black/90 border-2 border-green-500 text-green-500 px-2.5 py-1.5 hover:bg-green-900 transition-all shadow-[0_0_15px_rgba(57,255,20,0.4)] cursor-pointer flex flex-col items-center"><span class="text-xl leading-none">⛺</span><span class="text-xs font-bold leading-tight">BAUEN</span></button><div id="hud-mission-tracker" role="button" tabindex="0" class="hidden mt-auto" onclick="UI.toggleView('quests')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();UI.toggleView('quests');}" title="Missionen öffnen"></div></div><button id="city-hub-interact" type="button" class="hidden no-joystick pointer-events-auto absolute bottom-16 sm:bottom-[60px] left-1/2 -translate-x-1/2 z-20 bg-black/95 border-2 border-[#39ff14] text-[#39ff14] px-3.5 py-1.5 rounded font-mono text-xs sm:text-sm font-bold tracking-wider shadow-[0_0_16px_rgba(57,255,20,0.5)] hover:bg-green-950/80 whitespace-nowrap"></button><div id="hud-quickbar" class="no-joystick absolute bottom-3 left-3 sm:left-1/2 sm:-translate-x-1/2 z-20 flex flex-wrap items-center gap-1 pointer-events-auto"></div><div id="map-zoom-hud" class="no-joystick absolute bottom-3 right-3 z-20 flex flex-col items-end gap-1 pointer-events-none"><div id="map-tile-tooltip" class="hidden px-2 py-0.5 bg-black/90 border border-green-700 text-[#39ff14] font-mono text-xs rounded shadow-[0_0_8px_rgba(57,255,20,0.3)] whitespace-nowrap"></div><div class="flex items-center gap-1 pointer-events-auto bg-black/85 border border-green-700/80 rounded px-1 py-0.5 shadow-[0_0_10px_rgba(0,0,0,0.6)]"><button type="button" onclick="UI.zoomSectorMap(-0.15)" class="map-zoom-btn px-1.5 py-0.5 text-sm font-bold text-[#39ff14] hover:bg-green-900/60 rounded" title="Herauszoomen (-)" aria-label="Karte herauszoomen">−</button><button type="button" id="btn-map-zoom-reset" onclick="UI.resetSectorMapZoom()" class="map-zoom-btn px-1 py-0.5 text-xs font-mono font-bold text-green-300 hover:bg-green-900/60 rounded" title="Zoom zurücksetzen (0)" aria-label="Zoom zurücksetzen">1.0×</button><button type="button" onclick="UI.zoomSectorMap(0.15)" class="map-zoom-btn px-1.5 py-0.5 text-sm font-bold text-[#39ff14] hover:bg-green-900/60 rounded" title="Hineinzoomen (+)" aria-label="Karte hineinzoomen">+</button></div></div></div>`;
+        container.innerHTML = `<div id="map-view" class="w-full h-full flex justify-center items-center bg-black relative"><canvas id="game-canvas" class="w-full h-full object-contain" style="image-rendering: pixelated;"></canvas><!-- Navigationspfeil direkt unter dem Radar oben rechts (ohne redundante Weltkugel-/Koordinaten-Pill) --><div class="sector-hud-top no-joystick absolute top-[98px] sm:top-[118px] right-3 flex flex-col items-end gap-1 z-20"><button id="nav-pfeil" onclick="UI.oeffneNavigation()" class="hidden shrink-0 bg-black/85 border border-[#39ff14] rounded px-1.5 py-0.5 sm:py-1 items-center gap-1 shadow-[0_0_8px_rgba(57,255,20,0.45)] cursor-pointer hover:border-yellow-400" title="Navigation" style="display: none;"><canvas width="26" height="26" class="block"></canvas><span data-nav-text class="text-[11px] font-bold text-[#39ff14] tracking-wider leading-none whitespace-nowrap"></span></button><div id="hud-elevation-badge" class="hidden shrink-0 bg-black/90 border border-yellow-500/80 rounded px-1.5 py-0.5 text-[10px] sm:text-[11px] font-mono font-bold text-yellow-300 tracking-wider leading-none shadow-[0_0_8px_rgba(250,204,21,0.3)] whitespace-nowrap pointer-events-none" title="Erhöhte Position: +2 Felder Sichtradius, +10% Fernkampf-V.A.T.S. und -30% bodennahe RAD-Wolken">▲ ANHÖHE</div><div id="hud-anomaly-badge" class="hidden shrink-0 bg-black/90 border border-cyan-500/80 rounded px-1.5 py-0.5 text-[10px] sm:text-[11px] font-mono font-bold text-cyan-300 tracking-wider leading-none shadow-[0_0_8px_rgba(34,211,238,0.3)] whitespace-nowrap pointer-events-none"></div></div><div class="sector-hud-stack absolute inset-3 flex flex-col justify-between items-start gap-2 z-20 pointer-events-none"><div id="city-hub-banner" class="hidden no-joystick pointer-events-auto bg-black/90 border-2 border-cyan-500/80 rounded px-2.5 py-1 shadow-[0_0_14px_rgba(34,211,238,0.35)] flex flex-wrap items-center gap-2 max-w-[78vw]"><span data-city-label class="text-xs sm:text-sm font-vt323 font-bold tracking-wider text-cyan-300 uppercase whitespace-nowrap">STADT</span><button type="button" data-city-menu class="action-button px-2 py-0.5 text-[11px] border-yellow-500/80 text-yellow-300" title="Schnell-Menü dieser Stadt öffnen">📋 MENÜ</button><button type="button" data-city-exit class="action-button px-2 py-0.5 text-[11px] border-red-500/80 text-red-300" title="Stadt verlassen und ins Ödland zurückkehren">🚪 VERLASSEN</button></div><div id="hud-vault-network-bar" class="hidden no-joystick pointer-events-auto bg-black/90 border-2 border-cyan-500 rounded px-2.5 py-1 shadow-lg flex flex-wrap items-center gap-2 max-w-[82vw]"></div><button id="btn-camp-overlay" type="button" class="hidden pointer-events-auto bg-black/90 border-2 border-green-500 text-green-500 px-2.5 py-1.5 hover:bg-green-900 transition-all shadow-[0_0_15px_rgba(57,255,20,0.4)] cursor-pointer flex flex-col items-center"><span class="text-xl leading-none">⛺</span><span class="text-xs font-bold leading-tight">BAUEN</span></button><div id="hud-mission-tracker" role="button" tabindex="0" class="hidden mt-auto" onclick="UI.toggleView('quests')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();UI.toggleView('quests');}" title="Missionen öffnen"></div></div><button id="city-hub-interact" type="button" class="hidden no-joystick pointer-events-auto absolute bottom-16 sm:bottom-[60px] left-1/2 -translate-x-1/2 z-20 bg-black/95 border-2 border-[#39ff14] text-[#39ff14] px-3.5 py-1.5 rounded font-mono text-xs sm:text-sm font-bold tracking-wider shadow-[0_0_16px_rgba(57,255,20,0.5)] hover:bg-green-950/80 whitespace-nowrap"></button><div id="hud-quickbar" class="no-joystick absolute bottom-3 left-3 sm:left-1/2 sm:-translate-x-1/2 z-20 flex flex-wrap items-center gap-1 pointer-events-auto"></div><div id="map-zoom-hud" class="no-joystick absolute bottom-3 right-3 z-20 flex flex-col items-end gap-1 pointer-events-none"><div id="map-tile-tooltip" class="hidden px-2 py-0.5 bg-black/90 border border-green-700 text-[#39ff14] font-mono text-xs rounded shadow-[0_0_8px_rgba(57,255,20,0.3)] whitespace-nowrap"></div><div class="flex items-center gap-1 pointer-events-auto bg-black/85 border border-green-700/80 rounded px-1 py-0.5 shadow-[0_0_10px_rgba(0,0,0,0.6)]"><button type="button" onclick="UI.zoomSectorMap(-0.15)" class="map-zoom-btn px-1.5 py-0.5 text-sm font-bold text-[#39ff14] hover:bg-green-900/60 rounded" title="Herauszoomen (-)" aria-label="Karte herauszoomen">−</button><button type="button" id="btn-map-zoom-reset" onclick="UI.resetSectorMapZoom()" class="map-zoom-btn px-1 py-0.5 text-xs font-mono font-bold text-green-300 hover:bg-green-900/60 rounded" title="Zoom zurücksetzen (0)" aria-label="Zoom zurücksetzen">1.0×</button><button type="button" onclick="UI.zoomSectorMap(0.15)" class="map-zoom-btn px-1.5 py-0.5 text-sm font-bold text-[#39ff14] hover:bg-green-900/60 rounded" title="Hineinzoomen (+)" aria-label="Karte hineinzoomen">+</button></div></div></div>`;
+    },
+
+    updateVaultNetworkHud: function() {
+        const bar = document.getElementById('hud-vault-network-bar');
+        const st = typeof Game !== 'undefined' ? Game.state : null;
+        if (!st) {
+            if (bar) bar.classList.add('hidden');
+            return;
+        }
+        const isVnType = st.view === 'map' && (st.dungeonLevel || 0) > 0 && typeof st.dungeonType === 'string' && ['vault22', 'vault99', 'vault51', 'vault00', 'vault77'].includes(st.dungeonType);
+        if (isVnType && !window.VaultNetwork && typeof this.loadSocialChunk === 'function' && !this._loadingVnSocial) {
+            this._loadingVnSocial = true;
+            this.loadSocialChunk().then(() => {
+                this._loadingVnSocial = false;
+                if (typeof Game !== 'undefined' && Game.renderStaticMap) Game.renderStaticMap();
+                this.updateVaultNetworkHud();
+            }).catch(() => { this._loadingVnSocial = false; });
+        }
+        if (!bar) return;
+        const hud = (isVnType && window.VaultNetwork && typeof window.VaultNetwork.getHudState === 'function')
+            ? window.VaultNetwork.getHudState(st)
+            : null;
+        if (!hud) {
+            bar.classList.add('hidden');
+            bar.innerHTML = '';
+            return;
+        }
+        bar.className = `no-joystick pointer-events-auto bg-black/90 border-2 rounded px-2.5 py-1 shadow-lg flex flex-wrap items-center gap-2 max-w-[82vw] ${hud.badgeCls || 'border-cyan-500 text-cyan-300'}`;
+        bar.innerHTML = '';
+        const span = document.createElement('span');
+        span.className = 'text-xs font-mono font-bold tracking-wider whitespace-nowrap';
+        span.textContent = hud.primaryText;
+        bar.appendChild(span);
+        if (hud.phaseBtn) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = hud.phaseBtn.disabled
+                ? 'action-button px-2 py-0.5 text-[11px] border-gray-600 text-gray-500 cursor-not-allowed'
+                : 'action-button px-2 py-0.5 text-[11px] border-cyan-400 text-cyan-200 hover:bg-cyan-950/60';
+            btn.textContent = hud.phaseBtn.label;
+            btn.title = hud.phaseBtn.title || '';
+            btn.disabled = Boolean(hud.phaseBtn.disabled);
+            btn.onclick = () => window.VaultNetwork && window.VaultNetwork.toggleTimePhase(Game);
+            bar.appendChild(btn);
+        }
+        if (hud.actionBtn) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'action-button px-2 py-0.5 text-[11px] border-[#39ff14] text-[#39ff14] hover:bg-green-950/60';
+            btn.textContent = hud.actionBtn.label;
+            btn.onclick = () => window.VaultNetwork && window.VaultNetwork.performContextAction(Game);
+            bar.appendChild(btn);
+        }
     },
 
     renderMapScanline: function(container) {
@@ -367,6 +420,7 @@ Object.assign(UI, {
             }
         }
         if (typeof this.updateQuestTracker === 'function') this.updateQuestTracker();
+        this.updateVaultNetworkHud();
 
         const elevBadge = document.getElementById('hud-elevation-badge');
         if (elevBadge) {
@@ -812,7 +866,7 @@ Object.assign(UI, {
                 let pending = _templateInflight.get(cacheKey);
                 if (!pending) {
                     const ac = typeof AbortController === 'function' ? new AbortController() : null;
-                    const fetchTimer = ac ? setTimeout(() => { try { ac.abort(); } catch (_) {} }, 8000) : null;
+                    const fetchTimer = ac ? setTimeout(() => { try { ac.abort(); } catch (_) {} }, 20000) : null;
                     pending = fetch(path, ac ? { signal: ac.signal } : undefined).then(async (res) => {
                         if (!res || !res.ok) throw new Error(`View '${name}' not found`);
                         const txt = await res.text();

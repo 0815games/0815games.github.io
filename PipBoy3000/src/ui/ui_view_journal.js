@@ -129,8 +129,25 @@ Object.assign(UI, {
             const storyBox = document.createElement('section');
             storyBox.id = 'story-campaign-banner';
             storyBox.className = 'border border-amber-500/70 bg-[#081004] p-2.5 mb-3 space-y-1.5';
-            storyBox.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-2"><span class="text-xs font-bold tracking-widest text-amber-300 uppercase">📖 STORY-KAMPAGNE (${sp.doneChapters}/${sp.totalChapters} AKTE)${sp.ending ? ` · ${sp.ending.icon} ${sp.ending.title}` : ''}</span><div class="flex flex-wrap gap-1">${chips}</div></div>${activeStoryDef ? `<div class="flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-green-200 border-t border-amber-900/50 pt-1"><span>Aktuell: <b class="text-amber-300">${activeStoryDef.title}</b></span>${storyNav ? `<button type="button" onclick="Game.trackQuest('${sp.activeStoryId}', 'focus'); UI.switchView('worldmap');" class="action-button px-2 py-0.5 text-[11px] border-cyan-500 text-cyan-300">🧭 ZIEL [${storyNav.x},${storyNav.y}]</button>` : ''}</div>` : (sp.campaignCompleted ? `<div class="text-xs font-mono text-green-300 border-t border-amber-900/50 pt-1">✔ Hauptkampagne abgeschlossen! Weitere Enden jederzeit im Overlord-Bunker [Q] erspielbar.</div>` : '')}`;
+            const cinemaCount = window.StoryCinema ? window.StoryCinema.getUnlockedList(Game.state).size : 1;
+            const cinemaTotal = window.StoryCinema ? window.StoryCinema.SCENE_ORDER.length : 8;
+            storyBox.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-2"><span class="text-xs font-bold tracking-widest text-amber-300 uppercase">📖 STORY-KAMPAGNE (${sp.doneChapters}/${sp.totalChapters} AKTE)${sp.ending ? ` · ${sp.ending.icon} ${sp.ending.title}` : ''}</span><div class="flex flex-wrap items-center gap-1">${chips}<button type="button" id="btn-story-cinema-archive" onclick="UI.openStoryCinemaArchive()" class="action-button px-2 py-0.5 text-[10px] border-amber-400 text-amber-200 font-bold" style="margin:0;min-height:1.4rem">🎞️ KINO (${cinemaCount}/${cinemaTotal})</button></div></div>${activeStoryDef ? `<div class="flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-green-200 border-t border-amber-900/50 pt-1"><span>Aktuell: <b class="text-amber-300">${activeStoryDef.title}</b></span>${storyNav ? `<button type="button" onclick="Game.trackQuest('${sp.activeStoryId}', 'focus'); UI.switchView('worldmap');" class="action-button px-2 py-0.5 text-[11px] border-cyan-500 text-cyan-300">🧭 ZIEL [${storyNav.x},${storyNav.y}]</button>` : ''}</div>` : (sp.campaignCompleted ? `<div class="text-xs font-mono text-green-300 border-t border-amber-900/50 pt-1">✔ Hauptkampagne abgeschlossen! Weitere Enden jederzeit im Overlord-Bunker [Q] erspielbar.</div>` : '')}`;
             list.appendChild(storyBox);
+        }
+
+        if (window.VaultNetwork && typeof window.VaultNetwork.getProgressSummary === 'function') {
+            const vnp = window.VaultNetwork.getProgressSummary(Game.state);
+            const vnChips = window.VaultNetwork.TYPES.map(id => {
+                const stn = window.VaultNetwork.STATIONS[id];
+                const done = Boolean(vnp.completedVaults[id]);
+                const unl = window.VaultNetwork.isStationUnlocked(id, Game.state);
+                return `<span class="px-1.5 py-0.5 text-[10px] font-mono border ${done ? 'border-emerald-500 bg-emerald-950/50 text-emerald-300' : (unl ? 'border-cyan-500 bg-cyan-950/40 text-cyan-200 font-bold' : 'border-green-900/60 text-green-700')}">${done ? '✔' : (unl ? stn.icon : '◇')} ${stn.code}</span>`;
+            }).join('');
+            const vnBox = document.createElement('section');
+            vnBox.id = 'vault-network-campaign-banner';
+            vnBox.className = 'border border-cyan-500/70 bg-[#031012] p-2.5 mb-3 space-y-1.5';
+            vnBox.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-2"><span class="text-xs font-bold tracking-widest text-cyan-300 uppercase">🚇 NETZWERK DER VAULTS (${vnp.done}/${vnp.total} STATIONEN)</span><div class="flex flex-wrap gap-1">${vnChips}</div></div><div class="flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-green-200 border-t border-cyan-900/50 pt-1"><span>Einstieg über die Sub-Rail in <b class="text-[#39ff14]">Vault 101 (V)</b></span><button type="button" onclick="if(typeof Navigation!=='undefined'&&typeof WorldGen!=='undefined'&&WorldGen.locations?.vault){Navigation.setzen(WorldGen.locations.vault.x,WorldGen.locations.vault.y);Navigation.aktualisiere();}UI.switchView('worldmap');" class="action-button px-2 py-0.5 text-[11px] border-cyan-500 text-cyan-300">🧭 VAULT 101</button></div>`;
+            list.appendChild(vnBox);
         }
 
         // Das Tutorial ist eine besondere Mission: ihr Fortschritt kommt aus
