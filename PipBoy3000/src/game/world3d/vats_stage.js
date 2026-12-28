@@ -320,6 +320,19 @@ class VatsStageMethods {
         outerRing.position.y = -0.89;
         stageGroup.add(outerRing);
 
+        const holoTickRing = new THREE.Group();
+        holoTickRing.position.y = -0.74;
+        const innerTickMat = new THREE.MeshBasicMaterial({ color: 0x39ff14, transparent: true, opacity: 0.55 });
+        const tickGeo = new THREE.BoxGeometry(0.035, 0.012, 0.14);
+        for (let ti = 0; ti < 12; ti++) {
+            const ang = (ti / 12) * Math.PI * 2;
+            const tm = new THREE.Mesh(tickGeo, innerTickMat);
+            tm.position.set(Math.sin(ang) * 1.18, 0, Math.cos(ang) * 1.18);
+            tm.rotation.y = ang;
+            holoTickRing.add(tm);
+        }
+        stageGroup.add(holoTickRing);
+
         // 4 taktische Eck-Pylone + biomspezifische Arena-Felsen/Ruinenstücke
         const pylonGeo = new THREE.CylinderGeometry(0.03, 0.05, 0.24, 6);
         const pylonMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.4, roughness: 0.5 });
@@ -348,7 +361,12 @@ class VatsStageMethods {
             new THREE.TorusGeometry(0.16, 0.011, 5, 8),
             new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.85 })
         );
-        targetBracket.add(bracketOuter, bracketInner);
+        const xraySphere = new THREE.Mesh(
+            new THREE.IcosahedronGeometry(0.21, 1),
+            new THREE.MeshBasicMaterial({ color: 0x22d3ee, wireframe: true, transparent: true, opacity: 0.34, blending: THREE.AdditiveBlending, depthWrite: false })
+        );
+        targetBracket.add(bracketOuter, bracketInner, xraySphere);
+        targetBracket.userData.xraySphere = xraySphere;
         for (const [cx, cy] of [[-0.27, 0], [0.27, 0], [0, -0.27], [0, 0.27]]) {
             const tick = new THREE.Mesh(
                 new THREE.BoxGeometry(cx !== 0 ? 0.08 : 0.02, cy !== 0 ? 0.08 : 0.02, 0.02),
@@ -420,6 +438,15 @@ class VatsStageMethods {
         weakSpotOrb.visible = false;
         stageGroup.add(weakSpotOrb);
 
+        const trajPts = [];
+        for (let i = 0; i <= 12; i++) trajPts.push(new THREE.Vector3(0, 0, 0));
+        const trajectoryLine = new THREE.Line(
+            new THREE.BufferGeometry().setFromPoints(trajPts),
+            new THREE.LineBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.58, blending: THREE.AdditiveBlending, depthWrite: false })
+        );
+        trajectoryLine.visible = false;
+        stageGroup.add(trajectoryLine);
+
         scene.add(stageGroup);
 
         const beamGroup = new THREE.Group();
@@ -466,8 +493,10 @@ class VatsStageMethods {
                 width: stage.clientWidth || 320,
                 height: stage.clientHeight || 320,
                 threshold: 0.74,
-                strength: q.tier === 'high' ? 0.58 : 0.45,
+                strength: q.tier === 'high' ? 0.62 : 0.48,
+                vibrance: 0.20,
                 vignette: 0.0,
+                bloomScale: q.bloomScale || 0.78,
                 enabled: true
             })
             : null;
@@ -484,7 +513,9 @@ class VatsStageMethods {
         this.vats.telegraphRing = telegraphRing;
         this.vats.aoeWarningMesh = aoeWarningMesh;
         this.vats.weakSpotOrb = weakSpotOrb;
+        this.vats.trajectoryLine = trajectoryLine;
         this.vats.scanRing = scanRing;
+        this.vats.holoTickRing = holoTickRing;
         this.vats.targetBracket = targetBracket;
         this.vats.beamGroup = beamGroup;
         this.vats.fxGroup = fxGroup;
@@ -558,6 +589,7 @@ class VatsStageMethods {
         this.vats.playerRingMesh = null;
         this.vats.healRingMesh = null;
         this.vats.scanRing = null;
+        this.vats.holoTickRing = null;
         this.vats.targetBracket = null;
         this.vats.beamGroup = null;
         this.vats.fxGroup = null;
@@ -1016,6 +1048,7 @@ class VatsStageMethods {
             v.hitShake = outcome === 'crit' ? 1.0 : 0.6;
             v.hitFlash = 1.0;
             v.camKick = outcome === 'crit' ? 0.42 : 0.22;
+            if (outcome === 'crit') v.hitStopUntil = Date.now() + 115;
         }
         if (v.beamGroup) {
             this._clearGroup(v.beamGroup);
@@ -1109,15 +1142,23 @@ class VatsStageMethods {
                 slash.rotation.z = -Math.PI * 0.2;
                 v.beamGroup.add(slash);
             } else {
-                // Plasma, Laser & Ballistik
+                // Plasma, Laser & Ballistik mit hellem Kernstrahl
                 const col = kind === 'plasma' ? 0x39ff14 : (kind === 'laser' ? 0xef4444 : 0xfacc15);
-                const radius = kind === 'plasma' ? 0.05 : (kind === 'laser' ? 0.022 : 0.028);
+                const radius = kind === 'plasma' ? 0.055 : (kind === 'laser' ? 0.026 : 0.03);
                 const beam = new THREE.Mesh(
                     new THREE.CylinderGeometry(radius, radius * 1.2, spanLen, 6),
-                    new THREE.MeshBasicMaterial({ color: col })
+                    new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.86 })
                 );
                 orientAlongShot(beam);
                 v.beamGroup.add(beam);
+                const coreBeam = new THREE.Mesh(
+                    new THREE.CylinderGeometry(radius * 0.42, radius * 0.48, spanLen, 5),
+                    new THREE.MeshBasicMaterial({ color: 0xffffff })
+                );
+                beam.add(coreBeam);
+                if (isDuel && kind === 'gun') {
+                    this._spawnVatsBurst(muzzle, 0xfbbf24, 3, 0.036, false);
+                }
                 const spark = new THREE.Mesh(
                     new THREE.OctahedronGeometry(outcome === 'crit' ? 0.26 : 0.16, 0),
                     new THREE.MeshBasicMaterial({ color: outcome === 'crit' ? 0xfacc15 : col, transparent: true, opacity: 0.92 })
@@ -1149,6 +1190,16 @@ class VatsStageMethods {
             }
             if (outcome === 'crit' || kind === 'emp' || kind === 'plasma') {
                 this._spawnVatsShockwave(targetPt, burstCol, outcome === 'crit' ? 1.35 : 0.85);
+            }
+            if (outcome === 'crit' && v.shockwaves.length) {
+                const lastSw = v.shockwaves[v.shockwaves.length - 1];
+                if (lastSw && lastSw.mesh) {
+                    const shockDome = new THREE.Mesh(
+                        new THREE.SphereGeometry(0.18, 12, 8),
+                        new THREE.MeshBasicMaterial({ color: 0xfacc15, wireframe: true, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false })
+                    );
+                    lastSw.mesh.add(shockDome);
+                }
             }
             if (v.fxLight && outcome !== 'miss') {
                 if (v.fxLight.color && typeof v.fxLight.color.setHex === 'function') v.fxLight.color.setHex(burstCol);
@@ -1183,12 +1234,13 @@ class VatsStageMethods {
         const v = this.vats;
         if (!this.isVatsMounted() || !v.renderer || !v.scene || !v.camera) return false;
         const timeMs = Date.now();
+        const inHitStop = Boolean(v.hitStopUntil && v.hitStopUntil > timeMs);
         const isDuel = v.cameraMode === 'duel';
         const enemyAtk = v.enemyAttackUntil > timeMs ? Math.sin(((v.enemyAttackUntil - timeMs) / 340) * Math.PI) : 0;
         const playerAtk = (v.playerAction && v.playerAction.until > timeMs)
             ? Math.sin(((v.playerAction.until - timeMs) / 340) * Math.PI)
             : 0;
-        if (v.enemyGroup) {
+        if (v.enemyGroup && !inHitStop) {
             if (!v.pointer.down && !isDuel) {
                 v.orbit.yaw += 0.004;
             }
@@ -1376,6 +1428,9 @@ class VatsStageMethods {
                 }
             }
         }
+        if (v.holoTickRing) {
+            v.holoTickRing.rotation.y = timeMs * 0.00045;
+        }
         if (v.healRingMesh) {
             if (v.playerHealUntil > timeMs && isDuel) {
                 const frac = 1 - (v.playerHealUntil - timeMs) / 650;
@@ -1461,8 +1516,42 @@ class VatsStageMethods {
             if (v.targetBracket.userData?.innerRing) {
                 v.targetBracket.userData.innerRing.rotation.z = timeMs * 0.004;
             }
+            if (v.targetBracket.userData?.xraySphere) {
+                v.targetBracket.userData.xraySphere.rotation.y = timeMs * 0.005;
+                v.targetBracket.userData.xraySphere.rotation.x = timeMs * 0.003;
+            }
             if (typeof v.targetBracket.lookAt === 'function') {
                 v.targetBracket.lookAt(v.camera.position);
+            }
+        }
+        if (v.trajectoryLine) {
+            const showTraj = isDuel && v.targetBracket && v.targetBracket.visible && (!v.playerAction || v.playerAction.until <= timeMs);
+            v.trajectoryLine.visible = Boolean(showTraj);
+            if (showTraj && v.trajectoryLine.geometry?.attributes?.position) {
+                const wp = v.duelPlayerGroup?.userData?.weaponGroup ? this._getMeshWorldPoint(v.duelPlayerGroup.userData.weaponGroup) : null;
+                const sx = wp ? wp.x + 0.08 : -0.64;
+                const sy = wp ? wp.y + 0.02 : -0.18;
+                const sz = wp ? wp.z - 0.08 : 0.78;
+                const ex = Number(v.targetBracket.position.x) || 0;
+                const ey = Number(v.targetBracket.position.y) || 0.1;
+                const ez = Number(v.targetBracket.position.z) || 0;
+                const posAttr = v.trajectoryLine.geometry.attributes.position;
+                const arr = posAttr.array;
+                const segs = Math.floor(arr.length / 3) - 1;
+                for (let i = 0; i <= segs; i++) {
+                    const t = segs > 0 ? i / segs : 0;
+                    const arc = Math.sin(t * Math.PI) * 0.12;
+                    arr[i * 3] = sx + (ex - sx) * t;
+                    arr[i * 3 + 1] = sy + (ey - sy) * t + arc;
+                    arr[i * 3 + 2] = sz + (ez - sz) * t;
+                }
+                posAttr.needsUpdate = true;
+                if (v.trajectoryLine.material) {
+                    v.trajectoryLine.material.opacity = 0.36 + Math.sin(timeMs * 0.008) * 0.18;
+                    if (v.trajectoryLine.material.color) {
+                        v.trajectoryLine.material.color.setHex((v.weakSpotOrb && v.weakSpotOrb.visible) ? 0xfacc15 : 0x22d3ee);
+                    }
+                }
             }
         }
         if (v.fxLight && v.fxLight.intensity > 0.02) {
@@ -1508,6 +1597,14 @@ class VatsStageMethods {
         }
         this._recordPerfFrame((typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now());
         if (v.bloomComposer) {
+            if (typeof v.bloomComposer.setEnvFx === 'function') {
+                v.bloomComposer.setEnvFx({
+                    time: timeMs * 0.001,
+                    radLevel: inHitStop ? 0.55 : 0.06,
+                    heatHaze: 0.0,
+                    anamorphic: inHitStop ? 1.15 : 0.72
+                });
+            }
             v.bloomComposer.render();
         } else {
             v.renderer.render(v.scene, v.camera);

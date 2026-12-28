@@ -232,8 +232,10 @@ class WorldMapHoloMethods {
                 width: container.clientWidth || 800,
                 height: container.clientHeight || 600,
                 threshold: 0.68,
-                strength: qHolo.tier === 'high' ? 0.62 : 0.48,
+                strength: qHolo.tier === 'high' ? 0.66 : 0.50,
+                vibrance: 0.20,
                 vignette: 0.28,
+                bloomScale: qHolo.bloomScale || 0.78,
                 enabled: true
             })
             : null;
@@ -1023,6 +1025,14 @@ class WorldMapHoloMethods {
         h.camera.lookAt(h.orbit.targetX, 0.8, h.orbit.targetZ);
         this._recordPerfFrame((typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now());
         if (h.bloomComposer) {
+            if (typeof h.bloomComposer.setEnvFx === 'function') {
+                h.bloomComposer.setEnvFx({
+                    time: timeMs * 0.001,
+                    radLevel: 0.14,
+                    heatHaze: 0.0,
+                    anamorphic: 0.68
+                });
+            }
             h.bloomComposer.render();
         } else {
             h.renderer.render(h.scene, h.camera);

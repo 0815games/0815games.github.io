@@ -273,10 +273,15 @@
         const sectorCamBtn = document.getElementById('world3d-cam-btn');
         if (sectorCamBtn) {
             const preset = window.World3D.getCameraPreset();
-            const labels = { iso: '🎥 ISO', chase: '🎥 FOLGE', top: '🛰️ TAKTIK' };
+            const labels = { iso: '🎥 ISO', chase: '🎥 FOLGE', top: '🛰️ TAKTIK', fps: '🎯 FPS' };
             sectorCamBtn.textContent = labels[preset] || '🎥 ISO';
             sectorCamBtn.dataset.cameraPreset = preset;
             sectorCamBtn.setAttribute('aria-label', `3D-Kameramodus wechseln (${preset}, Taste V)`);
+        }
+        const fpsBtn = document.getElementById('world3d-fps-btn');
+        if (fpsBtn) {
+            const isFps = window.World3D.getCameraPreset() === 'fps';
+            fpsBtn.setAttribute('aria-pressed', isFps ? 'true' : 'false');
         }
     }
 
@@ -714,14 +719,14 @@
             try {
                 if (typeof window !== 'undefined' && window.PipSettings && typeof window.PipSettings.get === 'function') {
                     const p = window.PipSettings.get('camera3dPreset');
-                    if (p === 'iso' || p === 'chase' || p === 'top') return p;
+                    if (p === 'iso' || p === 'chase' || p === 'top' || p === 'fps') return p;
                 }
             } catch (_) {}
             return 'iso';
         },
 
         setCameraPreset: function(preset, opts = {}) {
-            const next = (preset === 'chase' || preset === 'top') ? preset : 'iso';
+            const next = (preset === 'chase' || preset === 'top' || preset === 'fps') ? preset : 'iso';
             if (!opts.fromSettings) {
                 try {
                     if (typeof window !== 'undefined' && window.PipSettings && typeof window.PipSettings.set === 'function') {
@@ -742,7 +747,7 @@
         cycleCameraPreset: function() {
             const order = ['iso', 'chase', 'top'];
             const cur = this.getCameraPreset();
-            const next = order[(order.indexOf(cur) + 1) % order.length];
+            const next = cur === 'fps' ? 'iso' : order[(order.indexOf(cur) + 1) % order.length];
             const res = this.setCameraPreset(next);
             if (typeof window !== 'undefined' && window.PipAudio && typeof window.PipAudio.play === 'function') {
                 window.PipAudio.play('click');

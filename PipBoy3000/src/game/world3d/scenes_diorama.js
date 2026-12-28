@@ -26,6 +26,19 @@ export function isMobileSafari() {
     return touchPts > 1 && /Macintosh/i.test(ua);
 }
 
+export function isMobileGpuDevice() {
+    if (isMobileSafari()) return true;
+    if (typeof navigator === 'undefined') return false;
+    const ua = String(navigator.userAgent || '');
+    if (/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(ua)) return true;
+    try {
+        if (typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches) {
+            return true;
+        }
+    } catch (_) {}
+    return false;
+}
+
 export function resolveQualitySetting(tier) {
     let q = tier;
     if (!q && typeof window !== 'undefined') {
@@ -33,24 +46,27 @@ export function resolveQualitySetting(tier) {
         else if (window.PipSettings && typeof window.PipSettings.get === 'function') q = window.PipSettings.get('quality3d');
     }
     const safari = isSafariWebKit();
-    if (q === 'low') return { tier: 'low', pixelRatioCap: 1, shadowsEnabled: false, shadowSize: 512, particleScale: 0.45, bloomBlurPasses: 2 };
+    const mobile = isMobileGpuDevice();
+    if (q === 'low') return { tier: 'low', pixelRatioCap: 1, shadowsEnabled: false, shadowSize: 512, particleScale: 0.45, bloomBlurPasses: 2, bloomScale: 0.55 };
     if (q === 'high') {
         return {
             tier: 'high',
-            pixelRatioCap: safari ? 1.5 : 2,
+            pixelRatioCap: safari ? 1.5 : (mobile ? 1.65 : 2),
             shadowsEnabled: true,
-            shadowSize: safari ? 1024 : 2048,
-            particleScale: 1.4,
-            bloomBlurPasses: safari ? 2 : 3
+            shadowSize: (safari || mobile) ? 1024 : 2048,
+            particleScale: mobile ? 1.15 : 1.4,
+            bloomBlurPasses: (safari || mobile) ? 2 : 3,
+            bloomScale: mobile ? 0.72 : 1.0
         };
     }
     return {
         tier: 'medium',
-        pixelRatioCap: safari ? 1.25 : 1.5,
+        pixelRatioCap: safari ? 1.25 : (mobile ? 1.35 : 1.5),
         shadowsEnabled: true,
-        shadowSize: safari ? 512 : 1024,
-        particleScale: 1.0,
-        bloomBlurPasses: 2
+        shadowSize: (safari || mobile) ? 512 : 1024,
+        particleScale: mobile ? 0.85 : 1.0,
+        bloomBlurPasses: 2,
+        bloomScale: mobile ? 0.62 : 0.82
     };
 }
 
@@ -436,6 +452,41 @@ export function buildCampSceneContent(root, opts = {}, state = null) {
     chestGroup.rotation.y = 0.35;
     root.add(chestGroup);
 
+    // Geleuchteter Sturm-Laternenpfosten, Kanister & Vorratskisten (für mehr Lager-Atmosphäre ab Lv 1)
+    const lanternPost = new THREE.Group();
+    const lPole = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.045, 1.35, 5), trunkMat);
+    lPole.position.y = 0.67;
+    lPole.castShadow = true;
+    const lArm = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.04, 0.04), trunkMat);
+    lArm.position.set(0.14, 1.30, 0);
+    const lLamp = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.095, 0),
+        new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 1.8 })
+    );
+    lLamp.position.set(0.26, 1.18, 0);
+    lanternPost.add(lPole, lArm, lLamp);
+    lanternPost.position.set(-1.05, 0, -0.78);
+    root.add(lanternPost);
+    if (!anim.lanterns) anim.lanterns = [];
+    anim.lanterns.push(lLamp);
+
+    const jerrycan = new THREE.Mesh(
+        new THREE.BoxGeometry(0.22, 0.30, 0.14),
+        new THREE.MeshStandardMaterial({ color: 0xb91c1c, metalness: 0.35, roughness: 0.55, flatShading: true })
+    );
+    jerrycan.position.set(-1.74, 0.15, 0.24);
+    jerrycan.rotation.y = 0.48;
+    jerrycan.castShadow = true;
+    root.add(jerrycan);
+    const supplyBox = new THREE.Mesh(
+        new THREE.BoxGeometry(0.34, 0.24, 0.30),
+        new THREE.MeshStandardMaterial({ color: 0x365314, roughness: 0.85, flatShading: true })
+    );
+    supplyBox.position.set(-1.58, 0.12, 0.68);
+    supplyBox.rotation.y = -0.25;
+    supplyBox.castShadow = true;
+    root.add(supplyBox);
+
     // Camp 2.0 (Lv 11..15): Bastion-Stahlwände, Feldtüftler-Werkbank, RAD-Wäscher, Wachturm & Funkbake
     if (campLvl >= 11) {
         const bastionSteelMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.6, roughness: 0.4, flatShading: true });
@@ -691,6 +742,18 @@ export function buildTownSceneContent(root, opts = {}, state = null) {
             );
             pegBoard.position.set(0, 1.25, -1.2);
             room.add(pegBoard);
+            const toolMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.75, roughness: 0.3 });
+            for (const [tx, ty, tw, th] of [[-0.58, 1.26, 0.07, 0.42], [-0.34, 1.28, 0.12, 0.34], [-0.08, 1.24, 0.06, 0.46], [0.22, 1.32, 0.26, 0.09]]) {
+                const tool = new THREE.Mesh(new THREE.BoxGeometry(tw, th, 0.05), toolMat);
+                tool.position.set(tx, ty, -1.14);
+                room.add(tool);
+            }
+            const crtGlow = new THREE.Mesh(
+                new THREE.BoxGeometry(0.36, 0.28, 0.08),
+                new THREE.MeshStandardMaterial({ color: 0x052e16, emissive: 0x39ff14, emissiveIntensity: 0.95 })
+            );
+            crtGlow.position.set(0.62, 1.26, -1.15);
+            room.add(crtGlow);
 
             const weldLight = new THREE.PointLight(0xfacc15, 2.6, 6);
             weldLight.position.set(0, 1.5, 0.5);
@@ -718,6 +781,14 @@ export function buildTownSceneContent(root, opts = {}, state = null) {
             );
             crate.position.set(-0.55, 0.88, 0.22);
             room.add(crate);
+            const neonSign = new THREE.Mesh(
+                new THREE.BoxGeometry(1.35, 0.22, 0.06),
+                new THREE.MeshStandardMaterial({ color: 0x39ff14, emissive: 0x39ff14, emissiveIntensity: 1.35 })
+            );
+            neonSign.position.set(0, 1.58, -1.2);
+            room.add(neonSign);
+            if (!anim.neonSigns) anim.neonSigns = [];
+            anim.neonSigns.push(neonSign);
 
             const shelf = new THREE.Mesh(
                 new THREE.BoxGeometry(2.2, 1.15, 0.32),

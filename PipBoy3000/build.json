@@ -2,29 +2,29 @@
   "version": "15.81",
   "scripts": 45,
   "bytes": {
-    "js": 1638091,
+    "js": 1637741,
     "admin": 526021,
     "patchArchive": 173402,
     "wiki": 130975,
     "viewsTown": 164247,
-    "viewsCombat": 118549,
+    "viewsCombat": 123326,
     "viewsSocial": 284837,
     "workerWorld": 35768,
-    "world3d": 1071234,
-    "css": 120596,
-    "styleCss": 139243,
+    "world3d": 1276051,
+    "css": 121760,
+    "styleCss": 144293,
     "html": 61573
   },
   "sha256": {
-    "js": "d43672f8052b7460",
+    "js": "ce0143b162a05b98",
     "patchArchive": "aae2a0c32a4da41a",
     "wiki": "457fdd42551b05d8",
     "viewsTown": "25af9058b5233505",
-    "viewsCombat": "537b619ede6f4cbe",
+    "viewsCombat": "e06e146b82381bba",
     "viewsSocial": "092efa27fb97c92d",
     "workerWorld": "514cf7c2088de05a",
-    "world3d": "fa42e8d0d19fccfb",
-    "css": "5b204769412e83ca",
-    "styleCss": "186b836b534304b1"
+    "world3d": "af9f26c72279617f",
+    "css": "ed8407027bd0738c",
+    "styleCss": "6c475fc131343959"
   }
 }

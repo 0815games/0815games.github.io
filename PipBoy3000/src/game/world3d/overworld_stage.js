@@ -221,7 +221,7 @@ class OverworldStageMethods {
         camBtn.id = 'world3d-cam-btn';
         camBtn.type = 'button';
         const activeMeta = getCameraPresetMeta(this.cameraPreset);
-        const camLabels = { iso: '🎥 ISO', chase: '🎥 FOLGE', top: '🛰️ TAKTIK' };
+        const camLabels = { iso: '🎥 ISO', chase: '🎥 FOLGE', top: '🛰️ TAKTIK', fps: '🎯 FPS' };
         camBtn.className = 'no-joystick absolute bottom-11 right-3 z-20 px-2.5 py-1 bg-black/85 border border-[#39ff14]/70 rounded-full text-[11px] font-mono text-[#39ff14] shadow-[0_0_10px_rgba(57,255,20,0.28)] cursor-pointer hover:border-yellow-400 hover:text-yellow-300';
         camBtn.textContent = camLabels[activeMeta.id] || '🎥 ISO';
         camBtn.dataset.cameraPreset = activeMeta.id;
@@ -236,6 +236,56 @@ class OverworldStageMethods {
             }
         };
         stage.appendChild(camBtn);
+
+        const fpsBtn = document.createElement('button');
+        fpsBtn.id = 'world3d-fps-btn';
+        fpsBtn.type = 'button';
+        fpsBtn.className = 'no-joystick absolute bottom-[10.75rem] right-3 z-20 px-2.5 py-0.5 bg-black/85 border border-yellow-500/80 rounded-full text-[11px] font-mono text-yellow-300 shadow-[0_0_10px_rgba(250,204,21,0.28)] cursor-pointer hover:border-yellow-300';
+        fpsBtn.title = 'Ego-Shooter-Ansicht (FPS-Hybrid) umschalten';
+        fpsBtn.setAttribute('aria-label', 'Ego-Shooter-Ansicht umschalten');
+        fpsBtn.setAttribute('aria-pressed', activeMeta.id === 'fps' ? 'true' : 'false');
+        fpsBtn.textContent = '🎯 FPS';
+        fpsBtn.onclick = (ev) => {
+            ev.stopPropagation();
+            const nextPreset = this.cameraPreset === 'fps' ? 'iso' : 'fps';
+            if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.setCameraPreset === 'function') {
+                window.World3D.setCameraPreset(nextPreset);
+            } else {
+                this.setCameraPreset(nextPreset);
+            }
+        };
+        stage.appendChild(fpsBtn);
+
+        const fpsHud = document.createElement('div');
+        fpsHud.id = 'world3d-fps-hud';
+        fpsHud.className = `${activeMeta.id === 'fps' ? '' : 'hidden '}absolute inset-0 z-[18] pointer-events-none select-none`;
+        fpsHud.innerHTML = `
+            <div id="world3d-fps-crosshair" class="fps-crosshair" aria-hidden="true">
+                <span class="fps-tick t"></span><span class="fps-tick b"></span><span class="fps-tick l"></span><span class="fps-tick r"></span>
+                <span class="fps-dot"></span>
+                <span id="world3d-fps-hitmarker" class="fps-hitmarker hidden">✕</span>
+            </div>
+            <div id="world3d-fps-target" class="hidden absolute top-11 left-1/2 -translate-x-1/2 px-2.5 py-1 bg-black/85 border border-red-500/80 rounded text-[11px] font-mono text-red-200 whitespace-nowrap shadow-[0_0_12px_rgba(239,68,68,0.35)]"></div>
+            <div id="world3d-fps-ammo" class="absolute bottom-3 left-3 px-2.5 py-1 bg-black/80 border border-yellow-500/65 rounded text-[11px] font-mono text-yellow-300">🔫 BEREIT</div>
+            <div class="no-joystick pointer-events-auto absolute bottom-11 left-3 flex flex-col gap-1.5">
+                <button type="button" id="world3d-fps-fire-btn" class="px-3.5 py-2 bg-red-950/90 border-2 border-red-400 rounded-lg text-xs font-mono font-bold text-red-100 shadow-[0_0_16px_rgba(239,68,68,0.45)] active:scale-95">🔥 FEUER</button>
+                <div class="flex gap-1.5">
+                    <button type="button" id="world3d-fps-vats-btn" class="px-2 py-1 bg-black/85 border border-[#39ff14]/80 rounded text-[10px] font-mono font-bold text-[#39ff14]">🎯 V.A.T.S.</button>
+                    <button type="button" id="world3d-fps-lock-btn" class="hidden md:inline-flex px-2 py-1 bg-black/85 border border-cyan-500/80 rounded text-[10px] font-mono text-cyan-200">🔒 MAUS</button>
+                </div>
+            </div>`;
+        stage.appendChild(fpsHud);
+        const fpsFireBtn = fpsHud.querySelector('#world3d-fps-fire-btn');
+        if (fpsFireBtn) fpsFireBtn.onclick = (ev) => { ev.stopPropagation(); this.triggerFpsFire(); };
+        const fpsVatsBtn = fpsHud.querySelector('#world3d-fps-vats-btn');
+        if (fpsVatsBtn) fpsVatsBtn.onclick = (ev) => { ev.stopPropagation(); this.triggerFpsVatsEngage(); };
+        const fpsLockBtn = fpsHud.querySelector('#world3d-fps-lock-btn');
+        if (fpsLockBtn) fpsLockBtn.onclick = (ev) => {
+            ev.stopPropagation();
+            if (this.renderer?.domElement && typeof this.renderer.domElement.requestPointerLock === 'function') {
+                try { this.renderer.domElement.requestPointerLock(); } catch (_) {}
+            }
+        };
 
         const ctrlBtn = document.createElement('button');
         ctrlBtn.id = 'world3d-ctrl-btn';
@@ -252,6 +302,19 @@ class OverworldStageMethods {
         };
         stage.appendChild(ctrlBtn);
 
+        const sonarBtn = document.createElement('button');
+        sonarBtn.id = 'world3d-sonar-btn';
+        sonarBtn.type = 'button';
+        sonarBtn.className = 'no-joystick absolute bottom-[8.75rem] right-3 z-20 px-2.5 py-0.5 bg-black/85 border border-[#39ff14]/75 rounded-full text-[11px] font-mono text-[#39ff14] shadow-[0_0_10px_rgba(57,255,20,0.28)] cursor-pointer hover:border-yellow-400 hover:text-yellow-300';
+        sonarBtn.title = 'Pip-Sonar-Puls aussenden (scannt Gegner, Verstecke & POIs in 3D)';
+        sonarBtn.setAttribute('aria-label', 'Pip-Sonar-Puls aussenden');
+        sonarBtn.textContent = '📡 SONAR';
+        sonarBtn.onclick = (ev) => {
+            ev.stopPropagation();
+            this.triggerSonarPulse();
+        };
+        stage.appendChild(sonarBtn);
+
         const hint = document.createElement('div');
         hint.className = 'hidden md:flex items-center gap-2 absolute top-2 left-1/2 -translate-x-1/2 z-10 px-2.5 py-0.5 bg-black/75 border border-green-800/70 rounded-full text-[11px] font-mono text-green-300/90 pointer-events-none whitespace-nowrap';
         hint.textContent = 'Ziehen: Kamera · Scrollen: Zoom · V: Kamera-Modus · Klick: Laufen';
@@ -267,7 +330,12 @@ class OverworldStageMethods {
         scene.add(skyDome);
         this.skyDome = skyDome;
 
-        const camera = new THREE.PerspectiveCamera(44, 1, 0.3, 180);
+        const camera = new THREE.PerspectiveCamera(this.cameraPreset === 'fps' ? 68 : 44, 1, this.cameraPreset === 'fps' ? 0.08 : 0.3, 180);
+        scene.add(camera);
+        const fpsWeaponGroup = new THREE.Group();
+        fpsWeaponGroup.position.set(0.28, -0.26, -0.46);
+        fpsWeaponGroup.visible = this.cameraPreset === 'fps';
+        if (typeof camera.add === 'function') camera.add(fpsWeaponGroup);
 
         const ambientLight = new THREE.HemisphereLight(0xdfffe4, 0x26221b, 1.05);
         scene.add(ambientLight);
@@ -513,6 +581,66 @@ class OverworldStageMethods {
         const mistPts = new THREE.Points(mistGeo, mistMat);
         scene.add(mistPts);
 
+        // Biolumineszierende Glühwürmchen & Rad-Sporen-Schimmer (Nacht, Sumpf, Wald, Leuchtendes Meer)
+        const ffCount = q.tier === 'low' ? 20 : 48;
+        const ffPos = new Float32Array(ffCount * 3);
+        for (let i = 0; i < ffCount; i++) {
+            ffPos[i * 3] = (pseudoRand(i, 81) - 0.5) * 24;
+            ffPos[i * 3 + 1] = 0.35 + pseudoRand(i, 83) * 1.65;
+            ffPos[i * 3 + 2] = (pseudoRand(i, 89) - 0.5) * 24;
+        }
+        const ffGeo = new THREE.BufferGeometry();
+        if (typeof ffGeo.setAttribute === 'function') {
+            ffGeo.setAttribute('position', new THREE.BufferAttribute(ffPos, 3));
+        }
+        const fireflyPts = new THREE.Points(ffGeo, new THREE.PointsMaterial({
+            color: 0xd9f99d,
+            size: 0.14,
+            transparent: true,
+            opacity: 0.72,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+        }));
+        fireflyPts.visible = false;
+        scene.add(fireflyPts);
+
+        // 3D-Vertibird-Himmelspatrouille (Überflug über die Oberwelt)
+        let skyPatrolGroup = null;
+        if (q.tier !== 'low') {
+            skyPatrolGroup = new THREE.Group();
+            const hullMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.65, roughness: 0.35, flatShading: true });
+            const glassMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.65, roughness: 0.2 });
+            const rotorMat = new THREE.MeshBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.58 });
+            const fuselage = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.34, 1.35), hullMat);
+            const canopy = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.22, 0.42), glassMat);
+            canopy.position.set(0, 0.08, -0.58);
+            const wingBar = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.08, 0.28), hullMat);
+            wingBar.position.set(0, 0.10, -0.05);
+            const tail = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.36, 0.48), hullMat);
+            tail.position.set(0, 0.16, 0.68);
+            const rotorL = new THREE.Group();
+            rotorL.position.set(-0.88, 0.20, -0.05);
+            const bladeL1 = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.02, 0.08), rotorMat);
+            const bladeL2 = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.02, 0.86), rotorMat);
+            rotorL.add(bladeL1, bladeL2);
+            const rotorR = rotorL.clone();
+            rotorR.position.set(0.88, 0.20, -0.05);
+            const strobeRed = new THREE.Mesh(new THREE.SphereGeometry(0.055, 6, 5), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+            strobeRed.position.set(-0.92, 0.12, -0.05);
+            const strobeGrn = new THREE.Mesh(new THREE.SphereGeometry(0.055, 6, 5), new THREE.MeshBasicMaterial({ color: 0x39ff14 }));
+            strobeGrn.position.set(0.92, 0.12, -0.05);
+            const searchCone = new THREE.Mesh(
+                new THREE.ConeGeometry(1.25, 6.5, 12, 1, true),
+                new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.06, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false })
+            );
+            searchCone.position.set(0, -3.3, -0.45);
+            searchCone.rotation.x = 0.18;
+            skyPatrolGroup.add(fuselage, canopy, wingBar, tail, rotorL, rotorR, strobeRed, strobeGrn, searchCone);
+            skyPatrolGroup.userData = { rotorL, rotorR, strobeRed, strobeGrn, searchCone };
+            skyPatrolGroup.position.set(0, 11.6, -12);
+            scene.add(skyPatrolGroup);
+        }
+
         // Pool aus 3 dynamischen Punktlichtern für nahe Straßenlaternen, Fackeln & Lagerfeuer
         const localLightPool = [];
         for (let i = 0; i < 3; i++) {
@@ -533,10 +661,12 @@ class OverworldStageMethods {
             ? createBloomComposer(renderer, scene, camera, {
                 width: stage.clientWidth || 800,
                 height: stage.clientHeight || 600,
-                threshold: 0.78,
-                strength: q.tier === 'high' ? 0.56 : 0.44,
+                threshold: 0.76,
+                strength: q.tier === 'high' ? 0.62 : 0.48,
                 vignette: 0.22,
+                vibrance: 0.20,
                 blurPasses: q.bloomBlurPasses || 2,
+                bloomScale: q.bloomScale || 0.82,
                 enabled: true
             })
             : null;
@@ -545,6 +675,13 @@ class OverworldStageMethods {
         this.renderer = renderer;
         this.scene = scene;
         this.camera = camera;
+        this.fpsWeaponGroup = fpsWeaponGroup;
+        this._fpsWeaponSig = '';
+        this._fpsPitch = 0;
+        this._fpsRecoil = 0;
+        this._fpsLastShotAt = 0;
+        this._fpsHitmarkerUntil = 0;
+        this._fpsMuzzleFlash = null;
         this.ambientLight = ambientLight;
         this.sunLight = sunLight;
         this.rimLight = rimLight;
@@ -552,6 +689,9 @@ class OverworldStageMethods {
         this.cloudGroup = cloudGroup;
         this.playerFillLight = playerFillLight;
         this.mistPts = mistPts;
+        this.fireflyPts = fireflyPts;
+        this.skyPatrolGroup = skyPatrolGroup;
+        this.sonarPulse = null;
         this.mistKind = '';
         this.localLightPool = localLightPool;
         this.bloomComposer = bloomComposer;
@@ -636,6 +776,17 @@ class OverworldStageMethods {
         if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
             window.removeEventListener('resize', this._boundResize);
         }
+        if (typeof document !== 'undefined' && this._fpsDocKeyHandler) {
+            document.removeEventListener('keydown', this._fpsDocKeyHandler, false);
+            this._fpsDocKeyHandler = null;
+        }
+        if (typeof document !== 'undefined' && this._fpsPointerMoveHandler) {
+            document.removeEventListener('mousemove', this._fpsPointerMoveHandler, false);
+            this._fpsPointerMoveHandler = null;
+        }
+        if (typeof document !== 'undefined' && document.pointerLockElement && typeof document.exitPointerLock === 'function') {
+            try { document.exitPointerLock(); } catch (_) {}
+        }
         this.mounted = false;
         if (typeof UI !== 'undefined' && typeof UI.stop3dTouchControls === 'function') {
             UI.stop3dTouchControls();
@@ -702,6 +853,12 @@ class OverworldStageMethods {
         this.cloudGroup = null;
         this.playerFillLight = null;
         this.mistPts = null;
+        this.fireflyPts = null;
+        this.skyPatrolGroup = null;
+        this.sonarPulse = null;
+        this.fpsWeaponGroup = null;
+        this._fpsWeaponSig = '';
+        this._fpsMuzzleFlash = null;
         this.mistKind = '';
         this.skyDome = null;
         this.flashConeMesh = null;
@@ -758,14 +915,45 @@ class OverworldStageMethods {
             this.orbit.pitch = meta.pitch;
             this.orbit.distance = meta.distance;
             if (meta.id === 'iso') this.orbit.yaw = 0.55;
+            if (meta.id === 'fps') {
+                this._fpsPitch = 0;
+                const pRot = (typeof Game !== 'undefined' && Game.state?.player) ? (Game.state.player.rot || 0) : 0;
+                this.orbit.yaw = -pRot;
+            }
+        }
+        if (this.camera) {
+            const wantFov = meta.id === 'fps' ? 68 : 44;
+            const wantNear = meta.id === 'fps' ? 0.08 : 0.3;
+            if (this.camera.fov !== wantFov || this.camera.near !== wantNear) {
+                this.camera.fov = wantFov;
+                this.camera.near = wantNear;
+                if (typeof this.camera.updateProjectionMatrix === 'function') this.camera.updateProjectionMatrix();
+            }
+        }
+        if (this.fpsWeaponGroup) {
+            this.fpsWeaponGroup.visible = meta.id === 'fps';
+        }
+        if (this.playerGroup) {
+            this.playerGroup.visible = meta.id !== 'fps';
         }
         if (typeof document !== 'undefined') {
             const btn = document.getElementById('world3d-cam-btn');
             if (btn) {
-                const labels = { iso: '🎥 ISO', chase: '🎥 FOLGE', top: '🛰️ TAKTIK' };
+                const labels = { iso: '🎥 ISO', chase: '🎥 FOLGE', top: '🛰️ TAKTIK', fps: '🎯 FPS' };
                 btn.textContent = labels[meta.id] || '🎥 ISO';
                 btn.dataset.cameraPreset = meta.id;
                 btn.setAttribute('aria-label', `3D-Kameramodus wechseln (${meta.id}, Taste V)`);
+            }
+            const fpsBtn = document.getElementById('world3d-fps-btn');
+            if (fpsBtn) {
+                fpsBtn.setAttribute('aria-pressed', meta.id === 'fps' ? 'true' : 'false');
+            }
+            const fpsHud = document.getElementById('world3d-fps-hud');
+            if (fpsHud) {
+                fpsHud.classList.toggle('hidden', meta.id !== 'fps');
+            }
+            if (meta.id !== 'fps' && document.pointerLockElement && typeof document.exitPointerLock === 'function') {
+                try { document.exitPointerLock(); } catch (_) {}
             }
         }
         return meta.id;
@@ -908,6 +1096,11 @@ class OverworldStageMethods {
 
         dom.addEventListener('pointerdown', (e) => {
             if (!this.isMounted() || e.button === 2) return;
+            if (typeof document !== 'undefined' && document.pointerLockElement === dom && this.cameraPreset === 'fps') {
+                e.preventDefault();
+                this.triggerFpsFire();
+                return;
+            }
             if (e.pointerType === 'touch' && typeof UI !== 'undefined') {
                 UI._seenTouchInput = true;
                 if (typeof UI.sync3dTouchControls === 'function') UI.sync3dTouchControls();
@@ -960,7 +1153,11 @@ class OverworldStageMethods {
                     const sens = (Number.isFinite(sensRaw) && sensRaw >= 0.5 && sensRaw <= 2.5) ? sensRaw : 1;
                     const invertY = Boolean(typeof window !== 'undefined' && window.PipSettings && typeof window.PipSettings.get === 'function' && window.PipSettings.get('invertCameraY3d'));
                     this.orbit.yaw -= dx * 0.008 * sens;
-                    this.orbit.pitch = Math.max(0.32, Math.min(1.28, this.orbit.pitch + dy * 0.006 * sens * (invertY ? -1 : 1)));
+                    if (this.cameraPreset === 'fps') {
+                        this._fpsPitch = Math.max(-0.62, Math.min(0.62, (this._fpsPitch || 0) - dy * 0.006 * sens * (invertY ? -1 : 1)));
+                    } else {
+                        this.orbit.pitch = Math.max(0.32, Math.min(1.28, this.orbit.pitch + dy * 0.006 * sens * (invertY ? -1 : 1)));
+                    }
                 }
                 this.pointer.lastX = e.clientX;
                 this.pointer.lastY = e.clientY;
@@ -1023,6 +1220,10 @@ class OverworldStageMethods {
             this.pointer.dragging = false;
             this.pointer.pinchDist = 0;
             if (!wasDrag && e.type === 'pointerup') {
+                if (this.cameraPreset === 'fps') {
+                    this.triggerFpsFire();
+                    return;
+                }
                 const tile = this._screenToMapTile(e.clientX, e.clientY);
                 if (tile) {
                     const px = Number(Game.state?.player?.x);
@@ -1069,6 +1270,33 @@ class OverworldStageMethods {
             const tipEl = document.getElementById('map-tile-tooltip');
             if (tipEl) tipEl.classList.add('hidden');
         });
+        if (typeof document !== 'undefined') {
+            this._fpsPointerMoveHandler = (e) => {
+                if (!this.isMounted() || this.cameraPreset !== 'fps' || document.pointerLockElement !== dom) return;
+                const sensRaw = (typeof window !== 'undefined' && window.PipSettings && typeof window.PipSettings.get === 'function')
+                    ? Number(window.PipSettings.get('cameraSensitivity3d') || 1) : 1;
+                const sens = (Number.isFinite(sensRaw) && sensRaw >= 0.5 && sensRaw <= 2.5) ? sensRaw : 1;
+                const invertY = Boolean(typeof window !== 'undefined' && window.PipSettings && typeof window.PipSettings.get === 'function' && window.PipSettings.get('invertCameraY3d'));
+                this.orbit.yaw -= (e.movementX || 0) * 0.0024 * sens;
+                this._fpsPitch = Math.max(-0.62, Math.min(0.62, (this._fpsPitch || 0) - (e.movementY || 0) * 0.002 * sens * (invertY ? -1 : 1)));
+            };
+            document.addEventListener('mousemove', this._fpsPointerMoveHandler, false);
+
+            this._fpsDocKeyHandler = (e) => {
+                if (!this.isMounted() || this.cameraPreset !== 'fps') return;
+                if (typeof Game === 'undefined' || !Game.state || Game.state.view !== 'map' || Game.state.inDialog || Game.state.isGameOver) return;
+                const tag = e.target && e.target.tagName ? e.target.tagName.toUpperCase() : '';
+                if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+                if (e.code === 'Space' || e.key === ' ') {
+                    e.preventDefault();
+                    this.triggerFpsFire();
+                } else if (e.key === 'q' || e.key === 'Q') {
+                    e.preventDefault();
+                    this.triggerFpsVatsEngage();
+                }
+            };
+            document.addEventListener('keydown', this._fpsDocKeyHandler, false);
+        }
     }
 
     _clearGroup(group) {
@@ -1881,6 +2109,35 @@ class OverworldStageMethods {
                 d.scale.set(0.55, 0.65, 0.72);
                 d.rotation.set(0.14, pseudoRand(it.tx, it.ty) * Math.PI + 0.2, -0.10);
             }, true, true);
+            // Altreifen, Ölfass & rostige Beutekiste am Wrack
+            buildInstances(wreckPos, this._sharedGeo.tireScrap, this._sharedMat.tireMat, (it, d) => {
+                d.position.set(it.x + 0.14, it.y + 0.06, it.z - 0.12);
+                d.scale.set(1, 1, 1);
+                d.rotation.set(Math.PI / 2 - 0.18, pseudoRand(it.tx, 17) * Math.PI, 0.15);
+            }, true, true);
+            buildInstances(wreckPos, this._sharedGeo.hazardBarrel, this._sharedMat.hazardMat, (it, d) => {
+                d.position.set(it.x + 0.45, it.y + 0.18, it.z - 0.06);
+                d.scale.set(0.85, 0.85, 0.85);
+                d.rotation.set(0.08, 0, -0.12);
+            }, true, true);
+        }
+
+        if (!isDungeon && !inCityHub && roadPos.length) {
+            const signItems = roadPos.filter((rp) => ((rp.tx * 23 + rp.ty * 31) & 63) === 9);
+            if (signItems.length) {
+                buildInstances(signItems, this._sharedGeo.signPost, this._sharedMat.rust, (rp, d) => {
+                    const hC = rp.hInfo ? rp.hInfo.center : 0;
+                    d.position.set(rp.x + 0.44, hC + 0.30, rp.z - 0.42);
+                    d.scale.set(1, 1, 1);
+                    d.rotation.set(0.05, 0, -0.12);
+                }, true, true);
+                buildInstances(signItems, this._sharedGeo.signPlate, this._sharedMat.signMat, (rp, d) => {
+                    const hC = rp.hInfo ? rp.hInfo.center : 0;
+                    d.position.set(rp.x + 0.47, hC + 0.56, rp.z - 0.41);
+                    d.scale.set(1, 1, 1);
+                    d.rotation.set(0.06, ((rp.tx + rp.ty) & 1) ? 0.35 : -0.35, -0.22);
+                }, true, true);
+            }
         }
 
         buildInstances(bridgePos, this._sharedGeo.bridgeDeck, this._sharedMat.bridge, (it, d) => {
@@ -2130,6 +2387,24 @@ class OverworldStageMethods {
                     d.scale.set(1, 1, 1);
                     d.rotation.set((pseudoRand(it.tx, 9) - 0.5) * 0.45, 0, (pseudoRand(it.ty, 6) - 0.5) * 0.45);
                 }, true, false);
+            }
+            const barrelWalls = wallPos.filter(it => ((it.tx * 11 + it.ty * 19) & 15) === 3);
+            if (barrelWalls.length) {
+                buildInstances(barrelWalls, this._sharedGeo.hazardBarrel, this._sharedMat.hazardMat, (it, d) => {
+                    d.position.set(it.x + 0.46, it.y + 0.18, it.z + 0.44);
+                    d.scale.set(0.95, 0.95, 0.95);
+                    d.rotation.set(0, pseudoRand(it.tx, it.ty) * Math.PI, 0);
+                }, true, true);
+                buildInstances(barrelWalls, this._sharedGeo.hazardRing, this._sharedMat.radGlowMat, (it, d) => {
+                    d.position.set(it.x + 0.46, it.y + 0.34, it.z + 0.44);
+                    d.scale.set(0.95, 0.95, 0.95);
+                    d.rotation.set(Math.PI / 2, 0, 0);
+                }, false, false);
+                buildInstances(barrelWalls, this._sharedGeo.crateSmall, this._sharedMat.bridge, (it, d) => {
+                    d.position.set(it.x - 0.44, it.y + 0.10, it.z + 0.42);
+                    d.scale.set(1, 1, 1);
+                    d.rotation.set(0, pseudoRand(it.ty, it.tx) * 0.8, 0);
+                }, true, true);
             }
         }
 
@@ -4333,6 +4608,8 @@ class OverworldStageMethods {
                 curZ,
                 x: targetX,
                 z: targetZ,
+                tileX: m.x,
+                tileY: m.y,
                 targetX,
                 targetZ,
                 rot: (mInfo && typeof mInfo.rot === 'number') ? mInfo.rot : 0,
@@ -4810,6 +5087,24 @@ class OverworldStageMethods {
             if (isWater) puff.scale.setScalar(0.82);
             if (!puff.parent) this.fxGroup.add(puff);
             this.entityCache.stepDust.push({ mesh: puff, life: 1.0, vy, baseOp: op, baseScale: isWater ? 0.82 : 1.0 });
+
+            // 3D Terrain-Spuren: Wasserwellen & glühende Rad-Fußabdrücke
+            const curWx = String(this.entityCache.weatherKind || '').split(':')[0];
+            if (isWater || b.includes('glow') || curWx === 'rain' || curWx === 'radstorm') {
+                if (!this.entityCache.terrainFxRings) this.entityCache.terrainFxRings = [];
+                if (this.entityCache.terrainFxRings.length < 18) {
+                    const isRadStep = b.includes('glow') || curWx === 'radstorm';
+                    const ringCol = isRadStep ? 0x39ff14 : 0x7dd3fc;
+                    const stepRing = new THREE.Mesh(
+                        (this._sharedGeo && this._sharedGeo.rainSplashRing) || new THREE.RingGeometry(0.08, 0.14, 14),
+                        new THREE.MeshBasicMaterial({ color: ringCol, side: THREE.DoubleSide, transparent: true, opacity: 0.72, depthWrite: false })
+                    );
+                    stepRing.rotation.x = -Math.PI / 2;
+                    stepRing.position.set(wx, lift + 0.05, wz);
+                    this.fxGroup.add(stepRing);
+                    this.entityCache.terrainFxRings.push({ mesh: stepRing, life: 0.78, maxScale: isWater ? 3.4 : 2.3 });
+                }
+            }
         }
         for (let i = this.entityCache.stepDust.length - 1; i >= 0; i--) {
             const d = this.entityCache.stepDust[i];
@@ -4977,8 +5272,13 @@ class OverworldStageMethods {
         );
         if (lightning.intensity > 0.01) {
             sky.lerp(ac.tint.setHex(lightning.colorHex), lightning.intensity * 0.65);
-            if (lightning.peakTrigger && this.bloomComposer && typeof this.bloomComposer.triggerFlash === 'function') {
-                this.bloomComposer.triggerFlash(0.28);
+            if (lightning.peakTrigger) {
+                if (this.bloomComposer && typeof this.bloomComposer.triggerFlash === 'function') {
+                    this.bloomComposer.triggerFlash(lightning.colorHex || 0xe0f2fe, 0.34);
+                }
+                if (typeof this._spawnOverworldLightningBolt === 'function') {
+                    this._spawnOverworldLightningBolt(lightning.colorHex || 0xe0f2fe);
+                }
             }
             if (lightning.shouldPlayThunder && typeof window !== 'undefined' && window.PipAudio && typeof window.PipAudio.play === 'function') {
                 window.PipAudio.play('wind_gust');
@@ -5052,6 +5352,17 @@ class OverworldStageMethods {
                     : (bStr === 'swamp' || bStr === 'glowing_sea' ? 0x84cc16 : 0xa7f3d0)));
                 this.mistPts.material.color.setHex(mCol);
                 this.mistPts.material.opacity = wxKind === 'radstorm' || wxKind === 'sandstorm' ? 0.24 : (isDungeon ? 0.16 : 0.13);
+            }
+        }
+        if (this.fireflyPts && this.fireflyPts.material) {
+            const particlesOn = !(typeof window !== 'undefined' && window.PipSettings && !window.PipSettings.get('particles'));
+            const bStr = String(st?.currentBiome || '');
+            const wxKind = weatherStatus?.kind || 'clear';
+            const showFf = particlesOn && !isDungeon && (darkness > 0.24 || bStr === 'swamp' || bStr === 'forest' || bStr === 'jungle' || bStr === 'glowing_sea' || wxKind === 'radstorm');
+            this.fireflyPts.visible = showFf;
+            if (showFf && this.fireflyPts.material.color?.setHex) {
+                const ffHex = wxKind === 'radstorm' || bStr === 'glowing_sea' ? 0x39ff14 : (bStr === 'desert' ? 0xfbbf24 : 0xd9f99d);
+                this.fireflyPts.material.color.setHex(ffHex);
             }
         }
         const wxK = weatherStatus?.kind || 'clear';
@@ -5493,7 +5804,7 @@ class OverworldStageMethods {
         }
 
         if (this.flashlight && this.flashTarget) {
-            const pRot = st.player.rot || 0;
+            const pRot = this.cameraPreset === 'fps' ? -(this.orbit?.yaw || 0) : (st.player.rot || 0);
             const wxEffects = (!isDungeon && typeof window !== 'undefined' && window.WorldWeather && typeof window.WorldWeather.getTacticalEffects === 'function')
                 ? window.WorldWeather.getTacticalEffects(st)
                 : null;
@@ -5519,7 +5830,7 @@ class OverworldStageMethods {
             this.flashTarget.position.set(wx + Math.sin(pRot) * targetLen, playerLift, wz - Math.cos(pRot) * targetLen);
             this.flashTarget.updateMatrixWorld();
             if (this.flashConeMesh) {
-                const flashOn = this.flashlight.intensity > 0.05;
+                const flashOn = this.flashlight.intensity > 0.05 && this.cameraPreset !== 'fps';
                 this.flashConeMesh.visible = flashOn;
                 if (this.flashConeMesh.material && this.flashConeMesh.material.color && typeof this.flashConeMesh.material.color.setHex === 'function') {
                     this.flashConeMesh.material.color.setHex(uvActive3d ? 0xc084fc : 0xfff3c4);
@@ -5777,6 +6088,90 @@ class OverworldStageMethods {
             }
             this.mistPts.geometry.attributes.position.needsUpdate = true;
         }
+        if (this.fireflyPts && this.fireflyPts.visible && this.fireflyPts.geometry?.attributes?.position) {
+            this.fireflyPts.position.set(wx, 0, wz);
+            const fArr = this.fireflyPts.geometry.attributes.position.array;
+            for (let i = 0; i < fArr.length; i += 3) {
+                fArr[i] += Math.sin(timeMs * 0.0018 + i) * 0.009;
+                fArr[i + 1] = 0.4 + Math.abs(Math.sin(timeMs * 0.0022 + i * 0.7)) * 1.45;
+                fArr[i + 2] += Math.cos(timeMs * 0.0016 + i * 1.3) * 0.009;
+            }
+            this.fireflyPts.geometry.attributes.position.needsUpdate = true;
+            if (this.fireflyPts.material) {
+                this.fireflyPts.material.opacity = 0.42 + Math.sin(timeMs * 0.0048) * 0.32;
+            }
+        }
+        if (this.skyPatrolGroup) {
+            this.skyPatrolGroup.visible = !isDungeon;
+            if (!isDungeon) {
+                const pt = timeMs * 0.00024;
+                const px = wx + Math.sin(pt) * 16;
+                const pz = wz + Math.sin(pt * 2.0) * 10;
+                const nx = wx + Math.sin(pt + 0.02) * 16;
+                const nz = wz + Math.sin((pt + 0.02) * 2.0) * 10;
+                this.skyPatrolGroup.position.set(px, 11.8 + Math.sin(timeMs * 0.0015) * 0.45, pz);
+                if (typeof this.skyPatrolGroup.lookAt === 'function') {
+                    this.skyPatrolGroup.lookAt(nx, this.skyPatrolGroup.position.y, nz);
+                }
+                const sud = this.skyPatrolGroup.userData || {};
+                if (sud.rotorL) sud.rotorL.rotation.y = timeMs * 0.032;
+                if (sud.rotorR) sud.rotorR.rotation.y = -timeMs * 0.032;
+                const blink = Math.sin(timeMs * 0.012) > 0.25;
+                if (sud.strobeRed) sud.strobeRed.visible = blink;
+                if (sud.strobeGrn) sud.strobeGrn.visible = !blink;
+                if (sud.searchCone) {
+                    sud.searchCone.rotation.z = Math.sin(timeMs * 0.0018) * 0.28;
+                    if (sud.searchCone.material) {
+                        sud.searchCone.material.opacity = (this._lastDarkness || 0) > 0.25 ? 0.11 : 0.035;
+                    }
+                }
+            }
+        }
+        if (this.sonarPulse && this.fxGroup) {
+            const sp = this.sonarPulse;
+            sp.life -= 0.018;
+            sp.radius = 0.5 + (1 - Math.max(0, sp.life)) * 20;
+            if (sp.ring) {
+                sp.ring.scale.set(sp.radius, sp.radius, 1);
+                if (sp.ring.material) sp.ring.material.opacity = Math.max(0, sp.life * 0.85);
+            }
+            if (sp.dome) {
+                sp.dome.scale.setScalar(sp.radius);
+                if (sp.dome.material) sp.dome.material.opacity = Math.max(0, sp.life * 0.14);
+            }
+            if (Array.isArray(sp.targets)) {
+                for (const tg of sp.targets) {
+                    if (!tg.pinged && sp.radius >= tg.dist) {
+                        tg.pinged = true;
+                        const pillar = new THREE.Mesh(
+                            new THREE.CylinderGeometry(0.05, 0.14, 2.8, 8),
+                            new THREE.MeshBasicMaterial({ color: tg.col, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false })
+                        );
+                        pillar.position.set(tg.x, tg.y + 1.45, tg.z);
+                        this.fxGroup.add(pillar);
+                        if (!this.entityCache.sonarPillars) this.entityCache.sonarPillars = [];
+                        this.entityCache.sonarPillars.push({ mesh: pillar, life: 1.0 });
+                    }
+                }
+            }
+            if (sp.life <= 0) {
+                if (sp.ring) this.fxGroup.remove(sp.ring);
+                if (sp.dome) this.fxGroup.remove(sp.dome);
+                this.sonarPulse = null;
+            }
+        }
+        if (Array.isArray(this.entityCache.sonarPillars) && this.entityCache.sonarPillars.length && this.fxGroup) {
+            for (let i = this.entityCache.sonarPillars.length - 1; i >= 0; i--) {
+                const pl = this.entityCache.sonarPillars[i];
+                pl.life -= 0.016;
+                pl.mesh.scale.set(1 + (1 - pl.life) * 0.4, Math.max(0.1, pl.life), 1 + (1 - pl.life) * 0.4);
+                if (pl.mesh.material) pl.mesh.material.opacity = Math.max(0, pl.life * 0.82);
+                if (pl.life <= 0) {
+                    this.fxGroup.remove(pl.mesh);
+                    this.entityCache.sonarPillars.splice(i, 1);
+                }
+            }
+        }
         if (this.entityCache.waterGlints && this.entityCache.waterGlints.material) {
             this.entityCache.waterGlints.material.opacity = 0.42 + Math.sin(timeMs * 0.0055) * 0.26;
             this.entityCache.waterGlints.position.y = Math.sin(timeMs * 0.003) * 0.018;
@@ -5817,6 +6212,19 @@ class OverworldStageMethods {
                 if (tp.life <= 0) {
                     this.fxGroup.remove(tp.mesh);
                     this.entityCache.terrainFxParticles.splice(i, 1);
+                }
+            }
+        }
+        if (this.entityCache.lightningBolts && this.entityCache.lightningBolts.length && this.fxGroup) {
+            for (let i = this.entityCache.lightningBolts.length - 1; i >= 0; i--) {
+                const lb = this.entityCache.lightningBolts[i];
+                lb.life -= 0.14;
+                if (lb.line?.material) lb.line.material.opacity = Math.max(0, lb.life);
+                if (lb.flash?.material) lb.flash.material.opacity = Math.max(0, lb.life * 0.85);
+                if (lb.life <= 0) {
+                    if (lb.line) this.fxGroup.remove(lb.line);
+                    if (lb.flash) this.fxGroup.remove(lb.flash);
+                    this.entityCache.lightningBolts.splice(i, 1);
                 }
             }
         }
@@ -5878,15 +6286,52 @@ class OverworldStageMethods {
             this.orbit.targetX += (camTargetX - this.orbit.targetX) * camDamp;
             this.orbit.targetZ += (camTargetZ - this.orbit.targetZ) * camDamp;
         }
-        const effYaw = camPose.effYaw;
-        const horiz = Math.cos(camPitch) * camDist;
-        const vert = Math.sin(camPitch) * camDist;
-        this.camera.position.set(
-            this.orbit.targetX + Math.sin(effYaw) * horiz,
-            playerLift + vert,
-            this.orbit.targetZ + Math.cos(effYaw) * horiz
-        );
-        this.camera.lookAt(this.orbit.targetX, playerLift + camPose.targetLift, this.orbit.targetZ);
+        if (this.cameraPreset === 'fps') {
+            if (this.playerGroup) this.playerGroup.visible = false;
+            const bob = Math.sin(timeMs * 0.015) * 0.042 * stride;
+            const eyeY = playerLift + 1.38 + bob;
+            this.orbit.targetX = wx;
+            this.orbit.targetZ = wz;
+            const yaw = this.orbit.yaw;
+            const pitch = Math.max(-0.62, Math.min(0.62, this._fpsPitch || 0));
+            const cosP = Math.cos(pitch);
+            const dirX = -Math.sin(yaw) * cosP;
+            const dirY = Math.sin(pitch);
+            const dirZ = -Math.cos(yaw) * cosP;
+            this.camera.position.set(wx, eyeY, wz);
+            this.camera.lookAt(wx + dirX * 10, eyeY + dirY * 10, wz + dirZ * 10);
+            if (this.fpsWeaponGroup) {
+                this.fpsWeaponGroup.visible = true;
+                this._syncFpsWeaponModel(st);
+                this._fpsRecoil = Math.max(0, (this._fpsRecoil || 0) * 0.80);
+                const swayX = Math.cos(timeMs * 0.0075) * 0.012 * (0.2 + stride);
+                const swayY = Math.abs(Math.sin(timeMs * 0.015)) * 0.014 * (0.15 + stride);
+                this.fpsWeaponGroup.position.set(
+                    0.27 + swayX,
+                    -0.25 - swayY + this._fpsRecoil * 0.035,
+                    -0.46 + this._fpsRecoil * 0.09
+                );
+                this.fpsWeaponGroup.rotation.set(this._fpsRecoil * 0.28, swayX * 0.6, -swayX * 0.8);
+                if (this._fpsMuzzleFlash) {
+                    const fScale = Math.max(0, (this._fpsRecoil - 0.15) * 1.4);
+                    this._fpsMuzzleFlash.visible = fScale > 0.02;
+                    if (fScale > 0.02) this._fpsMuzzleFlash.scale.setScalar(fScale);
+                }
+            }
+            this._updateFpsAimHud(st, wx, eyeY, wz, dirX, dirY, dirZ, timeMs);
+        } else {
+            if (this.playerGroup) this.playerGroup.visible = true;
+            if (this.fpsWeaponGroup) this.fpsWeaponGroup.visible = false;
+            const effYaw = camPose.effYaw;
+            const horiz = Math.cos(camPitch) * camDist;
+            const vert = Math.sin(camPitch) * camDist;
+            this.camera.position.set(
+                this.orbit.targetX + Math.sin(effYaw) * horiz,
+                playerLift + vert,
+                this.orbit.targetZ + Math.cos(effYaw) * horiz
+            );
+            this.camera.lookAt(this.orbit.targetX, playerLift + camPose.targetLift, this.orbit.targetZ);
+        }
 
         WATER_SHADER_TIME.value = timeMs * 0.001;
         FOLIAGE_WIND_UNIFORMS.uTime.value = timeMs * 0.001;
@@ -5934,6 +6379,22 @@ class OverworldStageMethods {
         }
         const renderStart = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
         if (this.bloomComposer) {
+            if (typeof this.bloomComposer.setEnvFx === 'function') {
+                const wxK = String(weatherStatus?.kind || 'clear');
+                const bStr = String(st?.currentBiome || '');
+                const rainGlass = isDungeon ? 0.0 : (wxK === 'rain' ? 1.0 : (wxK === 'radstorm' ? 0.45 : 0.0));
+                const maxRad = Math.max(100, Number(st?.maxRad || 100));
+                const radRatio = Math.min(1, (Number(st?.rads || st?.rad || 0) / maxRad) * 0.85 + (wxK === 'radstorm' ? 0.35 : 0.0) + (bStr === 'glowing_sea' ? 0.18 : 0.0));
+                const isHot = !isDungeon && (bStr === 'desert' || bStr === 'crater' || bStr === 'ash' || bStr === 'volcano') && (this._lastDarkness || 0) < 0.35;
+                const heatHaze = isHot ? 0.85 : (wxK === 'sandstorm' ? 0.65 : 0.0);
+                this.bloomComposer.setEnvFx({
+                    time: timeMs * 0.001,
+                    rainGlass,
+                    radLevel: radRatio,
+                    heatHaze,
+                    anamorphic: isDungeon || (this._lastDarkness || 0) > 0.25 ? 0.72 : 0.48
+                });
+            }
             this.bloomComposer.render();
         } else {
             this.renderer.render(this.scene, this.camera);
@@ -5945,6 +6406,45 @@ class OverworldStageMethods {
             hidden: typeof document !== 'undefined' && Boolean(document.hidden)
         });
         this._drawMinimapRadar(game, timeMs);
+        return true;
+    }
+
+    _spawnOverworldLightningBolt(colorHex = 0xe0f2fe) {
+        if (!this.fxGroup) return false;
+        if (!this.entityCache.lightningBolts) this.entityCache.lightningBolts = [];
+        if (this.entityCache.lightningBolts.length >= 4) return false;
+        const cx = this.orbit?.targetX || 0;
+        const cz = this.orbit?.targetZ || 0;
+        const ang = Math.random() * Math.PI * 2;
+        const dist = 7 + Math.random() * 11;
+        const gx = cx + Math.cos(ang) * dist;
+        const gz = cz + Math.sin(ang) * dist;
+        const pts = [];
+        const segs = 8;
+        for (let i = 0; i <= segs; i++) {
+            const t = i / segs;
+            const jitter = i === 0 || i === segs ? 0 : (1 - t * 0.4) * 1.15;
+            pts.push(new THREE.Vector3(
+                gx + (Math.random() - 0.5) * jitter,
+                16 * (1 - t),
+                gz + (Math.random() - 0.5) * jitter
+            ));
+        }
+        const geo = new THREE.BufferGeometry().setFromPoints(pts);
+        const line = new THREE.Line(geo, new THREE.LineBasicMaterial({
+            color: colorHex,
+            transparent: true,
+            opacity: 0.98,
+            blending: THREE.AdditiveBlending
+        }));
+        const flash = new THREE.Mesh(
+            new THREE.RingGeometry(0.3, 1.4, 16),
+            new THREE.MeshBasicMaterial({ color: colorHex, side: THREE.DoubleSide, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false })
+        );
+        flash.rotation.x = -Math.PI / 2;
+        flash.position.set(gx, 0.14, gz);
+        this.fxGroup.add(line, flash);
+        this.entityCache.lightningBolts.push({ line, flash, life: 1.0 });
         return true;
     }
 
@@ -6020,6 +6520,466 @@ class OverworldStageMethods {
         this.dialogCam.active = false;
         this.dialogCam.targetTx = null;
         this.dialogCam.targetTy = null;
+        return true;
+    }
+
+    triggerSonarPulse() {
+        if (!this.fxGroup || !this.mounted) return false;
+        if (this.sonarPulse) {
+            if (this.sonarPulse.ring) this.fxGroup.remove(this.sonarPulse.ring);
+            if (this.sonarPulse.dome) this.fxGroup.remove(this.sonarPulse.dome);
+            this.sonarPulse = null;
+        }
+        const st = (typeof Game !== 'undefined' && Game.state) ? Game.state : null;
+        const mw = (typeof Game !== 'undefined' && Game.MAP_W) || 50;
+        const mh = (typeof Game !== 'undefined' && Game.MAP_H) || 50;
+        const px = st?.player ? (st.player.x - mw / 2 + 0.5) : (this.orbit?.targetX || 0);
+        const pz = st?.player ? (st.player.y - mh / 2 + 0.5) : (this.orbit?.targetZ || 0);
+        const py = (st?.player && typeof Game !== 'undefined') ? this._sampleTerrainHeight(st.player.x + 0.5, st.player.y + 0.5, Game) : 0;
+
+        const ring = new THREE.Mesh(
+            new THREE.RingGeometry(0.75, 1.15, 36),
+            new THREE.MeshBasicMaterial({ color: 0x39ff14, side: THREE.DoubleSide, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false })
+        );
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.set(px, py + 0.16, pz);
+        this.fxGroup.add(ring);
+
+        const dome = new THREE.Mesh(
+            new THREE.SphereGeometry(1, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.5),
+            new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.14, wireframe: true, blending: THREE.AdditiveBlending, depthWrite: false })
+        );
+        dome.position.set(px, py + 0.05, pz);
+        this.fxGroup.add(dome);
+
+        const targets = [];
+        let enemyHits = 0;
+        let poiHits = 0;
+        if (Array.isArray(this.entityCache.monsters)) {
+            for (const mo of this.entityCache.monsters) {
+                const mx = Number.isFinite(mo.curX) ? mo.curX : mo.x;
+                const mz = Number.isFinite(mo.curZ) ? mo.curZ : mo.z;
+                const d = Math.hypot(mx - px, mz - pz);
+                if (d <= 20) {
+                    targets.push({ x: mx, y: mo.curY ?? mo.baseY ?? 0, z: mz, dist: d, col: 0xef4444, pinged: false });
+                    enemyHits++;
+                }
+            }
+        }
+        if (Array.isArray(this.entityCache.interactiveProps)) {
+            for (const ip of this.entityCache.interactiveProps) {
+                if (!ip || !ip.position) continue;
+                const d = Math.hypot(ip.position.x - px, ip.position.z - pz);
+                if (d <= 20) {
+                    targets.push({ x: ip.position.x, y: ip.position.y, z: ip.position.z, dist: d, col: 0xfacc15, pinged: false });
+                    poiHits++;
+                }
+            }
+        }
+        this.sonarPulse = { ring, dome, targets, radius: 0.5, life: 1.0 };
+        if (this.bloomComposer && typeof this.bloomComposer.triggerFlash === 'function') {
+            this.bloomComposer.triggerFlash(0x39ff14, 0.16);
+        }
+        if (typeof window !== 'undefined' && window.PipAudio && typeof window.PipAudio.play === 'function') {
+            window.PipAudio.play('vats_open');
+        }
+        if (typeof UI !== 'undefined' && typeof UI.log === 'function') {
+            UI.log(`📡 PIP-SONAR: ${enemyHits} Feindsignatur(en) & ${poiHits} Fundort(e) im 20m-Sektor erfasst.`, 'text-cyan-300');
+        }
+        return true;
+    }
+
+    _getFpsWeaponInfo(st) {
+        const rawWpn = st?.equip?.weapon;
+        let wpn = (typeof Combat !== 'undefined' && typeof Combat.getSafeWeapon === 'function')
+            ? Combat.getSafeWeapon()
+            : (typeof rawWpn === 'string' ? { id: rawWpn } : (rawWpn || { id: 'fists', name: 'Fäuste', baseDmg: 2 }));
+        if (typeof wpn === 'string') wpn = { id: wpn };
+        const wId = String(wpn.id || 'fists').toLowerCase();
+        const dbItem = (typeof Game !== 'undefined' && Game.items && Game.items[wId]) || {};
+        const stats = (typeof Combat !== 'undefined' && typeof Combat.getWeaponStats === 'function')
+            ? Combat.getWeaponStats(wpn)
+            : { dmg: wpn.dmg || dbItem.baseDmg || 5, ammoType: dbItem.ammoType || null, ammoCost: dbItem.ammoCost || 1 };
+        const cls = (typeof window !== 'undefined' && window.VatsSystem && typeof window.VatsSystem.getWeaponClass === 'function')
+            ? window.VatsSystem.getWeaponClass(wpn)
+            : { archetype: stats.ammoType ? 'pistol' : 'melee', isRanged: Boolean(stats.ammoType) };
+        const kind = cls.archetype === 'plasma' ? 'plasma'
+            : (cls.archetype === 'laser' ? 'laser'
+                : (!cls.isRanged ? 'melee'
+                    : (wId.includes('flamer') || wId.includes('flame') ? 'flame'
+                        : (wId.includes('emp') || wId.includes('tesla') || wId.includes('gauss') || wId.includes('railgun') ? 'emp' : 'gun'))));
+        const range = (typeof Combat !== 'undefined' && typeof Combat.getWeaponRange === 'function')
+            ? Combat.getWeaponRange(wpn)
+            : (cls.isRanged ? 6 : 1);
+        return {
+            wpn,
+            wId,
+            name: wpn.name || dbItem.name || wId,
+            kind,
+            isRanged: Boolean(cls.isRanged),
+            dmg: Number(stats.dmg) || 5,
+            ammoType: stats.ammoType || null,
+            ammoCost: Number(stats.ammoCost) || 1,
+            range
+        };
+    }
+
+    _syncFpsWeaponModel(st) {
+        if (!this.fpsWeaponGroup) return;
+        const wInfo = this._getFpsWeaponInfo(st);
+        const wpn = wInfo.wId;
+        const kind = wInfo.kind;
+        const sig = `${wpn}|${kind}`;
+        if (this._fpsWeaponSig === sig) return;
+        this._fpsWeaponSig = sig;
+        while (this.fpsWeaponGroup.children.length > 0) {
+            this.fpsWeaponGroup.remove(this.fpsWeaponGroup.children[0]);
+        }
+        this._fpsMuzzleFlash = null;
+
+        const armMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.72, metalness: 0.25 });
+        const cuffMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45, metalness: 0.55 });
+        const ledMat = new THREE.MeshStandardMaterial({ color: 0x39ff14, emissive: 0x39ff14, emissiveIntensity: 1.4 });
+        const gunMetal = new THREE.MeshStandardMaterial({ color: 0x262f3b, roughness: 0.34, metalness: 0.85 });
+        const woodMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.78, metalness: 0.1 });
+
+        const forearm = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.10, 0.34), armMat);
+        forearm.position.set(0.02, -0.09, 0.16);
+        this.fpsWeaponGroup.add(forearm);
+
+        const cuff = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.12, 0.08), cuffMat);
+        cuff.position.set(0.02, -0.09, 0.09);
+        this.fpsWeaponGroup.add(cuff);
+        const led = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.03, 0.02), ledMat);
+        led.position.set(-0.045, -0.05, 0.09);
+        this.fpsWeaponGroup.add(led);
+
+        if (kind === 'melee' && wpn === 'fists') {
+            const knuck = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.09, 0.11), gunMetal);
+            knuck.position.set(0.0, -0.03, -0.02);
+            this.fpsWeaponGroup.add(knuck);
+            return;
+        }
+
+        if (kind === 'melee') {
+            const hilt = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.18, 8), woodMat);
+            hilt.position.set(0.0, -0.02, 0.0);
+            hilt.rotation.x = 0.25;
+            this.fpsWeaponGroup.add(hilt);
+            const blade = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.38, 0.06), new THREE.MeshStandardMaterial({
+                color: 0xcbd5e1, roughness: 0.22, metalness: 0.92
+            }));
+            blade.position.set(0.0, 0.18, -0.08);
+            blade.rotation.x = -0.35;
+            this.fpsWeaponGroup.add(blade);
+            return;
+        }
+
+        const accentHex = kind === 'laser' ? 0xef4444
+            : (kind === 'plasma' ? 0x22c55e
+                : (kind === 'emp' ? 0x38bdf8
+                    : (kind === 'flame' ? 0xf97316 : 0xfacc15)));
+        const body = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.11, 0.34), gunMetal);
+        body.position.set(0.0, -0.01, -0.04);
+        this.fpsWeaponGroup.add(body);
+
+        const grip = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.12, 0.075), woodMat);
+        grip.position.set(0.0, -0.09, 0.07);
+        grip.rotation.x = 0.22;
+        this.fpsWeaponGroup.add(grip);
+
+        const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.025, 0.30, 10), gunMetal);
+        barrel.rotation.x = Math.PI / 2;
+        barrel.position.set(0.0, 0.022, -0.26);
+        this.fpsWeaponGroup.add(barrel);
+
+        const coil = new THREE.Mesh(
+            new THREE.BoxGeometry(0.084, 0.042, 0.18),
+            new THREE.MeshStandardMaterial({ color: accentHex, emissive: accentHex, emissiveIntensity: 1.5, roughness: 0.25 })
+        );
+        coil.position.set(0.0, 0.032, -0.14);
+        this.fpsWeaponGroup.add(coil);
+
+        const sight = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.026, 0.026), ledMat);
+        sight.position.set(0.0, 0.062, -0.20);
+        this.fpsWeaponGroup.add(sight);
+
+        const flash = new THREE.Mesh(
+            new THREE.SphereGeometry(0.065, 8, 8),
+            new THREE.MeshBasicMaterial({ color: accentHex, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false })
+        );
+        flash.position.set(0.0, 0.022, -0.43);
+        flash.visible = false;
+        this.fpsWeaponGroup.add(flash);
+        this._fpsMuzzleFlash = flash;
+    }
+
+    _hasFpsTileLineOfSight(wx, wz, tx, tz, game) {
+        if (!game || !game.state || !Array.isArray(game.state.map)) return true;
+        const mw = game.MAP_W || 50;
+        const mh = game.MAP_H || 50;
+        const map = game.state.map;
+        const dist = Math.hypot(tx - wx, tz - wz);
+        const steps = Math.max(2, Math.ceil(dist * 2.5));
+        for (let i = 1; i < steps; i++) {
+            const t = i / steps;
+            const gx = Math.floor(wx + (tx - wx) * t + mw / 2);
+            const gy = Math.floor(wz + (tz - wz) * t + mh / 2);
+            const row = map[gy];
+            const ch = row && row[gx];
+            if (ch === '#' || ch === 'U' || ch === '^' || ch === '|') return false;
+        }
+        return true;
+    }
+
+    _findFpsAimTarget(st, wx, eyeY, wz, dirX, dirY, dirZ, maxRange = 22) {
+        const game = typeof Game !== 'undefined' ? Game : null;
+        let best = null;
+        let bestDist = maxRange;
+
+        if (Array.isArray(this.entityCache?.monsters)) {
+            for (const mo of this.entityCache.monsters) {
+                const mx = Number.isFinite(mo.curX) ? mo.curX : mo.x;
+                const mz = Number.isFinite(mo.curZ) ? mo.curZ : mo.z;
+                const my = (Number.isFinite(mo.curY) ? mo.curY : (mo.baseY || 0)) + 0.85;
+                const vx = mx - wx;
+                const vy = my - eyeY;
+                const vz = mz - wz;
+                const proj = vx * dirX + vy * dirY + vz * dirZ;
+                if (proj <= 0.35 || proj >= bestDist) continue;
+                const px = wx + dirX * proj;
+                const py = eyeY + dirY * proj;
+                const pz = wz + dirZ * proj;
+                const perpHoriz = Math.hypot(mx - px, mz - pz);
+                const perpVert = Math.abs(my - py);
+                if (perpHoriz <= 0.82 && perpVert <= 1.25) {
+                    if (!this._hasFpsTileLineOfSight(wx, wz, mx, mz, game)) continue;
+                    const mInfo = Array.isArray(st?.monsters)
+                        ? st.monsters.find(e => e && ((Number.isFinite(mo.tileX) && e.x === mo.tileX && e.y === mo.tileY) || (Math.abs((e.x - (game?.MAP_W || 50) / 2 + 0.5) - mo.x) < 0.1 && Math.abs((e.y - (game?.MAP_H || 50) / 2 + 0.5) - mo.z) < 0.1)))
+                        : null;
+                    if (!mInfo || (mInfo.hp ?? 1) <= 0) continue;
+                    bestDist = proj;
+                    best = {
+                        kind: 'monster',
+                        cacheEntry: mo,
+                        monster: mInfo,
+                        dist: proj,
+                        hitX: mx,
+                        hitY: my + (perpVert < 0.35 ? 0.35 : 0),
+                        hitZ: mz,
+                        headshot: py > my + 0.22
+                    };
+                }
+            }
+        }
+        return best;
+    }
+
+    _spawnFpsTracer(x0, y0, z0, x1, y1, z1, hexColor) {
+        if (!this.fxGroup || typeof THREE === 'undefined') return;
+        const pts = [new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x1, y1, z1)];
+        const geom = new THREE.BufferGeometry().setFromPoints(pts);
+        const mat = new THREE.LineBasicMaterial({ color: hexColor, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending });
+        const line = new THREE.Line(geom, mat);
+        this.fxGroup.add(line);
+        const flash = new THREE.Mesh(
+            new THREE.SphereGeometry(0.18, 8, 8),
+            new THREE.MeshBasicMaterial({ color: hexColor, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false })
+        );
+        flash.position.set(x1, y1, z1);
+        this.fxGroup.add(flash);
+        this.entityCache.lightningBolts.push({ line, flash, life: 1.0 });
+    }
+
+    _updateFpsAimHud(st, wx, eyeY, wz, dirX, dirY, dirZ, timeMs) {
+        if (typeof document === 'undefined') return;
+        const hud = document.getElementById('world3d-fps-hud');
+        if (!hud || hud.classList.contains('hidden')) return;
+
+        const wInfo = this._getFpsWeaponInfo(st);
+        const ammoEl = document.getElementById('world3d-fps-ammo');
+        if (ammoEl) {
+            let ammoTxt = 'NAHKAMPF';
+            if (wInfo.ammoType && wInfo.wId !== 'alien_blaster') {
+                const inv = Array.isArray(st?.inventory) ? st.inventory : [];
+                const cnt = inv.reduce((sum, it) => sum + (it && it.id === wInfo.ammoType ? (Number(it.count) || 0) : 0), 0);
+                ammoTxt = `${cnt} SCHUSS`;
+            } else if (wInfo.isRanged) {
+                ammoTxt = '∞ ENERGIE';
+            }
+            ammoEl.textContent = `🔫 ${wInfo.name} · ${ammoTxt}`;
+        }
+
+        const maxR = Math.max(2.6, Math.min(24, (wInfo.range || 6) * 2.4));
+        const aim = this._findFpsAimTarget(st, wx, eyeY, wz, dirX, dirY, dirZ, maxR);
+        const cross = document.getElementById('world3d-fps-crosshair');
+        const tgtEl = document.getElementById('world3d-fps-target');
+        const hmEl = document.getElementById('world3d-fps-hitmarker');
+        if (cross) cross.classList.toggle('is-locked', Boolean(aim));
+        if (hmEl) hmEl.classList.toggle('hidden', (this._fpsHitmarkerUntil || 0) <= timeMs);
+        if (tgtEl) {
+            if (aim && aim.monster) {
+                const m = aim.monster;
+                tgtEl.classList.remove('hidden');
+                tgtEl.textContent = `🎯 ${String(m.name || 'ZIEL').toUpperCase()} · ${Math.max(0, m.hp)}/${m.maxHp || m.hp} TP · ${aim.dist.toFixed(1)}m${aim.headshot ? ' [KOPF]' : ''}`;
+            } else {
+                tgtEl.classList.add('hidden');
+            }
+        }
+    }
+
+    triggerFpsVatsEngage() {
+        if (typeof Game === 'undefined' || !Game.state || Game.state.view !== 'map' || Game.state.inDialog || Game.state.isGameOver) return false;
+        const st = Game.state;
+        const mw = Game.MAP_W || 50;
+        const mh = Game.MAP_H || 50;
+        const wx = st.player.x - mw / 2 + 0.5;
+        const wz = st.player.y - mh / 2 + 0.5;
+        const eyeY = this._sampleTerrainHeight(st.player.x + 0.5, st.player.y + 0.5, Game) + 1.38;
+        const yaw = this.orbit.yaw;
+        const pitch = this._fpsPitch || 0;
+        const dirX = -Math.sin(yaw) * Math.cos(pitch);
+        const dirY = Math.sin(pitch);
+        const dirZ = -Math.cos(yaw) * Math.cos(pitch);
+        const aim = this._findFpsAimTarget(st, wx, eyeY, wz, dirX, dirY, dirZ, 18);
+        let chosen = aim ? aim.monster : null;
+        if (!chosen && Array.isArray(st.monsters) && st.monsters.length) {
+            let bestD = 999;
+            for (const m of st.monsters) {
+                if (!m || m.hp <= 0) continue;
+                const d = Math.hypot(m.x - st.player.x, m.y - st.player.y);
+                if (d < bestD && d <= 12) {
+                    bestD = d;
+                    chosen = m;
+                }
+            }
+        }
+        if (!chosen) {
+            if (typeof UI !== 'undefined' && typeof UI.log === 'function') {
+                UI.log('🎯 V.A.T.S.: Kein feindliches Ziel in Reichweite.', 'text-yellow-300');
+            }
+            return false;
+        }
+        if (typeof document !== 'undefined' && document.pointerLockElement && typeof document.exitPointerLock === 'function') {
+            try { document.exitPointerLock(); } catch (_) {}
+        }
+        if (typeof Game.startCombat === 'function') {
+            Game.startCombat(chosen);
+            return true;
+        }
+        return false;
+    }
+
+    triggerFpsFire() {
+        if (typeof Game === 'undefined' || !Game.state || Game.state.view !== 'map' || Game.state.inDialog || Game.state.isGameOver) return false;
+        const now = Date.now();
+        if (now - (this._fpsLastShotAt || 0) < 250) return false;
+        this._fpsLastShotAt = now;
+
+        const st = Game.state;
+        const wInfo = this._getFpsWeaponInfo(st);
+        const kind = wInfo.kind;
+
+        if (wInfo.ammoType && wInfo.ammoCost > 0 && wInfo.wId !== 'alien_blaster') {
+            const inv = Array.isArray(st.inventory) ? st.inventory : [];
+            const count = inv.reduce((sum, it) => sum + (it && it.id === wInfo.ammoType ? (Number(it.count) || 0) : 0), 0);
+            if (count < wInfo.ammoCost) {
+                if (window.PipAudio && typeof window.PipAudio.play === 'function') window.PipAudio.play('click');
+                if (typeof UI !== 'undefined' && typeof UI.log === 'function') {
+                    UI.log(`🔫 ${wInfo.name}: Munition leer (${wInfo.ammoType})!`, 'text-yellow-400');
+                }
+                return false;
+            }
+            if (typeof Game.removeFromInventory === 'function') {
+                Game.removeFromInventory(wInfo.ammoType, wInfo.ammoCost);
+            }
+        }
+
+        this._fpsRecoil = 1.0;
+        const mw = Game.MAP_W || 50;
+        const mh = Game.MAP_H || 50;
+        const wx = st.player.x - mw / 2 + 0.5;
+        const wz = st.player.y - mh / 2 + 0.5;
+        const eyeY = this._sampleTerrainHeight(st.player.x + 0.5, st.player.y + 0.5, Game) + 1.38;
+        const yaw = this.orbit.yaw;
+        const pitch = this._fpsPitch || 0;
+        const dirX = -Math.sin(yaw) * Math.cos(pitch);
+        const dirY = Math.sin(pitch);
+        const dirZ = -Math.cos(yaw) * Math.cos(pitch);
+
+        const maxR = Math.max(2.6, Math.min(24, (wInfo.range || 6) * 2.4));
+        const aim = this._findFpsAimTarget(st, wx, eyeY, wz, dirX, dirY, dirZ, maxR);
+        const tracerHex = kind === 'laser' ? 0xef4444
+            : (kind === 'plasma' ? 0x22c55e
+                : (kind === 'emp' ? 0x38bdf8
+                    : (kind === 'flame' ? 0xf97316 : 0xfacc15)));
+
+        const muzzleX = wx + dirX * 0.65 - dirZ * 0.18;
+        const muzzleY = eyeY - 0.16 + dirY * 0.55;
+        const muzzleZ = wz + dirZ * 0.65 + dirX * 0.18;
+        const hitX = aim ? aim.hitX : wx + dirX * maxR;
+        const hitY = aim ? aim.hitY : eyeY + dirY * maxR;
+        const hitZ = aim ? aim.hitZ : wz + dirZ * maxR;
+        if (kind !== 'melee') {
+            this._spawnFpsTracer(muzzleX, muzzleY, muzzleZ, hitX, hitY, hitZ, tracerHex);
+        }
+        if (this.bloomComposer && typeof this.bloomComposer.triggerFlash === 'function') {
+            this.bloomComposer.triggerFlash(tracerHex, 0.12);
+        }
+        if (window.PipAudio && typeof window.PipAudio.play === 'function') {
+            window.PipAudio.play(kind === 'laser' || kind === 'plasma' || kind === 'emp' ? 'laser' : (kind === 'melee' ? 'hit' : 'gunshot'));
+        }
+
+        if (aim && aim.monster) {
+            const m = aim.monster;
+            const baseDmg = Math.max(2, wInfo.dmg || 6);
+            const dMin = Math.max(1, Math.floor(baseDmg * 0.85));
+            const dMax = Math.max(dMin + 1, Math.ceil(baseDmg * 1.15));
+            let dmg = dMin + Math.floor(Math.random() * (dMax - dMin + 1));
+            const luck = typeof Game.getStat === 'function' ? Game.getStat('luck') : 5;
+            const isCrit = aim.headshot || Math.random() < Math.min(0.35, 0.06 + luck * 0.02);
+            if (isCrit) dmg = Math.round(dmg * 1.65);
+            dmg = Math.max(1, dmg);
+
+            m.hp = Math.max(0, (m.hp || 1) - dmg);
+            m.alerted = true;
+            this._fpsHitmarkerUntil = now + 260;
+
+            if (m.hp <= 0) {
+                if (typeof SectorCreatures !== 'undefined' && typeof SectorCreatures.removeAt === 'function') {
+                    SectorCreatures.removeAt(st, m.x, m.y);
+                } else {
+                    if (Array.isArray(st.monsters)) st.monsters = st.monsters.filter(e => e !== m);
+                    if (st.map && st.map[m.y]) {
+                        st.map[m.y] = st.map[m.y].substring(0, m.x) + '.' + st.map[m.y].substring(m.x + 1);
+                    }
+                }
+                const xp = m.xp || 25;
+                const caps = Math.max(2, Math.floor((m.maxHp || 18) * 0.35));
+                st.caps = (st.caps || 0) + caps;
+                st.kills = (st.kills || 0) + 1;
+                if (typeof Game.gainExp === 'function') Game.gainExp(xp);
+                if (typeof window !== 'undefined' && window.BestiaryMastery && typeof window.BestiaryMastery.recordKill === 'function') {
+                    window.BestiaryMastery.recordKill(m, st);
+                }
+                if (typeof Game.updateQuestProgress === 'function') {
+                    Game.updateQuestProgress('kill', m.mobId || m.id || 'enemy');
+                }
+                if (typeof window !== 'undefined' && window.BountyBoard) {
+                    if (typeof window.BountyBoard.onKill === 'function') window.BountyBoard.onKill(m.mobId || m.id, m);
+                    if (typeof window.BountyBoard.onDailyProgress === 'function') window.BountyBoard.onDailyProgress('kills', 1);
+                }
+                if (typeof UI !== 'undefined' && typeof UI.log === 'function') {
+                    UI.log(`💀 FPS-ELIMINIERUNG: ${m.name} (${dmg} DMG${isCrit ? ' KRIT!' : ''}) · +${xp} XP, +${caps} KK!`, 'text-[#39ff14]');
+                }
+                this.lastDynamicSig = '';
+            } else if (typeof UI !== 'undefined' && typeof UI.log === 'function') {
+                UI.log(`🎯 TREFFER auf ${m.name}: -${dmg} TP${isCrit ? ' (KRIT!)' : ''} (${m.hp}/${m.maxHp || m.hp} TP übrig)`, 'text-yellow-300');
+            }
+            if (typeof UI !== 'undefined' && typeof UI.updateHUD === 'function') UI.updateHUD();
+        } else if (typeof UI !== 'undefined' && typeof UI.log === 'function') {
+            UI.log(`💨 ${wInfo.name}: Schuss abgefeuert.`, 'text-green-400/70');
+        }
         return true;
     }
 
