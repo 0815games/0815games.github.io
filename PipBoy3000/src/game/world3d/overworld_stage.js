@@ -139,6 +139,20 @@ class OverworldStageMethods {
         this._ensureSharedAssets();
         this.unmount(true);
 
+        try {
+            const savedCam = (typeof window !== 'undefined' && window.PipSettings && typeof window.PipSettings.get === 'function')
+                ? window.PipSettings.get('camera3dPreset')
+                : null;
+            if (savedCam === 'iso' || savedCam === 'chase' || savedCam === 'top' || savedCam === 'fps') {
+                this.cameraPreset = savedCam;
+                if (savedCam === 'fps') {
+                    this._fpsPitch = 0;
+                    const pRot = (typeof Game !== 'undefined' && Game.state?.player) ? (Game.state.player.rot || 0) : 0;
+                    this.orbit.yaw = -pRot;
+                }
+            }
+        } catch (_) {}
+
         const q = resolveQualitySetting(this.qualityTier);
         this.qualityTier = q.tier;
         const mobileSafari = isMobileSafari();
@@ -287,6 +301,27 @@ class OverworldStageMethods {
             }
         };
 
+        const rotateGate = document.createElement('div');
+        rotateGate.id = 'world3d-fps-rotate-gate';
+        rotateGate.className = 'hidden absolute inset-0 z-[28] bg-black/95 flex flex-col items-center justify-center p-5 text-center select-none';
+        rotateGate.innerHTML = `
+            <div class="max-w-sm w-full border-2 border-yellow-400 bg-[#050d05] p-4 rounded-lg shadow-[0_0_28px_rgba(250,204,21,0.3)] flex flex-col items-center gap-3">
+                <div class="text-4xl animate-pulse">📱↻</div>
+                <div class="text-base font-mono font-bold text-yellow-300 tracking-wider">BITTE GERÄT QUER HALTEN (LANDSCAPE)</div>
+                <p class="text-xs font-mono text-green-300/90 leading-relaxed">Die Ego-Shooter-Ansicht ist im Hochformat gesperrt, damit du volle Sicht auf Hände, Waffe und Umgebung hast.</p>
+                <button type="button" id="world3d-fps-rotate-fallback" class="no-joystick px-3 py-1.5 bg-green-950/80 border border-[#39ff14] rounded text-xs font-mono font-bold text-[#39ff14]">🎥 STATTDESSEN ISO-3D NUTZEN</button>
+            </div>`;
+        stage.appendChild(rotateGate);
+        const rotateFallbackBtn = rotateGate.querySelector('#world3d-fps-rotate-fallback');
+        if (rotateFallbackBtn) rotateFallbackBtn.onclick = (ev) => {
+            ev.stopPropagation();
+            if (typeof window !== 'undefined' && window.World3D && typeof window.World3D.setCameraPreset === 'function') {
+                window.World3D.setCameraPreset('iso');
+            } else {
+                this.setCameraPreset('iso');
+            }
+        };
+
         const ctrlBtn = document.createElement('button');
         ctrlBtn.id = 'world3d-ctrl-btn';
         ctrlBtn.type = 'button';
@@ -330,12 +365,18 @@ class OverworldStageMethods {
         scene.add(skyDome);
         this.skyDome = skyDome;
 
-        const camera = new THREE.PerspectiveCamera(this.cameraPreset === 'fps' ? 68 : 44, 1, this.cameraPreset === 'fps' ? 0.08 : 0.3, 180);
+        const camera = new THREE.PerspectiveCamera(this.cameraPreset === 'fps' ? 72 : 44, 1, this.cameraPreset === 'fps' ? 0.05 : 0.3, 180);
         scene.add(camera);
+        const fpsViewLight = new THREE.PointLight(0xeefce8, 0.9, 1.9, 1.2);
+        fpsViewLight.position.set(0.05, 0.08, -0.1);
+        if (typeof camera.add === 'function') camera.add(fpsViewLight);
         const fpsWeaponGroup = new THREE.Group();
-        fpsWeaponGroup.position.set(0.28, -0.26, -0.46);
+        fpsWeaponGroup.position.set(0, -0.22, -0.38);
         fpsWeaponGroup.visible = this.cameraPreset === 'fps';
         if (typeof camera.add === 'function') camera.add(fpsWeaponGroup);
+        const fpsLegsGroup = new THREE.Group();
+        fpsLegsGroup.visible = this.cameraPreset === 'fps';
+        scene.add(fpsLegsGroup);
 
         const ambientLight = new THREE.HemisphereLight(0xdfffe4, 0x26221b, 1.05);
         scene.add(ambientLight);
@@ -675,9 +716,12 @@ class OverworldStageMethods {
         this.renderer = renderer;
         this.scene = scene;
         this.camera = camera;
+        this.fpsViewLight = fpsViewLight;
         this.fpsWeaponGroup = fpsWeaponGroup;
+        this.fpsLegsGroup = fpsLegsGroup;
         this._fpsWeaponSig = '';
-        this._fpsPitch = 0;
+        this._fpsLegsSig = '';
+        this._fpsPitch = this._fpsPitch || 0;
         this._fpsRecoil = 0;
         this._fpsLastShotAt = 0;
         this._fpsHitmarkerUntil = 0;
@@ -856,8 +900,11 @@ class OverworldStageMethods {
         this.fireflyPts = null;
         this.skyPatrolGroup = null;
         this.sonarPulse = null;
+        this.fpsViewLight = null;
         this.fpsWeaponGroup = null;
+        this.fpsLegsGroup = null;
         this._fpsWeaponSig = '';
+        this._fpsLegsSig = '';
         this._fpsMuzzleFlash = null;
         this.mistKind = '';
         this.skyDome = null;
@@ -896,6 +943,24 @@ class OverworldStageMethods {
         this.camera.updateProjectionMatrix();
         this.renderer.setSize(w, h, false);
         if (this.bloomComposer) this.bloomComposer.setSize(w, h);
+        this._syncFpsOrientationGate();
+    }
+
+    _isPortraitBlockedForFps() {
+        if (this.cameraPreset !== 'fps') return false;
+        if (typeof window === 'undefined') return false;
+        const w = Number(window.innerWidth) || 0;
+        const h = Number(window.innerHeight) || 0;
+        return w > 0 && h > w;
+    }
+
+    _syncFpsOrientationGate() {
+        if (typeof document === 'undefined') return;
+        const gate = document.getElementById('world3d-fps-rotate-gate');
+        const hud = document.getElementById('world3d-fps-hud');
+        const blocked = this._isPortraitBlockedForFps();
+        if (gate) gate.classList.toggle('hidden', !blocked);
+        if (hud) hud.classList.toggle('hidden', this.cameraPreset !== 'fps' || blocked);
     }
 
     zoom(delta) {
@@ -922,8 +987,8 @@ class OverworldStageMethods {
             }
         }
         if (this.camera) {
-            const wantFov = meta.id === 'fps' ? 68 : 44;
-            const wantNear = meta.id === 'fps' ? 0.08 : 0.3;
+            const wantFov = meta.id === 'fps' ? 72 : 44;
+            const wantNear = meta.id === 'fps' ? 0.05 : 0.3;
             if (this.camera.fov !== wantFov || this.camera.near !== wantNear) {
                 this.camera.fov = wantFov;
                 this.camera.near = wantNear;
@@ -932,6 +997,9 @@ class OverworldStageMethods {
         }
         if (this.fpsWeaponGroup) {
             this.fpsWeaponGroup.visible = meta.id === 'fps';
+        }
+        if (this.fpsLegsGroup) {
+            this.fpsLegsGroup.visible = meta.id === 'fps';
         }
         if (this.playerGroup) {
             this.playerGroup.visible = meta.id !== 'fps';
@@ -948,9 +1016,11 @@ class OverworldStageMethods {
             if (fpsBtn) {
                 fpsBtn.setAttribute('aria-pressed', meta.id === 'fps' ? 'true' : 'false');
             }
-            const fpsHud = document.getElementById('world3d-fps-hud');
-            if (fpsHud) {
-                fpsHud.classList.toggle('hidden', meta.id !== 'fps');
+            this._syncFpsOrientationGate();
+            if (meta.id === 'fps' && typeof screen !== 'undefined' && screen.orientation && typeof screen.orientation.lock === 'function') {
+                try { Promise.resolve(screen.orientation.lock('landscape')).catch(() => {}); } catch (_) {}
+            } else if (meta.id !== 'fps' && typeof screen !== 'undefined' && screen.orientation && typeof screen.orientation.unlock === 'function') {
+                try { screen.orientation.unlock(); } catch (_) {}
             }
             if (meta.id !== 'fps' && document.pointerLockElement && typeof document.exitPointerLock === 'function') {
                 try { document.exitPointerLock(); } catch (_) {}
@@ -1154,7 +1224,7 @@ class OverworldStageMethods {
                     const invertY = Boolean(typeof window !== 'undefined' && window.PipSettings && typeof window.PipSettings.get === 'function' && window.PipSettings.get('invertCameraY3d'));
                     this.orbit.yaw -= dx * 0.008 * sens;
                     if (this.cameraPreset === 'fps') {
-                        this._fpsPitch = Math.max(-0.62, Math.min(0.62, (this._fpsPitch || 0) - dy * 0.006 * sens * (invertY ? -1 : 1)));
+                        this._fpsPitch = Math.max(-1.32, Math.min(0.85, (this._fpsPitch || 0) - dy * 0.006 * sens * (invertY ? -1 : 1)));
                     } else {
                         this.orbit.pitch = Math.max(0.32, Math.min(1.28, this.orbit.pitch + dy * 0.006 * sens * (invertY ? -1 : 1)));
                     }
@@ -1278,7 +1348,7 @@ class OverworldStageMethods {
                 const sens = (Number.isFinite(sensRaw) && sensRaw >= 0.5 && sensRaw <= 2.5) ? sensRaw : 1;
                 const invertY = Boolean(typeof window !== 'undefined' && window.PipSettings && typeof window.PipSettings.get === 'function' && window.PipSettings.get('invertCameraY3d'));
                 this.orbit.yaw -= (e.movementX || 0) * 0.0024 * sens;
-                this._fpsPitch = Math.max(-0.62, Math.min(0.62, (this._fpsPitch || 0) - (e.movementY || 0) * 0.002 * sens * (invertY ? -1 : 1)));
+                this._fpsPitch = Math.max(-1.32, Math.min(0.85, (this._fpsPitch || 0) - (e.movementY || 0) * 0.002 * sens * (invertY ? -1 : 1)));
             };
             document.addEventListener('mousemove', this._fpsPointerMoveHandler, false);
 
@@ -6288,40 +6358,51 @@ class OverworldStageMethods {
         }
         if (this.cameraPreset === 'fps') {
             if (this.playerGroup) this.playerGroup.visible = false;
-            const bob = Math.sin(timeMs * 0.015) * 0.042 * stride;
-            const eyeY = playerLift + 1.38 + bob;
+            const bob = Math.sin(timeMs * 0.015) * 0.036 * stride;
+            const eyeY = playerLift + 1.54 + bob;
             this.orbit.targetX = wx;
             this.orbit.targetZ = wz;
             const yaw = this.orbit.yaw;
-            const pitch = Math.max(-0.62, Math.min(0.62, this._fpsPitch || 0));
+            const pitch = Math.max(-1.32, Math.min(0.85, this._fpsPitch || 0));
             const cosP = Math.cos(pitch);
             const dirX = -Math.sin(yaw) * cosP;
             const dirY = Math.sin(pitch);
             const dirZ = -Math.cos(yaw) * cosP;
             this.camera.position.set(wx, eyeY, wz);
             this.camera.lookAt(wx + dirX * 10, eyeY + dirY * 10, wz + dirZ * 10);
+            if (this.fpsLegsGroup) {
+                this.fpsLegsGroup.visible = true;
+                this._syncFpsLegsModel(st);
+                this.fpsLegsGroup.position.set(wx + Math.sin(yaw) * 0.14, playerLift, wz + Math.cos(yaw) * 0.14);
+                this.fpsLegsGroup.rotation.y = yaw;
+                const legSwing = Math.sin(timeMs * 0.015) * 0.42 * stride;
+                if (this.fpsLegsGroup.userData.legL) this.fpsLegsGroup.userData.legL.rotation.x = legSwing;
+                if (this.fpsLegsGroup.userData.legR) this.fpsLegsGroup.userData.legR.rotation.x = -legSwing;
+            }
             if (this.fpsWeaponGroup) {
                 this.fpsWeaponGroup.visible = true;
                 this._syncFpsWeaponModel(st);
                 this._fpsRecoil = Math.max(0, (this._fpsRecoil || 0) * 0.80);
-                const swayX = Math.cos(timeMs * 0.0075) * 0.012 * (0.2 + stride);
-                const swayY = Math.abs(Math.sin(timeMs * 0.015)) * 0.014 * (0.15 + stride);
+                const swayX = Math.cos(timeMs * 0.0075) * 0.011 * (0.2 + stride);
+                const swayY = Math.abs(Math.sin(timeMs * 0.015)) * 0.012 * (0.15 + stride);
                 this.fpsWeaponGroup.position.set(
-                    0.27 + swayX,
-                    -0.25 - swayY + this._fpsRecoil * 0.035,
-                    -0.46 + this._fpsRecoil * 0.09
+                    swayX,
+                    -0.22 - swayY + this._fpsRecoil * 0.032,
+                    -0.38 + this._fpsRecoil * 0.075
                 );
-                this.fpsWeaponGroup.rotation.set(this._fpsRecoil * 0.28, swayX * 0.6, -swayX * 0.8);
+                this.fpsWeaponGroup.rotation.set(this._fpsRecoil * 0.24, swayX * 0.5, -swayX * 0.6);
                 if (this._fpsMuzzleFlash) {
                     const fScale = Math.max(0, (this._fpsRecoil - 0.15) * 1.4);
                     this._fpsMuzzleFlash.visible = fScale > 0.02;
                     if (fScale > 0.02) this._fpsMuzzleFlash.scale.setScalar(fScale);
                 }
             }
+            this._syncFpsOrientationGate();
             this._updateFpsAimHud(st, wx, eyeY, wz, dirX, dirY, dirZ, timeMs);
         } else {
             if (this.playerGroup) this.playerGroup.visible = true;
             if (this.fpsWeaponGroup) this.fpsWeaponGroup.visible = false;
+            if (this.fpsLegsGroup) this.fpsLegsGroup.visible = false;
             const effYaw = camPose.effYaw;
             const horiz = Math.cos(camPitch) * camDist;
             const vert = Math.sin(camPitch) * camDist;
@@ -6624,12 +6705,58 @@ class OverworldStageMethods {
         };
     }
 
+    _syncFpsLegsModel(st) {
+        if (!this.fpsLegsGroup) return;
+        const armorObj = st?.equip?.armor;
+        const armorId = typeof armorObj === 'string' ? armorObj : (armorObj?.id || 'vault_suit');
+        if (this._fpsLegsSig === armorId) return;
+        this._fpsLegsSig = armorId;
+        while (this.fpsLegsGroup.children.length > 0) {
+            this.fpsLegsGroup.remove(this.fpsLegsGroup.children[0]);
+        }
+
+        const ac = getArmorColors(armorObj);
+        const legMat = new THREE.MeshStandardMaterial({ color: ac.pants || 0x1e3a8a, roughness: 0.72, metalness: 0.15 });
+        const trimMat = new THREE.MeshStandardMaterial({ color: ac.trim || 0x475569, roughness: 0.45, metalness: 0.5 });
+        const bootMat = new THREE.MeshStandardMaterial({ color: ac.boot || 0x1e1b18, roughness: 0.85, metalness: 0.12 });
+
+        const waist = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.16, 0.24), trimMat);
+        waist.position.set(0, 0.88, 0);
+        this.fpsLegsGroup.add(waist);
+
+        const makeLeg = (sx) => {
+            const pivot = new THREE.Group();
+            pivot.position.set(sx * 0.12, 0.82, 0);
+            const thigh = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.42, 0.16), legMat);
+            thigh.position.set(0, -0.22, 0);
+            pivot.add(thigh);
+            const knee = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.10, 0.18), trimMat);
+            knee.position.set(0, -0.44, -0.02);
+            pivot.add(knee);
+            const shin = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.36, 0.15), legMat);
+            shin.position.set(0, -0.62, 0);
+            pivot.add(shin);
+            const boot = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.13, 0.28), bootMat);
+            boot.position.set(0, -0.76, -0.06);
+            pivot.add(boot);
+            return pivot;
+        };
+
+        const legL = makeLeg(-1);
+        const legR = makeLeg(1);
+        this.fpsLegsGroup.add(legL, legR);
+        this.fpsLegsGroup.userData.legL = legL;
+        this.fpsLegsGroup.userData.legR = legR;
+    }
+
     _syncFpsWeaponModel(st) {
         if (!this.fpsWeaponGroup) return;
         const wInfo = this._getFpsWeaponInfo(st);
         const wpn = wInfo.wId;
         const kind = wInfo.kind;
-        const sig = `${wpn}|${kind}`;
+        const armorObj = st?.equip?.armor;
+        const armorId = typeof armorObj === 'string' ? armorObj : (armorObj?.id || 'vault_suit');
+        const sig = `${wpn}|${kind}|${armorId}`;
         if (this._fpsWeaponSig === sig) return;
         this._fpsWeaponSig = sig;
         while (this.fpsWeaponGroup.children.length > 0) {
@@ -6637,80 +6764,136 @@ class OverworldStageMethods {
         }
         this._fpsMuzzleFlash = null;
 
-        const armMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.72, metalness: 0.25 });
-        const cuffMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45, metalness: 0.55 });
-        const ledMat = new THREE.MeshStandardMaterial({ color: 0x39ff14, emissive: 0x39ff14, emissiveIntensity: 1.4 });
+        const ac = getArmorColors(armorObj);
+        const armMat = new THREE.MeshStandardMaterial({ color: ac.suit || 0x1d4ed8, roughness: 0.72, metalness: 0.22 });
+        const skinMat = new THREE.MeshStandardMaterial({ color: 0xd9a077, roughness: 0.78, metalness: 0.05 });
+        const cuffMat = new THREE.MeshStandardMaterial({ color: ac.trim || 0x334155, roughness: 0.42, metalness: 0.62 });
+        const ledMat = new THREE.MeshStandardMaterial({ color: 0x39ff14, emissive: 0x39ff14, emissiveIntensity: 1.5 });
         const gunMetal = new THREE.MeshStandardMaterial({ color: 0x262f3b, roughness: 0.34, metalness: 0.85 });
         const woodMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.78, metalness: 0.1 });
 
-        const forearm = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.10, 0.34), armMat);
-        forearm.position.set(0.02, -0.09, 0.16);
-        this.fpsWeaponGroup.add(forearm);
+        const addPipBoyArm = (lx, ly, lz, rotY = 0.32, rotX = 0.14) => {
+            const leftArm = new THREE.Group();
+            leftArm.position.set(lx, ly, lz);
+            leftArm.rotation.set(rotX, rotY, -0.18);
+            const lForearm = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.09, 0.30), armMat);
+            lForearm.position.set(0, 0, 0.10);
+            leftArm.add(lForearm);
+            const pipBody = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.11, 0.10), cuffMat);
+            pipBody.position.set(0, 0.005, 0.01);
+            leftArm.add(pipBody);
+            const pipScreen = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.065, 0.065), ledMat);
+            pipScreen.position.set(0.054, 0.018, 0.01);
+            leftArm.add(pipScreen);
+            const lHand = new THREE.Mesh(new THREE.BoxGeometry(0.082, 0.082, 0.09), skinMat);
+            lHand.position.set(0, 0.005, -0.075);
+            leftArm.add(lHand);
+            this.fpsWeaponGroup.add(leftArm);
+            return leftArm;
+        };
 
-        const cuff = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.12, 0.08), cuffMat);
-        cuff.position.set(0.02, -0.09, 0.09);
-        this.fpsWeaponGroup.add(cuff);
-        const led = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.03, 0.02), ledMat);
-        led.position.set(-0.045, -0.05, 0.09);
-        this.fpsWeaponGroup.add(led);
+        const addRightArm = (rx, ry, rz, rotY = -0.16, rotX = 0.08) => {
+            const rightArm = new THREE.Group();
+            rightArm.position.set(rx, ry, rz);
+            rightArm.rotation.set(rotX, rotY, 0.12);
+            const rForearm = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.09, 0.30), armMat);
+            rForearm.position.set(0, 0, 0.12);
+            rightArm.add(rForearm);
+            const rCuff = new THREE.Mesh(new THREE.BoxGeometry(0.106, 0.10, 0.05), cuffMat);
+            rCuff.position.set(0, 0, 0.02);
+            rightArm.add(rCuff);
+            const rHand = new THREE.Mesh(new THREE.BoxGeometry(0.082, 0.084, 0.09), skinMat);
+            rHand.position.set(0, 0.005, -0.055);
+            rightArm.add(rHand);
+            this.fpsWeaponGroup.add(rightArm);
+            return rightArm;
+        };
 
+        // Unbewaffnet: beide Fäuste + linker Pip-Boy im Blickfeld (Fallout-Kampfhaltung)
         if (kind === 'melee' && wpn === 'fists') {
-            const knuck = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.09, 0.11), gunMetal);
-            knuck.position.set(0.0, -0.03, -0.02);
-            this.fpsWeaponGroup.add(knuck);
+            addPipBoyArm(-0.22, -0.01, -0.02, 0.24, 0.22);
+            addRightArm(0.22, -0.03, 0.0, -0.24, 0.18);
             return;
         }
 
+        // Nahkampfwaffe: rechte Hand führt Klinge/Hammer, linke Hand mit Pip-Boy sichtbar
         if (kind === 'melee') {
-            const hilt = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.18, 8), woodMat);
-            hilt.position.set(0.0, -0.02, 0.0);
-            hilt.rotation.x = 0.25;
-            this.fpsWeaponGroup.add(hilt);
-            const blade = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.38, 0.06), new THREE.MeshStandardMaterial({
-                color: 0xcbd5e1, roughness: 0.22, metalness: 0.92
+            addPipBoyArm(-0.25, -0.06, 0.02, 0.38, 0.18);
+            const rightArm = addRightArm(0.22, -0.04, 0.04, -0.14, 0.10);
+            const hilt = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.024, 0.18, 8), woodMat);
+            hilt.position.set(0, 0.02, -0.06);
+            hilt.rotation.x = 0.32;
+            rightArm.add(hilt);
+            const blade = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.36, 0.055), new THREE.MeshStandardMaterial({
+                color: 0xdbeafe, roughness: 0.20, metalness: 0.92
             }));
-            blade.position.set(0.0, 0.18, -0.08);
-            blade.rotation.x = -0.35;
-            this.fpsWeaponGroup.add(blade);
+            blade.position.set(0, 0.22, -0.14);
+            blade.rotation.x = -0.32;
+            rightArm.add(blade);
             return;
         }
+
+        // Fernkampfwaffe (Ein- oder Zweihand + linker Pip-Boy-Unterarm)
+        const isTwoHanded = wpn.includes('rifle') || wpn.includes('shotgun') || wpn.includes('carbine') || wpn.includes('gauss') || wpn.includes('minigun') || wpn.includes('flamer') || wpn.includes('lmg') || wpn.includes('smg');
+        if (isTwoHanded) {
+            addPipBoyArm(-0.08, -0.06, -0.16, 0.56, 0.12);
+        } else {
+            addPipBoyArm(-0.24, -0.07, 0.02, 0.38, 0.14);
+        }
+
+        const gunHolder = new THREE.Group();
+        gunHolder.position.set(0.21, -0.01, -0.04);
+        this.fpsWeaponGroup.add(gunHolder);
+
+        const rightArm = new THREE.Group();
+        rightArm.position.set(0.02, -0.07, 0.08);
+        rightArm.rotation.set(0.14, -0.12, 0.08);
+        const rForearm = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.085, 0.28), armMat);
+        rForearm.position.set(0, 0, 0.13);
+        rightArm.add(rForearm);
+        const rHand = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.08, 0.085), skinMat);
+        rHand.position.set(-0.01, 0.02, -0.02);
+        rightArm.add(rHand);
+        gunHolder.add(rightArm);
 
         const accentHex = kind === 'laser' ? 0xef4444
             : (kind === 'plasma' ? 0x22c55e
                 : (kind === 'emp' ? 0x38bdf8
                     : (kind === 'flame' ? 0xf97316 : 0xfacc15)));
-        const body = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.11, 0.34), gunMetal);
-        body.position.set(0.0, -0.01, -0.04);
-        this.fpsWeaponGroup.add(body);
+        const bodyLen = isTwoHanded ? 0.44 : 0.30;
+        const body = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.10, bodyLen), gunMetal);
+        body.position.set(0.0, 0.0, -bodyLen * 0.35);
+        gunHolder.add(body);
 
-        const grip = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.12, 0.075), woodMat);
-        grip.position.set(0.0, -0.09, 0.07);
-        grip.rotation.x = 0.22;
-        this.fpsWeaponGroup.add(grip);
+        const grip = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.11, 0.072), woodMat);
+        grip.position.set(0.0, -0.075, 0.03);
+        grip.rotation.x = 0.24;
+        gunHolder.add(grip);
 
-        const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.025, 0.30, 10), gunMetal);
+        const barrelLen = isTwoHanded ? 0.38 : 0.24;
+        const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.024, barrelLen, 10), gunMetal);
         barrel.rotation.x = Math.PI / 2;
-        barrel.position.set(0.0, 0.022, -0.26);
-        this.fpsWeaponGroup.add(barrel);
+        barrel.position.set(0.0, 0.026, -bodyLen * 0.65 - barrelLen * 0.45);
+        gunHolder.add(barrel);
 
         const coil = new THREE.Mesh(
-            new THREE.BoxGeometry(0.084, 0.042, 0.18),
+            new THREE.BoxGeometry(0.080, 0.040, isTwoHanded ? 0.22 : 0.15),
             new THREE.MeshStandardMaterial({ color: accentHex, emissive: accentHex, emissiveIntensity: 1.5, roughness: 0.25 })
         );
-        coil.position.set(0.0, 0.032, -0.14);
-        this.fpsWeaponGroup.add(coil);
+        coil.position.set(0.0, 0.036, -bodyLen * 0.50);
+        gunHolder.add(coil);
 
-        const sight = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.026, 0.026), ledMat);
-        sight.position.set(0.0, 0.062, -0.20);
-        this.fpsWeaponGroup.add(sight);
+        const sight = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.024, 0.024), ledMat);
+        sight.position.set(0.0, 0.064, -bodyLen * 0.72);
+        gunHolder.add(sight);
 
         const flash = new THREE.Mesh(
             new THREE.SphereGeometry(0.065, 8, 8),
             new THREE.MeshBasicMaterial({ color: accentHex, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false })
         );
-        flash.position.set(0.0, 0.022, -0.43);
+        flash.position.set(0.0, 0.026, -bodyLen * 0.65 - barrelLen * 0.95);
         flash.visible = false;
-        this.fpsWeaponGroup.add(flash);
+        gunHolder.add(flash);
         this._fpsMuzzleFlash = flash;
     }
 
@@ -6829,13 +7012,14 @@ class OverworldStageMethods {
     }
 
     triggerFpsVatsEngage() {
+        if (this._isPortraitBlockedForFps()) return false;
         if (typeof Game === 'undefined' || !Game.state || Game.state.view !== 'map' || Game.state.inDialog || Game.state.isGameOver) return false;
         const st = Game.state;
         const mw = Game.MAP_W || 50;
         const mh = Game.MAP_H || 50;
         const wx = st.player.x - mw / 2 + 0.5;
         const wz = st.player.y - mh / 2 + 0.5;
-        const eyeY = this._sampleTerrainHeight(st.player.x + 0.5, st.player.y + 0.5, Game) + 1.38;
+        const eyeY = this._sampleTerrainHeight(st.player.x + 0.5, st.player.y + 0.5, Game) + 1.54;
         const yaw = this.orbit.yaw;
         const pitch = this._fpsPitch || 0;
         const dirX = -Math.sin(yaw) * Math.cos(pitch);
@@ -6871,6 +7055,7 @@ class OverworldStageMethods {
     }
 
     triggerFpsFire() {
+        if (this._isPortraitBlockedForFps()) return false;
         if (typeof Game === 'undefined' || !Game.state || Game.state.view !== 'map' || Game.state.inDialog || Game.state.isGameOver) return false;
         const now = Date.now();
         if (now - (this._fpsLastShotAt || 0) < 250) return false;
@@ -6900,7 +7085,7 @@ class OverworldStageMethods {
         const mh = Game.MAP_H || 50;
         const wx = st.player.x - mw / 2 + 0.5;
         const wz = st.player.y - mh / 2 + 0.5;
-        const eyeY = this._sampleTerrainHeight(st.player.x + 0.5, st.player.y + 0.5, Game) + 1.38;
+        const eyeY = this._sampleTerrainHeight(st.player.x + 0.5, st.player.y + 0.5, Game) + 1.54;
         const yaw = this.orbit.yaw;
         const pitch = this._fpsPitch || 0;
         const dirX = -Math.sin(yaw) * Math.cos(pitch);
