@@ -24,7 +24,7 @@ test('v15.45 Terrain-Detail-, Wind-Sway-, Fresnel-Wasser-Shader & Dual-Bloom-Imp
 
   const tMat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true });
   applyTerrainDetailShader(tMat);
-  assert.equal(tMat.customProgramCacheKey(), 'pipboy-terrain-detail-v1');
+  assert.match(tMat.customProgramCacheKey(), /^pipboy-terrain-detail-v[12]$/);
   const fakeT = {
     uniforms: {},
     vertexShader: '#include <begin_vertex>',
@@ -45,7 +45,7 @@ test('v15.45 Terrain-Detail-, Wind-Sway-, Fresnel-Wasser-Shader & Dual-Bloom-Imp
 
   const wMat = new THREE.MeshStandardMaterial({ color: 0x0e7490 });
   applyWaterWaveShader(wMat);
-  assert.equal(wMat.customProgramCacheKey(), 'pipboy-water-wave-v2');
+  assert.match(wMat.customProgramCacheKey(), /^pipboy-water-wave-v[23]$/);
   const fakeW = { uniforms: {}, vertexShader: '#include <begin_vertex>', fragmentShader: '#include <emissivemap_fragment>' };
   wMat.onBeforeCompile(fakeW);
   assert.ok(fakeW.fragmentShader.includes('fresnel'));

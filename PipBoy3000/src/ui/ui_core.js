@@ -817,7 +817,7 @@ const UI = {
         }
         return new Promise((resolve) => {
             const currentMode = (typeof window !== 'undefined' && window.PipSettings && typeof window.PipSettings.get === 'function' && window.PipSettings.get('renderMode') === '3d')
-                ? '3d'
+                ? (window.PipSettings.get('camera3dPreset') === 'fps' ? 'fps' : '3d')
                 : '2d';
             const hasWebGL = Boolean(typeof window !== 'undefined' && window.World3D && typeof window.World3D.supportsWebGL === 'function' && window.World3D.supportsWebGL());
             const preloadMode = (typeof window !== 'undefined' && window.World3D && typeof window.World3D.getPreloadMode === 'function')
@@ -830,14 +830,17 @@ const UI = {
             const overlay = document.createElement('div');
             overlay.id = 'render-mode-prompt-overlay';
             overlay.className = 'pip-crt-overlay z-[2000] bg-black/92 flex flex-col items-center justify-center p-3';
-            overlay.innerHTML = `<section class="pip-modal-box max-w-md w-full flex flex-col gap-3 border-2 border-[#39ff14] bg-[#020c02] p-4 shadow-[0_0_32px_rgba(57,255,20,0.3)]" role="dialog" aria-modal="true" aria-labelledby="render-mode-prompt-title"><div class="flex items-center justify-between text-[10px] font-mono tracking-[0.25em] text-green-500 border-b border-green-900 pb-1.5 uppercase"><span>ROBCO INDUSTRIES // ANSICHT</span><span>PRE-LAUNCH</span></div><div><h2 id="render-mode-prompt-title" class="pip-title text-2xl sm:text-3xl tracking-wider leading-tight">GRAFIK-MODUS WÄHLEN</h2><p class="text-xs sm:text-sm font-mono text-green-300/90 mt-1 leading-snug">Wie möchtest du das Ödland diesmal betreten?</p></div><div class="flex flex-col gap-2"><button type="button" id="btn-render-choice-2d" data-start-render-mode="2d" class="action-button w-full text-left p-3 flex flex-col gap-0.5 ${currentMode !== '3d' ? 'border-[#39ff14] bg-green-950/60 text-[#39ff14]' : 'border-green-700 text-green-300'}"><div class="flex items-center justify-between gap-2 w-full"><span class="font-bold text-base tracking-wider">STANDARD 2D</span><span class="text-[10px] font-mono px-1.5 py-0.5 border border-green-600/80 bg-black/70 text-[#39ff14]">${currentMode !== '3d' ? 'AKTUELL · EMPFOHLEN' : 'EMPFOHLEN'}</span></div><span class="text-xs font-mono text-green-400/85">Klassische Pip-Boy-Ansicht · volle Übersicht &amp; stabile Performance</span></button><button type="button" id="btn-render-choice-3d" data-start-render-mode="3d" class="action-button w-full text-left p-3 flex flex-col gap-0.5 ${currentMode === '3d' ? 'border-cyan-400 bg-cyan-950/60 text-cyan-200' : 'border-cyan-700/80 text-cyan-300'}"><div class="flex items-center justify-between gap-2 w-full"><span class="font-bold text-base tracking-wider">EXPERIMENTELLES 3D</span><span id="render-choice-3d-badge" class="text-[10px] font-mono px-1.5 py-0.5 border border-cyan-600/80 bg-black/70 text-cyan-300">${engineWarmed ? '⚡ CACHE BEREIT' : (currentMode === '3d' ? 'AKTUELL · BETA' : 'BETA')}</span></div><span class="text-xs font-mono text-cyan-300/85">Low-Poly-3D-Diorama für Spielwelt, Weltkarte &amp; V.A.T.S.${hasWebGL ? '' : ' (kein WebGL erkannt → 2D-Fallback)'}</span></button></div><label class="flex items-center gap-2 text-[11px] font-mono text-cyan-300/90 border border-cyan-900/70 bg-cyan-950/20 px-2.5 py-1.5 cursor-pointer select-none"><input id="chk-preload-3d-start" type="checkbox" class="accent-cyan-400" ${preloadMode === 'always' ? 'checked' : ''}><span>⚡ 3D-Engine &amp; Texturen beim Laden im Browser-Cache vorhalten (flüssigerer 3D-Start)</span></label><div class="text-[11px] font-mono text-yellow-300/90 border border-yellow-700/50 bg-yellow-950/25 px-2.5 py-1.5 leading-snug">Hinweis: Ein späterer Wechsel ist in der Spielwelt über die Einstellungen möglich (mit Speichern &amp; Neustart).</div><button type="button" id="btn-render-choice-cancel" class="action-button w-full border-red-700/80 text-red-400 text-xs py-2">ABBRECHEN (ESC)</button></section>`;
+            const mkChoice = (id, mode, activeCls, idleCls, title, badgeCls, badgeTxt, badgeId, desc) => `<button type="button" id="${id}" data-start-render-mode="${mode}" class="action-button w-full text-left p-2.5 flex flex-col gap-0.5 ${currentMode === mode ? activeCls : idleCls}"><div class="flex items-center justify-between gap-2 w-full"><span class="font-bold text-base tracking-wider">${title}</span><span ${badgeId ? `id="${badgeId}" ` : ''}class="text-[10px] font-mono px-1.5 py-0.5 border bg-black/70 ${badgeCls}">${badgeTxt}</span></div><span class="text-xs font-mono opacity-85">${desc}</span></button>`;
+            const wglNote = hasWebGL ? '' : ' (kein WebGL → 2D)';
+            overlay.innerHTML = `<section class="pip-modal-box max-w-md w-full flex flex-col gap-3 border-2 border-[#39ff14] bg-[#020c02] p-4 shadow-[0_0_32px_rgba(57,255,20,0.3)]" role="dialog" aria-modal="true" aria-labelledby="render-mode-prompt-title"><div class="flex items-center justify-between text-[10px] font-mono tracking-[0.25em] text-green-500 border-b border-green-900 pb-1.5 uppercase"><span>ROBCO INDUSTRIES // ANSICHT</span><span>PRE-LAUNCH</span></div><div><h2 id="render-mode-prompt-title" class="pip-title text-2xl sm:text-3xl tracking-wider leading-tight">GRAFIK-MODUS WÄHLEN</h2><p class="text-xs sm:text-sm font-mono text-green-300/90 mt-1 leading-snug">Wie möchtest du das Ödland diesmal betreten?</p></div><div class="flex flex-col gap-2">${mkChoice('btn-render-choice-2d', '2d', 'border-[#39ff14] bg-green-950/60 text-[#39ff14]', 'border-green-700 text-green-300', 'STANDARD 2D', 'border-green-600/80 text-[#39ff14]', currentMode === '2d' ? 'AKTUELL · EMPFOHLEN' : 'EMPFOHLEN', '', 'Klassische Pip-Boy-Ansicht · volle Übersicht &amp; stabile Performance')}${mkChoice('btn-render-choice-3d', '3d', 'border-cyan-400 bg-cyan-950/60 text-cyan-200', 'border-cyan-700/80 text-cyan-300', 'EXPERIMENTELLES 3D', 'border-cyan-600/80 text-cyan-300', engineWarmed ? '⚡ CACHE BEREIT' : (currentMode === '3d' ? 'AKTUELL · BETA' : 'BETA'), 'render-choice-3d-badge', 'Low-Poly-3D-Diorama für Spielwelt, Weltkarte &amp; V.A.T.S.' + wglNote)}${mkChoice('btn-render-choice-fps', 'fps', 'border-yellow-400 bg-yellow-950/50 text-yellow-200', 'border-yellow-700/80 text-yellow-300', '🎯 EGO-SHOOTER 3D (FPS)', 'border-yellow-500/80 text-yellow-300', currentMode === 'fps' ? 'AKTUELL · NEU' : 'NEU · HYBRID', '', 'Ego-Ansicht mit Waffe, Fadenkreuz, Echtzeit-Schuss &amp; V.A.T.S.' + wglNote)}</div><label class="flex items-center gap-2 text-[11px] font-mono text-cyan-300/90 border border-cyan-900/70 bg-cyan-950/20 px-2.5 py-1.5 cursor-pointer select-none"><input id="chk-preload-3d-start" type="checkbox" class="accent-cyan-400" ${preloadMode === 'always' ? 'checked' : ''}><span>⚡ 3D-Engine &amp; Texturen beim Laden im Browser-Cache vorhalten</span></label><div class="text-[11px] font-mono text-yellow-300/90 border border-yellow-700/50 bg-yellow-950/25 px-2.5 py-1.5 leading-snug">Hinweis: Späterer Wechsel in den Einstellungen möglich (Speichern &amp; Neustart).</div><button type="button" id="btn-render-choice-cancel" class="action-button w-full border-red-700/80 text-red-400 text-xs py-2">ABBRECHEN (ESC)</button></section>`;
 
             const btn2d = overlay.querySelector('#btn-render-choice-2d');
             const btn3d = overlay.querySelector('#btn-render-choice-3d');
+            const btnFps = overlay.querySelector('#btn-render-choice-fps');
             const btnCancel = overlay.querySelector('#btn-render-choice-cancel');
             const chkPreload3d = overlay.querySelector('#chk-preload-3d-start');
             const badge3d = overlay.querySelector('#render-choice-3d-badge');
-            const buttons = [btn2d, btn3d, btnCancel].filter(Boolean);
+            const buttons = [btn2d, btn3d, btnFps, btnCancel].filter(Boolean);
 
             if (badge3d && window.World3D && typeof window.World3D.getCacheStatus === 'function') {
                 window.World3D.getCacheStatus().then((st) => {
@@ -884,11 +887,13 @@ const UI = {
 
             if (btn2d) btn2d.onclick = () => { if (window.PipAudio) window.PipAudio.play('click'); finish('2d'); };
             if (btn3d) btn3d.onclick = () => { if (window.PipAudio) window.PipAudio.play('click'); finish('3d'); };
+            if (btnFps) btnFps.onclick = () => { if (window.PipAudio) window.PipAudio.play('click'); finish('fps'); };
             if (btnCancel) btnCancel.onclick = () => { if (window.PipAudio) window.PipAudio.play('click'); finish(null); };
             overlay.addEventListener('click', (event) => { if (event.target === overlay) finish(null); });
             document.addEventListener('keydown', onKey, true);
             host.appendChild(overlay);
-            if (currentMode === '3d' && btn3d) btn3d.focus();
+            if (currentMode === 'fps' && btnFps) btnFps.focus();
+            else if (currentMode === '3d' && btn3d) btn3d.focus();
             else if (btn2d) btn2d.focus();
         });
     },
@@ -908,12 +913,17 @@ const UI = {
         if (this.charSelectMode && !(options && options.skipRenderModePrompt) && typeof this.promptRenderModeOnStart === 'function') {
             const chosenMode = await this.promptRenderModeOnStart();
             if (!chosenMode) return false;
-            if (chosenMode === '3d' && window.World3D && typeof window.World3D.supportsWebGL === 'function' && !window.World3D.supportsWebGL()) {
+            const wants3d = chosenMode === '3d' || chosenMode === 'fps';
+            if (wants3d && window.World3D && typeof window.World3D.supportsWebGL === 'function' && !window.World3D.supportsWebGL()) {
                 if (window.PipSettings) window.PipSettings.set('renderMode', '2d');
                 if (typeof window.World3D.syncButtons === 'function') window.World3D.syncButtons();
                 if (typeof this.log === 'function') this.log('ℹ️ 3D-Ansicht benötigt WebGL — bleibe bei klassischem 2D.', 'text-yellow-400');
             } else {
-                if (window.PipSettings) window.PipSettings.set('renderMode', chosenMode);
+                if (window.PipSettings) {
+                    window.PipSettings.set('renderMode', wants3d ? '3d' : '2d');
+                    if (chosenMode === 'fps') window.PipSettings.set('camera3dPreset', 'fps');
+                    else if (chosenMode === '3d' && window.PipSettings.get('camera3dPreset') === 'fps') window.PipSettings.set('camera3dPreset', 'iso');
+                }
                 if (window.World3D && typeof window.World3D.syncButtons === 'function') window.World3D.syncButtons();
             }
             if ((guard && (guard.isLocked() || guard.generation()!==guardGeneration)) ||

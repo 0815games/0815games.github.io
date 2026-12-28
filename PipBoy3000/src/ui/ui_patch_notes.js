@@ -36,9 +36,7 @@ window.GameData.RELEASED_PATCHES = [
     datum: '2026-11-24',
     title: 'Ödland-Kino · Vertonte Story-Cutscenes, Dialoge & Skillchecks',
     punkte: [
-      'CRT Story-Cutscene-Player (`ui_story_cinema.js`, `StoryCinema`): 8 mehrphasige Szenen (Intro, Akt 2–5 & 3 Enden) mit eigenen Widescreen-Artworks (`assets/story/`), Ken-Burns-Kamerafahrten, Partikel-Canvas, WebAudio-Synth & deutscher Erzähler-Sprachausgabe (`assets/audio/story/*.mp3`).',
-      'Interaktive Story-Dialoge (`game_story_dialogue.js`, `StoryDialogues`): 6 Charakter-Portraits (Aufseher Vance, Funker Hale, Elder Mara, Paladin Voss, Relais-KI Echo & Wächter KRONOS) mit SPECIAL-Skillchecks (`[INT]`, `[CHA]`, `[STR]`, `[PER]`, `[LCK]`), Ruf-/Beute-Boni & Pre-Boss-Konfrontation.',
-      'Kampagnen-Kino-Archiv (`#btn-story-cinema-archive`) im Quest-Tab zum jederzeitigen Nachsehen freigeschalteter Cutscenes.'
+      'Story-Cinema (8 vertonte Cutscenes), 6 NPC-Dialoge mit SPECIAL-Checks & Kino-Archiv.'
     ]
   },
   {
@@ -46,66 +44,50 @@ window.GameData.RELEASED_PATCHES = [
     datum: '2026-11-24',
     title: 'Ödland-Donnerkuppel, Begleiter-Expeditionen & Bonus-Vault 77',
     punkte: [
-      'Ödland-Donnerkuppel (`game_arena.js`, `ui_arena.js`): 3 Turnier-Ligen + Endlos-Modus, 3-Karten Taktik-Draft zwischen den Wellen & Arena-Marken-Börse.',
-      'Begleiter-Expeditionen (`game_expeditions.js`): Freigeschaltete Gefährten auf 4 Ödland-Routen entsenden — Fortschritt per Schritt & Echtzeit, einlösbar im Treff & Lager.',
-      'Geheime Sub-Rail Bonus-Station Vault 77 („Das Verlorene Syndikat“): High-Roller Risiko-Terminals, Syndikat-Heat, Boss JACKPOT-7 & 2 Entscheidungen.'
+      'Donnerkuppel-Turnierarena, Begleiter-Expeditionen & geheime Bonus-Station Vault 77.'
     ]
   },
   {
     version: '15.79',
     datum: '2026-11-24',
     title: 'Netzwerk der Vaults · Sub-Rail-Kampagne & 4 Themen-Vaults',
-    punkte: [
-      'Sub-Rail-Hub unter Vault 101 (`ui_vault_network.js`, `game_vault_network.js`), Vault 22-X, 99, 51 & 00 (Heist & Flucht), 12 neue Items, 6 Gegner & 2 Rezepte.'
-    ]
+    punkte: ['Sub-Rail-Hub, Vault 22-X/99/51/00, 12 Items & 6 Gegner.']
   },
   {
     version: '15.78',
     datum: '2026-11-24',
-    title: 'Inventar-Quick-Toggles, Dock-Suche, Weltkarten-Ortsfilter & Biome-Cache',
-    punkte: [
-      'Quick-Toggles `▲ UPGRADES`/`★ NEU`, Dock-Suche (`#dock-inv-search`), Weltkarten-Ortsfilter (`#worldmap-poi-search`) & 2.5D-Biom-Cache.'
-    ]
+    title: 'Inventar-Quick-Toggles, Dock-Suche & Biom-Cache',
+    punkte: ['Quick-Toggles, Dock-Suche, POI-Filter & 2.5D-Biom-Cache.']
   },
   {
     version: '15.77',
     datum: '2026-11-24',
-    title: 'Inventar-Komfort 2.0, Dungeon-Vorabladen & V.A.T.S.-Kurztasten',
-    punkte: [
-      'Inventar-Suche, Stat-Deltas, `⚡ STAPELN`, WebWorker-Dungeon-Prefetch & V.A.T.S.-Tasten `1`–`5` / `F`.'
-    ]
+    title: 'Inventar-Komfort 2.0, Dungeon-Prefetch & V.A.T.S.-Hotkeys',
+    punkte: ['Live-Suche, Stat-Deltas, Stapeln, Prefetch & Tasten 1–5/F.']
   },
   {
     version: '15.76',
     datum: '2026-11-24',
-    title: 'Monat 12 · Code-Splitting 2.0, WebWorker, E2E-Tests & Barrierefreiheit',
-    punkte: [
-      'Code-Splitting (`views_town`, `views_combat`, `views_social`), `worker_world.js`, Focus-Trap/ARIA & E2E-Suite.'
-    ]
+    title: 'Monat 12 · Code-Splitting 2.0, WebWorker & E2E-Tests',
+    punkte: ['Lazy-Chunks, worker_world.js, Focus-Trap & E2E-Suite.']
   },
   {
     version: '15.75',
     datum: '2026-11-24',
-    title: 'Monat 11 · Ödland-Veteran (New Game+) & 3 Veteranen-Baupläne',
-    punkte: [
-      '`VeteranPrestige` (`NG+ I..V+`), skalierende Modifikatoren & 3 Veteranen-Baupläne.'
-    ]
+    title: 'Monat 11 · Ödland-Veteran (New Game+) & 3 Baupläne',
+    punkte: ['VeteranPrestige (NG+ I..V+) & 3 Veteranen-Baupläne.']
   },
   {
     version: '15.74',
     datum: '2026-11-24',
     title: 'Monat 10 · Große Story-Kampagne & Overlord-Bunker',
-    punkte: [
-      '`StoryCampaign` Akt 1–5 von Vault 101 bis Overlord-Bunker [Q] (`Wächter KRONOS` & 3 Enden).'
-    ]
+    punkte: ['StoryCampaign Akt 1–5, Wächter KRONOS & 3 Enden.']
   },
   {
     version: '15.00',
     datum: '2026-11-24',
     title: 'Content-, Inventar-, Upgrade- & Modding-Update',
-    punkte: [
-      '10 Inventar-Sektionen, 14 Waffen, 12 Rüstungsteile, `EquipmentUpgrade` `+1..+5`, 4 Waffen-Mods & 4-stelliges Versionsschema.'
-    ]
+    punkte: ['10 Sektionen, 14 Waffen, 12 Rüstungen, Upgrades +1..+5 & Mods.']
   }
 
 ];

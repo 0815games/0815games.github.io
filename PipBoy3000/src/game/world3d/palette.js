@@ -288,27 +288,41 @@ export function createCircuitBoardTexture(isGold = false) {
 
 export function createSharedAssets() {
     const roadTex = createProceduralTexture((ctx, w, h) => {
-        ctx.fillStyle = '#3b3f44';
+        ctx.fillStyle = '#363a3f';
         ctx.fillRect(0, 0, w, h);
-        for (let i = 0; i < 160; i++) {
-            const x = (i * 29) % w;
-            const y = (i * 47) % h;
-            ctx.fillStyle = (i & 1) ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.14)';
+        for (let i = 0; i < 420; i++) {
+            const x = (i * 41 + (i % 7) * 5) % w;
+            const y = (i * 73 + (i % 11) * 3) % h;
+            ctx.fillStyle = (i & 1) ? 'rgba(255,255,255,0.065)' : 'rgba(0,0,0,0.16)';
             ctx.fillRect(x, y, 2, 2);
         }
-        ctx.strokeStyle = 'rgba(15,23,42,0.45)';
-        ctx.lineWidth = 1;
+        // Ölflecken & Flickstellen
+        ctx.fillStyle = 'rgba(15,23,42,0.22)';
+        ctx.beginPath(); ctx.ellipse(36, 42, 16, 10, 0.4, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(92, 88, 13, 8, -0.3, 0, Math.PI * 2); ctx.fill();
+        // Verwitterte Asphaltrisse
+        ctx.strokeStyle = 'rgba(10,14,20,0.58)';
+        ctx.lineWidth = 1.4;
         ctx.beginPath();
-        ctx.moveTo(8, 12); ctx.lineTo(28, 30); ctx.lineTo(44, 24);
-        ctx.moveTo(18, 48); ctx.lineTo(42, 54);
+        ctx.moveTo(12, 18); ctx.lineTo(42, 46); ctx.lineTo(68, 38); ctx.lineTo(88, 62);
+        ctx.moveTo(28, 96); ctx.lineTo(62, 108); ctx.lineTo(104, 92);
+        ctx.moveTo(78, 14); ctx.lineTo(96, 36);
         ctx.stroke();
-    }, 64, 64, 1, 1);
+    }, 128, 128, 1, 1);
 
     const wallTex = createProceduralTexture((ctx, w, h) => {
-        ctx.fillStyle = '#5c636a';
+        ctx.fillStyle = '#585f66';
         ctx.fillRect(0, 0, w, h);
-        ctx.strokeStyle = 'rgba(15,23,42,0.32)';
-        ctx.lineWidth = 1;
+        for (let y = 0; y < h; y += 16) {
+            const off = (y % 32 === 0) ? 0 : 16;
+            for (let x = off; x < w; x += 32) {
+                const shade = ((x * 7 + y * 13) % 18) - 9;
+                ctx.fillStyle = shade > 0 ? `rgba(255,255,255,${shade * 0.008})` : `rgba(0,0,0,${-shade * 0.012})`;
+                ctx.fillRect(x + 1, y + 1, 30, 14);
+            }
+        }
+        ctx.strokeStyle = 'rgba(12,18,28,0.42)';
+        ctx.lineWidth = 1.5;
         for (let y = 0; y < h; y += 16) {
             ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
             const off = (y % 32 === 0) ? 0 : 16;
@@ -316,41 +330,67 @@ export function createSharedAssets() {
                 ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 16); ctx.stroke();
             }
         }
-        for (let i = 0; i < 90; i++) {
-            ctx.fillStyle = (i & 1) ? 'rgba(0,0,0,0.10)' : 'rgba(255,255,255,0.05)';
-            ctx.fillRect((i * 23) % w, (i * 41) % h, 3, 2);
-        }
-    }, 64, 64, 1, 1);
+        // Ruß & Witterungsstreifen
+        ctx.fillStyle = 'rgba(10,10,12,0.16)';
+        ctx.fillRect(18, 0, 12, 54);
+        ctx.fillRect(84, 48, 14, 72);
+    }, 128, 128, 1, 1);
 
     const waterTex = createProceduralTexture((ctx, w, h) => {
-        ctx.fillStyle = '#0e7490';
+        ctx.fillStyle = '#0c6882';
         ctx.fillRect(0, 0, w, h);
-        ctx.strokeStyle = 'rgba(125,211,252,0.35)';
-        ctx.lineWidth = 1.5;
-        for (let y = 8; y < h; y += 16) {
+        for (let y = 10; y < h; y += 16) {
+            ctx.strokeStyle = (y & 16) ? 'rgba(125,211,252,0.34)' : 'rgba(56,189,248,0.22)';
+            ctx.lineWidth = 1.8;
             ctx.beginPath();
             ctx.moveTo(0, y);
-            ctx.quadraticCurveTo(w * 0.25, y - 5, w * 0.5, y);
-            ctx.quadraticCurveTo(w * 0.75, y + 5, w, y);
+            ctx.quadraticCurveTo(w * 0.25, y - 6, w * 0.5, y);
+            ctx.quadraticCurveTo(w * 0.75, y + 6, w, y);
             ctx.stroke();
         }
-    }, 64, 64, 1, 1);
+        ctx.fillStyle = 'rgba(224,242,254,0.18)';
+        for (let i = 0; i < 40; i++) {
+            ctx.fillRect((i * 37) % w, (i * 53) % h, 3, 1);
+        }
+    }, 128, 128, 1, 1);
 
     const woodTex = createProceduralTexture((ctx, w, h) => {
-        ctx.fillStyle = '#784c35';
+        ctx.fillStyle = '#754932';
         ctx.fillRect(0, 0, w, h);
-        ctx.fillStyle = 'rgba(30,15,5,0.22)';
-        for (let y = 4; y < h; y += 8) ctx.fillRect(0, y, w, 2);
-    }, 64, 64, 1, 1);
+        ctx.fillStyle = 'rgba(30,15,5,0.24)';
+        for (let y = 6; y < h; y += 12) ctx.fillRect(0, y, w, 2);
+        ctx.strokeStyle = 'rgba(20,10,4,0.22)';
+        ctx.lineWidth = 1;
+        for (let y = 3; y < h; y += 12) {
+            ctx.beginPath();
+            ctx.moveTo(0, y);
+            ctx.bezierCurveTo(w * 0.3, y - 3, w * 0.7, y + 3, w, y);
+            ctx.stroke();
+        }
+        // Nagelköpfe an Plankenstößen
+        ctx.fillStyle = 'rgba(15,23,42,0.55)';
+        for (let y = 12; y < h; y += 24) {
+            ctx.fillRect(8, y - 3, 2, 2);
+            ctx.fillRect(w - 12, y - 3, 2, 2);
+        }
+    }, 128, 128, 1, 1);
 
     const rustTex = createProceduralTexture((ctx, w, h) => {
-        ctx.fillStyle = '#6b3a24';
+        ctx.fillStyle = '#683822';
         ctx.fillRect(0, 0, w, h);
-        for (let i = 0; i < 40; i++) {
-            ctx.fillStyle = (i & 1) ? 'rgba(180,83,9,0.28)' : 'rgba(28,25,23,0.25)';
-            ctx.fillRect((i * 19) % w, (i * 31) % h, 6, 4);
+        for (let i = 0; i < 110; i++) {
+            ctx.fillStyle = (i & 1) ? 'rgba(194,65,12,0.30)' : 'rgba(24,20,18,0.28)';
+            ctx.fillRect((i * 29) % w, (i * 47) % h, 8, 5);
         }
-    }, 64, 64, 1, 1);
+        // Blechnähte & Nieten
+        ctx.strokeStyle = 'rgba(24,18,14,0.45)';
+        ctx.strokeRect(4, 4, w - 8, h - 8);
+        ctx.fillStyle = 'rgba(203,213,225,0.28)';
+        for (let p = 12; p < w; p += 20) {
+            ctx.fillRect(p, 8, 2, 2);
+            ctx.fillRect(p, h - 10, 2, 2);
+        }
+    }, 128, 128, 1, 1);
 
     const pbr = getPbrSurfaceMaps();
     const waterMat = new THREE.MeshStandardMaterial({
@@ -421,7 +461,13 @@ export function createSharedAssets() {
             rainSplashRing: new THREE.RingGeometry(0.05, 0.09, 12),
             threatRing: new THREE.RingGeometry(0.30, 0.44, 18),
             alertBar: new THREE.BoxGeometry(0.08, 0.28, 0.08),
-            alertDot: new THREE.BoxGeometry(0.08, 0.08, 0.08)
+            alertDot: new THREE.BoxGeometry(0.08, 0.08, 0.08),
+            hazardBarrel: new THREE.CylinderGeometry(0.13, 0.13, 0.36, 8),
+            hazardRing: new THREE.TorusGeometry(0.135, 0.018, 4, 8),
+            tireScrap: new THREE.TorusGeometry(0.12, 0.045, 6, 10),
+            crateSmall: new THREE.BoxGeometry(0.24, 0.20, 0.24),
+            signPost: new THREE.CylinderGeometry(0.02, 0.025, 0.62, 5),
+            signPlate: new THREE.BoxGeometry(0.24, 0.20, 0.03)
         },
         mat: {
             water: waterMat,
@@ -444,6 +490,10 @@ export function createSharedAssets() {
             cactusMat: new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.85, flatShading: true }),
             shroomMat: new THREE.MeshStandardMaterial({ color: 0x84cc16, emissive: 0x39ff14, emissiveIntensity: 0.65, roughness: 0.65, flatShading: true }),
             hydrantMat: new THREE.MeshStandardMaterial({ color: 0xb91c1c, metalness: 0.42, roughness: 0.55, flatShading: true }),
+            hazardMat: new THREE.MeshStandardMaterial({ color: 0xca8a04, map: rustTex, bumpMap: pbr.metalBump, bumpScale: 0.025, roughness: 0.58, metalness: 0.45, flatShading: true }),
+            radGlowMat: new THREE.MeshStandardMaterial({ color: 0x39ff14, emissive: 0x39ff14, emissiveIntensity: 0.95, roughness: 0.45 }),
+            tireMat: new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.94, flatShading: true }),
+            signMat: new THREE.MeshStandardMaterial({ color: 0xd97706, map: rustTex, roughness: 0.65, metalness: 0.35, flatShading: true }),
             hover: new THREE.MeshBasicMaterial({ color: 0x39ff14, side: THREE.DoubleSide, transparent: true, opacity: 0.9 })
         }
     };

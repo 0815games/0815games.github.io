@@ -1295,12 +1295,222 @@ ${index < 5 ? `<span class="hidden sm:inline text-[10px] font-mono text-green-50
         return 'gun';
     },
 
+    _emitVatsCanvasBurst: function(kind, outcome, oxPct, oyPct, txPct, tyPct) {
+        if (typeof document === 'undefined' || !document) return;
+        if (typeof navigator !== 'undefined' && /jsdom/i.test(String(navigator.userAgent || ''))) return;
+        const vfxLayer = document.getElementById('vats-vfx-layer');
+        if (!vfxLayer) return;
+
+        let cvs = document.getElementById('vats-vfx-canvas');
+        if (!cvs) {
+            cvs = document.createElement('canvas');
+            cvs.id = 'vats-vfx-canvas';
+            cvs.className = 'absolute inset-0 w-full h-full pointer-events-none z-10';
+            vfxLayer.appendChild(cvs);
+        }
+        const ctx = cvs.getContext ? cvs.getContext('2d') : null;
+        if (!ctx) return;
+
+        const w = Math.max(120, vfxLayer.clientWidth || 320);
+        const h = Math.max(120, vfxLayer.clientHeight || 320);
+        const dpr = Math.min(1.5, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
+        if (cvs.width !== Math.round(w * dpr) || cvs.height !== Math.round(h * dpr)) {
+            cvs.width = Math.round(w * dpr);
+            cvs.height = Math.round(h * dpr);
+        }
+
+        if (!this._vfxState) {
+            this._vfxState = { beams: [], rings: [], sparks: [], shells: [], raf: 0 };
+        }
+        const st = this._vfxState;
+        if (!st.shells) st.shells = [];
+        const ox = (oxPct / 100) * w;
+        const oy = (oyPct / 100) * h;
+        const tx = (txPct / 100) * w;
+        const ty = (tyPct / 100) * h;
+        const isCrit = outcome === 'crit';
+        const isMiss = outcome === 'miss';
+        const palette = {
+            laser:  { main: '#f43f5e', core: '#ffe4e6', spark: '#fb7185' },
+            plasma: { main: '#39ff14', core: '#ecfccb', spark: '#84cc16' },
+            emp:    { main: '#22d3ee', core: '#e0f2fe', spark: '#38bdf8' },
+            blast:  { main: '#f97316', core: '#fef08a', spark: '#facc15' },
+            melee:  { main: '#39ff14', core: '#ffffff', spark: '#facc15' },
+            gun:    { main: '#facc15', core: '#ffffff', spark: '#fb923c' },
+            damage: { main: '#ef4444', core: '#fecaca', spark: '#f97316' }
+        };
+        const pal = palette[kind] || palette.gun;
+
+        if (kind === 'damage') {
+            st.rings.push({ x: w * 0.5, y: h * 0.5, r: 10, maxR: w * 0.52, life: 1, col: '#ef4444', lw: 4 });
+            for (let i = 0; i < 14; i++) {
+                const a = (Math.PI * 2 * i) / 14 + Math.random() * 0.3;
+                const sp = 2.5 + Math.random() * 4.5;
+                st.sparks.push({ x: w * 0.5, y: h * 0.5, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1, col: i % 2 ? '#ef4444' : '#f97316', size: 2.6 });
+            }
+        } else {
+            st.beams.push({ ox, oy, tx, ty, kind, life: 1, col: pal.main, core: pal.core, isCrit });
+            if (kind === 'gun' || kind === 'blast') {
+                const shellCnt = isCrit ? 3 : 2;
+                for (let s = 0; s < shellCnt; s++) {
+                    st.shells.push({
+                        x: ox + 8,
+                        y: oy - 6,
+                        vx: 1.4 + Math.random() * 2.2,
+                        vy: -2.8 - Math.random() * 1.8,
+                        ang: Math.random() * Math.PI,
+                        spin: (Math.random() > 0.5 ? 1 : -1) * (0.25 + Math.random() * 0.2),
+                        life: 1,
+                        col: '#eab308'
+                    });
+                }
+            }
+            if (!isMiss) {
+                st.rings.push({ x: tx, y: ty, r: 4, maxR: isCrit ? 64 : 38, life: 1, col: isCrit ? '#facc15' : pal.main, lw: isCrit ? 3.5 : 2.2 });
+                if (isCrit) {
+                    st.rings.push({ x: tx, y: ty, r: 2, maxR: 44, life: 1, col: '#ffffff', lw: 1.8 });
+                }
+            }
+            const sparkCnt = Math.min(34, (isCrit ? 28 : (isMiss ? 6 : 16)));
+            for (let i = 0; i < sparkCnt; i++) {
+                const a = Math.random() * Math.PI * 2;
+                const spd = (isCrit ? 2.8 : 1.8) + Math.random() * (isCrit ? 5.6 : 3.8);
+                st.sparks.push({
+                    x: tx,
+                    y: ty,
+                    vx: Math.cos(a) * spd,
+                    vy: Math.sin(a) * spd - 0.6,
+                    life: 1,
+                    col: (isCrit && i % 2 === 0) ? '#fef08a' : pal.spark,
+                    size: isCrit ? (2.2 + Math.random() * 2.2) : (1.5 + Math.random() * 1.8)
+                });
+            }
+        }
+
+        if (st.raf || typeof requestAnimationFrame !== 'function') return;
+        const step = () => {
+            const curCvs = document.getElementById('vats-vfx-canvas');
+            const c = curCvs && curCvs.getContext ? curCvs.getContext('2d') : null;
+            if (!c || (st.beams.length === 0 && st.rings.length === 0 && st.sparks.length === 0 && st.shells.length === 0)) {
+                if (c && curCvs) c.clearRect(0, 0, curCvs.width, curCvs.height);
+                st.raf = 0;
+                return;
+            }
+            c.save();
+            c.setTransform(dpr, 0, 0, dpr, 0, 0);
+            c.clearRect(0, 0, w, h);
+            c.globalCompositeOperation = 'lighter';
+
+            for (let i = st.beams.length - 1; i >= 0; i--) {
+                const b = st.beams[i];
+                c.globalAlpha = Math.max(0, b.life);
+                if (b.kind === 'emp') {
+                    for (let arcIdx = 0; arcIdx < 2; arcIdx++) {
+                        c.strokeStyle = arcIdx === 0 ? b.col : b.core;
+                        c.lineWidth = arcIdx === 0 ? (b.isCrit ? 3.4 : 2.4) : 1.2;
+                        c.beginPath();
+                        c.moveTo(b.ox, b.oy);
+                        for (let s = 1; s < 6; s++) {
+                            const t = s / 6;
+                            const spread = arcIdx === 0 ? 24 : 14;
+                            const jx = b.ox + (b.tx - b.ox) * t + (Math.random() - 0.5) * spread;
+                            const jy = b.oy + (b.ty - b.oy) * t + (Math.random() - 0.5) * spread;
+                            c.lineTo(jx, jy);
+                        }
+                        c.lineTo(b.tx, b.ty);
+                        c.stroke();
+                    }
+                } else if (b.kind === 'melee') {
+                    c.strokeStyle = b.core;
+                    c.lineWidth = b.isCrit ? 4.5 : 3;
+                    c.beginPath();
+                    c.arc(b.tx, b.ty, 26, -0.9, 0.9);
+                    c.stroke();
+                } else {
+                    c.strokeStyle = b.col;
+                    c.lineWidth = (b.kind === 'laser' || b.kind === 'plasma') ? (b.isCrit ? 6 : 4) : 2.5;
+                    c.beginPath();
+                    c.moveTo(b.ox, b.oy);
+                    c.lineTo(b.tx, b.ty);
+                    c.stroke();
+                    c.strokeStyle = b.core;
+                    c.lineWidth = 1.4;
+                    c.stroke();
+                    // Einschlag-Strahlenstern am Zielpunkt
+                    const rayN = b.isCrit ? 8 : 5;
+                    const rayLen = b.isCrit ? 18 : 11;
+                    c.strokeStyle = b.core;
+                    c.lineWidth = 1.3;
+                    for (let r = 0; r < rayN; r++) {
+                        const ra = (Math.PI * 2 * r) / rayN + b.life * 1.2;
+                        c.beginPath();
+                        c.moveTo(b.tx, b.ty);
+                        c.lineTo(b.tx + Math.cos(ra) * rayLen * b.life, b.ty + Math.sin(ra) * rayLen * b.life);
+                        c.stroke();
+                    }
+                }
+                b.life -= 0.14;
+                if (b.life <= 0) st.beams.splice(i, 1);
+            }
+
+            for (let i = st.shells.length - 1; i >= 0; i--) {
+                const sh = st.shells[i];
+                sh.x += sh.vx;
+                sh.y += sh.vy;
+                sh.vy += 0.24;
+                sh.ang += sh.spin;
+                c.globalAlpha = Math.max(0, sh.life);
+                c.strokeStyle = sh.col;
+                c.lineWidth = 2.4;
+                c.beginPath();
+                c.moveTo(sh.x - Math.cos(sh.ang) * 4, sh.y - Math.sin(sh.ang) * 4);
+                c.lineTo(sh.x + Math.cos(sh.ang) * 4, sh.y + Math.sin(sh.ang) * 4);
+                c.stroke();
+                sh.life -= 0.045;
+                if (sh.life <= 0) st.shells.splice(i, 1);
+            }
+
+            for (let i = st.rings.length - 1; i >= 0; i--) {
+                const rg = st.rings[i];
+                rg.r += (rg.maxR - rg.r) * 0.24;
+                c.globalAlpha = Math.max(0, rg.life * 0.88);
+                c.strokeStyle = rg.col;
+                c.lineWidth = rg.lw;
+                c.beginPath();
+                c.arc(rg.x, rg.y, rg.r, 0, Math.PI * 2);
+                c.stroke();
+                rg.life -= 0.08;
+                if (rg.life <= 0) st.rings.splice(i, 1);
+            }
+
+            for (let i = st.sparks.length - 1; i >= 0; i--) {
+                const sp = st.sparks[i];
+                sp.x += sp.vx;
+                sp.y += sp.vy;
+                sp.vy += 0.14;
+                sp.vx *= 0.96;
+                c.globalAlpha = Math.max(0, sp.life);
+                c.fillStyle = sp.col;
+                c.beginPath();
+                c.arc(sp.x, sp.y, sp.size * sp.life, 0, Math.PI * 2);
+                c.fill();
+                sp.life -= 0.055;
+                if (sp.life <= 0) st.sparks.splice(i, 1);
+            }
+
+            c.restore();
+            st.raf = requestAnimationFrame(step);
+        };
+        st.raf = requestAnimationFrame(step);
+    },
+
     spawnVatsWeaponVfx: function(kind, outcome = 'hit', partIndex = 1) {
         if (typeof document === 'undefined' || !document) return;
         const animOn = !(typeof window !== 'undefined' && window.PipSettings && !window.PipSettings.get('animations'));
         const vatsRoot = document.querySelector('[data-vats-root]');
 
         if (outcome === 'damage') {
+            if (animOn) this._emitVatsCanvasBurst('damage', 'hit', 50, 50, 50, 50);
             if (vatsRoot && animOn) {
                 vatsRoot.classList.remove('vats-player-hit-vignette');
                 void vatsRoot.offsetWidth;
@@ -1331,6 +1541,7 @@ ${index < 5 ? `<span class="hidden sm:inline text-[10px] font-mono text-green-50
         const isArc = kind === 'blast_arc' || kind === 'emp_arc';
         const baseKind = kind === 'blast_arc' ? 'blast' : (kind === 'emp_arc' ? 'emp' : (kind || 'gun'));
         const ox = 12, oy = 84;
+        if (animOn) this._emitVatsCanvasBurst(baseKind, outcome, ox, oy, fxX, fxY);
         const dx = fxX - ox, dy = fxY - oy;
         const angleDeg = Math.atan2(dy, dx) * (180 / Math.PI);
         const beamLen = Math.max(24, Math.min(115, Math.hypot(dx, dy)));

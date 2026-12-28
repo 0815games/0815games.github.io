@@ -199,12 +199,15 @@ export function applyWaterWaveShader(material, timeUniform = WATER_SHADER_TIME) 
                     `#include <emissivemap_fragment>
                     float c1 = sin(vWaterWorldPos.x * 3.4 + uWaterTime * 2.3) * cos(vWaterWorldPos.z * 3.1 - uWaterTime * 1.8);
                     float c2 = cos(vWaterWorldPos.x * 5.2 - uWaterTime * 1.7 + vWaterWorldPos.z * 4.3);
-                    float crest = pow(max(0.0001, (c1 + c2) * 0.5), 2.4);
-                    float fresnel = pow(max(0.0001, 1.0 - clamp(abs(normalize(vViewPosition).z), 0.0, 1.0)), 2.6);
-                    totalEmissiveRadiance += vec3(0.09, 0.34, 0.42) * crest + vec3(0.06, 0.22, 0.28) * fresnel;`
+                    float c3 = sin((vWaterWorldPos.x + vWaterWorldPos.z) * 7.8 + uWaterTime * 2.9);
+                    float crest = pow(max(0.0001, (c1 + c2) * 0.5), 2.2);
+                    float caustic = pow(max(0.0001, 1.0 - abs(c1 - c2) * 1.35), 3.4) * (0.65 + 0.35 * c3);
+                    float fresnel = pow(max(0.0001, 1.0 - clamp(abs(normalize(vViewPosition).z), 0.0, 1.0)), 2.5);
+                    float glint = pow(max(0.0001, crest * fresnel * 1.35), 2.0);
+                    totalEmissiveRadiance += vec3(0.09, 0.36, 0.44) * crest + vec3(0.14, 0.48, 0.54) * caustic * 0.52 + vec3(0.08, 0.25, 0.32) * fresnel + vec3(0.45, 0.85, 0.92) * glint * 0.65;`
                 );
         };
-        material.customProgramCacheKey = () => 'pipboy-water-wave-v2';
+        material.customProgramCacheKey = () => 'pipboy-water-wave-v3';
         material.needsUpdate = true;
     } catch (_e) {
         // Fallback: Basis-Material bleibt unverändert
@@ -236,18 +239,19 @@ export function applyTerrainDetailShader(material, uniforms = TERRAIN_DETAIL_UNI
                     float gMacro = sin(vTerrainWorldPos.x * 0.42 - vTerrainWorldPos.z * 0.37) * cos(vTerrainWorldPos.x * 0.28 + vTerrainWorldPos.z * 0.48);
                     float strata = sin(vTerrainWorldPos.y * 14.0 + g1 * 1.6) * 0.5 + 0.5;
                     float slopeMix = smoothstep(0.88, 0.55, abs(vTerrainWorldNorm.y));
-                    diffuseColor.rgb *= (0.91 + (g1 * 0.45 + g2 * 0.35 + gMacro * 0.45) * 0.13);
-                    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * (0.76 + strata * 0.40), slopeMix * (1.0 - uIsDungeon));`
+                    float ridgeGlow = smoothstep(0.22, 0.85, vTerrainWorldPos.y) * (1.0 - slopeMix) * 0.09;
+                    diffuseColor.rgb *= (0.90 + (g1 * 0.48 + g2 * 0.38 + gMacro * 0.46) * 0.14 + ridgeGlow);
+                    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * (0.74 + strata * 0.44), slopeMix * (1.0 - uIsDungeon));`
                 )
                 .replace(
                     '#include <roughnessmap_fragment>',
                     `#include <roughnessmap_fragment>
                     float puddleNoise = sin(vTerrainWorldPos.x * 1.15 + 0.8) * cos(vTerrainWorldPos.z * 1.15 - 0.5);
-                    float puddleMask = smoothstep(0.28, 0.65, puddleNoise) * clamp(uRainWetness, 0.0, 1.0) * (1.0 - uIsDungeon);
-                    roughnessFactor = mix(roughnessFactor, 0.14, puddleMask);`
+                    float puddleMask = smoothstep(0.22, 0.62, puddleNoise) * clamp(uRainWetness, 0.0, 1.0) * (1.0 - uIsDungeon);
+                    roughnessFactor = mix(roughnessFactor, 0.11, puddleMask);`
                 );
         };
-        material.customProgramCacheKey = () => 'pipboy-terrain-detail-v1';
+        material.customProgramCacheKey = () => 'pipboy-terrain-detail-v2';
         material.needsUpdate = true;
     } catch (_e) {
         // Fallback: Basis-Material bleibt unverändert
@@ -369,6 +373,7 @@ export function createBloomComposer(renderer, scene, camera, opts = {}) {
         return null;
     }
     try {
+        const bloomScale = Math.max(0.45, Math.min(1.0, Number(opts.bloomScale) || 1.0));
         const w = Math.max(64, Number(opts.width) || 320);
         const h = Math.max(64, Number(opts.height) || 240);
         const rtOpts = {
@@ -381,9 +386,11 @@ export function createBloomComposer(renderer, scene, camera, opts = {}) {
         // Safari WebGL2 / iOS Metal rendert bei HalfFloatType-Targets ohne EXT_color_buffer_half_float oft still schwarz.
         const hdrOpts = (THREE.HalfFloatType && !isSafari) ? { ...rtOpts, type: THREE.HalfFloatType } : rtOpts;
 
-        const rtScene = new THREE.WebGLRenderTarget(w, h, hdrOpts);
-        const bw = Math.max(32, Math.floor(w / 2));
-        const bh = Math.max(32, Math.floor(h / 2));
+        const swInit = Math.max(64, Math.round(w * bloomScale));
+        const shInit = Math.max(64, Math.round(h * bloomScale));
+        const rtScene = new THREE.WebGLRenderTarget(swInit, shInit, hdrOpts);
+        const bw = Math.max(32, Math.floor(swInit / 2));
+        const bh = Math.max(32, Math.floor(shInit / 2));
         const rtBlurA = new THREE.WebGLRenderTarget(bw, bh, hdrOpts);
         const rtBlurB = new THREE.WebGLRenderTarget(bw, bh, hdrOpts);
 
@@ -453,7 +460,12 @@ export function createBloomComposer(renderer, scene, camera, opts = {}) {
                 uVignette: { value: opts.vignette ?? 0.22 },
                 uVibrance: { value: opts.vibrance ?? 0.16 },
                 uFlashColor: { value: new THREE.Color(0xfacc15) },
-                uFlashStrength: { value: 0.0 }
+                uFlashStrength: { value: 0.0 },
+                uTime: { value: 0.0 },
+                uRainGlass: { value: 0.0 },
+                uRadLevel: { value: 0.0 },
+                uHeatHaze: { value: 0.0 },
+                uAnamorphic: { value: opts.anamorphic ?? 0.55 }
             },
             vertexShader: vert,
             fragmentShader: `
@@ -464,19 +476,74 @@ export function createBloomComposer(renderer, scene, camera, opts = {}) {
                 uniform float uVibrance;
                 uniform vec3 uFlashColor;
                 uniform float uFlashStrength;
+                uniform float uTime;
+                uniform float uRainGlass;
+                uniform float uRadLevel;
+                uniform float uHeatHaze;
+                uniform float uAnamorphic;
                 varying vec2 vUv;
                 void main() {
-                    vec4 base = texture2D(tBase, vUv);
-                    vec3 bloom = texture2D(tBloom, vUv).rgb;
-                    vec3 col = base.rgb + bloom * uStrength;
+                    vec2 uv = vUv;
+                    // 1) Konvektives Hitzeflimmern (Wüste / Krater / Lagerfeuer)
+                    if (uHeatHaze > 0.01) {
+                        float horizonMask = smoothstep(0.18, 0.78, uv.y);
+                        float waveX = sin(uv.y * 46.0 - uTime * 5.2 + sin(uv.x * 14.0)) * 0.0016;
+                        float waveY = cos(uv.x * 38.0 + uTime * 4.1) * 0.0009;
+                        uv += vec2(waveX, waveY) * uHeatHaze * horizonMask;
+                    }
+                    // 2) Prozedurale Regentropfen-Brechung auf der Kameralinse
+                    float rainSpec = 0.0;
+                    if (uRainGlass > 0.01) {
+                        vec2 dropGrid = vec2(18.0, 10.0);
+                        vec2 cellUv = uv * dropGrid;
+                        cellUv.y += uTime * (1.45 + fract(sin(floor(cellUv.x) * 41.2) * 193.1) * 0.85);
+                        vec2 gv = fract(cellUv) - 0.5;
+                        vec2 id = floor(cellUv);
+                        float h = fract(sin(dot(id, vec2(127.1, 311.7))) * 43758.5453);
+                        vec2 dropPos = vec2((h - 0.5) * 0.45, sin(uTime * 1.3 + h * 18.0) * 0.22);
+                        float dDrop = length(gv - dropPos);
+                        float dropMask = smoothstep(0.22, 0.04, dDrop) * step(0.42, h) * uRainGlass;
+                        uv += (gv - dropPos) * dropMask * 0.032;
+                        rainSpec = smoothstep(0.12, 0.02, dDrop) * dropMask * 0.16;
+                    }
+                    // 3) Geiger-Strahlungs-Scanlines & Mikro-Sync-Jitter
+                    float scanMod = 1.0;
+                    if (uRadLevel > 0.01) {
+                        float band = sin(uv.y * 140.0 + uTime * 12.0);
+                        float jitterGate = smoothstep(0.86, 0.99, sin(uTime * 17.0 + uv.y * 23.0));
+                        uv.x += band * jitterGate * uRadLevel * 0.0045;
+                        scanMod = 1.0 - (0.5 + 0.5 * sin(uv.y * 260.0 + uTime * 9.0)) * uRadLevel * 0.065;
+                    }
+                    uv = clamp(uv, 0.001, 0.999);
+                    vec2 d = uv - vec2(0.5);
+                    float edgeDist = dot(d, d);
+                    vec2 caShift = d * (0.0022 + uFlashStrength * 0.014 + uRadLevel * 0.0045) * edgeDist;
+                    vec4 base = texture2D(tBase, uv);
+                    float rShift = texture2D(tBase, clamp(uv + caShift, 0.001, 0.999)).r;
+                    float bShift = texture2D(tBase, clamp(uv - caShift, 0.001, 0.999)).b;
+                    base.rgb = mix(base.rgb, vec3(rShift, base.g, bShift), clamp(edgeDist * 1.85 + uFlashStrength * 2.1 + uRadLevel * 0.45, 0.0, 0.72));
+                    vec3 bloom = texture2D(tBloom, uv).rgb;
+                    // 4) Anamorphischer Horizontal-Streak für helle Neon-/Plasma-Lichter
+                    vec3 streak = (
+                        texture2D(tBloom, clamp(uv + vec2(0.018, 0.0), 0.001, 0.999)).rgb +
+                        texture2D(tBloom, clamp(uv - vec2(0.018, 0.0), 0.001, 0.999)).rgb +
+                        texture2D(tBloom, clamp(uv + vec2(0.036, 0.0), 0.001, 0.999)).rgb * 0.55 +
+                        texture2D(tBloom, clamp(uv - vec2(0.036, 0.0), 0.001, 0.999)).rgb * 0.55
+                    ) * 0.16 * uAnamorphic;
+                    vec3 col = (base.rgb + bloom * uStrength + streak) * scanMod;
+                    col += vec3(0.72, 0.92, 1.0) * rainSpec;
+                    if (uRadLevel > 0.02) {
+                        col += vec3(0.05, 0.24, 0.06) * edgeDist * uRadLevel * (0.85 + 0.15 * sin(uTime * 11.0));
+                    }
                     float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
                     float maxC = max(col.r, max(col.g, col.b));
                     float minC = min(col.r, min(col.g, col.b));
                     float sat = maxC - minC;
                     col = mix(vec3(luma), col, 1.0 + uVibrance * (1.0 - clamp(sat, 0.0, 1.0)));
+                    // Sanfter S-Kurven-Kontrast für sattere Tiefen und leuchtende Highlights
+                    col = mix(col, col * col * (3.0 - 2.0 * clamp(col, 0.0, 1.0)), 0.14);
                     col += uFlashColor * uFlashStrength;
-                    vec2 d = vUv - vec2(0.5);
-                    float vig = 1.0 - dot(d, d) * uVignette * 1.45;
+                    float vig = 1.0 - edgeDist * uVignette * 1.45;
                     col *= clamp(vig, 0.58, 1.0);
                     float bloomAlpha = clamp(max(bloom.r, max(bloom.g, bloom.b)) * uStrength, 0.0, 1.0);
                     gl_FragColor = vec4(col, max(base.a, bloomAlpha));
@@ -492,12 +559,13 @@ export function createBloomComposer(renderer, scene, camera, opts = {}) {
         const postScene = new THREE.Scene();
         postScene.add(quad);
 
-        let curW = w, curH = h;
+        let curW = swInit, curH = shInit;
         let enabled = opts.enabled !== false;
         let blurPasses = Math.max(2, Math.min(3, Number(opts.blurPasses) || 2));
 
         return {
             enabled,
+            bloomScale,
             rtScene,
             rtBlurA,
             rtBlurB,
@@ -521,9 +589,16 @@ export function createBloomComposer(renderer, scene, camera, opts = {}) {
                 if (Number.isFinite(vibrance)) compMat.uniforms.uVibrance.value = vibrance;
                 if (Number.isFinite(nextPasses)) blurPasses = Math.max(2, Math.min(3, Math.round(nextPasses)));
             },
+            setEnvFx({ time, rainGlass, radLevel, heatHaze, anamorphic } = {}) {
+                if (Number.isFinite(time)) compMat.uniforms.uTime.value = time;
+                if (Number.isFinite(rainGlass)) compMat.uniforms.uRainGlass.value = Math.max(0, Math.min(1, rainGlass));
+                if (Number.isFinite(radLevel)) compMat.uniforms.uRadLevel.value = Math.max(0, Math.min(1, radLevel));
+                if (Number.isFinite(heatHaze)) compMat.uniforms.uHeatHaze.value = Math.max(0, Math.min(1, heatHaze));
+                if (Number.isFinite(anamorphic)) compMat.uniforms.uAnamorphic.value = Math.max(0, Math.min(1.5, anamorphic));
+            },
             setSize(nw, nh) {
-                const sw = Math.max(64, Math.round(nw || 0));
-                const sh = Math.max(64, Math.round(nh || 0));
+                const sw = Math.max(64, Math.round((nw || 0) * bloomScale));
+                const sh = Math.max(64, Math.round((nh || 0) * bloomScale));
                 if (sw === curW && sh === curH) return;
                 curW = sw; curH = sh;
                 rtScene.setSize(sw, sh);
@@ -614,12 +689,15 @@ export function applyHoloTerrainShader(material, uniforms = HOLO_TERRAIN_UNIFORM
                 .replace(
                     '#include <emissivemap_fragment>',
                     `#include <emissivemap_fragment>
-                    float contour = smoothstep(0.92, 1.0, abs(sin(vHoloWorldPos.y * 14.0)));
+                    float contour = smoothstep(0.91, 1.0, abs(sin(vHoloWorldPos.y * 14.0)));
                     float gridX = smoothstep(0.96, 1.0, abs(cos(vHoloWorldPos.x * 1.0472)));
                     float gridZ = smoothstep(0.96, 1.0, abs(cos(vHoloWorldPos.z * 1.0472)));
-                    float gridLine = max(gridX, gridZ) * 0.42;
+                    float gridLine = max(gridX, gridZ) * 0.45;
                     float sweepWave = pow(max(0.0001, sin(vHoloWorldPos.z * 0.35 - uHoloTime * 2.1)), 10.0);
-                    totalEmissiveRadiance += vec3(0.08, 0.52, 0.22) * (contour * 0.42 + gridLine * 0.32) + vec3(0.18, 0.92, 0.42) * sweepWave * 0.38;`
+                    float radialPing = pow(max(0.0001, sin(length(vHoloWorldPos.xz) * 0.62 - uHoloTime * 2.4)), 14.0);
+                    totalEmissiveRadiance += vec3(0.08, 0.56, 0.24) * (contour * 0.46 + gridLine * 0.34)
+                        + vec3(0.18, 0.94, 0.44) * sweepWave * 0.36
+                        + vec3(0.14, 0.85, 0.92) * radialPing * 0.44;`
                 );
         };
         material.customProgramCacheKey = () => 'pipboy-holo-terrain-v1';
@@ -663,15 +741,36 @@ export function createSkyDomeMesh(radius = 88, uniforms = SKY_DOME_UNIFORMS) {
             varying vec3 vWorldDir;
             void main() {
                 vec3 dir = normalize(vWorldDir);
-                float h = clamp(dir.y * 0.5 + 0.5, 0.0, 1.0);
-                float skyCurve = pow(max(0.0001, clamp(dir.y + 0.06, 0.0, 1.0)), 0.58);
+                float skyCurve = pow(max(0.0001, clamp(dir.y + 0.06, 0.0, 1.0)), 0.56);
                 vec3 col = mix(uHorizonColor, uTopColor, skyCurve);
-                float sunDot = max(0.0001, dot(dir, normalize(uSunDir)));
-                float halo = pow(sunDot, 7.0) * 0.55 + pow(sunDot, 48.0) * 0.85;
+
+                // Sonnen-/Mond-Korona & Horizont-Streuung
+                vec3 sDir = normalize(uSunDir);
+                float sunDot = max(0.0001, dot(dir, sDir));
+                float halo = pow(sunDot, 5.5) * 0.42 + pow(sunDot, 22.0) * 0.58 + pow(sunDot, 96.0) * 1.1;
                 col += uSunColor * halo * uSunGlow;
-                float auroraBand = sin(dir.x * 4.5 + uTime * 0.35) * cos(dir.z * 3.8 - uTime * 0.25);
-                float auroraMask = smoothstep(0.05, 0.45, dir.y) * smoothstep(0.85, 0.35, dir.y);
-                col += vec3(0.08, 0.48, 0.20) * max(0.0, auroraBand) * auroraMask * uAuroraMix;
+
+                // Ziehende prozedurale Ödland-Wolkenschleier (0 extra Draw-Calls)
+                float cloudElev = smoothstep(0.03, 0.36, dir.y) * smoothstep(0.92, 0.48, dir.y);
+                vec2 cloudUv = dir.xz / max(0.22, dir.y + 0.24);
+                float n1 = sin(cloudUv.x * 1.8 + uTime * 0.065) * cos(cloudUv.y * 1.5 - uTime * 0.048);
+                float n2 = sin(cloudUv.x * 3.7 - cloudUv.y * 2.9 + uTime * 0.11) * 0.5;
+                float n3 = cos(cloudUv.x * 6.4 + cloudUv.y * 5.1 - uTime * 0.15) * 0.25;
+                float cloudMask = smoothstep(0.18, 0.85, (n1 + n2 + n3) * 0.5 + 0.5) * cloudElev;
+                vec3 cloudLit = mix(uHorizonColor * 1.15, uSunColor * 1.12, pow(sunDot, 3.0) * 0.72 + 0.18);
+                col = mix(col, cloudLit, cloudMask * 0.34);
+
+                // Funkelnde Sterne & duale Rad-Aurora bei Nacht / Rad-Sturm
+                float starGrid = sin(dir.x * 145.0) * sin(dir.y * 145.0) * sin(dir.z * 145.0);
+                float starPin = smoothstep(0.94, 0.995, starGrid) * smoothstep(0.12, 0.55, dir.y);
+                float twinkle = 0.65 + 0.35 * sin(uTime * 2.4 + dir.x * 40.0);
+                col += vec3(0.75, 0.95, 0.85) * starPin * twinkle * clamp(uAuroraMix * 1.35, 0.0, 1.0);
+
+                float auroraBand = sin(dir.x * 4.5 + uTime * 0.35 + sin(dir.z * 2.2) * 0.8) * cos(dir.z * 3.8 - uTime * 0.25);
+                float auroraMask = smoothstep(0.05, 0.42, dir.y) * smoothstep(0.85, 0.32, dir.y);
+                vec3 auroraCol = mix(vec3(0.08, 0.56, 0.24), vec3(0.32, 0.85, 0.38), sin(dir.x * 2.5 + uTime * 0.2) * 0.5 + 0.5);
+                col += auroraCol * max(0.0, auroraBand) * auroraMask * uAuroraMix;
+
                 gl_FragColor = vec4(col, 1.0);
             }
         `

@@ -27,6 +27,15 @@ export const CAMERA_PRESETS = Object.freeze({
         distance: 23.5,
         targetLift: 0.22,
         followYaw: false
+    }),
+    fps: Object.freeze({
+        id: 'fps',
+        label: 'FPS',
+        title: 'Ego-Shooter-Ansicht (First-Person)',
+        pitch: 0.0,
+        distance: 0.01,
+        targetLift: 1.38,
+        followYaw: false
     })
 });
 

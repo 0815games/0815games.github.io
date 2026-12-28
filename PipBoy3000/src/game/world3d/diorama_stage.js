@@ -180,8 +180,10 @@ class DioramaStageMethods {
                 width: w,
                 height: h,
                 threshold: 0.76,
-                strength: q.tier === 'high' ? 0.56 : 0.44,
+                strength: q.tier === 'high' ? 0.60 : 0.46,
+                vibrance: 0.18,
                 vignette: 0.22,
+                bloomScale: q.bloomScale || 0.78,
                 enabled: true
             })
             : null;
@@ -516,6 +518,22 @@ class DioramaStageMethods {
                     b.scale.setScalar(pulse);
                 }
             }
+            if (Array.isArray(anim.lanterns)) {
+                for (const l of anim.lanterns) {
+                    const pulse = 0.90 + Math.sin(t * 0.009) * 0.14;
+                    l.scale.setScalar(pulse);
+                    if (l.material && typeof l.material.emissiveIntensity === 'number') {
+                        l.material.emissiveIntensity = 1.65 + Math.sin(t * 0.011) * 0.35;
+                    }
+                }
+            }
+            if (Array.isArray(anim.neonSigns)) {
+                for (const ns of anim.neonSigns) {
+                    if (ns.material && typeof ns.material.emissiveIntensity === 'number') {
+                        ns.material.emissiveIntensity = 1.15 + Math.sin(t * 0.008) * 0.35;
+                    }
+                }
+            }
             if (Array.isArray(anim.spores)) {
                 for (const sp of anim.spores) {
                     sp.mesh.position.y = sp.baseY + Math.sin(t * 0.0018 + sp.phase) * 0.25;
@@ -579,6 +597,14 @@ class DioramaStageMethods {
         this._recordPerfFrame(t);
 
         if (s.bloomComposer) {
+            if (typeof s.bloomComposer.setEnvFx === 'function') {
+                s.bloomComposer.setEnvFx({
+                    time: t * 0.001,
+                    radLevel: s.anim?.isGhost ? 0.34 : 0.04,
+                    heatHaze: s.anim?.kind === 'camp' ? 0.32 : 0.0,
+                    anamorphic: 0.62
+                });
+            }
             s.bloomComposer.render();
         } else {
             s.renderer.render(s.scene, s.camera);
