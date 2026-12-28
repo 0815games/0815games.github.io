@@ -408,6 +408,9 @@
 .z-\[2100\] {
     z-index: 2100
 }
+.z-\[28\] {
+    z-index: 28
+}
 .z-\[2\] {
     z-index: 2
 }
@@ -2265,6 +2268,10 @@
 .bg-\[\#041805\]\/90 {
     background-color: rgb(4 24 5 / 0.9)
 }
+.bg-\[\#050d05\] {
+    --tw-bg-opacity: 1;
+    background-color: rgb(5 13 5 / var(--tw-bg-opacity, 1))
+}
 .bg-\[\#050d06\] {
     --tw-bg-opacity: 1;
     background-color: rgb(5 13 6 / var(--tw-bg-opacity, 1))
@@ -2609,6 +2616,9 @@
 }
 .bg-green-950\/75 {
     background-color: rgb(5 46 22 / 0.75)
+}
+.bg-green-950\/80 {
+    background-color: rgb(5 46 22 / 0.8)
 }
 .bg-green-950\/90 {
     background-color: rgb(5 46 22 / 0.9)

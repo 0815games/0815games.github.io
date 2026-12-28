@@ -143,6 +143,14 @@
         return '2d';
     }
 
+    function readConfiguredCam() {
+        try {
+            const p = window.PipSettings?.get?.('camera3dPreset');
+            if (p === 'chase' || p === 'top' || p === 'fps') return p;
+        } catch (_) {}
+        return 'iso';
+    }
+
     function writeConfiguredMode(mode) {
         const next = mode === '3d' ? '3d' : '2d';
         try {
@@ -617,6 +625,7 @@
             if (typeof window !== 'undefined' && window.World3DEngine) {
                 clearBadge();
                 try {
+                    window.World3DEngine.setCameraPreset?.(readConfiguredCam(), { silent: true });
                     const mounted = window.World3DEngine.mount();
                     if (!mounted) {
                         fallbackTo2d('ensureReadyForMapView:mount_false', 'World3DEngine.mount() lieferte false', 'ℹ️ 3D-Karte konnte nicht initialisiert werden — auf 2D umgeschaltet.');
@@ -645,6 +654,7 @@
                     if (this.isEnabled() && typeof Game !== 'undefined' && Game.state && Game.state.view === 'map') {
                         try {
                             if (engine && typeof engine.mount === 'function') {
+                                engine.setCameraPreset?.(readConfiguredCam(), { silent: true });
                                 const mounted = engine.mount();
                                 if (!mounted) {
                                     fallbackTo2d('ensureReadyForMapView:async_mount_false', 'World3DEngine.mount() nach Laden lieferte false', 'ℹ️ 3D-Karte konnte nicht initialisiert werden — auf 2D umgeschaltet.');
@@ -668,6 +678,7 @@
             if (!game || !game.state || game.state.view !== 'map') return false;
             try {
                 if (!window.World3DEngine.isMounted()) {
+                    window.World3DEngine.setCameraPreset?.(readConfiguredCam(), { silent: true });
                     const mounted = window.World3DEngine.mount();
                     if (!mounted) {
                         recordDiag('sync:mount_false', 'mount() in sync() lieferte false', { level: 'warn' });
