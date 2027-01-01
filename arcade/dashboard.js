@@ -131,13 +131,6 @@
         }
         return null;
       }
-      if (worldId === 'steel') {
-        const raw = localStorage.getItem('stein-stahl.save.v1');
-        if (!raw) return null;
-        const data = JSON.parse(raw);
-        const day = data && Number.isFinite(Number(data.day || data.wave)) ? `TAG ${Number(data.day || data.wave)}` : null;
-        return day ? `SIEDLUNG · ${day}` : 'SIEDLUNG GESPEICHERT';
-      }
     } catch {}
     return null;
   }
