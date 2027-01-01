@@ -1684,3 +1684,14 @@ Ereignis ergänzt.
 - Prüfungen: `npm test` 222 pass, 0 fail (vorher 221, +1 neu). `node --check` für board.js und main.js ok. `node scripts/patch.mjs check --fast`: „Kein Fehler“.
 - Grenzen: Der Dialog und der Schalter sind nicht im Browser geprüft (Anmeldung nicht erreichbar). Die Gleichheit der sieben Stellen ist per Suche belegt, nicht per Lauf im Spiel.
 - Offen in Punkt 7: Sprache DE/EN und Zahlenformat.
+
+## TTT-0112 – Epochen-Testversion: Städtchen, das von allein wächst
+
+- Zeit / Quelle: Sitzungsdatum 2027-01-01 (UTC).
+- Block / Ziel: Nutzerwunsch: Spielkonzept und Karte gefielen nicht, die Grafik schon. Gewählt wurde „Richtung 3“ (Stadt baut sich selbst, man wählt Karten), erweitert um eine Stadtentwicklung über Epochen.
+- Branch / Basis: `claude/magical-wright-z73ifs`, Basis `78e2fe0`.
+- Änderungen / Dateien: neuer Ordner `epochen/` (`spiel.js` Regeln, `bauten.js` Gebäude, `welt.js` Ansicht, `main.js` Oberfläche, `index.html`, `style.css`), `tests/epochen.test.mjs`. Das bisherige Spiel, seine Daten und die Firebase-Regeln sind unverändert. Die Testversion ist nirgends verlinkt.
+- Prüfungen: `npm test` 232 pass, 0 fail (vorher 222, +10 neu, Unit). Browser (Chromium, iPhone-13-Emulation): eine ganze Stadt von der Steinzeit bis ins Album, Vormerken, Abwesenheit, keine Konsolenfehler. Dabei wurde das Guthaben künstlich aufgefüllt. Spieltempo nur berechnet: ganze Stadt rund 17 h (gute Wahl), 33 h (zufällig), 64 h (ungünstig), je ein Seed.
+- Grenzen: kein echtes Gerät geprüft, keine Messung der Bildrate. Spielstand nur lokal im Browser, kein Konto, nur Deutsch.
+- Git / PR / Veröffentlichung: lokal, Commit und Push folgen. Kein PR, nicht auf der Live-Seite.
+- Offen / nächster Schritt: Nutzer testet auf dem Handy. Danach entscheiden, ob es das bisherige Spiel ersetzt, und was mit bestehenden Städten und Konten passiert.

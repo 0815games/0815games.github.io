@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Tiny Town Epochen</title>
+<meta name="claude:search" content="Ein gemütliches Idle-Aufbauspiel im Browser. Eine kleine isometrische Stadt wächst von allein von der Steinzeit bis in die Zukunft. Man wählt ab und zu eine von drei Karten und sieht zu. Testversion eines City-Builder-Idle-Games mit Stadtalbum.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#63b8e0">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="welt" role="img" aria-label="Deine Stadt"></canvas>
+<header>
+  <div id="ort"><strong id="epoche"></strong><span id="leute"></span></div>
+  <div id="geld"><strong id="coins"></strong><span id="rate"></span></div>
+  <button id="menu" type="button" aria-label="Menü"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+</header>
+<button id="ballon" type="button" aria-label="Geschenk vom Ballon einsammeln" hidden>
+  <svg viewBox="0 0 60 84" aria-hidden="true"><path d="M30 3C12 3 4 16 4 28c0 14 15 25 20 32h12c5-7 20-18 20-32C56 16 48 3 30 3z" fill="#ef6f5c"/><path d="M30 3c-7 0-12 12-12 25 0 14 5 25 8 32h8c3-7 8-18 8-32C42 15 37 3 30 3z" fill="#ffe3a8"/><path d="M24 60l1 10M36 60l-1 10" stroke="#6f4a2a" stroke-width="2"/><rect x="21" y="69" width="18" height="12" rx="3" fill="#b07a45"/></svg>
+</button>
+<div id="toast" role="status" aria-live="polite"></div>
+<main id="panel">
+  <div id="kopf"><h1 id="frage"></h1><button id="neu" type="button">Andere Karten</button></div>
+  <div id="karten"></div>
+  <div id="fuss"><span id="karte"></span><div id="balken"><i></i></div><span id="warten"></span></div>
+</main>
+<dialog id="dlg"><div id="inhalt"></div></dialog>
+<script type="module" src="main.js"></script>
+</body>
+</html>
